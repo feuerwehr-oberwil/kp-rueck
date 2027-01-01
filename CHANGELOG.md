@@ -47,12 +47,14 @@ Railway in [`docs/RAILWAY.md` §8](docs/RAILWAY.md#8-updating).
 3. **Check the length of three secrets:** `PRINT_AGENT_TOKEN`, `ALARM_WEBHOOK_SECRET` and `STANDBY_SYNC_TOKEN`. If one
    is set and shorter than 32 characters, the backend does not start. Make a new one with `openssl rand -hex 32` and
    change it at both ends at the same time (print agent, dispatch system, standby box). An empty one is fine.
-   `DIVERA_POLL_MAX_ALARMS=0` also stops the start now: remove it (the default is 50) or set 1 or more.
+   `DIVERA_POLL_MAX_ALARMS` below 1 also stops the start now: remove it (the default is 50) or set 1 or more.
 4. **`MASTER_TOKEN` is gone.** Remove it from `.env` (or the Railway variables). A script that used it signs in with an
    account instead (`POST /api/auth/login`, [`docs/PRINT_AGENT.md`](docs/PRINT_AGENT.md) «Remote Configuration»). The
    value was as good as a password: do not use it anywhere else.
 5. **Railway ↔ local sync is gone.** If you used it, set up its replacement, the standby box
-   ([`docs/STANDBY.md`](docs/STANDBY.md)). Its history and the stored connection are deleted; your backup still has them.
+   ([`docs/STANDBY.md`](docs/STANDBY.md)). Its history and the stored connection are deleted; your backup still has them. The
+   standby box starts with an empty database, so first bring over by hand, or save as a backup, what exists only on the
+   local box.
 6. **Microsoft sign-in with guests:** a guest of your tenant can no longer sign in. If one must, put its object ID into
    `SSO_GUEST_ALLOWLIST` first. A guest who already has an account also needs an administrator to link it in the
    database; the e-mail alone is not enough ([`docs/SETUP.md`](docs/SETUP.md), «A guest is never linked»).
@@ -60,9 +62,13 @@ Railway in [`docs/RAILWAY.md` §8](docs/RAILWAY.md#8-updating).
    `CLIENT_ADDRESS_SECRET` (`openssl rand -hex 32`) to the same value on the backend and the frontend
    ([`docs/RAILWAY.md` §5](docs/RAILWAY.md)).
 8. **Scripts of your own:** the API routes under «Removed» below are gone, with what to call instead. A start command
-   of your own with `python -m app.seed` becomes `python -m app.seeds`.
+   of your own with `python -m app.seed` becomes `python -m app.seeds`. Two calls changed: the automatic alarms of an
+   Übung are switched with `PUT /api/training/events/{id}/autogen`, and a Reko photo is sent without `report_id`.
 9. **Board without a password on the station's own machine:** the address must be `http://localhost:8081` or
    `http://127.0.0.1:8081` (or your `LOCAL_PORT`). Any other name gets no page; change the shortcut and `CORS_ORIGINS`.
+10. **Several Reko reports for one Einsatz become one.** The newest sent report stays. The photos of the other sent
+    reports move to it; older texts, and photos of reports that were never sent, no longer show. Print or export such an
+    Einsatz first if you need them.
 
 **After the update**
 
@@ -70,7 +76,8 @@ Railway in [`docs/RAILWAY.md` §8](docs/RAILWAY.md#8-updating).
    four of the six digits that a new Feld-Code has.
 2. **Update the print agent to the same version** ([`docs/PRINT_AGENT.md`](docs/PRINT_AGENT.md) «Updating»).
    - Outside the container the thermal printer needs Python 3.11 or later. With an older one the agent starts, but
-     every slip fails: change the start command first, as that page says.
+     every slip fails: change the start command first, as that page says. An agent in a `.venv` keeps its Python when
+     `deploy.sh` updates it, so make that `.venv` new with Python 3.11 or later before.
    - A `kp-front` entry or the `KP_*` variables, skipped with a log line in 0.8.0 and 0.9.0, work again. If you do not
      print for KP Front, remove them: an incomplete entry stops the whole agent. If you do, it needs address, secret,
      printer and a working CUPS queue (`lp`, `lpstat`).
@@ -87,7 +94,7 @@ Railway in [`docs/RAILWAY.md` §8](docs/RAILWAY.md#8-updating).
 
 **If you must go back:** restore the backup from step 2 and start 0.9.0 on it – Compose: the 0.9.0 files and images
 ([§4.1](docs/DEPLOYMENT.md#41-recovering-the-previous-release)); Railway: backend and frontend, both on 0.9.0
-([§8.1](docs/RAILWAY.md#81-rolling-back-code-leaves-the-database-ahead--and-the-app-will-not-start)). What was written
+([§8](docs/RAILWAY.md#8-updating), «Going back with the backup»). What was written
 after the backup is then lost.
 
 ### Added

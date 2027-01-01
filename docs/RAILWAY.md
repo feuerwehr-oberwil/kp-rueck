@@ -434,6 +434,18 @@ a newer version will not restore into an older one** – migrations only run for
 saved Rapport can hold a material that left the station, without an id. Older code answers 500 for
 such a Rapport, on the board and on `/feld`. No migration is involved, so the boot does not warn.
 
+**Going back with the backup** – the way for a release that migrated the database, when what was
+written since may be lost. You need the dump from before the update (§9):
+
+1. Stop the writers: remove the active deployment of the backend and of the frontend.
+2. Make an empty database beside the live one on the same Postgres service (`createdb`, with the
+   public address), and restore the dump into it:
+   `pg_restore --no-owner --no-privileges --exit-on-error -d "<public address of the new database>" <dump>`.
+   The newer database stays untouched until you are sure.
+3. Point the backend's `DATABASE_URL` at the new database, with the private address.
+4. Deploy the earlier version on both services. The photos on the volume can stay: the older
+   database names only its own. A photo deleted since then comes from the photo archive.
+
 ### 8.1 Rolling back code leaves the database ahead – and the app will not start
 
 This one has bitten this project, so it is written down rather than learned twice.
@@ -567,16 +579,18 @@ version mismatch"):
 ```bash
 railway link                                                    # select the project
 
-# Database, custom format – same file the compose path produces.
-railway run bash -c 'pg_dump -Fc --no-owner --no-privileges "$DATABASE_URL"' > kprueck-$(date +%F).dump
+# Database, custom format – same file the compose path produces. The PUBLIC address: pg_dump
+# runs on your machine, and the private one does not resolve there.
+railway run --service Postgres bash -c 'pg_dump -Fc --no-owner --no-privileges "$DATABASE_PUBLIC_URL"' > kprueck-$(date +%F).dump
 pg_restore --list kprueck-$(date +%F).dump | head    # prove it is readable BEFORE you trust it
 
 # Photos, from the volume, through the backend service.
 railway ssh --service backend 'tar czf - -C /mnt/data/photos .' > photos-$(date +%F).tar.gz
+tar tzf photos-$(date +%F).tar.gz | tail -3          # readable, and with files in it
 ```
 
 The inner command must be **single-quoted**: `railway run` injects the variables into the
-process it starts, so `$DATABASE_URL` has to survive your local shell unexpanded.
+process it starts, so `$DATABASE_PUBLIC_URL` has to survive your local shell unexpanded.
 
 No matching client to hand? Borrow one:
 
