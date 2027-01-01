@@ -443,7 +443,9 @@ written since may be lost. You need the dump from before the update (§9):
    `pg_restore --no-owner --no-privileges --exit-on-error -d "<public address of the new database>" <dump>`.
    The newer database stays untouched until you are sure.
 3. Point the backend's `DATABASE_URL` at the new database, with the private address.
-4. Deploy the earlier version on both services. The photos on the volume can stay: the older
+4. Deploy the source of the earlier version on both services as a new deployment. Do not use the
+   dashboard's «Rollback»: it also brings back the old variables, and with them the address of the
+   migrated database. The photos on the volume can stay: the older
    database names only its own. A photo deleted since then comes from the photo archive.
 
 ### 8.1 Rolling back code leaves the database ahead – and the app will not start
@@ -586,7 +588,7 @@ pg_restore --list kprueck-$(date +%F).dump | head    # prove it is readable BEFO
 
 # Photos, from the volume, through the backend service.
 railway ssh --service backend 'tar czf - -C /mnt/data/photos .' > photos-$(date +%F).tar.gz
-tar tzf photos-$(date +%F).tar.gz | tail -3          # readable, and with files in it
+tar -tzf photos-$(date +%F).tar.gz                   # must list your photos and end without an error
 ```
 
 The inner command must be **single-quoted**: `railway run` injects the variables into the

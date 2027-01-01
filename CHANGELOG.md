@@ -66,9 +66,9 @@ Railway in [`docs/RAILWAY.md` §8](docs/RAILWAY.md#8-updating).
    Übung are switched with `PUT /api/training/events/{id}/autogen`, and a Reko photo is sent without `report_id`.
 9. **Board without a password on the station's own machine:** the address must be `http://localhost:8081` or
    `http://127.0.0.1:8081` (or your `LOCAL_PORT`). Any other name gets no page; change the shortcut and `CORS_ORIGINS`.
-10. **Several Reko reports for one Einsatz become one.** The newest sent report stays. The photos of the other sent
-    reports move to it; older texts, and photos of reports that were never sent, no longer show. Print or export such an
-    Einsatz first if you need them.
+10. **Several Reko reports for one Einsatz become one.** The newest sent report stays, or the newest draft if none was
+    sent. The photos of the others move to it, except photos of a draft when a sent report stays. The texts of the
+    others no longer show. Print or export such an Einsatz first if you need them.
 
 **After the update**
 
