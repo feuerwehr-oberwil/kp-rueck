@@ -66,6 +66,7 @@ export function RenameEventDialog({ event, onClose }: { event: Event; onClose: (
                 id="rename-event-name"
                 value={name}
                 maxLength={255}
+                readOnly={isSaving}
                 autoFocus
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => {

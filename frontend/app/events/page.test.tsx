@@ -653,12 +653,16 @@ describe('Ereignisse — Umbenennen', () => {
     return { user, field }
   }
 
-  it.each(['Sturm Ost', 'Hochwasser Alt'])('saves the new name of «%s» without the spaces around it', async (rowName) => {
+  it.each([
+    ['Sturm Ost', 'evt-active'],
+    ['Hochwasser Alt', 'evt-archived'],
+  ])('an editor saves the new name of «%s» without the spaces around it', async (rowName, id) => {
+    role.isAdmin = false
     updateEvent.mockResolvedValue(undefined)
     const { user, field } = await openRename(rowName)
     await user.type(field, ' Silvester 2027 {Enter}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(updateEvent).toHaveBeenCalledExactlyOnceWith(expect.any(String), { name: 'Silvester 2027' })
+    expect(updateEvent).toHaveBeenCalledExactlyOnceWith(id, { name: 'Silvester 2027' })
   })
 
   it('sends no empty name, and keeps the typed one when the save fails', async () => {
