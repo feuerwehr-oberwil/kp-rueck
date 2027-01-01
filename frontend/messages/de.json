@@ -269,6 +269,16 @@
       "unreachableTitle": "Keine Verbindung",
       "unreachableHint": "Der Link konnte nicht geprüft werden. Netz prüfen, dann erneut versuchen.",
       "retry": "Erneut versuchen"
+    },
+    "wheel": {
+      "day": "Tag",
+      "hour": "Stunde",
+      "minute": "Minute",
+      "time": "Uhrzeit",
+      "now": "Jetzt",
+      "ok": "OK",
+      "invalidTime": "Bitte eine Uhrzeit wie 23:39 eingeben.",
+      "skippedTime": "Diese Uhrzeit gibt es an diesem Tag nicht (Zeitumstellung)."
     }
   },
   "nav": {
@@ -1224,7 +1234,6 @@
       "removeFromAuftrag": "Aus Auftrag entfernen"
     },
     "attendance": {
-      "title": "Anwesenheit · {event}",
       "summary": "{present} anwesend · {left} gegangen · {total} Personal",
       "rowLabel": "Anwesenheit",
       "rowCount": "{present} von {total} anwesend",
@@ -1236,7 +1245,6 @@
       "leftAt": "gegangen {time}",
       "againClick": "Klick: erneut einchecken",
       "againTap": "Tippen: erneut einchecken",
-      "removeEntry": "Eintrag {from} – {to} löschen",
       "assignedChip": "zugewiesen",
       "assignedTo": "zugewiesen: {where}",
       "assignedTitle": "{name} ist noch zugewiesen",
@@ -1249,14 +1257,31 @@
       "quickAddHint": "Ist danach gleich anwesend",
       "writeFailed": "Anwesenheit konnte nicht gespeichert werden",
       "openButton": "Appell",
+      "pageTitle": "Appell",
+      "timesOf": "Zeiten von {name}",
+      "unsyncedRow": "nicht gespeichert",
+      "unsynced": "{count, plural, one {# Person} other {# Personen}} noch nicht gespeichert",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "onlyPresent": "Nur Anwesende",
+      "nobodyPresent": "Niemand anwesend",
+      "sheet": {
+        "total": "Anwesend total {duration}",
+        "never": "Noch nicht da gewesen",
+        "stint": "{number}. Aufenthalt",
+        "fromStart": "ab Beginn",
+        "stillHere": "noch da",
+        "eventEnd": "Ereignisende",
+        "remove": "Aufenthalt {from} – {to} löschen",
+        "addStint": "Wieder da",
+        "firstStint": "Anwesend ab Beginn {time}",
+        "plan": "Geplant",
+        "noPlan": "keine Zeit",
+        "planPast": "Die Zeit ist schon vorbei."
+      },
       "times": {
-        "edit": "Zeiten korrigieren",
-        "title": "Anwesend · {name}",
-        "hint": "Korrigiert, wann die Person kam und ging.",
-        "hintHere": "Korrigiert, wann die Person kam. Das «Bis» kommt beim Auschecken.",
         "from": "Von",
         "to": "Bis",
-        "missing": "Bitte Datum und Uhrzeit angeben.",
         "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
         "future": "Die Zeit liegt in der Zukunft.",
         "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."

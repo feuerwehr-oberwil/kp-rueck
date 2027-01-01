@@ -161,6 +161,10 @@ class AttendancePlanUpdate(BaseModel):
         return self
 
 
+# Far above a real Ereignis (a handful of returns); it only bounds the stored list.
+MAX_STINTS = 50
+
+
 class AttendanceTimes(BaseModel):
     """One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."""
 
@@ -169,11 +173,12 @@ class AttendanceTimes(BaseModel):
 
 
 class AttendanceTimesUpdate(BaseModel):
-    """Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
-    oldest first. `expected` is what the editor showed, so a stale one writes nothing."""
+    """The stints of one person at one Ereignis as the Appell writes them
+    (`crud.correct_attendance_times`): every stint, oldest first, none for «war nie da».
+    `expected` is what the Appell showed, so a stale one writes nothing."""
 
-    expected: list[AttendanceTimes] = Field(min_length=1)
-    stints: list[AttendanceTimes] = Field(min_length=1)
+    expected: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
+    stints: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
 
 
 # ZWNJ and ZWJ are format characters too, but some scripts need them inside a name.

@@ -16,6 +16,7 @@ import { topLoading } from "@/components/ui/top-loading-bar"
 import { decideCooldownClearAction, decidePollTickAction, decideRemoteUpdateAction, shouldStartPollingOnMount } from "@/lib/sync-cooldown"
 import { partsOfPush, type BoardPart, type BoardPush, type BoardScope } from "@/lib/board-parts"
 import { ReloadScheduler } from "@/lib/reload-scheduler"
+import { isOwnPush } from "@/lib/own-push"
 import { toMaterialOnSite } from "./mapping"
 import { buildEventState, withDeployment, withRekoSummaries } from "./reconcile"
 import type { IncidentGroup } from "@/lib/types/groups"
@@ -593,7 +594,14 @@ export function useBoardSync(input: BoardSyncInput) {
         'group_update',
         'settings_update',
       ] as const
-    ).map((push) => wsClient.on(push, (payload) => reloadParts(push, payload)))
+    ).map((push) =>
+      wsClient.on(push, (payload) => {
+        // The echo of this tab's own Appell write: the Appell shows it, and reads the board once
+        // when it closes (`lib/own-push.ts`).
+        if (isOwnPush(payload)) return
+        reloadParts(push, payload)
+      }),
+    )
     const unsubscribeAssignmentUpdate = wsClient.on('assignment_update', (update) => {
       if (update.action === 'driver_stay') {
         applyDriverStayUpdate(update.data)

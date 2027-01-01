@@ -480,12 +480,12 @@ aktuellen Divera-Alarm erscheint nichts davon.
 ### Geplante Zeiten: «kommt um» und «geht um»
 
 Wer später kommt oder früher gehen muss, sagt es meist im Voraus. Im Appell hältst du es
-fest, mit der kleinen **Uhr** am Ende der Zeile: bei jemandem, der da ist, setzt sie
-**«Geht um»**, bei jemandem, der noch nicht da ist, **«Kommt um»**. Uhrzeit eintippen oder
-«+1 h» / «+2 h» wählen (ab jetzt, auf die halbe Stunde aufgerundet), dann «Übernehmen»;
-«Zeit löschen» nimmt sie wieder weg.
+fest: die **Uhr** am Ende der Zeile öffnet die Zeiten der Person, zuunterst steht
+**«Geplant»**. Bei jemandem, der da ist, heisst das Feld **«Geht um»**, bei jemandem, der
+noch nicht da ist, **«Kommt um»**. Ein Tipp darauf öffnet das Zeitrad; «OK» übernimmt die
+Zeit, «keine Zeit» nimmt sie wieder weg.
 
-Was **«Geht um»** bewirkt, sagt das Fenster selbst: «Die Auswahllisten zeigen «bis …».
+Was **«Geht um»** bewirkt, steht dort selbst: «Die Auswahllisten zeigen «bis …».
 15 Minuten vorher kommt eine Meldung in die Glocke.» **«Kommt um»** steht als «ab 20:00» bei
 der Person und löst keine Meldung aus.
 
@@ -519,23 +519,42 @@ Normalfall: kein Empfang im Keller, leerer Akku, Handschuhe, oder eine Mannschaf
 die um 02:00 keine App öffnet – dann diktiert der Trupp über Funk, und der KP ist
 das einzige Eingabegerät, das das System noch hat.
 
-**Appell (Anwesenheit).** Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** →
-«Appell öffnen». Auch am Fuss der Personen-Leiste, über die Ereignis-Checkliste und auf
-dem Handy oben im Sheet «Personal».
+**Appell (Anwesenheit).** Der Appell ist eine eigene Seite. Du öffnest ihn über
+Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** → «Appell öffnen», am Fuss der
+Personen-Leiste, über die Ereignis-Checkliste und auf dem Handy oben im Sheet «Personal».
+Zurück zum Board geht es über die Navigation.
 
 - Eine Zeile pro Person, alphabetisch und **stabil** – die Reihenfolge bleibt, auch
   wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:
-  *nicht anwesend → anwesend → gegangen* → wieder *nicht anwesend*.
+  *nicht anwesend → anwesend → gegangen* → wieder *anwesend* (ein neuer Aufenthalt).
+- **Jeder Klick gilt sofort.** Die Zeile ändert sich, bevor der Server geantwortet hat;
+  gespeichert wird im Hintergrund. Kam keine Antwort, steht «nicht gespeichert» in der
+  Zeile und über der Liste «Erneut synchronisieren». Lehnt der Server eine Änderung ab,
+  springt die Zeile zurück und eine Meldung sagt es.
+- **Ab Ereignisbeginn.** Hakst du im Appell jemanden zum ersten Mal ab, gilt die Person
+  ab dem Beginn des Ereignisses als anwesend – du holst den Appell ja meist nach. Wer
+  nach einem «gegangen» wiederkommt, zählt ab jetzt. Wer sich selbst eincheckt (Link,
+  QR, Plakat, `/feld`) oder über eine Zuweisung dazukommt, behält die echte Uhrzeit.
+- **Rückgängig:** ↶ und ↷ über der Liste nehmen jeden Schritt zurück und stellen ihn
+  wieder her, auch mit ⌘Z / Ctrl+Z.
+- Nach einem Klick auf einen Suchtreffer ist die Suche wieder leer und bereit für den
+  nächsten Namen. «Nur Anwesende» blendet alle anderen aus.
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
   ist, ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht führt
   nur, wer da war – mit Von und Bis.
-- **Zeiten korrigieren:** Der Stift in der Zeile öffnet «Von» und «Bis» mit Datum und
-  Uhrzeit, auch für frühere Aufenthalte am selben Ereignis. Die Stunden im
-  Ereignisbericht folgen. Wer noch da ist, hat nur ein «Von»: zuerst auschecken, dann
-  das «Bis» korrigieren.
+- **Zeiten korrigieren:** Die Uhr am Ende der Zeile öffnet alle Aufenthalte der Person,
+  jeder mit «Von» und «Bis». Ein Tipp auf eine Zeit öffnet das Zeitrad: drehen oder die
+  Uhrzeit eintippen («2339» wird 23:39), dann «OK» – einen Speichern-Knopf gibt es
+  nicht. «Jetzt» setzt die aktuelle Zeit, «ab Beginn» den Ereignisbeginn. Die Stunden
+  im Ereignisbericht folgen.
+- **«Bis» geht auch, solange die Person da ist:** setzt du es, ist sie ab dieser Zeit
+  «gegangen». Ein offenes «Bis» heisst «noch da»; ist das Ereignis beendet, steht dort
+  das Ereignisende. «noch da» im Zeitrad öffnet den letzten Aufenthalt wieder.
+- Der Papierkorb löscht einen Aufenthalt, «Wieder da» beginnt einen neuen.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
-- **«Alle auschecken»** setzt am Ende des Ereignisses alle Anwesenden auf
-  «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt.
+- **«Alle auschecken»** (am Computer) setzt am Ende des Ereignisses alle Anwesenden auf
+  «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt. Ein
+  ↶ holt alle zurück.
 - Ist eine Person noch einem Einsatz zugewiesen, fragt der Appell beim Auschecken
   nach. Du kannst trotzdem auschecken; die Zuweisung bleibt, und du entfernst sie
   danach auf dem Board. Ein hartes Verbot würde zwingen, zum Auschecken die Ansicht

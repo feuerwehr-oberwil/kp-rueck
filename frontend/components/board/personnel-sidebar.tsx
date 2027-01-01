@@ -84,7 +84,7 @@ export interface PersonnelSidebarProps {
   onDiveraCheckIn: (personnelId: string) => Promise<void>
   /** Opens the Dienstzeiten overview. */
   onOpenCrewDuty: () => void
-  /** Opens the Appell (attendance-modal.tsx). */
+  /** Opens the Appell (`/appell`). */
   onOpenAttendance: () => void
 }
 

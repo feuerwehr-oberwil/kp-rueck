@@ -2,10 +2,8 @@
 
 /**
  * «kommt um» / «geht um» – the one editor for a person's planned time (feedback 19.11.2026, #3),
- * used by the Appell row's clock button (`PlannedTimeClock`, pick 2C), the check-in link's chip
- * (`PlannedTimeChip`) and /feld.
- *
- * The frame (`PickerShell`, `PickerForm`) is shared with the Appell's pencil (`attendance-times.tsx`).
+ * used by the check-in link's and the person popover's chip (`PlannedTimeChip`) and /feld. The
+ * Appell sets the same plan with its time wheel (`stints-sheet.tsx`).
  *
  * `PlannedTimePicker` wraps any trigger: a popover at the trigger on a desk, a bottom sheet on a
  * phone (FRONTEND.md phone forms: label above the field, footer on the keys, no keyboard until a
@@ -76,7 +74,7 @@ export function PlannedTimePicker({ kind, value, other, title, hint, fieldLabel,
 
 /** The frame of a time editor: a popover at the trigger on a desk, a bottom sheet on a phone.
  *  `children` gets which one, for `PickerForm`. */
-export function PickerShell({
+function PickerShell({
   open,
   onOpenChange,
   title,
@@ -119,7 +117,7 @@ export function PickerShell({
 }
 
 /** The form inside a `PickerShell`: in a sheet the fields scroll and the answers are its footer. */
-export function PickerForm({
+function PickerForm({
   inSheet,
   fields,
   answers,
@@ -311,40 +309,6 @@ export const PlannedTimeChip = forwardRef<
     >
       <Icon className="size-3.5" aria-hidden />
       {label}
-    </button>
-  )
-})
-
-/**
- * The Appell row's plan button (owner pick 2C, 19.11.2026): a quiet square clock at the row's
- * end – pale while nothing is planned, ink once a time is set. The time itself is the row's
- * fact line; this only opens `PlannedTimePicker`. The row is the `group`: hovering it gives the
- * clock its edge, so row and clock light up as one. forwardRef + props spread last, as the chip.
- */
-export const PlannedTimeClock = forwardRef<
-  HTMLButtonElement,
-  { kind: PlanKind; at: string | null | undefined } & Omit<ComponentProps<'button'>, 'value'>
->(function PlannedTimeClock({ kind, at, className, ...props }, ref) {
-  const t = useTranslations('common.attendancePlan')
-  const time = formatTime(at, useIntlLocale())
-  const label = planButtonLabel(t, kind, time)
-  return (
-    <button
-      ref={ref}
-      type="button"
-      aria-label={label}
-      title={label}
-      className={cn(
-        'inline-flex size-7 shrink-0 items-center justify-center rounded-sm border border-transparent transition-colors',
-        'group-hover:border-border group-hover:bg-background hover:text-foreground',
-        // ≥44px on a phone or coarse pointer – its own target beside the row's.
-        'max-md:size-11 pointer-coarse:size-11',
-        time ? 'text-foreground' : 'text-muted-foreground/50',
-        className,
-      )}
-      {...props}
-    >
-      <Clock className="size-3.5" aria-hidden />
     </button>
   )
 })

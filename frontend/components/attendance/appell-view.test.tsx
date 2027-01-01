@@ -1,0 +1,191 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { ApiCheckInResponse, ApiPersonnelListItem } from '@/lib/api-client'
+import { renderWithIntl } from '@/test-utils/render-with-intl'
+
+const START = '2027-01-01T17:26:00.000Z'
+const NOW = '2027-01-01T20:00:00.000Z'
+
+const api = vi.hoisted(() => ({
+  getEventCheckInList: vi.fn(),
+  checkInPersonnelForEvent: vi.fn(),
+  checkOutPersonnelForEvent: vi.fn(),
+  correctAttendanceTimes: vi.fn(),
+  setAttendancePlan: vi.fn(),
+  checkOutAllPersonnel: vi.fn(),
+  getEventDiveraResponses: vi.fn(),
+}))
+vi.mock('@/lib/api-client', async () => ({ ApiError: (await import('@/lib/api/types')).ApiError, apiClient: api }))
+vi.mock('@/lib/websocket-client', () => ({
+  wsClient: { on: () => () => {}, getStatus: () => 'connected', onStatusChange: () => () => {} },
+}))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+// The board: person 3 is crew of Einsatz 12.
+vi.mock('@/lib/contexts/operations-context', () => ({
+  useOperations: () => board,
+}))
+const board = vi.hoisted(() => ({
+  personnel: [],
+  refreshOperations: async () => true,
+  operations: [
+    {
+      id: 'op-12', number: 12, location: 'Ringstrasse 4', locationDisplay: null, status: 'active', groupId: null,
+      crew: [{ personnelId: 'p-03' }], vehicles: [], assignedReko: null,
+    },
+  ],
+}))
+const auftraege = vi.hoisted(() => ({ groups: [], getGroupResources: () => ({ personnel: [] }) }))
+vi.mock('@/lib/contexts/groups-context', () => ({ useGroups: () => auftraege }))
+// Every render of a row renders its name: the count per person is the row's render count.
+const renders = vi.hoisted(() => new Map<string, number>())
+vi.mock('@/components/person-name', () => ({
+  PersonName: ({ personnelId, display }: { personnelId: string; display: string }) => {
+    renders.set(personnelId, (renders.get(personnelId) ?? 0) + 1)
+    return <span>{display}</span>
+  },
+}))
+
+import { AppellView } from './appell-view'
+
+function person(index: number, overrides: Partial<ApiPersonnelListItem> = {}): ApiPersonnelListItem {
+  const number = String(index).padStart(2, '0')
+  return {
+    id: `p-${number}`,
+    name: `Person ${number}`,
+    role: 'AdF',
+    status: 'available',
+    checked_in: false,
+    checked_in_at: null,
+    checked_out_at: null,
+    is_assigned: false,
+    kennung: null,
+    tags: null,
+    planned_from: null,
+    planned_until: null,
+    earlier_stints: [],
+    ...overrides,
+  }
+}
+const here = { checked_in: true, checked_in_at: START }
+const answer = (row: ApiPersonnelListItem, patch: Partial<ApiPersonnelListItem>): ApiCheckInResponse => ({ ...row, ...patch, changed: true })
+
+/** Each test is its own Ereignis: the tab keeps one store per Ereignis. */
+let events = 0
+async function openAppell(people: ApiPersonnelListItem[]) {
+  api.getEventCheckInList.mockResolvedValue({ personnel: people })
+  renderWithIntl(<AppellView eventId={`ev-${++events}`} eventStart={START} eventEnd={null} />)
+  await screen.findByTestId('appell-list')
+}
+const rowOf = (id: string) => {
+  const row = document.querySelector<HTMLElement>(`[data-person="${id}"]`)
+  if (!row) throw new Error(`no row ${id}`)
+  return row
+}
+const tick = (id: string) => fireEvent.click(within(rowOf(id)).getAllByRole('button')[0])
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) })
+  Object.values(api).forEach((call) => call.mockReset())
+  api.getEventDiveraResponses.mockResolvedValue({ available: false, reason: 'not_configured', counts: { coming: 0, not_coming: 0 } })
+  renders.clear()
+})
+afterEach(() => vi.useRealTimers())
+
+describe('the Appell page', () => {
+  it('a tap ticks the row before the server answers, and renders that one row only', async () => {
+    const people = Array.from({ length: 40 }, (_, i) => person(i + 1, i % 2 ? here : {}))
+    await openAppell(people)
+    let land: (value: ApiCheckInResponse) => void = () => {}
+    api.checkInPersonnelForEvent.mockReturnValue(new Promise<ApiCheckInResponse>((resolve) => (land = resolve)))
+    renders.clear()
+
+    tick('p-07')
+    // No answer yet: the row is ticked, and the header counts it.
+    expect(rowOf('p-07').dataset.state).toBe('present')
+    expect(screen.getByText(/21 anwesend/)).toBeInTheDocument()
+    expect(api.checkInPersonnelForEvent).toHaveBeenCalledWith('p-07', 'ev-1', { fromStart: true, origin: expect.any(String) })
+    expect([...renders.keys()]).toEqual(['p-07'])
+
+    land(answer(people[6], here))
+    await waitFor(() => expect(within(rowOf('p-07')).getByText(/seit/)).toBeInTheDocument())
+    // The answer renders the same row again and no other; the list is not read again.
+    expect([...renders.keys()]).toEqual(['p-07'])
+    expect(api.getEventCheckInList).toHaveBeenCalledTimes(1)
+  })
+
+  it('after a tap on a search hit the search is empty and has the keys again', async () => {
+    await openAppell([person(1), person(2), person(3)])
+    api.checkInPersonnelForEvent.mockReturnValue(new Promise(() => {}))
+    const search = screen.getByPlaceholderText('Suchen …')
+    fireEvent.change(search, { target: { value: 'Person 02' } })
+    expect(document.querySelectorAll('[data-person]')).toHaveLength(1)
+
+    tick('p-02')
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(document.querySelectorAll('[data-person]')).toHaveLength(3)
+  })
+
+  it('asks before it sends home somebody who is still assigned, and only then writes', async () => {
+    await openAppell([person(3, here)])
+    api.checkOutPersonnelForEvent.mockReturnValue(new Promise(() => {}))
+    tick('p-03')
+    expect(await screen.findByText(/ist noch «12 · Ringstrasse 4» zugewiesen/)).toBeInTheDocument()
+    expect(api.checkOutPersonnelForEvent).not.toHaveBeenCalled()
+    expect(rowOf('p-03').dataset.state).toBe('present')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Trotzdem auschecken' }))
+    await waitFor(() => expect(rowOf('p-03').dataset.state).toBe('left'))
+    expect(api.checkOutPersonnelForEvent).toHaveBeenCalledWith('p-03', expect.any(String), { onlyIfFree: false, origin: expect.any(String) })
+  })
+
+  it('the clock opens the stretches; «Bis» on the running one ends it at once, with no save button', async () => {
+    const user = userEvent.setup()
+    await openAppell([person(1, here)])
+    api.correctAttendanceTimes.mockReturnValue(new Promise(() => {}))
+
+    await user.click(screen.getByRole('button', { name: 'Zeiten von Person 01' }))
+    const sheet = await screen.findByRole('dialog')
+    // A tick by the KP starts at the Ereignisbeginn, and the open end says so.
+    expect(within(sheet).getByRole('button', { name: /^Von .*ab Beginn/ })).toBeInTheDocument()
+    expect(within(sheet).queryByRole('button', { name: /Speichern|Übernehmen/ })).toBeNull()
+
+    await user.click(within(sheet).getByRole('button', { name: /^Bis .*noch da/ }))
+    const typed = await screen.findByTestId('wheel-typed')
+    const clock = new Date(START)
+    clock.setMinutes(clock.getMinutes() + 44)
+    const two = (value: number) => String(value).padStart(2, '0')
+    await user.clear(typed)
+    await user.type(typed, `${two(clock.getHours())}${two(clock.getMinutes())}`)
+    await user.click(screen.getByTestId('wheel-ok'))
+
+    expect(rowOf('p-01').dataset.state).toBe('left')
+    expect(api.correctAttendanceTimes).toHaveBeenCalledWith(
+      'p-01',
+      expect.any(String),
+      { expected: [{ checked_in_at: START, checked_out_at: null }], stints: [{ checked_in_at: START, checked_out_at: clock.toISOString() }] },
+      { origin: expect.any(String) },
+    )
+
+    // ↶ puts the person back in, at once.
+    api.correctAttendanceTimes.mockClear()
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    expect(rowOf('p-01').dataset.state).toBe('present')
+  })
+
+  it('a time in the future is said in the wheel and never sent', async () => {
+    const user = userEvent.setup()
+    await openAppell([person(1, here)])
+    await user.click(screen.getByRole('button', { name: 'Zeiten von Person 01' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Bis / }))
+    const typed = await screen.findByTestId('wheel-typed')
+    const later = new Date(new Date(NOW).getTime() + 30 * 60_000)
+    await user.clear(typed)
+    await user.type(typed, `${String(later.getHours()).padStart(2, '0')}${String(later.getMinutes()).padStart(2, '0')}`)
+    await user.click(screen.getByTestId('wheel-ok'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Zeit liegt in der Zukunft.')
+    expect(api.correctAttendanceTimes).not.toHaveBeenCalled()
+  })
+})

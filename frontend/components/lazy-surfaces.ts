@@ -36,7 +36,6 @@ export const BoardDialogs = lazySurface(
     [props.routenEditorGroupId, () => { props.setRoutenEditorGroupId(null); props.setRoutenEditorFocusIncidentId(null) }],
     [props.rekoAssignDialogOpen, () => props.setRekoAssignDialogOpen(false)],
     [props.rekoPickerOpen, () => props.setRekoPickerOpen(false)],
-    [props.attendanceOpen, () => props.setAttendanceOpen(false)],
     [props.diveraMessageText !== null, () => props.setDiveraMessageText(null)],
     [props.detailModalOpen, () => props.setDetailModalOpen(false)],
     [props.activeFooterSheet, () => props.setActiveFooterSheet(null)],

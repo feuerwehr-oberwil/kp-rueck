@@ -19,7 +19,6 @@ import { IncidentPickerDialog, RoutenEditorModal } from "@/components/lazy-surfa
 import { AssignRekoDialog } from "@/components/incidents/assign-reko-dialog"
 import { DiveraMessageDialog } from "@/components/divera/divera-message-dialog"
 import { RekoPickerDialog } from "@/components/event-setup-checklist"
-import { AttendanceModal } from "@/components/kanban/attendance-modal"
 import { AuftraegeSheet } from "@/components/kanban/auftraege-sheet"
 import { CrewDutySheet } from "@/components/kanban/crew-duty-sheet"
 import { ClosedStopDialog } from "@/components/kanban/closed-stop-dialog"
@@ -37,7 +36,6 @@ import type { PersonEngagement } from "@/lib/hooks/use-person-engagements"
 import type { useGroups } from "@/lib/contexts/groups-context"
 import type { Material, Operation, OperationStatus, Person, useOperations } from "@/lib/contexts/operations-context"
 import { personNowLink, type PersonNowLink } from "@/lib/detail-target"
-import type { usePersonnel } from "@/lib/contexts/personnel-context"
 import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
 import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use-operation-detail-shortcuts"
 import type { useOperationHandlers } from "@/lib/hooks/use-operation-handlers"
@@ -52,8 +50,6 @@ export interface OpenDetailOnTab { tab: OperationDetailTab; nonce: number; secti
 
 export interface BoardDialogsProps {
   activeFooterSheet: FooterSheet | null
-  assignmentLabelForPerson: (person: { id: string }) => string | null
-  attendanceOpen: boolean
   auftraegeFocusGroupId: string | null
   auftraegeSheetOpen: boolean
   closedStopGuard: ReturnType<typeof useClosedStopGuard>
@@ -98,7 +94,6 @@ export interface BoardDialogsProps {
   printerEnabled: boolean
   rapportBacklogSheetOpen: boolean
   refreshOperations: Ops["refreshOperations"]
-  refreshPersonnel: ReturnType<typeof usePersonnel>["refreshPersonnel"]
   rekoAssignDialogOpen: boolean
   rekoAssignOperationId: string | null
   rekoPickerOpen: boolean
@@ -109,7 +104,6 @@ export interface BoardDialogsProps {
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]
   selectedOperation: Operation | null
   setActiveFooterSheet: Dispatch<SetStateAction<FooterSheet | null>>
-  setAttendanceOpen: Dispatch<SetStateAction<boolean>>
   setDetailModalOpen: Dispatch<SetStateAction<boolean>>
   setDiveraMessageText: Dispatch<SetStateAction<string | null>>
   setNewEmergencyGroupId: Dispatch<SetStateAction<string | null>>
@@ -126,8 +120,6 @@ export interface BoardDialogsProps {
 
 export function BoardDialogs({
   activeFooterSheet,
-  assignmentLabelForPerson,
-  attendanceOpen,
   auftraegeFocusGroupId,
   auftraegeSheetOpen,
   closedStopGuard,
@@ -168,7 +160,6 @@ export function BoardDialogs({
   printerEnabled,
   rapportBacklogSheetOpen,
   refreshOperations,
-  refreshPersonnel,
   rekoAssignDialogOpen,
   rekoAssignOperationId,
   rekoPickerOpen,
@@ -178,7 +169,6 @@ export function BoardDialogs({
   selectedEvent,
   selectedOperation,
   setActiveFooterSheet,
-  setAttendanceOpen,
   setDetailModalOpen,
   setDiveraMessageText,
   setNewEmergencyGroupId,
@@ -233,19 +223,6 @@ export function BoardDialogs({
         printerEnabled={printerEnabled}
         onOpenAttendance={openAttendance}
       />
-
-      {/* The Appell itself */}
-      {selectedEvent && (
-        <AttendanceModal
-          open={attendanceOpen}
-          onOpenChange={setAttendanceOpen}
-          eventId={selectedEvent.id}
-          eventName={selectedEvent.name}
-          assignmentLabelFor={assignmentLabelForPerson}
-          onAttendanceChange={() => void refreshPersonnel()}
-          canCheckIn={isEditor}
-        />
-      )}
 
       {/* The Checkliste's Reko picker — page-owned, see `rekoPickerOpen`. */}
       <RekoPickerDialog

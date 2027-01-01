@@ -20,7 +20,7 @@ export const BOOT_COVER_FADE_MS = 240
  *  cover continues the same snail) — and the login page, whose sign-in options load behind it
  *  (no loader of its own in front of the form). Everything else (the wall displays, the public
  *  forms, the setup wizard) brings its own first screen. */
-const COVERED_ROUTES = new Set(['/', '/map', '/feld', '/settings', '/events', '/training', '/auth/callback', '/login'])
+const COVERED_ROUTES = new Set(['/', '/map', '/appell', '/feld', '/settings', '/events', '/training', '/auth/callback', '/login'])
 
 export function isCoveredRoute(pathname: string | null) {
   return pathname !== null && COVERED_ROUTES.has(pathname)

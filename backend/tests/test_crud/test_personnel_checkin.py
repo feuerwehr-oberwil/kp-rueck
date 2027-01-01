@@ -806,6 +806,39 @@ class TestReturningMember:
 
 
 @pytest.mark.asyncio
+async def test_alle_auschecken_costs_the_same_for_three_people_as_for_thirty(
+    db_session: AsyncSession, test_event: Event, test_user: User
+):
+    """One read, one update and one audit insert, however many are present – and each person
+    keeps their own audit entry."""
+    from unittest.mock import MagicMock
+
+    from app.models import AuditLog
+    from tests.conftest import statements
+
+    request = MagicMock()
+    request.headers = {}
+    request.client.host = "127.0.0.1"
+
+    async def sweep(count: int) -> int:
+        people = [Personnel(id=uuid4(), name=f"Person {count}-{n}", status="available") for n in range(count)]
+        db_session.add_all(people)
+        await db_session.flush()
+        for person in people:
+            await checkin_crud.check_in_personnel(db_session, test_event.id, person.id)
+        await db_session.flush()
+        with statements(db_session) as seen:
+            out = await checkin_crud.check_out_all_personnel(db_session, test_event.id, test_user, request)
+        assert len(out) == count and not any(person.checked_in for person in out)
+        assert all(person.checked_out_at is not None for person in out)
+        return len(seen)
+
+    assert await sweep(3) == await sweep(30)
+    entries = await db_session.scalars(select(AuditLog).where(AuditLog.action_type == "check_out"))
+    assert len(entries.all()) == 33
+
+
+@pytest.mark.asyncio
 @pytest.mark.usefixtures("real_commits")
 async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(test_engine):
     """Sol review r2: «Alle abmelden» locks attendance rows, not the person. A clear in the same

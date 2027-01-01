@@ -116,7 +116,7 @@ function NavIcon({
 }
 
 interface PageNavigationProps {
-  currentPage: 'kanban' | 'map' | 'events' | 'settings' | 'training' | 'stats' | 'help' | 'divera';
+  currentPage: 'kanban' | 'map' | 'events' | 'settings' | 'training' | 'stats' | 'help' | 'divera' | 'appell';
   hasSelectedEvent?: boolean;
   /** The incident the current surface has open. Board and Karte pass it so the
    *  other one opens on the same one — see `withSelection`. */

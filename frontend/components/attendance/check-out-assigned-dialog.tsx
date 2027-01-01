@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
  * «{name} ist noch zugewiesen – trotzdem auschecken?»: the one question before a person who is
- * still bound goes home. Asked by the Appell (`attendance-modal.tsx`) and the person popover
+ * still bound goes home. Asked by the Appell (`appell-view.tsx`) and the person popover
  * (`components/board/person-popover.tsx`). It warns and proceeds; the assignment stays.
  */
 export function CheckOutAssignedDialog({

@@ -23,6 +23,9 @@ import type {
   ApiShareLink,
 } from '../types'
 
+/** The header that names the writing tab in the push that follows (`lib/own-push.ts`). */
+const originHeader = (origin: string | undefined) => (origin ? { 'X-KP-Origin': origin } : undefined)
+
 export class PersonnelApi {
   // Resource Management - Personnel
   async getAllPersonnel(params?: { checked_in_only?: boolean; event_id?: string }): Promise<ApiPersonnel[]> {
@@ -153,15 +156,17 @@ export class PersonnelApi {
 
   /** `resume`: the board's undo of its own check-out – the `checked_out_at` that check-out
    *  answered. The same stint continues («anwesend seit» and the plan kept); a 409 when that
-   *  departure is gone (somebody checked the person in or out since). */
+   *  departure is gone (somebody checked the person in or out since).
+   *  `fromStart`: the Appell's tick – a first arrival starts at the Ereignisbeginn.
+   *  `origin` (on every write here): the tab's name for its own push, see `lib/own-push.ts`. */
   async checkInPersonnelForEvent(
     personnelId: string,
     eventId: string,
-    { resume }: { resume?: string } = {},
+    { resume, fromStart = false, origin }: { resume?: string; fromStart?: boolean; origin?: string } = {},
   ): Promise<ApiCheckInResponse> {
     return httpRequest<ApiCheckInResponse>(
-      `/api/personnel/check-in/${personnelId}/in?event_id=${encodeURIComponent(eventId)}${resume ? `&resume=${encodeURIComponent(resume)}` : ''}`,
-      { method: 'POST' }
+      `/api/personnel/check-in/${personnelId}/in?event_id=${encodeURIComponent(eventId)}${resume ? `&resume=${encodeURIComponent(resume)}` : ''}${fromStart ? '&from_start=true' : ''}`,
+      { method: 'POST', headers: originHeader(origin) }
     )
   }
 
@@ -170,58 +175,48 @@ export class PersonnelApi {
   async checkOutPersonnelForEvent(
     personnelId: string,
     eventId: string,
-    { onlyIfFree = false }: { onlyIfFree?: boolean } = {},
+    { onlyIfFree = false, origin }: { onlyIfFree?: boolean; origin?: string } = {},
   ): Promise<ApiCheckInResponse> {
     return httpRequest<ApiCheckInResponse>(
       `/api/personnel/check-in/${personnelId}/out?event_id=${encodeURIComponent(eventId)}${onlyIfFree ? '&only_if_free=true' : ''}`,
-      { method: 'POST' }
-    )
-  }
-
-  /**
-   * The Appell's bin: takes the latest stint. With no earlier stint the row goes («nicht
-   * anwesend»); with one, that stint is the current one again («gegangen» at its end). Board
-   * only; this is a correction of the record, not something a crew reports about itself.
-   * `departure`: the stint the bin shows – 409 when the current one is another by now.
-   */
-  async clearPersonnelAttendance(personnelId: string, eventId: string, departure: string): Promise<ApiCheckInResponse> {
-    return httpRequest<ApiCheckInResponse>(
-      `/api/personnel/check-in/${personnelId}?event_id=${encodeURIComponent(eventId)}&departure=${encodeURIComponent(departure)}`,
-      { method: 'DELETE' }
+      { method: 'POST', headers: originHeader(origin) }
     )
   }
 
   /** «kommt um» / «geht um»: the Appell (editor session + `eventId`) or the check-in link (`token`). */
   async setAttendancePlan(
     personnelId: string,
-    door: { eventId: string } | { token: string },
+    door: { eventId: string; origin?: string } | { token: string },
     plan: ApiAttendancePlan,
   ): Promise<ApiPersonnelListItem> {
     const path = `/api/personnel/check-in/${personnelId}/plan`
-    const body = { method: 'PUT', body: JSON.stringify(plan) }
+    const body = { method: 'PUT', body: JSON.stringify(plan), headers: originHeader('origin' in door ? door.origin : undefined) }
     return 'token' in door
       ? linkRequest<ApiPersonnelListItem>(`${path}?token=${encodeURIComponent(door.token)}`, body)
       : httpRequest<ApiPersonnelListItem>(`${path}?event_id=${encodeURIComponent(door.eventId)}`, body)
   }
 
-  /** The Appell's pencil: corrected times of every stint, oldest first. Board only. `expected`
-   *  is what the editor showed – 409 when the stints are others by now. */
+  /** The Appell's sheet, its undo and its redo: every stint of the person, oldest first – none
+   *  for «war nie da». Board only. `expected` is what the Appell showed – 409 when the stints
+   *  are others by now. */
   async correctAttendanceTimes(
     personnelId: string,
     eventId: string,
     times: { expected: ApiAttendanceTimes[]; stints: ApiAttendanceTimes[] },
+    { origin }: { origin?: string } = {},
   ): Promise<ApiCheckInResponse> {
     return httpRequest<ApiCheckInResponse>(
       `/api/personnel/check-in/${personnelId}/times?event_id=${encodeURIComponent(eventId)}`,
-      { method: 'PUT', body: JSON.stringify(times) }
+      { method: 'PUT', body: JSON.stringify(times), headers: originHeader(origin) }
     )
   }
 
-  /** "Alle auschecken" – everyone still present goes to `gegangen`. Board only. */
-  async checkOutAllPersonnel(eventId: string): Promise<ApiPersonnel[]> {
-    return httpRequest<ApiPersonnel[]>(
+  /** "Alle auschecken" – everyone still present goes to `gegangen`, in one step. Board only.
+   *  Answers the people it checked out. */
+  async checkOutAllPersonnel(eventId: string, { origin }: { origin?: string } = {}): Promise<ApiCheckInResponse[]> {
+    return httpRequest<ApiCheckInResponse[]>(
       `/api/personnel/check-in/event/${encodeURIComponent(eventId)}/out-all`,
-      { method: 'POST' }
+      { method: 'POST', headers: originHeader(origin) }
     )
   }
 

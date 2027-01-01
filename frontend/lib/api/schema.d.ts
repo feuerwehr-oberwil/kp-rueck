@@ -3286,6 +3286,7 @@ export interface paths {
          *     Either a valid check-in token or an editor session with `event_id`.
          *     `resume` (editor session only) takes back exactly that check-out instead of starting a
          *     new stint, or answers 409 when the person was checked in or out again meanwhile.
+         *     `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_in_api_personnel_check_in__personnel_id__in_post"];
@@ -3358,10 +3359,12 @@ export interface paths {
         get?: never;
         /**
          * Correct Times
-         * @description Correct when a person came and went – the Appell's pencil.
+         * @description Write when a person came and went – the Appell's sheet, its undo and its redo.
          *
-         *     Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
-         *     Broadcasts the same `personnel_update` as a tick.
+         *     Takes every stint, oldest first: a corrected time, a «Bis» on the stint that still runs (the
+         *     person is «gegangen» at it), an end opened again, a stint added or taken away, or none at
+         *     all. Lands only while the record is still `expected`. Broadcasts the same `personnel_update`
+         *     as a tick.
          */
         put: operations["correct_times_api_personnel_check_in__personnel_id__times_put"];
         post?: never;
@@ -6894,8 +6897,9 @@ export interface components {
         };
         /**
          * AttendanceTimesUpdate
-         * @description Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
-         *     oldest first. `expected` is what the editor showed, so a stale one writes nothing.
+         * @description The stints of one person at one Ereignis as the Appell writes them
+         *     (`crud.correct_attendance_times`): every stint, oldest first, none for «war nie da».
+         *     `expected` is what the Appell showed, so a stale one writes nothing.
          */
         AttendanceTimesUpdate: {
             /** Expected */
@@ -25445,6 +25449,8 @@ export interface operations {
                 event_id?: string | null;
                 /** @description Board only: undo the check-out that answered this `checked_out_at` – the same stint continues (check-in time and plan kept). 409 when that departure is no longer there. */
                 resume?: string | null;
+                /** @description Board only, the Appell's tick: a first arrival starts at the Ereignisbeginn, not at the clock. A return starts at the clock. */
+                from_start?: boolean;
             };
             header?: never;
             path: {
@@ -25732,7 +25738,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person does not exist. */
+            /** @description The Ereignis or the person does not exist. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -25741,7 +25747,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The attendance changed meanwhile. */
+            /** @description The attendance changed meanwhile, the person is not available, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;

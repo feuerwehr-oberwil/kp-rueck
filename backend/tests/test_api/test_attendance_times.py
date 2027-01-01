@@ -1,4 +1,5 @@
-"""The Appell's pencil: an editor corrects when a person came and went (`PUT …/times`)."""
+"""The Appell's sheet: an editor writes when a person came and went (`PUT …/times`), and the
+Appell's tick starts a first arrival at the Ereignisbeginn."""
 
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -85,8 +86,7 @@ async def test_every_time_can_be_corrected_and_the_audit_keeps_both(
         pytest.param([_stint(8, 10), _stint(2, None)], id="backwards"),
         pytest.param([_stint(10, 1), _stint(2, None)], id="overlap"),
         pytest.param([_stint(10, 8), _stint(-1, None)], id="future"),
-        pytest.param([_stint(10, 8), _stint(2, 1)], id="a check-out"),
-        pytest.param([_stint(2, None)], id="a stint dropped"),
+        pytest.param([_stint(10, None), _stint(2, None)], id="two open stints"),
     ],
 )
 async def test_impossible_times_are_refused(
@@ -101,3 +101,111 @@ async def test_impossible_times_are_refused(
 async def test_a_viewer_may_not_correct_times(viewer_client: AsyncClient, attendance: EventAttendance):
     response = await viewer_client.put(_url(attendance), json={"expected": SHOWN, "stints": SHOWN})
     assert response.status_code == 403
+
+
+async def _row(db_session: AsyncSession, attendance: EventAttendance) -> EventAttendance | None:
+    return await db_session.scalar(
+        select(EventAttendance)
+        .where(EventAttendance.personnel_id == attendance.personnel_id)
+        .execution_options(populate_existing=True)
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_bis_on_the_running_stint_sends_the_person_home_and_the_undo_brings_them_back(
+    editor_client: AsyncClient, db_session: AsyncSession, attendance: EventAttendance
+):
+    url = _url(attendance)
+    gone = [_stint(10, 8), _stint(2, 1)]
+    response = await editor_client.put(url, json={"expected": SHOWN, "stints": gone})
+    assert response.status_code == 200, response.text
+    assert response.json()["checked_in"] is False
+    row = await _row(db_session, attendance)
+    assert row is not None and not row.checked_in and row.checked_out_at == _ago(1)
+
+    # The undo is the same write the other way, and only from the record it left.
+    assert (await editor_client.put(url, json={"expected": SHOWN, "stints": SHOWN})).status_code == 409
+    response = await editor_client.put(url, json={"expected": gone, "stints": SHOWN})
+    assert response.status_code == 200, response.text
+    row = await _row(db_session, attendance)
+    assert row is not None and row.checked_in and row.checked_out_at is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_stint_can_go_and_the_last_one_takes_the_row_but_not_the_plan(
+    editor_client: AsyncClient, db_session: AsyncSession, attendance: EventAttendance
+):
+    url = _url(attendance)
+    only_first = [_stint(10, 8)]
+    assert (await editor_client.put(url, json={"expected": SHOWN, "stints": only_first})).status_code == 200
+    row = await _row(db_session, attendance)
+    assert row is not None and row.stints() == [(_ago(10), _ago(8))] and not row.checked_in
+
+    assert (await editor_client.put(url, json={"expected": only_first, "stints": []})).status_code == 200
+    assert await _row(db_session, attendance) is None
+
+    # From nothing: the redo of the tick writes the stint back, and a plan survives «war nie da».
+    assert (await editor_client.put(url, json={"expected": [], "stints": only_first})).status_code == 200
+    row = await _row(db_session, attendance)
+    assert row is not None
+    row.planned_from = _ago(-1)
+    await db_session.commit()
+    assert (await editor_client.put(url, json={"expected": only_first, "stints": []})).status_code == 200
+    row = await _row(db_session, attendance)
+    assert row is not None and row.stints() == [] and row.planned_from == _ago(-1)
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_nobody_arrives_at_an_archived_ereignis_by_a_correction(
+    editor_client: AsyncClient, db_session: AsyncSession, attendance: EventAttendance
+):
+    url = _url(attendance)
+    gone = [_stint(10, 8), _stint(2, 1)]
+    assert (await editor_client.put(url, json={"expected": SHOWN, "stints": gone})).status_code == 200
+    event = await db_session.get(Event, attendance.event_id)
+    assert event is not None
+    event.archived_at = NOW
+    await db_session.commit()
+
+    # A time is still corrected after the archive; an end is not opened again.
+    later = [_stint(10, 8), _stint(3, 1)]
+    assert (await editor_client.put(url, json={"expected": gone, "stints": later})).status_code == 200
+    response = await editor_client.put(url, json={"expected": later, "stints": SHOWN})
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "event_archived_no_new"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_appells_tick_starts_a_first_arrival_at_the_ereignisbeginn(
+    editor_client: AsyncClient, db_session: AsyncSession, attendance: EventAttendance
+):
+    """`from_start`: the first arrival is the Ereignisbeginn, a return is the clock, and the
+    check-in link keeps its clock whatever it sends."""
+    from app.services import share_links
+
+    event_id = attendance.event_id
+    fresh = Personnel(id=uuid4(), name="Keller Anna", role="AdF", status="available")
+    by_link = Personnel(id=uuid4(), name="Meier Urs", role="AdF", status="available")
+    db_session.add_all([fresh, by_link])
+    await db_session.commit()
+    fresh_id, by_link_id, returning_id = fresh.id, by_link.id, attendance.personnel_id
+
+    base = "/api/personnel/check-in"
+    response = await editor_client.post(f"{base}/{fresh_id}/in?event_id={event_id}&from_start=true")
+    assert response.status_code == 200, response.text
+    assert datetime.fromisoformat(response.json()["checked_in_at"]) == _ago(12)
+
+    # Somebody who went home and comes back: the clock.
+    await editor_client.post(f"{base}/{returning_id}/out?event_id={event_id}")
+    response = await editor_client.post(f"{base}/{returning_id}/in?event_id={event_id}&from_start=true")
+    assert datetime.fromisoformat(response.json()["checked_in_at"]) > _ago(0.1)
+
+    token = await share_links.issue(db_session, "checkin", event_id)
+    await db_session.commit()
+    response = await editor_client.post(f"{base}/{by_link_id}/in?token={token}&from_start=true")
+    assert response.status_code == 200, response.text
+    assert datetime.fromisoformat(response.json()["checked_in_at"]) > _ago(0.1)

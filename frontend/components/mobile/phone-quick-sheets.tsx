@@ -19,7 +19,8 @@
  */
 
 import { useCallback, useRef } from 'react'
-import { AttendanceModal } from '@/components/kanban/attendance-modal'
+import { useRouter } from 'next/navigation'
+import { afterLevelClosed } from '@/lib/hooks/use-history-level'
 import { CrewDutySheet } from '@/components/kanban/crew-duty-sheet'
 import { LinksQrSheet } from '@/components/kanban/links-qr-sheet'
 import { JournalSheet } from '@/components/journal/journal-sheet'
@@ -35,10 +36,9 @@ import { usePersonEngagements } from '@/lib/hooks/use-person-engagements'
 import { usePersonPlaces } from '@/lib/hooks/use-person-matcher'
 import { usePrintBoard } from '@/lib/hooks/use-print-board'
 import { useStationCapabilities } from '@/lib/hooks/use-station-capabilities'
-import { usePersonHeldLabel } from '@/lib/hooks/use-person-held-label'
 import { personNowLink } from '@/lib/detail-target'
 
-export type PhoneQuickSheet = 'links' | 'attendance' | 'journal' | 'personnel' | 'crew' | 'vehicles' | 'print'
+export type PhoneQuickSheet = 'links' | 'journal' | 'personnel' | 'crew' | 'vehicles' | 'print'
 
 interface PhoneQuickSheetsProps {
   open: PhoneQuickSheet | null
@@ -48,11 +48,12 @@ interface PhoneQuickSheetsProps {
 }
 
 export function PhoneQuickSheets({ open, onOpenChange, onPersonnelCloseFocus }: PhoneQuickSheetsProps) {
+  const router = useRouter()
   const { selectedEvent } = useEvent()
   const { isEditor } = useAuth()
   const { operations, refreshOperations } = useOperations()
   // Auftrag crews folded in, as the board's sidebar draws them – the raw list calls them frei.
-  const { personnel, refreshPersonnel } = usePersonnel()
+  const { personnel } = usePersonnel()
   const { navigateToIncident, settings } = useNotifications()
   const personEngagements = usePersonEngagements()
   const personPlaces = usePersonPlaces()
@@ -74,8 +75,11 @@ export function PhoneQuickSheets({ open, onOpenChange, onPersonnelCloseFocus }: 
     if (!next && open === sheet) onOpenChange(null)
   }
 
-  /** What still binds this person, for the Appell's row (same as the board's). */
-  const assignmentLabelFor = usePersonHeldLabel()
+  /** The Appell is a page (`/appell`): the sheet it was opened from closes first. */
+  const openAttendance = () => {
+    onOpenChange(null)
+    afterLevelClosed(() => router.push('/appell'))
+  }
 
   return (
     <>
@@ -86,18 +90,7 @@ export function PhoneQuickSheets({ open, onOpenChange, onPersonnelCloseFocus }: 
           eventId={eventId}
           eventName={selectedEvent?.name ?? null}
           printerEnabled={printerEnabled}
-          onOpenAttendance={() => onOpenChange('attendance')}
-        />
-      )}
-      {isEditor && selectedEvent && (
-        <AttendanceModal
-          open={open === 'attendance'}
-          onOpenChange={closes('attendance')}
-          eventId={selectedEvent.id}
-          eventName={selectedEvent.name}
-          assignmentLabelFor={assignmentLabelFor}
-          onAttendanceChange={() => void refreshPersonnel()}
-          canCheckIn
+          onOpenAttendance={openAttendance}
         />
       )}
       <JournalSheet
@@ -118,7 +111,7 @@ export function PhoneQuickSheets({ open, onOpenChange, onPersonnelCloseFocus }: 
         personnel={personnel}
         operations={operations}
         places={personPlaces}
-        onOpenAttendance={isEditor && selectedEvent ? () => onOpenChange('attendance') : undefined}
+        onOpenAttendance={isEditor && selectedEvent ? openAttendance : undefined}
         onOpenCrewDuty={() => onOpenChange('crew')}
         onOpenIncident={(id) => {
           close()

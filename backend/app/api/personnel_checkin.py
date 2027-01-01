@@ -155,6 +155,33 @@ async def list_personnel_for_checkin(
     return response
 
 
+def _origin(request: Request) -> str | None:
+    """The tab that sent this write, as it named itself (`X-KP-Origin`): the push carries it, so
+    that tab knows its own echo and reads nothing again. Any other screen reloads as for every
+    push. Not an identity and never trusted: a wrong value only costs its sender a reload."""
+    origin = request.headers.get("x-kp-origin")
+    return origin[:64] if origin else None
+
+
+def _push(
+    background_tasks: BackgroundTasks, request: Request, person: schemas.PersonnelCheckInResponse, event_id: uuid.UUID
+) -> None:
+    """Tell every board, after the commit, that this person's attendance changed."""
+    background_tasks.add_task(
+        broadcast_personnel_update,
+        {
+            "id": str(person.id),
+            "name": person.name,
+            "role": person.role,
+            "status": person.status,
+            "checked_in": person.checked_in,
+            "event_id": str(event_id),
+            "origin": _origin(request),
+        },
+        "update",
+    )
+
+
 def _door_view(person: schemas.PersonnelCheckInResponse, actor: User | None) -> schemas.PersonnelCheckInResponse:
     """The answer as the door may see it: the check-in link (no actor) gets nobody's earlier
     hours – those are the signed-in Appell's (mock pick 16B)."""
@@ -256,6 +283,13 @@ async def check_in(
             " continues (check-in time and plan kept). 409 when that departure is no longer there."
         ),
     ),
+    from_start: bool = Query(
+        default=False,
+        description=(
+            "Board only, the Appell's tick: a first arrival starts at the Ereignisbeginn, not at"
+            " the clock. A return starts at the clock."
+        ),
+    ),
     access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
@@ -265,6 +299,7 @@ async def check_in(
     Either a valid check-in token or an editor session with `event_id`.
     `resume` (editor session only) takes back exactly that check-out instead of starting a
     new stint, or answers 409 when the person was checked in or out again meanwhile.
+    `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
     Broadcasts real-time update via WebSocket.
     """
     event_id, current_user = await _resolve_event_and_actor(
@@ -284,6 +319,7 @@ async def check_in(
             request=request,
             # The link has no «Auschecken» to take back; only the board resumes a stint.
             resume=resume if current_user is not None else None,
+            from_event_start=from_start and current_user is not None,
         )
     except crud.CheckOutChangedError as e:
         raise HTTPException(
@@ -293,20 +329,7 @@ async def check_in(
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    # Broadcast WebSocket update for check-in
-    if background_tasks:
-        background_tasks.add_task(
-            broadcast_personnel_update,
-            {
-                "id": str(person.id),
-                "name": person.name,
-                "role": person.role,
-                "status": person.status,
-                "checked_in": person.checked_in,
-                "event_id": str(event_id),
-            },
-            "update",
-        )
+    _push(background_tasks, request, person, event_id)
 
     return _door_view(person, current_user)
 
@@ -370,20 +393,7 @@ async def check_out(
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    # Broadcast WebSocket update for check-out
-    if background_tasks:
-        background_tasks.add_task(
-            broadcast_personnel_update,
-            {
-                "id": str(person.id),
-                "name": person.name,
-                "role": person.role,
-                "status": person.status,
-                "checked_in": person.checked_in,
-                "event_id": str(event_id),
-            },
-            "update",
-        )
+    _push(background_tasks, request, person, event_id)
 
     return _door_view(person, current_user)
 
@@ -440,18 +450,7 @@ async def set_plan(
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    background_tasks.add_task(
-        broadcast_personnel_update,
-        {
-            "id": str(person.id),
-            "name": person.name,
-            "role": person.role,
-            "status": person.status,
-            "checked_in": person.checked_in,
-            "event_id": str(event_id),
-        },
-        "update",
-    )
+    _push(background_tasks, request, person, event_id)
 
     return _door_view(person, current_user)
 
@@ -462,24 +461,26 @@ async def set_plan(
     responses=refusals(
         {
             400: "The times overlap, run backwards or lie in the future.",
-            404: "The person does not exist.",
-            409: "The attendance changed meanwhile.",
+            404: "The Ereignis or the person does not exist.",
+            409: "The attendance changed meanwhile, the person is not available, or the Ereignis is archived.",
         }
     ),
 )
 async def correct_times(
     personnel_id: uuid.UUID,
     update: schemas.AttendanceTimesUpdate,
-    current_user: CurrentEditor,  # Board only – a correction of the record, like the bin
+    current_user: CurrentEditor,  # Board only – the record belongs to whoever keeps it
     background_tasks: BackgroundTasks,
     request: Request,
     event_id: uuid.UUID = Query(..., description="Event whose attendance is corrected"),
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
-    """Correct when a person came and went – the Appell's pencil.
+    """Write when a person came and went – the Appell's sheet, its undo and its redo.
 
-    Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
-    Broadcasts the same `personnel_update` as a tick.
+    Takes every stint, oldest first: a corrected time, a «Bis» on the stint that still runs (the
+    person is «gegangen» at it), an end opened again, a stint added or taken away, or none at
+    all. Lands only while the record is still `expected`. Broadcasts the same `personnel_update`
+    as a tick.
     """
     try:
         person = await crud.correct_attendance_times(
@@ -497,18 +498,7 @@ async def correct_times(
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    background_tasks.add_task(
-        broadcast_personnel_update,
-        {
-            "id": str(person.id),
-            "name": person.name,
-            "role": person.role,
-            "status": person.status,
-            "checked_in": person.checked_in,
-            "event_id": str(event_id),
-        },
-        "update",
-    )
+    _push(background_tasks, request, person, event_id)
     return person
 
 
@@ -555,19 +545,7 @@ async def clear_attendance(
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    if background_tasks:
-        background_tasks.add_task(
-            broadcast_personnel_update,
-            {
-                "id": str(person.id),
-                "name": person.name,
-                "role": person.role,
-                "status": person.status,
-                "checked_in": person.checked_in,
-                "event_id": str(event_id),
-            },
-            "update",
-        )
+    _push(background_tasks, request, person, event_id)
 
     return person
 
@@ -603,7 +581,7 @@ async def check_out_all(
         # refetching anyway, and a burst would just make them do it 34 times.
         background_tasks.add_task(
             broadcast_personnel_update,
-            {"event_id": str(event_id), "checked_out": len(checked_out)},
+            {"event_id": str(event_id), "checked_out": len(checked_out), "origin": _origin(request)},
             "update",
         )
 

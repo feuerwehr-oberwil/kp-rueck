@@ -19,7 +19,7 @@ import { formatClockTime as formatTime } from "@/lib/incident-time"
 import { columns } from "@/lib/kanban-utils"
 import { isLocated } from "@/lib/utils/route-geo"
 import { toResourceState, type ResourceState } from "@/lib/resource-status"
-import { attendanceState, summarizeAttendance } from "@/components/kanban/attendance-modal"
+import { attendanceState, summarizeAttendance } from "@/lib/attendance"
 import {
   selectMaterialOnSite,
   type MaterialOnSiteLocation,

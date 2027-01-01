@@ -1,6 +1,6 @@
 /**
- * The maths of the Appell's pencil (`components/attendance/attendance-times.tsx`): a person's
- * stints as one list, and a `datetime-local` value to an instant and back.
+ * A person's stints at an Ereignis as one list – what the Appell's sheet edits
+ * (`components/attendance/stints-sheet.tsx`) and its store writes (`lib/appell-store.ts`).
  */
 
 import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
@@ -13,23 +13,41 @@ export function attendanceTimes(
   return [...person.earlier_stints, { checked_in_at: person.checked_in_at, checked_out_at: person.checked_out_at ?? null }]
 }
 
-/** «2027-01-01T18:52» on the device's clock, '' for none. */
-export function toLocalInput(iso: string | null | undefined): string {
+/** `person` with `stints` as its whole record: oldest first, only the last may be open. */
+export function withStints<T extends Pick<ApiPersonnelListItem, 'checked_in' | 'checked_in_at' | 'checked_out_at' | 'earlier_stints'>>(
+  person: T,
+  stints: ApiAttendanceTimes[],
+): T {
+  const last = stints.at(-1)
+  return {
+    ...person,
+    checked_in: !!last && last.checked_out_at === null,
+    checked_in_at: last?.checked_in_at ?? null,
+    checked_out_at: last?.checked_out_at ?? null,
+    earlier_stints: stints
+      .slice(0, -1)
+      .map((stint) => ({ checked_in_at: stint.checked_in_at, checked_out_at: stint.checked_out_at ?? stint.checked_in_at })),
+  }
+}
+
+/** The same stints, instant for instant. */
+export function sameStints(a: ApiAttendanceTimes[], b: ApiAttendanceTimes[]): boolean {
+  const at = (iso: string | null) => (iso === null ? null : new Date(iso).getTime())
+  return (
+    a.length === b.length &&
+    a.every((stint, i) => at(stint.checked_in_at) === at(b[i].checked_in_at) && at(stint.checked_out_at) === at(b[i].checked_out_at))
+  )
+}
+
+/** «2027-01-01T18:52» on the device's clock, '' for none: the minute an instant lies in. */
+function toLocalInput(iso: string | null | undefined): string {
   const at = new Date(iso ?? Number.NaN)
   if (Number.isNaN(at.getTime())) return ''
   const two = (value: number) => String(value).padStart(2, '0')
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}T${two(at.getHours())}:${two(at.getMinutes())}`
 }
 
-/** The typed value as ISO, '' while the field is incomplete. The field has no seconds: the minute
- *  of `original` is `original`, so a field typed back to its old time changes nothing. */
-export function fromLocalInput(value: string, original: string | null | undefined): string {
-  if (original && value === toLocalInput(original)) return original
-  const at = new Date(value)
-  return Number.isNaN(at.getTime()) ? '' : at.toISOString()
-}
-
-/** A typed time has no seconds, so «18:42» can fall before a recorded 18:42:37 it follows. A time
+/** A picked time has no seconds, so «18:42» can fall before a recorded 18:42:37 it follows. A time
  *  in the same minute as the one before it is moved onto that one. */
 export function alignMinutes(stints: ApiAttendanceTimes[]): ApiAttendanceTimes[] {
   let before: string | null = null
@@ -44,13 +62,13 @@ export function alignMinutes(stints: ApiAttendanceTimes[]): ApiAttendanceTimes[]
   }))
 }
 
-/** What is wrong with the times (a key of `kanban.attendance.times`), or null. The server's rules. */
-export function timesProblem(stints: ApiAttendanceTimes[], now: number): 'missing' | 'order' | 'future' | null {
-  const given = stints.flatMap(({ checked_in_at, checked_out_at }) =>
-    checked_out_at == null ? [checked_in_at] : [checked_in_at, checked_out_at],
-  )
-  if (given.includes('')) return 'missing'
-  const instants = given.map((iso) => new Date(iso).getTime())
+/** What is wrong with the times (a key of `kanban.attendance.times`), or null. The server's rules: in
+ *  order, only the last stint open, nothing in the future. */
+export function timesProblem(stints: ApiAttendanceTimes[], now: number): 'order' | 'future' | null {
+  if (stints.slice(0, -1).some((stint) => stint.checked_out_at === null)) return 'order'
+  const instants = stints
+    .flatMap(({ checked_in_at, checked_out_at }) => (checked_out_at == null ? [checked_in_at] : [checked_in_at, checked_out_at]))
+    .map((iso) => new Date(iso).getTime())
   if (instants.some((at, i) => i > 0 && at < instants[i - 1])) return 'order'
   return instants.some((at) => at > now) ? 'future' : null
 }
