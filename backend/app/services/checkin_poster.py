@@ -5,7 +5,8 @@ Its link never ends, so a photo of it works from anywhere. Therefore it opens ve
 - it answers only while a real Ereignis (no Übung, not archived) is open;
 - it never lists names: a person types their own, and only a full match is checked in. A name
   that matches nobody, several people or somebody unavailable gets one and the same answer;
-- it checks in and nothing else: no check-out, no guest, no count, no time.
+- it checks in the station's own people and nothing else: no check-out, no guest, no count, no
+  time. Somebody who already is checked in gets the same answer; only the audit log tells them apart.
 
 What stays possible for somebody with a photo: to learn that an Ereignis is open (with two open
 ones also their names), to try names one by one, and to check in a person whose name they know.
@@ -23,6 +24,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..crud import events as events_crud
 from ..crud import personnel_checkin as crud
 from ..models import Event, Personnel, Setting
 from ..utils.error_codes import DomainError, ErrorCode
@@ -89,17 +91,26 @@ async def check_in(
     event = chosen[0]
 
     wanted = _words(name)
-    listed = await db.scalars(select(Personnel).where(Personnel.in_scope(event.id)))
-    matches = [person for person in listed if _words(person.name) == wanted]
-    if not wanted or len(matches) != 1 or matches[0].status == "unavailable":
-        # One answer for all of them: it must not tell a stranger who is on the roster.
-        raise DomainError(
-            ErrorCode.CHECKIN_POSTER_ASK_KP, "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden."
-        )
+    # One answer for every refusal: it must not tell a stranger who is on the roster.
+    ask_kp = DomainError(
+        ErrorCode.CHECKIN_POSTER_ASK_KP, "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden."
+    )
+    listed = await db.execute(select(Personnel.id, Personnel.name).where(Personnel.in_scope(None)))
+    matches = [person_id for person_id, listed_name in listed if _words(listed_name) == wanted]
+    if not wanted or len(matches) != 1:
+        raise ask_kp
 
-    person = await crud.check_in_personnel(db, event_id=event.id, personnel_id=matches[0].id)
-    if person is None:  # unreachable: the person is in scope and was just read
-        raise DomainError(ErrorCode.CHECKIN_POSTER_ASK_KP, "Bitte beim KP melden.")
+    # The person as they are now, in the lock order of `check_in_personnel`: the Ereignis first.
+    await events_crud.ensure_event_open(db, event.id)
+    found = await db.scalar(
+        select(Personnel).where(Personnel.id == matches[0]).with_for_update().execution_options(populate_existing=True)
+    )
+    if found is None or _words(found.name) != wanted or found.status == "unavailable":
+        raise ask_kp
+
+    person = await crud.check_in_personnel(db, event_id=event.id, personnel_id=found.id)
+    if person is None:  # unreachable: the person is locked and on the roster
+        raise ask_kp
     if person.changed:
         await log_action(
             db=db,

@@ -50,14 +50,14 @@ export function PosterCheckIn({ token }: { token: string }) {
           <LinkInvalidCard description={t('replaced')} />
         ) : state.data?.open ? (
           <NameForm token={token} choices={state.data.choices} onDone={setDone} onStale={() => void state.refetch()} />
+        ) : state.isError ? (
+          <LinkUnreachableCard onRetry={() => void state.refetch()} />
         ) : state.data ? (
           <div role="status" className="rounded-lg border border-border bg-card p-6 text-center">
             <CalendarOff className="mx-auto mb-3 size-10 text-muted-foreground" aria-hidden />
             <h2 className="text-lg font-semibold">{t('noneOpen')}</h2>
             <p className="mt-2 text-sm text-muted-foreground">{t('noneOpenHint')}</p>
           </div>
-        ) : state.isError ? (
-          <LinkUnreachableCard onRetry={() => void state.refetch()} />
         ) : (
           <div className="flex justify-center py-8"><LoadingStatus>{t('loading')}</LoadingStatus></div>
         )}
@@ -163,7 +163,7 @@ function Done({ done, onNext }: { done: ApiCheckInPosterDone; onNext: () => void
       <div role="status" className="rounded-lg border border-border bg-card p-6 text-center">
         <CircleCheck className="mx-auto mb-3 size-12 text-success" aria-hidden />
         <h2 className="break-words text-xl font-semibold">{done.name}</h2>
-        <p className="mt-1">{done.already ? t('already') : t('done')}</p>
+        <p className="mt-1">{t('done')}</p>
         <p className="mt-3 break-words text-sm text-muted-foreground">{done.event_name}</p>
       </div>
       <Button variant="outline" size="lg" className="w-full" onClick={onNext}>{t('next')}</Button>

@@ -3409,7 +3409,7 @@ export interface paths {
         put?: never;
         /**
          * Poster Check In
-         * @description Check in the person who typed their own full name.
+         * @description Check in the person who typed their own full name. Somebody who already is gets the same answer.
          */
         post: operations["poster_check_in_api_check_in_poster_in_post"];
         delete?: never;
@@ -7212,15 +7212,13 @@ export interface components {
         };
         /**
          * CheckInPosterDone
-         * @description Who is checked in, and where. ``already``: they were before.
+         * @description Who is checked in, and where.
          */
         CheckInPosterDone: {
             /** Name */
             name: string;
             /** Event Name */
             event_name: string;
-            /** Already */
-            already: boolean;
         };
         /**
          * CheckInPosterName

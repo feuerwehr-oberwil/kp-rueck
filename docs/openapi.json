@@ -15404,7 +15404,7 @@
           "personnel-checkin"
         ],
         "summary": "Poster Check In",
-        "description": "Check in the person who typed their own full name.",
+        "description": "Check in the person who typed their own full name. Somebody who already is gets the same answer.",
         "operationId": "poster_check_in_api_check_in_poster_in_post",
         "security": [
           {
@@ -31513,20 +31513,15 @@
           "event_name": {
             "type": "string",
             "title": "Event Name"
-          },
-          "already": {
-            "type": "boolean",
-            "title": "Already"
           }
         },
         "type": "object",
         "required": [
           "name",
-          "event_name",
-          "already"
+          "event_name"
         ],
         "title": "CheckInPosterDone",
-        "description": "Who is checked in, and where. ``already``: they were before."
+        "description": "Who is checked in, and where."
       },
       "CheckInPosterName": {
         "properties": {

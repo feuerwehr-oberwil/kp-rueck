@@ -1121,7 +1121,7 @@
   html,
   body {
     background: white !important;
-    color-scheme: light !important;
+    color-scheme: light;
   }
 
   /* The app shell is `position: fixed; inset: 0` on screen (app-shell.tsx: it keeps iOS 26's
@@ -1139,6 +1139,11 @@
      and add blank pages. */
   body:has(> .print-alone) > :not(.print-alone) {
     display: none !important;
+  }
+
+  /* The dark theme sets its scheme inline on <html>, which would frame the sheet in black. */
+  html:has(> body > .print-alone) {
+    color-scheme: light !important;
   }
 
   /* Hide everything on the page */

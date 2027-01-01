@@ -610,8 +610,9 @@ in the route):
 - the roster-snapshot sync (`POST /api/integrations/roster-snapshot/sync`)
 - telemetry consent and install id (`api/diag.py`), the demo reset
 
-Every public token is a signed JWT scoped to **one** Ereignis (the Reko *form* token to one
-incident) and carries a hard expiry. The lifetimes below are the defaults in
+Every public token but the check-in poster's is a signed JWT scoped to **one** Ereignis (the Reko
+*form* token to one incident) and carries a hard expiry. The poster's is station-wide and has no
+expiry: an id with a signature, valid until an admin replaces the poster. The lifetimes below are the defaults in
 `backend/app/services/tokens.py` and `backend/app/auth/config.py`; nothing in the UI extends
 them, so **a link that has to keep working past its expiry has to be re-generated**.
 

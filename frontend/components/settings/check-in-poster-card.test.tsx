@@ -37,3 +37,16 @@ it('replaces it only after the question', async () => {
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Ersetzen' }))
   await waitFor(() => expect(api.replaceCheckInPoster).toHaveBeenCalledOnce())
 })
+
+it('keeps the question open when replacing fails', async () => {
+  api.getCheckInPoster.mockResolvedValue(poster('old'))
+  api.replaceCheckInPoster.mockRejectedValueOnce(new Error('offline'))
+  const user = userEvent.setup()
+  renderWithIntl(<CheckInPosterCard />)
+  await user.click(await screen.findByRole('button', { name: 'Ersetzen' }))
+  const question = within(screen.getByRole('alertdialog'))
+  await user.click(question.getByRole('button', { name: 'Ersetzen' }))
+  expect(await question.findByRole('alert')).toBeInTheDocument()
+  await user.click(question.getByRole('button', { name: 'Ersetzen' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+})

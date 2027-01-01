@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,7 +18,7 @@ const field = () => screen.findByLabelText('Vor- und Nachname')
 beforeEach(() => {
   localStorage.clear()
   api.getCheckInPosterState.mockReset().mockResolvedValue({ open: true, choices: [] })
-  api.checkInByPoster.mockReset().mockResolvedValue({ name: 'Muster Petra', event_name: 'Sturm', already: false })
+  api.checkInByPoster.mockReset().mockResolvedValue({ name: 'Muster Petra', event_name: 'Sturm' })
 })
 
 describe('the fixed check-in poster', () => {
@@ -40,6 +40,18 @@ describe('the fixed check-in poster', () => {
     renderWithIntl(<PosterCheckIn token="p" />)
     expect(await screen.findByText('Zurzeit ist kein Ereignis offen')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('says so when the state cannot be read again, instead of the old one', async () => {
+    api.getCheckInPosterState.mockResolvedValueOnce({ open: false, choices: [] }).mockRejectedValueOnce(new Error('offline'))
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    renderWithIntl(<PosterCheckIn token="p" />)
+    await screen.findByText('Zurzeit ist kein Ereignis offen')
+    await act(() => vi.advanceTimersByTimeAsync(20_000))
+    vi.useRealTimers()
+    expect(screen.queryByText('Zurzeit ist kein Ereignis offen')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(await field()).toBeInTheDocument()
   })
 
   it('with two open nothing is chosen beforehand, and nothing goes without a choice', async () => {

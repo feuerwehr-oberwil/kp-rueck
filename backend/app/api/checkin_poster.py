@@ -99,7 +99,7 @@ async def poster_check_in(
     token: str = Query(..., max_length=2048, description="The poster's token"),
     db: AsyncSession = Depends(get_db),
 ) -> schemas.CheckInPosterDone:
-    """Check in the person who typed their own full name."""
+    """Check in the person who typed their own full name. Somebody who already is gets the same answer."""
     if not await checkin_poster.is_valid(db, token, lock=True):
         raise HTTPException(status_code=401, detail=ErrorMessages.LINK_INVALID)
     person, event = await checkin_poster.check_in(db, name=body.name, event_id=body.event_id, request=request)
@@ -108,4 +108,4 @@ async def poster_check_in(
         {"id": str(person.id), "name": person.name, "checked_in": True, "event_id": str(event.id)},
         "update",
     )
-    return schemas.CheckInPosterDone(name=person.name, event_name=event.name, already=not person.changed)
+    return schemas.CheckInPosterDone(name=person.name, event_name=event.name)

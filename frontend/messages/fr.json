@@ -1852,7 +1852,6 @@
       "nameHint": "Comme sur la liste du personnel. Ce téléphone retient le nom pour la prochaine fois.",
       "checkIn": "Enregistrer mon arrivée",
       "done": "Ton arrivée est enregistrée.",
-      "already": "Ton arrivée était déjà enregistrée.",
       "next": "Enregistrer une autre personne",
       "askKp": "La liste ne reconnaît pas ce nom. Annonce-toi au PC.",
       "failed": "Arrivée non enregistrée. Vérifie le réseau et réessaie."

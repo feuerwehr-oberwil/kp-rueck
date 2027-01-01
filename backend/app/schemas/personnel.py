@@ -275,8 +275,7 @@ class CheckInPosterName(BaseModel):
 
 
 class CheckInPosterDone(BaseModel):
-    """Who is checked in, and where. ``already``: they were before."""
+    """Who is checked in, and where."""
 
     name: str
     event_name: str
-    already: bool

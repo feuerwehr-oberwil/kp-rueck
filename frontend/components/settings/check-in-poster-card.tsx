@@ -49,7 +49,7 @@ export function CheckInPosterCard() {
         </Button>
       )}
     >
-      {replace.isError && <RetryNotice title={t('failed')} className="mb-3" />}
+      {replace.isError && !asking && <RetryNotice title={t('failed')} className="mb-3" />}
       {poster.isError && !poster.data ? (
         <RetryNotice title={t('loadFailed')} onRetry={poster.refetch} />
       ) : made === undefined ? (
@@ -90,9 +90,11 @@ export function CheckInPosterCard() {
         cancelText={t('cancel')}
         confirmText={t('replace')}
         onConfirm={async () => {
-          await replace.mutateAsync().catch(() => undefined)
+          await replace.mutateAsync()
         }}
-      />
+      >
+        {replace.isError && <RetryNotice title={t('failed')} />}
+      </ConfirmDialog>
     </SettingCard>
   )
 }

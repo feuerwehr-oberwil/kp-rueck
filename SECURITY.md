@@ -110,8 +110,8 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   issued before this existed keep working until they expire or are revoked.
 - **The check-in poster never expires, so it opens very little.** Anybody with a photo of it can
   open the page from anywhere. It answers only while a real Ereignis is open, shows no roster and
-  checks in only a full name that matches exactly one person; every other name gets one and the
-  same answer. It cannot check out, add a guest or read anything else. Tries are limited per
+  checks in only a full name that matches exactly one person of the station; every other name gets
+  one and the same answer, and somebody already checked in gets the usual confirmation. It cannot check out, add a guest or read anything else. Tries are limited per
   address and per poster. What remains: somebody with a photo learns that an Ereignis is open
   (and the names of the Ereignisse when there are several), can try names one by one, and can
   check in a person whose name they know. The board shows each check-in and can take it back, the
