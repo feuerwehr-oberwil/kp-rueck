@@ -41784,10 +41784,6 @@
             "type": "boolean",
             "title": "Known"
           },
-          "utility_enabled": {
-            "type": "boolean",
-            "title": "Utility Enabled"
-          },
           "layers": {
             "items": {
               "$ref": "#/components/schemas/MapLayerOut"
@@ -41801,7 +41797,6 @@
           "configured",
           "reachable",
           "known",
-          "utility_enabled",
           "layers"
         ],
         "title": "MapLayersOut"

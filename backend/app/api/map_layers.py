@@ -57,7 +57,6 @@ class MapLayersOut(BaseModel):
     #: A list is here, from KP Front or from the copy. False: nobody knows which flood maps there are.
     known: bool
     #: The station's switch for pipes and hydrants.
-    utility_enabled: bool
     layers: list[MapLayerOut]
 
 
@@ -108,7 +107,7 @@ async def list_map_layers(current_user: CurrentUser, db: Annotated[AsyncSession,
     """The layers this board may show, in KP Front's order. Pipes and hydrants are missing while the station's
     switch is off."""
     if not settings.kp_front_layers_configured:
-        return MapLayersOut(configured=False, reachable=False, known=False, utility_enabled=False, layers=[])
+        return MapLayersOut(configured=False, reachable=False, known=False, layers=[])
     utility = await read(db, MAP_UTILITY_LAYERS)
     await _release(db)
     listed = await map_layers.front_list()
@@ -116,7 +115,6 @@ async def list_map_layers(current_user: CurrentUser, db: Annotated[AsyncSession,
         configured=True,
         reachable=map_layers.state.reachable,
         known=map_layers.state.listed is not None,
-        utility_enabled=utility,
         layers=[_out(layer) for layer in listed.layers if layer.hazard or (utility and layer.utility)],
     )
 

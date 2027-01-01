@@ -105,7 +105,6 @@ async def test_without_kp_front_there_is_no_layer(editor_client):
         "configured": False,
         "reachable": False,
         "known": False,
-        "utility_enabled": False,
         "layers": [],
     }
     assert (await editor_client.get("/api/map-layers/own-map/")).json() == {"base": None, "photo": None}
@@ -113,7 +112,7 @@ async def test_without_kp_front_there_is_no_layer(editor_client):
 
 async def test_pipes_are_off_until_an_admin_switches_them_on(editor_client, front):
     body = (await editor_client.get("/api/map-layers/")).json()
-    assert [layer["id"] for layer in body["layers"]] == ["flood"] and body["utility_enabled"] is False
+    assert [layer["id"] for layer in body["layers"]] == ["flood"]
     assert (await editor_client.get("/api/map-layers/pipes/data")).status_code == 403
     assert (await editor_client.patch("/api/settings/map.utility_layers", json={"value": "true"})).status_code == 403
     assert "geo:pipes" not in front.asked

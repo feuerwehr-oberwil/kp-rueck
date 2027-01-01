@@ -30,7 +30,7 @@ function Harness({ eventId, storm = false }: { eventId: string; storm?: boolean 
 }
 
 const offer = (layers: ApiMapLayer[], reachable = true, known = layers.length > 0, configured = known) =>
-  vi.spyOn(apiClient, "getMapLayers").mockResolvedValue({ configured, reachable, known, utility_enabled: true, layers })
+  vi.spyOn(apiClient, "getMapLayers").mockResolvedValue({ configured, reachable, known, layers })
 const open = () => userEvent.click(screen.getByTestId("map-layers-button"))
 
 beforeEach(() => {

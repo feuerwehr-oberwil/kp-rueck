@@ -11284,8 +11284,6 @@ export interface components {
             reachable: boolean;
             /** Known */
             known: boolean;
-            /** Utility Enabled */
-            utility_enabled: boolean;
             /** Layers */
             layers: components["schemas"]["MapLayerOut"][];
         };
