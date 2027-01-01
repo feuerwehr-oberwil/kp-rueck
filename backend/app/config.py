@@ -380,6 +380,11 @@ class Settings(BaseSettings):
     kp_front_alarm_url: str = ""
     kp_front_alarm_secret: str = ""
 
+    # The live link (services/kp_front_link.py, docs/LIVE-LINK.md): two connected Einsätze follow each
+    # other. It uses the pair above for what goes out and our ALARM_WEBHOOK_SECRET for what comes in.
+    # Off until set: names and the Rapport travel with it.
+    kp_front_link: bool = False
+
     @property
     def kp_front_handoff_configured(self) -> bool:
         """Both halves of the KP Front hand-over are set (the validator refuses one alone)."""

@@ -18,6 +18,7 @@ import {
   type ApiIncidentTimelineResponse,
   type ApiIncidentParticipantsResponse,
   type ApiKpFrontPreview,
+  type ApiKpFrontAnswer,
   type ApiKpFrontHandoffResponse,
 } from '../types'
 
@@ -173,6 +174,15 @@ export class IncidentsApi {
     return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/new-address`, {
       method: 'POST',
       body: JSON.stringify({ address, take }),
+    })
+  }
+
+  /** One tap on the live link's block. 409 `kp_front_link_changed` when another board answered
+   *  differently or KP Front changed it since. */
+  async answerKpFrontLink(incidentId: string, reply: ApiKpFrontAnswer): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front/link`, {
+      method: 'POST',
+      body: JSON.stringify(reply),
     })
   }
 

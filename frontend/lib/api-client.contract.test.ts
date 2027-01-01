@@ -74,7 +74,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
       .filter((name) => name !== 'constructor' && !INTERNAL.has(name))
       .sort()
     expect(names).toEqual([
-    'addStopsToGroup', 'answerNewAddress', 'appendJournal', 'applyRapportMaterialDecisions', 'archiveEvent',
+    'addStopsToGroup', 'answerKpFrontLink', 'answerNewAddress', 'appendJournal', 'applyRapportMaterialDecisions', 'archiveEvent',
     'archiveMaterialResource', 'archiveVehicle', 'assignGroupResource', 'assignRekoPersonnel',
     'assignResource', 'assignSpecialFunction', 'attachEmergencyToEvent', 'bulkAttachEmergencies',
     'checkInByPoster', 'checkInGuest', 'checkInPersonnel', 'checkInPersonnelForEvent', 'checkOutAllPersonnel', 'checkOutPersonnel',
@@ -238,6 +238,7 @@ const rows: Row[] = [
   ['mergeIncidentInto', () => apiClient.mergeIncidentInto('i2', 'i1'), 'POST', '/api/incidents/i2/merge', { target_id: 'i1' }],
   ['unmergeIncident', () => apiClient.unmergeIncident('i2'), 'POST', '/api/incidents/i2/unmerge'],
   ['answerNewAddress', () => apiClient.answerNewAddress('i2', 'Teststrasse 82', true), 'POST', '/api/incidents/i2/new-address', { address: 'Teststrasse 82', take: true }],
+  ['answerKpFrontLink', () => apiClient.answerKpFrontLink('i2', { front_id: 'f1', action: 'connect' }), 'POST', '/api/incidents/i2/kp-front/link', { front_id: 'f1', action: 'connect' }],
   ['dismissDuplicate', () => apiClient.dismissDuplicate('i2'), 'POST', '/api/incidents/i2/not-duplicate'],
   ['transferAssignments(undo)', () => apiClient.transferAssignments('i2', 'i1', ['a1']), 'POST', '/api/incidents/i2/transfer', { target_incident_id: 'i1', assignment_ids: ['a1'] }],
   ['transferAssignments(exclusive)', () => apiClient.transferAssignments('i1', 'i2', ['a1'], { exclusive: true }), 'POST', '/api/incidents/i1/transfer', { target_incident_id: 'i2', assignment_ids: ['a1'], exclusive: true }],

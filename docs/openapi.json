@@ -705,6 +705,113 @@
         ]
       }
     },
+    "/api/alarms/link": {
+      "post": {
+        "tags": [
+          "alarms"
+        ],
+        "summary": "Follow Kp Front",
+        "description": "The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.\n\nA repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version\nwithout the link, so KP Front asks again much later.",
+        "operationId": "follow_kp_front_api_alarms_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The alarm secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The live link is off here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AlarmSecretHeader": []
+          },
+          {
+            "AlarmSecretQuery": []
+          }
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -9779,6 +9886,132 @@
           },
           "409": {
             "description": "Another board answered differently, or the alarm named a third address since.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents/{incident_id}/kp-front/link": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Answer Kp Front Link",
+        "description": "One tap on the live link's block: connect or not, which Einsatz counts, release, the end in KP Front.",
+        "operationId": "answer_kp_front_link_api_incidents__incident_id__kp_front_link_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The Einsatz does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another board answered differently, or KP Front changed it since.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30703,6 +30936,27 @@
         "title": "AlarmIn",
         "description": "A provider-neutral alarm as delivered by an external dispatch system."
       },
+      "AlarmRef": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id"
+        ],
+        "title": "AlarmRef",
+        "description": "An alarm both apps may know: its sender and the sender's id."
+      },
       "AlarmWebhookSecret": {
         "properties": {
           "secret": {
@@ -30730,6 +30984,65 @@
         ],
         "title": "AlarmWebhookSecret",
         "description": "The shared secret for POST /api/alarms, handed back to an admin who asked for it.\n\n``source`` is not decoration: ``ALARM_WEBHOOK_SECRET`` in the environment wins over the\ndatabase value, so an admin looking at ``env`` needs to know that rotating from the UI\nwould change nothing and the value has to move in ``.env`` instead."
+      },
+      "Answer": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "unknown",
+              "waiting",
+              "paused",
+              "apart",
+              "exercise"
+            ],
+            "title": "Status"
+          },
+          "incident": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "have": {
+            "type": "integer",
+            "title": "Have",
+            "default": 0
+          },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "default": false
+          },
+          "turn": {
+            "type": "integer",
+            "title": "Turn",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "Answer"
       },
       "AssignRekoPersonnelRequest": {
         "properties": {
@@ -34090,6 +34403,91 @@
         "title": "EmergencyTemplateResponse",
         "description": "Schema for emergency template response."
       },
+      "Envelope": {
+        "properties": {
+          "sender": {
+            "type": "string",
+            "enum": [
+              "kp-front",
+              "kp-rueck"
+            ],
+            "title": "Sender"
+          },
+          "incident": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident"
+          },
+          "peer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer"
+          },
+          "exercise": {
+            "type": "boolean",
+            "title": "Exercise",
+            "default": false
+          },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "default": false
+          },
+          "turn": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Turn",
+            "default": 0
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version",
+            "default": 0
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/State"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alarms": {
+            "items": {
+              "$ref": "#/components/schemas/AlarmRef"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Alarms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sender",
+          "incident"
+        ],
+        "title": "Envelope"
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -34215,6 +34613,7 @@
           "kp_front_unreachable",
           "kp_front_refused",
           "kp_front_rejected",
+          "kp_front_link_changed",
           "print_agent_disabled",
           "print_agent_token_invalid",
           "printing_off",
@@ -35084,6 +35483,11 @@
           "has_been_dispatched": {
             "type": "boolean",
             "title": "Has Been Dispatched",
+            "default": false
+          },
+          "rapport_in_front": {
+            "type": "boolean",
+            "title": "Rapport In Front",
             "default": false
           },
           "arrived_at": {
@@ -38906,6 +39310,26 @@
             ],
             "title": "Kp Front Radio At"
           },
+          "kp_front_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kp_front_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -39971,6 +40395,26 @@
             ],
             "title": "Kp Front Radio At"
           },
+          "kp_front_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kp_front_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -41021,6 +41465,160 @@
         "title": "KpFrontHandoffResponse",
         "description": "«An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.\n\n`created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)\nand keeps that version – the board says so. None: the card was marked before, nothing sent."
       },
+      "KpFrontLinkView": {
+        "properties": {
+          "front_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Front Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "same",
+              "which",
+              "released"
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "silent": {
+            "type": "boolean",
+            "title": "Silent",
+            "default": false
+          },
+          "leader_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader Name"
+          },
+          "on_site_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Site Since"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "rapport_in_front": {
+            "type": "boolean",
+            "title": "Rapport In Front",
+            "default": false
+          },
+          "rapport_open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rapport Open"
+          },
+          "rapport_done": {
+            "type": "boolean",
+            "title": "Rapport Done",
+            "default": false
+          },
+          "offer_own_rapport": {
+            "type": "boolean",
+            "title": "Offer Own Rapport",
+            "default": false
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "ask_end": {
+            "type": "boolean",
+            "title": "Ask End",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "front_id",
+          "status"
+        ],
+        "title": "KpFrontLinkView",
+        "description": "What the card shows of its link to KP Front."
+      },
       "KpFrontPreview": {
         "properties": {
           "alarm": {
@@ -41126,6 +41724,47 @@
         ],
         "title": "KpFrontSend",
         "description": "The body of a send and of «Per Funk abgeglichen»: the fingerprint of the preview the\noperator confirmed or read out."
+      },
+      "LinkAnswer": {
+        "properties": {
+          "front_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Front Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "connect",
+              "decline",
+              "count",
+              "release",
+              "reconnect",
+              "keep_open",
+              "own_rapport"
+            ],
+            "title": "Action"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "front_id",
+          "action"
+        ],
+        "title": "LinkAnswer",
+        "description": "One tap on the card."
       },
       "LogoutResponse": {
         "properties": {
@@ -42593,6 +43232,29 @@
         ],
         "title": "OldestWaitingFigure"
       },
+      "Person": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Person",
+        "description": "A person, by the ids external systems gave them («divera:123») and by name."
+      },
       "Personnel": {
         "properties": {
           "name": {
@@ -43229,6 +43891,61 @@
         "type": "object",
         "title": "PersonnelUpdate",
         "description": "Schema for updating personnel: same field rules as create, every field optional.\n\n`kennung`, `role` and `tags` may be cleared with null; the other columns cannot be empty."
+      },
+      "Place": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Title"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "started_at"
+        ],
+        "title": "Place",
+        "description": "What an Einsatz without a certain partner is compared by."
       },
       "PlannedAssignmentCreate": {
         "properties": {
@@ -46061,6 +46778,34 @@
         "title": "RekoTransferResult",
         "description": "The open Rekos moved from one person to another."
       },
+      "Report": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Summary",
+            "default": ""
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Report"
+      },
       "ResolveIn": {
         "properties": {
           "choice": {
@@ -47752,6 +48497,68 @@
         ],
         "title": "StandbyStatus",
         "description": "`GET /api/standby` (and the takeover answers). The mirror fields are null on the hosted board."
+      },
+      "State": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on_site_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Site Since"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "State",
+        "description": "The parts one app says about its Einsatz. None: it does not say."
       },
       "StationDeviceCreate": {
         "properties": {

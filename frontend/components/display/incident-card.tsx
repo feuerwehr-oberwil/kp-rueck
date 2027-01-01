@@ -393,6 +393,7 @@ export function DisplayIncidentCard({
                 hasReport: operation.hasSchadenplatzRapportDraft,
                 // «Kein Einsatz nötig» + closed = no rapport is due (§P2.7).
                 rekoNotRelevant: operation.rekoSummary?.isRelevant === false,
+                frontWrites: operation.kpFrontLink?.rapport_in_front,
               }) ? (
               <div className="p-1.5 rounded-sm bg-muted/40" title={tFeld("cardNoRapportTooltip")}>
                 <FileText className="h-4 w-4 text-muted-foreground/40" />

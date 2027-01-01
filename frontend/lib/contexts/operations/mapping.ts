@@ -126,6 +126,8 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     kpFrontHandoffAt: incident.kp_front_handoff_at ? new Date(incident.kp_front_handoff_at) : null,
     kpFrontStatus: incident.kp_front_status ?? null,
     kpFrontRadioAt: incident.kp_front_radio_at ? new Date(incident.kp_front_radio_at) : null,
+    kpFrontLink: incident.kp_front_link ?? null,
+    kpFrontQuestion: incident.kp_front_question ?? null,
     fieldRequests: incident.field_requests ?? [],
     hasSchadenplatzRapport: incident.has_schadenplatz_rapport ?? false,
     hasSchadenplatzRapportDraft: incident.has_schadenplatz_rapport_draft ?? false,

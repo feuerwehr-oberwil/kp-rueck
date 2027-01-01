@@ -1,0 +1,383 @@
+"""The live link to KP Front (services/kp_front_link.py): POST /api/alarms/link, the taps on the
+card, and the sender. KP Front is a stub at the module's `_client` seam.
+"""
+
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app import live_link
+from app.config import settings
+from app.live_link import Answer, Envelope
+from app.models import (
+    DiveraEmergency,
+    Event,
+    EventLead,
+    Incident,
+    IncidentAssignment,
+    KpFrontLink,
+    Personnel,
+    StatusTransition,
+    User,
+)
+from app.services import kp_front_link
+
+SECRET = "w" * 40
+FRONT = UUID("00000000-0000-4000-8000-00000000f401")
+NOW = datetime.now(UTC).replace(microsecond=0)
+
+
+class StubFront:
+    """KP Front's end of the link: it keeps the newest state per Einsatz."""
+
+    def __init__(self) -> None:
+        self.got: list[Envelope] = []
+        self.status = 200
+        self.answer: dict[str, Any] = {}
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "https://front.example.org/api/alarms/link"
+        assert request.headers["X-Webhook-Secret"] == "f" * 40
+        if self.status != 200:
+            return httpx.Response(self.status)
+        envelope = Envelope.model_validate_json(request.content)
+        self.got.append(envelope)
+        return httpx.Response(200, json={"status": "linked", "have": envelope.version, **self.answer})
+
+
+@pytest.fixture
+def front(monkeypatch: pytest.MonkeyPatch) -> StubFront:
+    stub = StubFront()
+    monkeypatch.setattr(settings, "kp_front_link", True)
+    monkeypatch.setattr(settings, "kp_front_alarm_url", "https://front.example.org/api/alarms")
+    monkeypatch.setattr(settings, "kp_front_alarm_secret", "f" * 40)
+    monkeypatch.setattr(settings, "alarm_webhook_secret", SECRET)
+    monkeypatch.setattr(settings, "demo_mode", False)
+    monkeypatch.setattr(kp_front_link, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(stub)))
+    return stub
+
+
+@pytest_asyncio.fixture
+async def card(db_session: AsyncSession, test_incident: Incident) -> Incident:
+    """A card that came from KP Front: the link is certain."""
+    test_incident.source, test_incident.source_ref = live_link.FRONT, str(FRONT)
+    test_incident.status = "active"
+    db_session.add(
+        StatusTransition(incident_id=test_incident.id, from_status="incoming", to_status="active", timestamp=NOW)
+    )
+    await db_session.commit()
+    return test_incident
+
+
+def envelope(front_id: UUID = FRONT, version: int = 1, **more: Any) -> dict[str, Any]:
+    place = {"title": "Brand", "address": "Hauptstrasse 123, Basel", "started_at": NOW.isoformat()}
+    return {"sender": "kp-front", "incident": str(front_id), "version": version, "place": place, **more}
+
+
+def state(**parts: Any) -> dict[str, Any]:
+    return {"report": {"summary": "Löschangriff über die Fassade.", "open": 2}, **parts}
+
+
+async def say(client: AsyncClient, body: dict[str, Any], *, secret: str = SECRET) -> Answer:
+    response = await client.post("/api/alarms/link", json=body, headers={"X-Webhook-Secret": secret})
+    assert response.status_code == 200, response.text
+    return Answer.model_validate(response.json())
+
+
+async def shown(client: AsyncClient, card: Incident) -> dict[str, Any]:
+    answer: dict[str, Any] = (await client.get(f"/api/incidents/{card.id}")).json()
+    return answer
+
+
+async def tap(client: AsyncClient, card: Incident, action: str, front_id: UUID = FRONT, **more: Any) -> httpx.Response:
+    return await client.post(
+        f"/api/incidents/{card.id}/kp-front/link", json={"front_id": str(front_id), "action": action, **more}
+    )
+
+
+async def tick(db: AsyncSession, now: datetime | None = None) -> None:
+    @asynccontextmanager
+    async def session():
+        yield db
+
+    await kp_front_link.tick(session, now=now)  # type: ignore[arg-type]
+
+
+async def test_off_or_with_a_wrong_secret_there_is_no_link(
+    editor_client: AsyncClient, card: Incident, front: StubFront, monkeypatch: pytest.MonkeyPatch
+):
+    wrong = await editor_client.post("/api/alarms/link", json=envelope(), headers={"X-Webhook-Secret": "x"})
+    assert wrong.status_code == 403
+    monkeypatch.setattr(settings, "kp_front_link", False)
+    off = await editor_client.post("/api/alarms/link", json=envelope(), headers={"X-Webhook-Secret": SECRET})
+    assert off.status_code == 404
+    monkeypatch.setattr(settings, "kp_front_link", True)
+    monkeypatch.setenv("DEPLOYMENT_ROLE", "staging")
+    assert not kp_front_link.enabled()
+
+
+async def test_a_certain_match_connects_by_itself_and_shows_the_newest_state(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    answer = await say(editor_client, envelope(version=0))
+    assert (answer.status, answer.incident, answer.number) == ("linked", card.id, card.number)
+    arrived = NOW - timedelta(minutes=20)
+    await say(editor_client, envelope(version=2, state=state(on_site_since=arrived.isoformat())))
+    link = (await shown(editor_client, card))["kp_front_link"]
+    assert link["status"] == "linked" and not link["silent"] and not link["ask_end"]
+    assert link["summary"] == "Löschangriff über die Fassade."
+    assert (link["rapport_in_front"], link["rapport_open"], link["rapport_done"]) == (True, 2, False)
+    assert datetime.fromisoformat(link["on_site_since"]) == arrived
+
+    late = await say(editor_client, envelope(version=1, state=state(report={"summary": "alt"})))
+    assert late.have == 2
+    assert (await shown(editor_client, card))["kp_front_link"]["summary"] == "Löschangriff über die Fassade."
+
+
+async def test_the_same_divera_alarm_or_a_hand_over_is_certain_too(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, front: StubFront
+):
+    db_session.add(
+        DiveraEmergency(source="divera", divera_id=4711, title="Brand", created_incident_id=test_incident.id)
+    )
+    await db_session.commit()
+    by_alarm = await say(editor_client, envelope(alarms=[{"source": "divera", "id": "4711"}]))
+    assert (by_alarm.status, by_alarm.incident) == ("linked", test_incident.id)
+    other = uuid4()
+    handed = await say(editor_client, envelope(other, alarms=[{"source": "kp-rueck", "id": str(test_incident.id)}]))
+    # A second Einsatz of KP Front on the same card waits for «Welcher zählt?».
+    assert (handed.status, handed.incident) == ("apart", test_incident.id)
+    question = (await shown(editor_client, test_incident))["kp_front_question"]
+    assert (question["status"], question["front_id"]) == ("which", str(other))
+
+
+async def test_same_place_and_time_only_asks_and_each_answer_counts_once(
+    editor_client: AsyncClient, test_incident: Incident, front: StubFront
+):
+    assert (await say(editor_client, envelope())).status == "waiting"
+    seen = await shown(editor_client, test_incident)
+    assert seen["kp_front_link"] is None and seen["kp_front_question"]["status"] == "same"
+    assert (await tap(editor_client, test_incident, "decline")).status_code == 200
+    assert (await shown(editor_client, test_incident))["kp_front_question"] is None
+    # The same question does not come back, and the late «Verbinden» of another board is refused.
+    assert (await say(editor_client, envelope())).status == "unknown"
+    late = await tap(editor_client, test_incident, "connect")
+    assert (late.status_code, late.json()["code"]) == (409, "kp_front_link_changed")
+
+    other = uuid4()
+    await say(editor_client, envelope(other))
+    assert (await tap(editor_client, test_incident, "connect", other)).status_code == 200
+    assert (await say(editor_client, envelope(other))).status == "linked"
+
+
+async def test_another_street_another_evening_or_an_exercise_is_never_asked(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, test_event: Event, front: StubFront
+):
+    place = envelope()["place"]
+    far = envelope(place={**place, "address": "Hauptstrasse 9, Basel"})
+    late = envelope(place={**place, "started_at": (NOW - timedelta(hours=5)).isoformat()})
+    assert (await say(editor_client, far)).status == "unknown"
+    assert (await say(editor_client, late)).status == "unknown"
+    assert (await say(editor_client, envelope(exercise=True))).status == "exercise"
+    test_event.training_flag = True
+    await db_session.commit()
+    assert (await say(editor_client, envelope())).status == "unknown"
+
+
+async def test_the_link_follows_a_merge_and_goes_back(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront
+):
+    target = Incident(
+        id=uuid4(), title="Rauch", type="brandbekaempfung", priority="low", status="active",
+        event_id=card.event_id, created_by=test_user.id,
+    )  # fmt: skip
+    db_session.add(target)
+    await db_session.commit()
+    await say(editor_client, envelope(state=state()))
+    merged = await editor_client.post(f"/api/incidents/{card.id}/merge", json={"target_id": str(target.id)})
+    assert merged.status_code == 200, merged.text
+    assert (await say(editor_client, envelope(version=2, state=state()))).incident == target.id
+    assert (await shown(editor_client, target))["kp_front_link"]["status"] == "linked"
+    await tick(db_session)
+    assert front.got[-1].incident == target.id
+
+
+async def test_two_einsaetze_of_kp_front_on_one_card_ask_which_one_counts(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    other = uuid4()
+    await say(editor_client, envelope(state=state(report={"summary": "erster"})))
+    await say(
+        editor_client,
+        envelope(
+            other, alarms=[{"source": "kp-rueck", "id": str(card.id)}], state=state(report={"summary": "zweiter"})
+        ),
+    )
+    await say(
+        editor_client,
+        envelope(
+            other,
+            version=2,
+            alarms=[{"source": "kp-rueck", "id": str(card.id)}],
+            state=state(report={"summary": "zweiter"}),
+        ),
+    )
+    seen = await shown(editor_client, card)
+    assert (seen["kp_front_link"]["summary"], seen["kp_front_question"]["front_id"]) == ("erster", str(other))
+    await tap(editor_client, card, "count", other)
+    seen = await shown(editor_client, card)
+    assert (seen["kp_front_link"]["summary"], seen["kp_front_question"]) == ("zweiter", None)
+
+
+async def test_the_einsatzleiter_of_the_scene_leads_here_until_the_link_is_released(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront
+):
+    here, there = (
+        Personnel(id=uuid4(), name="Muster Anna", status="available"),
+        Personnel(id=uuid4(), name="Beispiel Beat", status="available"),
+    )
+    db_session.add_all([here, there])
+    await db_session.flush()
+    db_session.add(
+        IncidentAssignment(
+            incident_id=card.id,
+            resource_type="personnel",
+            resource_id=here.id,
+            is_leader=True,
+            assigned_by=test_user.id,
+        )
+    )
+    card.leader_personnel_id = here.id
+    await db_session.commit()
+
+    await say(editor_client, envelope(state=state(leader={"name": "Beat Beispiel"})))
+    assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
+    await say(editor_client, envelope(version=2, state=state(leader={"name": "Nachbar Nina"})))
+    seen = await shown(editor_client, card)
+    # Nobody of the roster: the name shows in the block only.
+    assert (seen["leader_name"], seen["kp_front_link"]["leader_name"]) == ("Muster Anna", "Nachbar Nina")
+    await say(editor_client, envelope(version=3, state=state(leader={"name": "Beispiel Beat"})))
+    await tap(editor_client, card, "release")
+    seen = await shown(editor_client, card)
+    assert (seen["leader_name"], seen["kp_front_link"]["status"]) == ("Muster Anna", "released")
+    assert seen["kp_front_link"]["summary"] is None
+
+
+async def test_release_and_reconnect_travel_and_the_later_decision_wins(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    await tap(editor_client, card, "release")
+    front.answer = {"status": "apart", "released": True, "turn": 1}
+    await tick(db_session)
+    assert (front.got[-1].released, front.got[-1].turn) == (True, 1)
+    told = len(front.got)
+    await tick(db_session, NOW + timedelta(hours=1))
+    assert len(front.got) == told
+    # An older envelope of KP Front does not bring the link back, its «Wieder verbinden» does.
+    assert (await say(editor_client, envelope(version=5, state=state()))).status == "apart"
+    assert (await say(editor_client, envelope(version=5, turn=2, state=state()))).status == "linked"
+    assert (await shown(editor_client, card))["kp_front_link"]["status"] == "linked"
+
+
+async def test_the_end_in_kp_front_asks_once_and_moves_no_card(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    closed = {"closed_at": NOW.isoformat()}
+    await say(editor_client, envelope(state=state(**closed)))
+    seen = await shown(editor_client, card)
+    assert seen["status"] == "active" and seen["kp_front_link"]["ask_end"]
+    assert (await tap(editor_client, card, "keep_open", **closed)).status_code == 200
+    assert not (await shown(editor_client, card))["kp_front_link"]["ask_end"]
+    again = {"closed_at": (NOW + timedelta(minutes=30)).isoformat()}
+    await say(editor_client, envelope(version=2, state=state(**again)))
+    assert (await shown(editor_client, card))["kp_front_link"]["ask_end"]
+    assert (await tap(editor_client, card, "keep_open", **closed)).status_code == 409
+
+
+async def test_kp_front_away_turns_pale_and_after_long_offers_an_own_rapport(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    link = (await db_session.scalars(select(KpFrontLink))).one()
+    link.in_at = NOW - timedelta(minutes=5)
+    await db_session.commit()
+    seen = (await shown(editor_client, card))["kp_front_link"]
+    assert (seen["silent"], seen["offer_own_rapport"], seen["rapport_in_front"]) == (True, False, True)
+    link.in_at = NOW - timedelta(minutes=20)
+    await db_session.commit()
+    assert (await shown(editor_client, card))["kp_front_link"]["offer_own_rapport"]
+    await tap(editor_client, card, "own_rapport")
+    seen = (await shown(editor_client, card))["kp_front_link"]
+    assert (seen["offer_own_rapport"], seen["rapport_in_front"]) == (False, False)
+
+
+async def test_the_sender_says_a_change_once_repeats_it_after_a_fault_and_beats(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    at = datetime.now(UTC)
+    await tick(db_session, at)
+    await tick(db_session, at + timedelta(seconds=3))
+    assert [(e.version, e.state and e.state.number) for e in front.got] == [(1, card.number)]
+    await tick(db_session, at + live_link.HEARTBEAT)
+    assert [e.version for e in front.got] == [1, 1]
+
+    front.status = 502
+    card.status = "complete"
+    await db_session.commit()
+    await tick(db_session, at + timedelta(seconds=40))
+    front.status = 200
+    await tick(db_session, at + timedelta(seconds=41))
+    assert len(front.got) == 2
+    await tick(db_session, at + timedelta(seconds=46))
+    assert front.got[-1].version > 1 and front.got[-1].state is not None and front.got[-1].state.closed_at is not None
+
+    # KP Front was restored from a backup and holds a higher version: ours goes above it.
+    front.answer = {"have": 40}
+    await tick(db_session, at + timedelta(minutes=20))
+    front.answer = {}
+    await tick(db_session, at + timedelta(minutes=21))
+    assert front.got[-1].version == 41
+
+
+async def test_a_kp_front_without_the_link_is_asked_rarely(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    front.status = 404
+    at = datetime.now(UTC)
+    await tick(db_session, at)
+    link = (await db_session.scalars(select(KpFrontLink))).one()
+    assert link.next_attempt_at == at + live_link.UNSUPPORTED_WAIT
+
+
+async def test_while_a_standby_box_leads_the_link_waits(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    db_session.add(EventLead(event_id=card.event_id, holder="standby", since=NOW))
+    await db_session.commit()
+    assert (await say(editor_client, envelope(version=2, state=state()))).status == "paused"
+    await tick(db_session)
+    assert front.got == []
+
+
+async def test_no_second_rapport_is_owed_while_kp_front_writes_it(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    async def missing() -> list[str]:
+        answer = (await editor_client.get(f"/api/events/{card.event_id}/restliste")).json()
+        return [row["incident_id"] for row in answer["missing_rapport"]]
+
+    assert await missing() == [str(card.id)]
+    await say(editor_client, envelope(state=state()))
+    assert await missing() == []

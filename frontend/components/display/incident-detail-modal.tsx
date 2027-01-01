@@ -595,6 +595,7 @@ export function IncidentDetailModal({
                     hasReport: operation.hasSchadenplatzRapport || operation.hasSchadenplatzRapportDraft,
                     // «Kein Einsatz nötig» + closed = no rapport is due (§P2.7).
                     rekoNotRelevant: operation.rekoSummary?.isRelevant === false,
+                    frontWrites: operation.kpFrontLink?.rapport_in_front,
                   })}
                 />
                 )}

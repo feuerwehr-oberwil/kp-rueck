@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { cn, formatLocationForDisplay, getGlobalHomeCity } from "@/lib/utils"
-import { rapportApplies } from "@/lib/rapport-visibility"
+import { rapportApplies, rapportIsInFront } from "@/lib/rapport-visibility"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
 import { formatClockTime } from "@/lib/incident-time"
 import { getTimeSince } from "@/lib/kanban-utils"
@@ -51,6 +51,8 @@ export interface OpenRapport {
 export function isOpenRapport(operation: Operation): boolean {
   if (operation.status !== "complete") return false
   if (operation.hasSchadenplatzRapport) return false
+  // KP Front writes it: the card stays listed until it is complete there.
+  if (rapportIsInFront(operation)) return !operation.kpFrontLink?.rapport_done
   return rapportApplies({
     hasBeenDispatched: operation.hasBeenDispatched,
     status: operation.status,
@@ -160,6 +162,11 @@ function RapportRow({
           {isDraft && (
             <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs font-normal">
               {t("draft")}
+            </Badge>
+          )}
+          {!filed && rapportIsInFront(operation) && (
+            <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-xs font-normal">
+              {t("inFront")}
             </Badge>
           )}
         </div>

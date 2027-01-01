@@ -5,7 +5,7 @@ import { FieldRequestList } from "@/components/kanban/field-request-list"
 import { SchadenplatzRapportSection } from "@/components/kanban/schadenplatz-rapport-section"
 import { type Operation } from "@/lib/contexts/operations-context"
 import { type IncidentTimelineState } from "@/lib/hooks/use-incident-timeline"
-import { rapportApplies } from "@/lib/rapport-visibility"
+import { rapportApplies, rapportIsInFront } from "@/lib/rapport-visibility"
 import { cn } from "@/lib/utils"
 import { detailTabLayout, type DetailLayout } from "@/components/kanban/operation-detail-tab-layout"
 
@@ -98,7 +98,9 @@ export function RapportTab({
           hasReport: operation.hasSchadenplatzRapport || operation.hasSchadenplatzRapportDraft,
           // «Kein Einsatz nötig» + closed = no rapport is due (§P2.7).
           rekoNotRelevant: operation.rekoSummary?.isRelevant === false,
+          frontWrites: operation.kpFrontLink?.rapport_in_front,
         })}
+        inFront={rapportIsInFront(operation)}
       />
       </div>
     </div>

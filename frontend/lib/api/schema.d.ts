@@ -280,6 +280,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alarms/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow Kp Front
+         * @description The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.
+         *
+         *     A repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version
+         *     without the link, so KP Front asks again much later.
+         */
+        post: operations["follow_kp_front_api_alarms_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -2388,6 +2411,26 @@ export interface paths {
          * @description «Neue Adresse»: take the address the alarm was corrected to (the map point goes with it), or keep the old one.
          */
         post: operations["answer_new_address_api_incidents__incident_id__new_address_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/incidents/{incident_id}/kp-front/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Kp Front Link
+         * @description One tap on the live link's block: connect or not, which Einsatz counts, release, the end in KP Front.
+         */
+        post: operations["answer_kp_front_link_api_incidents__incident_id__kp_front_link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6687,6 +6730,16 @@ export interface components {
             upstream_id?: string | null;
         };
         /**
+         * AlarmRef
+         * @description An alarm both apps may know: its sender and the sender's id.
+         */
+        AlarmRef: {
+            /** Source */
+            source: string;
+            /** Id */
+            id: string;
+        };
+        /**
          * AlarmWebhookSecret
          * @description The shared secret for POST /api/alarms, handed back to an admin who asked for it.
          *
@@ -6704,6 +6757,33 @@ export interface components {
             source: "env" | "database";
             /** Configured */
             configured: boolean;
+        };
+        /** Answer */
+        Answer: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "linked" | "unknown" | "waiting" | "paused" | "apart" | "exercise";
+            /** Incident */
+            incident?: string | null;
+            /** Number */
+            number?: number | null;
+            /**
+             * Have
+             * @default 0
+             */
+            have?: number;
+            /**
+             * Released
+             * @default false
+             */
+            released?: boolean;
+            /**
+             * Turn
+             * @default 0
+             */
+            turn?: number;
         };
         /**
          * AssignRekoPersonnelRequest
@@ -8254,11 +8334,50 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
+        /** Envelope */
+        Envelope: {
+            /**
+             * Sender
+             * @enum {string}
+             */
+            sender: "kp-front" | "kp-rueck";
+            /**
+             * Incident
+             * Format: uuid
+             */
+            incident: string;
+            /** Peer */
+            peer?: string | null;
+            /**
+             * Exercise
+             * @default false
+             */
+            exercise?: boolean;
+            /**
+             * Released
+             * @default false
+             */
+            released?: boolean;
+            /**
+             * Turn
+             * @default 0
+             */
+            turn?: number;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+            state?: components["schemas"]["State"] | null;
+            place?: components["schemas"]["Place"] | null;
+            /** Alarms */
+            alarms?: components["schemas"]["AlarmRef"][];
+        };
         /**
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "kp_front_link_changed" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -8733,6 +8852,11 @@ export interface components {
              * @default false
              */
             has_been_dispatched?: boolean;
+            /**
+             * Rapport In Front
+             * @default false
+             */
+            rapport_in_front?: boolean;
             /** Arrived At */
             arrived_at?: string | null;
             /**
@@ -10320,6 +10444,8 @@ export interface components {
             kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
             /** Kp Front Radio At */
             kp_front_radio_at?: string | null;
+            kp_front_link?: components["schemas"]["KpFrontLinkView"] | null;
+            kp_front_question?: components["schemas"]["KpFrontLinkView"] | null;
             /**
              * Field Requests
              * @default []
@@ -10644,6 +10770,8 @@ export interface components {
             kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
             /** Kp Front Radio At */
             kp_front_radio_at?: string | null;
+            kp_front_link?: components["schemas"]["KpFrontLinkView"] | null;
+            kp_front_question?: components["schemas"]["KpFrontLinkView"] | null;
             /**
              * Field Requests
              * @default []
@@ -11074,6 +11202,65 @@ export interface components {
             corrected?: boolean;
         };
         /**
+         * KpFrontLinkView
+         * @description What the card shows of its link to KP Front.
+         */
+        KpFrontLinkView: {
+            /**
+             * Front Id
+             * Format: uuid
+             */
+            front_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "linked" | "same" | "which" | "released";
+            /** Title */
+            title?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Silent
+             * @default false
+             */
+            silent?: boolean;
+            /** Leader Name */
+            leader_name?: string | null;
+            /** On Site Since */
+            on_site_since?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Rapport In Front
+             * @default false
+             */
+            rapport_in_front?: boolean;
+            /** Rapport Open */
+            rapport_open?: number | null;
+            /**
+             * Rapport Done
+             * @default false
+             */
+            rapport_done?: boolean;
+            /**
+             * Offer Own Rapport
+             * @default false
+             */
+            offer_own_rapport?: boolean;
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Ask End
+             * @default false
+             */
+            ask_end?: boolean;
+        };
+        /**
          * KpFrontPreview
          * @description What the confirm shows, and the fingerprint the send carries back (`hand_over`).
          */
@@ -11111,6 +11298,24 @@ export interface components {
         KpFrontSend: {
             /** Fingerprint */
             fingerprint: string;
+        };
+        /**
+         * LinkAnswer
+         * @description One tap on the card.
+         */
+        LinkAnswer: {
+            /**
+             * Front Id
+             * Format: uuid
+             */
+            front_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "connect" | "decline" | "count" | "release" | "reconnect" | "keep_open" | "own_rapport";
+            /** Closed At */
+            closed_at?: string | null;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -11810,6 +12015,16 @@ export interface components {
             created_at: string;
         };
         /**
+         * Person
+         * @description A person, by the ids external systems gave them («divera:123») and by name.
+         */
+        Person: {
+            /** Name */
+            name: string;
+            /** Ids */
+            ids?: string[];
+        };
+        /**
          * Personnel
          * @description Full personnel schema with database fields.
          *
@@ -12047,6 +12262,25 @@ export interface components {
             status?: "available" | "unavailable";
             /** Tags */
             tags?: string[] | null;
+        };
+        /**
+         * Place
+         * @description What an Einsatz without a certain partner is compared by.
+         */
+        Place: {
+            /** Title */
+            title: string;
+            /** Address */
+            address?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
         };
         /**
          * PlannedAssignmentCreate
@@ -13295,6 +13529,21 @@ export interface components {
             /** Incident Ids */
             incident_ids: string[];
         };
+        /** Report */
+        Report: {
+            /**
+             * Summary
+             * @default
+             */
+            summary?: string;
+            /** Open */
+            open?: number | null;
+            /**
+             * Done
+             * @default false
+             */
+            done?: boolean;
+        };
         /** ResolveIn */
         ResolveIn: {
             /**
@@ -14044,6 +14293,20 @@ export interface components {
             detached?: components["schemas"]["StandbyDetached"][] | null;
             /** Leads */
             leads: components["schemas"]["StandbyLead"][];
+        };
+        /**
+         * State
+         * @description The parts one app says about its Einsatz. None: it does not say.
+         */
+        State: {
+            /** Number */
+            number?: number | null;
+            /** Closed At */
+            closed_at?: string | null;
+            leader?: components["schemas"]["Person"] | null;
+            /** On Site Since */
+            on_site_since?: string | null;
+            report?: components["schemas"]["Report"] | null;
         };
         /**
          * StationDeviceCreate
@@ -15849,6 +16112,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    follow_kp_front_api_alarms_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Envelope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The alarm secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The live link is off here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
                 };
             };
         };
@@ -22007,6 +22348,95 @@ export interface operations {
                 };
             };
             /** @description Another board answered differently, or the alarm named a third address since. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    answer_kp_front_link_api_incidents__incident_id__kp_front_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Einsatz does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Another board answered differently, or KP Front changed it since. */
             409: {
                 headers: {
                     [name: string]: unknown;
