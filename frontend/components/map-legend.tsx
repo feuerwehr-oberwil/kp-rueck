@@ -122,7 +122,7 @@ export function MapLegend({
   onUnfold,
   floating = false,
   remember = false,
-  viewRestores = 0,
+  viewRestored = true,
 }: {
   colorBy?: ColorByDimension
   colorGroups?: ColorGroup[]
@@ -149,8 +149,8 @@ export function MapLegend({
   floating?: boolean
   /** The operator's own open / close is remembered on this device (`/map`; not the wall screen). */
   remember?: boolean
-  /** Counts the page's restores of a remembered view (`useLegendOpen`). */
-  viewRestores?: number
+  /** False while the page still restores its remembered view (`useLegendOpen`). */
+  viewRestored?: boolean
 }) {
   const t = useTranslations('map')
   // For priority the markers use the built-in priority colours (static legend
@@ -166,7 +166,7 @@ export function MapLegend({
   const compact = useCompactMap()
   // `chooseOpen` is the operator's own press, and the one that is remembered: a legend a layer
   // opened (`setOpen`, below) is not their choice for the next visit.
-  const { open, setOpen, chooseOpen } = useLegendOpen(remember, colorBy, viewRestores)
+  const { open, setOpen, chooseOpen } = useLegendOpen(remember, colorBy, viewRestored)
 
   // The same for the surface-water layer: its colours and its limits are only here.
   const surfaceWaterOn = surfaceWater !== null

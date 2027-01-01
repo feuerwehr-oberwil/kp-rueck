@@ -61,27 +61,27 @@ export const LEGEND_OPEN_STORAGE_KEY = "kp-map-legendOpen"
 /**
  * The legend's open state: null until somebody decided (the legend then follows its default).
  *
- * - A «Färben nach» dimension is unreadable without its key, so a CHANGE to one opens the legend
- *   (not the mount: a remembered colouring would open it on every load, also on a phone).
- * - With `remember`, the operator's own press (`chooseOpen`) is stored on this device. It is read
- *   back after mount and whenever the page restored its view (`viewRestores`): the colouring a
- *   restored editor brings is not a live change, and must not reopen a legend they closed.
+ * - A «Färben nach» dimension is unreadable without its key, so a change to one that the operator
+ *   makes live opens the legend. Not the mount, and not a change that arrives while the page
+ *   still restores its remembered view (`viewRestored` false before the change): a remembered
+ *   colouring, route overlay or editor would reopen a legend they closed, on every visit.
+ * - With `remember`, the operator's own press (`chooseOpen`) is stored on this device and read
+ *   back after mount.
  * - `setOpen` is for a layer that opens the legend; it is never stored.
  */
-export function useLegendOpen(remember: boolean, colorBy: string, viewRestores: number) {
+export function useLegendOpen(remember: boolean, colorBy: string, viewRestored = true) {
   const [open, setOpen] = useState<boolean | null>(null)
-  const previousColorBy = useRef(colorBy)
+  const previous = useRef({ colorBy, viewRestored })
   useEffect(() => {
-    const changed = previousColorBy.current !== colorBy
-    previousColorBy.current = colorBy
-    if (changed && colorBy !== "priority") setOpen(true)
-  }, [colorBy])
-  // After the effect above, so the stored choice wins in the commit that restores the view.
+    const before = previous.current
+    previous.current = { colorBy, viewRestored }
+    if (before.viewRestored && before.colorBy !== colorBy && colorBy !== "priority") setOpen(true)
+  }, [colorBy, viewRestored])
   useEffect(() => {
     if (!remember) return
     const saved = readJson(LEGEND_OPEN_STORAGE_KEY, isBoolean, null)
     if (saved !== null) setOpen(saved)
-  }, [remember, viewRestores])
+  }, [remember])
   const chooseOpen = (next: boolean) => {
     setOpen(next)
     if (remember) writeJson(LEGEND_OPEN_STORAGE_KEY, next)
@@ -95,6 +95,7 @@ export function useLegendOpen(remember: boolean, colorBy: string, viewRestores: 
  * editor twice would lose the colouring it goes back to); `firstRead` is true for the Ereignis the
  * page opened on. Nothing is written before that read – the closed editor of a fresh mount would
  * overwrite the open one. `eventId` undefined = not ready: nothing is read or written.
+ * Answers whether this Ereignis was read.
  */
 export function useMapSession(
   eventId: string | undefined,
@@ -117,6 +118,7 @@ export function useMapSession(
     if (!eventId || restoredFor !== eventId) return
     writeMapSession(eventId, { editor, searchQuery })
   }, [eventId, restoredFor, editor, searchQuery])
+  return !!eventId && restoredFor === eventId
 }
 
 /**
@@ -126,7 +128,9 @@ export function useMapSession(
  * - `?highlight=<id>` («auf Karte» on one Einsatz): selected, and the map flies to it – also when
  *   it is selected already (`panTrigger`);
  * - `?highlight=<id>&view=keep` (the header link «Karte», `G M`): selected, and the map stays
- *   (`quietSelectionId`) for as long as that Einsatz stays selected.
+ *   (`quietSelectionId`) for as long as that Einsatz stays selected;
+ * - no `highlight` (Back to the plain page): the selection stays, and a flight an earlier link
+ *   still waits for – its Einsatz not on the map yet – does not happen.
  *
  * `flyToSelected` asks for a flight to the selection as it is.
  */
@@ -146,7 +150,7 @@ export function useMapSelection(searchParams: { get(name: string): string | null
       setSelectedIncidentId(highlightId)
       setQuietSelectionId(keepsView ? highlightId : null)
       if (!keepsView) setPanTrigger((count) => count + 1)
-    }
+    } else setQuietSelectionId(selectedIncidentId)
   } else if (quietSelectionId && selectedIncidentId !== quietSelectionId) setQuietSelectionId(null)
   const flyToSelected = useCallback(() => {
     setQuietSelectionId(null)

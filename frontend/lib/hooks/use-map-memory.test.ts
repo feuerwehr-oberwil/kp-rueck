@@ -66,6 +66,12 @@ describe("useMapSelection", () => {
     expect(result.current).toMatchObject({ selectedIncidentId: "b", quietSelectionId: null, panTrigger: 1 })
   })
 
+  it("drops the flight a link still waits for when the address loses its highlight", () => {
+    const { result, rerender } = open("/map?highlight=a")
+    rerender({ params: at("/map") })
+    expect(result.current).toMatchObject({ selectedIncidentId: "a", quietSelectionId: "a", panTrigger: 0 })
+  })
+
   it("is quiet only while the Einsatz the link brought stays selected", () => {
     const { result } = open(mapHrefKeepingView("a"))
     act(() => result.current.setSelectedIncidentId(null))
@@ -76,27 +82,29 @@ describe("useMapSelection", () => {
 
 describe("useLegendOpen", () => {
   it("remembers the operator's press, not a layer's", () => {
-    const first = renderHook(() => useLegendOpen(true, "priority", 0))
+    const first = renderHook(() => useLegendOpen(true, "priority"))
     act(() => first.result.current.chooseOpen(false))
     act(() => first.result.current.setOpen(true))
     first.unmount()
-    expect(renderHook(() => useLegendOpen(true, "priority", 0)).result.current.open).toBe(false)
+    expect(renderHook(() => useLegendOpen(true, "priority")).result.current.open).toBe(false)
   })
 
-  it("opens for a colouring picked live, but not for the one a restored editor brings", () => {
+  it("opens for a colouring picked live, but not for one that arrives while the view restores", () => {
     localStorage.setItem(LEGEND_OPEN_STORAGE_KEY, "false")
-    const { result, rerender } = renderHook(({ colorBy, restores }) => useLegendOpen(true, colorBy, restores), {
-      initialProps: { colorBy: "priority", restores: 0 },
+    const { result, rerender } = renderHook(({ colorBy, restored }) => useLegendOpen(true, colorBy, restored), {
+      initialProps: { colorBy: "priority", restored: false },
     })
-    rerender({ colorBy: "reko", restores: 1 })
+    // The remembered options, then a remembered editor in the step that ends the restore.
+    rerender({ colorBy: "auftrag", restored: false })
+    rerender({ colorBy: "reko", restored: true })
     expect(result.current.open).toBe(false)
-    rerender({ colorBy: "vehicle", restores: 1 })
+    rerender({ colorBy: "vehicle", restored: true })
     expect(result.current.open).toBe(true)
   })
 
   it("stores and reads nothing on the wall screen", () => {
     localStorage.setItem(LEGEND_OPEN_STORAGE_KEY, "false")
-    const { result } = renderHook(() => useLegendOpen(false, "priority", 0))
+    const { result } = renderHook(() => useLegendOpen(false, "priority"))
     expect(result.current.open).toBeNull()
     act(() => result.current.chooseOpen(true))
     expect(localStorage.getItem(LEGEND_OPEN_STORAGE_KEY)).toBe("false")

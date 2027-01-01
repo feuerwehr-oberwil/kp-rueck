@@ -181,9 +181,11 @@ function isColorByDimension(value: string | null): value is ColorByDimension {
  * (`MAP_SWITCHES_STORAGE_KEY`), the «Färben nach» pick (shared with the board,
  * `COLOR_BY_STORAGE_KEY`) and «Wetter». Not remembered: the surface-water layer, and the automatic
  * colourings, so a reload with the routes hidden is not stuck on Auftrag.
+ * The third value says that the remembered options are in (`useLegendOpen`).
  */
 export function useMapViewOptions() {
   const [options, setOptions] = useState(DEFAULT_MAP_VIEW_OPTIONS)
+  const [restored, setRestored] = useState(false)
   // Once, also under StrictMode: a second restore would undo a colouring an editor took meanwhile.
   const read = useRef(false)
   useEffect(() => {
@@ -197,6 +199,7 @@ export function useMapViewOptions() {
       switches: readSavedSwitches(),
     }
     setOptions((current) => changeMapView(current, restore))
+    setRestored(true)
   }, [])
   // Stable: the page's keydown handler and the command palette close over it.
   const changeView = useCallback((change: MapViewChange) => {
@@ -210,5 +213,5 @@ export function useMapViewOptions() {
     if (change.type === 'colorBy') localStorage.setItem(COLOR_BY_STORAGE_KEY, change.colorBy)
     if (change.type === 'weather') writeWeatherLayerPref(change.on)
   }, [])
-  return [options, changeView] as const
+  return [options, changeView, restored] as const
 }

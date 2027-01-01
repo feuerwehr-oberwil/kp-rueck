@@ -472,7 +472,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   and Ereignis: zoom and position – the first visit fits all Einsätze, later ones open on the
   remembered view and do not fit again (`useRememberCamera`). Per browser session and Ereignis:
   which rail editor is open (without its Auftrag or Reko person) and the search text. Not
-  remembered: the surface-water layer and the automatic colourings. The address of each
+  remembered: the surface-water layer and the automatic colourings. The legend opens by itself
+  only for a colouring the operator changes live: while the page restores (`viewRestored` false
+  – the options, then the session of the painted Ereignis) no colouring opens it. A new thing
+  the page restores belongs into that one value. The address of each
   navigation says what the camera does (`useMapSelection`): the header link «Karte» and `G M` go
   to `mapHrefKeepingView()` (`?highlight=<id>&view=keep`) – the Einsatz is selected, the map does
   not move. A plain `/map?highlight=<id>` is «auf Karte» on one Einsatz and flies to it, also

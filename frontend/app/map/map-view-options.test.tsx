@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { createContext, useContext, type ReactNode } from "react"
+import { beforeEach, describe, expect, it } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { COLOR_BY_STORAGE_KEY } from "@/lib/kanban-utils"
 import { WEATHER_LAYER_STORAGE_KEY } from "@/lib/weather"
-import { changeMapView, DEFAULT_MAP_VIEW_OPTIONS, MAP_SWITCHES_STORAGE_KEY, useMapViewOptions, type MapViewChange } from "./map-view-options"
+import { LEGEND_OPEN_STORAGE_KEY, useLegendOpen } from "@/lib/hooks/use-map-memory"
+import { changeMapView, DEFAULT_MAP_VIEW_OPTIONS, MAP_SWITCHES_STORAGE_KEY, useMapViewOptions, type MapViewChange, type MapViewOptions } from "./map-view-options"
 
 const apply = (...changes: MapViewChange[]) => changes.reduce(changeMapView, DEFAULT_MAP_VIEW_OPTIONS)
 
@@ -34,7 +36,31 @@ describe("changeMapView", () => {
   })
 })
 
+const Page = createContext<[string, boolean]>(['priority', false])
+let page: { options: MapViewOptions; changeView: (change: MapViewChange) => void }
+function PageOptions({ children }: { children: ReactNode }) {
+  const [options, changeView, restored] = useMapViewOptions()
+  page = { options, changeView }
+  return <Page.Provider value={[options.colorBy, restored]}>{children}</Page.Provider>
+}
+
 describe("useMapViewOptions", () => {
+  beforeEach(() => localStorage.clear())
+
+  it("does not open a closed legend with the remembered routes, and opens it for a live switch", () => {
+    localStorage.setItem(LEGEND_OPEN_STORAGE_KEY, 'false')
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showGroupRoutes: true }))
+    // Nested as on the page: the legend's effects run before the page restores its options.
+    const { result } = renderHook(() => useLegendOpen(true, ...useContext(Page)), { wrapper: PageOptions })
+    expect(page.options).toMatchObject({ showGroupRoutes: true, colorBy: 'auftrag' })
+    expect(result.current.open).toBe(false)
+
+    act(() => page.changeView({ type: 'toggle', option: 'showGroupRoutes' }))
+    expect(result.current.open).toBe(false)
+    act(() => page.changeView({ type: 'toggle', option: 'showGroupRoutes' }))
+    expect(result.current.open).toBe(true)
+  })
+
   it("restores this device's picks and remembers the operator's, never the automatic colourings", () => {
     localStorage.setItem(COLOR_BY_STORAGE_KEY, 'vehicle')
     localStorage.setItem(WEATHER_LAYER_STORAGE_KEY, '1')

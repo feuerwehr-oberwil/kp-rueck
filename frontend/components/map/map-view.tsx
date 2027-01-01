@@ -193,9 +193,9 @@ interface MapViewProps {
   cameraKey?: string
   /** The Einsatz that arrived selected with the header link «Karte» or `G M`: selected, no flight. */
   quietSelectionId?: string | null
-  /** Counts the times the page restored a remembered editor: the legend then goes back to the
-   *  operator's stored choice (`useLegendOpen`). */
-  viewRestores?: number
+  /** `/map`: false while the page still restores its remembered view – a colouring that arrives
+   *  with it does not open the legend (`useLegendOpen`). */
+  viewRestored?: boolean
 }
 
 const NO_SETTINGS: Record<string, string> = {}
@@ -250,7 +250,7 @@ export default function MapView({
   viewerToken,
   cameraKey,
   quietSelectionId = null,
-  viewRestores = 0,
+  viewRestored = true,
 }: MapViewProps) {
   const t = useTranslations('map')
   const tokenMode = incidentsOverride !== undefined
@@ -802,7 +802,7 @@ export default function MapView({
         onUnfold={() => setMissingOpen(false)}
         floating={!!floating}
         remember={!unattended}
-        viewRestores={viewRestores}
+        viewRestored={viewRestored}
       />
 
       {/* Phone: the tapped same-address pin's list, docked along the map's foot – after the

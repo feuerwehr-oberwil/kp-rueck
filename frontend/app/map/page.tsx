@@ -163,7 +163,7 @@ export default function MapPage() {
   const [resetZoomTrigger, setResetZoomTrigger] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
   // «Ansicht»: status groups, layers and «Färben nach» – one object, one change function.
-  const [view, changeView] = useMapViewOptions()
+  const [view, changeView, optionsRestored] = useMapViewOptions()
   const { statusFilters, colorBy } = view
   // The board's numbering (display_order), so «3» is the same truck on both screens.
   const vehicleTypes = useVehicleShortcuts()
@@ -349,6 +349,8 @@ export default function MapPage() {
       changeEditor({ type: 'reset' })
       if (rekoModeActive) exitRekoMode()
       exitClosureMode()
+      setPlanningAddConfirm(null)
+      setRekoOverwrite(null)
       setSearchQuery("")
       setResetZoomTrigger(0)
       setFocusVehicleTrigger(0)
@@ -361,8 +363,7 @@ export default function MapPage() {
   // its Auftrag or Reko person. Read once the board shows this Ereignis. A link that opened the
   // page on something of its own wins: «auf Karte» on one Einsatz, and `?mode=reko`.
   const railEditor: MapRailEditor | null = planningActive ? 'planning' : rekoModeActive ? 'reko' : closureModeActive ? 'closures' : null
-  const [viewRestores, setViewRestores] = useState(0)
-  useMapSession(paintedEventId === eventId ? eventId : undefined, railEditor, searchQuery, (session, firstRead) => {
+  const sessionRestored = useMapSession(paintedEventId === eventId ? eventId : undefined, railEditor, searchQuery, (session, firstRead) => {
     setSearchQuery(session.searchQuery)
     const linkWins = firstRead && ((!!highlightParam && !keepsMapView(searchParams)) || searchParams.get('mode') === 'reko')
     // The rail's tools are an editor's (`MapIncidentRail`).
@@ -372,7 +373,6 @@ export default function MapPage() {
     else enterClosureMode()
     // Entering an editor drops the selection; the Einsatz that «Karte» or `G M` brought stays.
     setSelectedIncidentId(selectedIncidentId)
-    setViewRestores((count) => count + 1)
   })
 
   // The phone has no Routenplanung, no Reko-Modus and no Sperrungen editor (owner, 24.11.2026):
@@ -636,7 +636,7 @@ export default function MapPage() {
               key={eventId}
               cameraKey={eventId}
               quietSelectionId={quietSelectionId}
-              viewRestores={viewRestores}
+              viewRestored={optionsRestored && sessionRestored}
               onFirstIdle={() => setMapIdle(true)}
               selectedIncidentId={selectedIncidentId}
               panTrigger={panTrigger}
