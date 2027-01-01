@@ -11,8 +11,9 @@ import type { Event } from "@/lib/types/incidents"
  *
  * It comes up when the board of a call is opened on this screen and nobody said «Später» for that
  * Ereignis – a fact of the server, so one «Später» counts on every desk. It is decided once per
- * opening: an alarm that joins a board somebody already works on does not push it in. `available`:
- * the footer shows «Start».
+ * opening: an alarm that joins a board somebody already works on does not push it in. «Später» on
+ * one desk (`close`) closes it on all; `hide` only takes it off this one. `available`: the footer
+ * shows «Start».
  */
 export function useStartPanel({ event, enabled }: { event: Event | null; enabled: boolean }) {
   const { paintedEventId } = useOperations()
@@ -29,6 +30,14 @@ export function useStartPanel({ event, enabled }: { event: Event | null; enabled
     setOpenFor(comesUp ? eventId : null)
   }
 
+  const closedForAll = !!event?.start_panel_closed
+  const [wasClosed, setWasClosed] = useState(closedForAll)
+  if (closedForAll !== wasClosed) {
+    setWasClosed(closedForAll)
+    if (closedForAll) setOpenFor(null)
+  }
+
+  const hide = useCallback(() => setOpenFor(null), [])
   const close = useCallback(() => {
     setOpenFor(null)
     if (!event || event.start_panel_closed) return
@@ -42,6 +51,7 @@ export function useStartPanel({ event, enabled }: { event: Event | null; enabled
     available,
     open: available && openFor === eventId,
     close,
+    hide,
     show: useCallback(() => setOpenFor(eventId), [eventId]),
   }
 }

@@ -93,6 +93,10 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
       if (action === "merge" || action === "merged_into" || action === "unmerge") {
         return <span>{t(action === "merged_into" ? "mergedInto" : action, { other: str("other_title") || t("unknown") })}</span>
       }
+      if (action === "moved_to" || action === "moved_from") {
+        const names = { title: str("title") || t("unknown"), other: str("other_event") || t("unknown") }
+        return <span>{t(action === "moved_to" ? "movedTo" : "movedFrom", names)}</span>
+      }
       return <span>{t("created")}</span>
     }
     case "field": {

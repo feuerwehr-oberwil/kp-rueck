@@ -125,6 +125,7 @@ async def _deliver(door: AsyncClient, via: str, address: str = ADDRESS, **more: 
     title = "FEUER Schopf"
     divera = {"id": 777001, "title": title, "address": address} | more
     if via == "poll":
+        divera |= {"ts_create": int(datetime.now(UTC).timestamp())}
         assert await divera_poller._take_in_polled_alarm(DiveraWebhookPayload(**divera))
         return
     street, _, city = address.partition(", ")
@@ -339,6 +340,7 @@ async def test_two_first_deliveries_at_once_lose_no_corrected_address(
     async def deliver(address: str, stamp: int) -> None:
         payload = {"id": 777001, "title": "FEUER Schopf", "address": address, "ts_update": stamp}
         if via == "poll":
+            payload |= {"ts_create": int(datetime.now(UTC).timestamp())}
             await divera_poller._take_in_polled_alarm(DiveraWebhookPayload(**payload))
         else:
             assert (await door.post("/api/divera/webhook", json=payload)).status_code == 200

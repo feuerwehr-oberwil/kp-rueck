@@ -404,9 +404,9 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
     await user.type(within(dialog).getByRole('textbox'), 'Sturm West')
     await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
 
-    await waitFor(() => expect(createEvent).toHaveBeenCalledWith('Sturm West', false, true, ['alarm-a']))
+    await waitFor(() => expect(createEvent).toHaveBeenCalledWith('Sturm West', false, true, [{ event_id: 'a', alarm_ids: ['alarm-a'] }]))
     // Somebody started on it meanwhile: the new board is empty, and the page says why.
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('dort geblieben')))
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('nicht übernommen')))
   })
 
   it('zeigt «Löschen fehlgeschlagen» und lässt den Dialog offen', async () => {

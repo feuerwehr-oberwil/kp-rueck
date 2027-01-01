@@ -2821,7 +2821,7 @@
           "divera"
         ],
         "summary": "Detach Emergency From Event",
-        "description": "«Rückgängig» of an attach: the alarm goes back into the Alarmeingang.\n\nAn undo is a new write that must still be valid now (docs/FRONTEND.md «Undo never restores a\nsnapshot blindly»): it runs only while the alarm is still linked to the card that attach\nmade, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with\nnothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.\nThe card is soft-deleted like any deleted card.\n\nEditor role required.",
+        "description": "«Rückgängig» of an attach: the alarm goes back into the Alarmeingang.\n\nAn undo is a new write that must still be valid now (docs/FRONTEND.md «Undo never restores a\nsnapshot blindly»): it runs only while the alarm is still linked to the card that attach\nmade, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with\nnothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.\nThe card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is\nempty now, goes to the archive.\n\nEditor role required.",
         "operationId": "detach_emergency_from_event_api_divera_emergencies__emergency_id__detach_post",
         "security": [
           {
@@ -3931,7 +3931,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.\n\n`take_alarm_ids` moves alarms here with their Einsatz. One that somebody has started on\nmeanwhile stays where it is: `alarm_count` of the answer says how many came.",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.\n\n`take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved\nmeanwhile stays where it is: `alarm_count` of the answer says how many came.",
         "operationId": "create_event_api_events__post",
         "security": [
           {
@@ -4045,7 +4045,7 @@
           "events"
         ],
         "summary": "List Takeable Alarms",
-        "description": "The fresh alarms a new Ereignis may take along (`take_alarm_ids` of the create), per Ereignis\nthey stand on. Only alarms whose Einsatz nobody has worked on.",
+        "description": "The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis\nthey stand on. Only alarms whose Einsatz nobody has worked on.",
         "operationId": "list_takeable_alarms_api_events_takeable_alarms_get",
         "responses": {
           "200": {
@@ -32810,6 +32810,17 @@
             ],
             "title": "Number"
           },
+          "foreign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foreign Id"
+          },
           "title": {
             "type": "string",
             "maxLength": 255,
@@ -33331,14 +33342,13 @@
             "title": "Auto Attach Divera",
             "default": false
           },
-          "take_alarm_ids": {
+          "take_alarms": {
             "items": {
-              "type": "string",
-              "format": "uuid"
+              "$ref": "#/components/schemas/TakeAlarms"
             },
             "type": "array",
-            "maxItems": 100,
-            "title": "Take Alarm Ids"
+            "maxItems": 20,
+            "title": "Take Alarms"
           }
         },
         "type": "object",
@@ -46944,6 +46954,31 @@
         ],
         "title": "SyncVersion",
         "description": "`GET /api/incidents/sync-version`: a fingerprint of the board; a change means «reload»."
+      },
+      "TakeAlarms": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "alarm_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Alarm Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "alarm_ids"
+        ],
+        "title": "TakeAlarms",
+        "description": "Alarms that a new Ereignis takes from one other Ereignis."
       },
       "TakeableAlarm": {
         "properties": {

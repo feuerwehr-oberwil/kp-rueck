@@ -867,7 +867,7 @@
       "takeLabel": "Alarmes",
       "takeLoading": "Vérification des alarmes …",
       "takeAlarms": "Reprendre {count, plural, one {# intervention} other {# interventions}} de « {name} »",
-      "takeStayed": "{count, plural, one {# intervention est restée} other {# interventions sont restées}} là-bas – quelqu’un y a déjà travaillé"
+      "takeStayed": "{count, plural, one {# intervention non reprise} other {# interventions non reprises}} – modifiées ou déplacées entre-temps"
     },
     "archiveDialog": {
       "title": "Archiver l’événement ?",
@@ -3000,6 +3000,8 @@
         "againConfirm": "Imprimer encore",
         "offTitle": "Imprimante éteinte – codes à l’écran",
         "offDescription": "Rien n’a été imprimé. Scanner ici, ou allumer l’imprimante et imprimer de nouveau.",
+        "failedTitle": "Échec de l’impression – codes à l’écran",
+        "failedDescription": "Tous les tickets n’ont pas été imprimés. Scanner ici, ou imprimer de nouveau.",
         "feldCode": "Code terrain"
       }
     }
@@ -5395,6 +5397,8 @@
       "unknown": "Inconnu",
       "merge": "Signalement « {other} » fusionné",
       "mergedInto": "Fusionné dans « {other} »",
+      "movedTo": "« {title} » déplacé vers l’événement « {other} »",
+      "movedFrom": "Repris de l’événement « {other} »",
       "unmerge": "Fusion avec « {other} » annulée",
       "sourceKp": "saisi au PC",
       "sourceGps": "GPS",

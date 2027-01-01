@@ -120,6 +120,8 @@ LABELS: dict[str, str] = {
     "journal_incident_merge": "Meldung «{other}» zusammengeführt",
     "journal_incident_merged_into": "Zusammengeführt in «{other}»",
     "journal_incident_unmerge": "Zusammenführung mit «{other}» aufgehoben",
+    "journal_incident_moved_to": "«{title}» ins Ereignis «{other}» verschoben",
+    "journal_incident_moved_from": "Aus dem Ereignis «{other}» übernommen",
     "journal_incident_items_moved": "Übernommen von «{other}»",
     "journal_incident_items_returned": "Zurück von «{other}»",
     "journal_field_request_moved": "Anforderung übernommen von «{other}»",

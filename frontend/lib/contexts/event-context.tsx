@@ -17,6 +17,8 @@ import { readItem, readJson, removeItem, writeItem, writeJson } from '@/lib/util
 /** What the archive dialog sends with «Archivieren» (checkout, the Restliste revision it showed). */
 type ArchiveOptions = Parameters<typeof apiClient.archiveEvent>[1]
 
+type TakeAlarms = NonNullable<Parameters<typeof apiClient.createEvent>[0]['take_alarms']>
+
 interface EventContextType {
   selectedEvent: Event | null
   setSelectedEvent: (event: Event | null) => void
@@ -33,8 +35,8 @@ interface EventContextType {
    *  «nicht geladen» (`EventsNotLoaded`), never «kein Ereignis». The read repeats by itself. */
   error: string | null
   refreshEvents: () => Promise<void>
-  /** `takeAlarmIds`: alarms on other Ereignisse that come along (`getTakeableAlarms`). */
-  createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean, takeAlarmIds?: string[]) => Promise<Event>
+  /** `takeAlarms`: alarms on other Ereignisse that come along (`getTakeableAlarms`). */
+  createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean, takeAlarms?: TakeAlarms) => Promise<Event>
   /** A new name, or «Später» on the start panel. */
   updateEvent: (eventId: string, changes: Pick<ApiEventUpdate, 'name' | 'start_panel_closed'>) => Promise<void>
   archiveEvent: (eventId: string, options?: ArchiveOptions) => Promise<void>
@@ -98,7 +100,8 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const [events, setEvents] = useState<Event[]>([])
   const [eventsTotal, setEventsTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
-  const [listWasRead, setListWasRead] = useState(false)
+  /** When the list was last asked for; what it says about «running» is as old as that. */
+  const [listReadAt, setListReadAt] = useState<Date | null>(null)
   const [isEventLoaded, setIsEventLoaded] = useState(false)
   /** The Ereignis this page load starts on is decided. */
   const [started, setStarted] = useState(false)
@@ -215,13 +218,14 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   // «wird geladen» would take turns while the server is down.
   const readEvents = useCallback(async (options?: { skipToast: boolean }) => {
     setIsLoading(true)
+    const askedAt = new Date()
     try {
       const read = apiClient.getEvents(true, options) // Include archived
       listRead.current = read.then((response) => response.events, () => [])
       const response = await read
       setEvents(response.events.map(apiEventToEvent))
       setEventsTotal(response.total)
-      setListWasRead(true)
+      setListReadAt(askedAt)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events')
@@ -244,8 +248,8 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     pauseWhenHidden: false,
   })
 
-  const createEvent = useCallback(async (name: string, trainingFlag: boolean, autoAttachDivera: boolean = false, takeAlarmIds: string[] = []): Promise<Event> => {
-    const apiEvent = await apiClient.createEvent({ name, training_flag: trainingFlag, auto_attach_divera: autoAttachDivera, take_alarm_ids: takeAlarmIds })
+  const createEvent = useCallback(async (name: string, trainingFlag: boolean, autoAttachDivera: boolean = false, takeAlarms: TakeAlarms = []): Promise<Event> => {
+    const apiEvent = await apiClient.createEvent({ name, training_flag: trainingFlag, auto_attach_divera: autoAttachDivera, take_alarms: takeAlarms })
     const event = apiEventToEvent(apiEvent)
     await refreshEvents()
     return event
@@ -369,14 +373,17 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   // Opening KP Rück leads to the board of the running call. A screen without an Ereignis takes it at
   // any time. One that remembers an archived or quiet Ereignis takes it while it starts; later the
   // operator's own choice stands, and the board names the call instead (`CallElsewhereStrip`). A
-  // wall or a reading phone has nobody to choose, so it follows at any time.
-  const now = new Date()
+  // wall or a reading phone has nobody to choose, so it follows at any time. Nobody is taken off a
+  // running one, so «quiet» is judged by the list and its time: a screen that stands open for days
+  // without a push holds an old copy, which is no sign that nobody works there.
+  const now = listReadAt ?? new Date()
+  const shownRow = events.find((event) => event.id === selectedEvent?.id) ?? selectedEvent
   const follows = isViewer || !!pathname?.startsWith('/display')
-  const mayLeave = selectedEvent === null || ((follows || !started) && !isRunning(selectedEvent, now))
+  const mayLeave = shownRow === null || ((follows || !started) && !isRunning(shownRow, now))
   const ready = isAuthenticated && isEventLoaded && !restoreFailed
   const call = ready && mayLeave ? runningCall(events, now) : null
   // Until the list is in, «loaded, no Ereignis» would show the start screen for a frame.
-  const choosing = ready && !started && mayLeave && !listWasRead && error === null
+  const choosing = ready && !started && mayLeave && listReadAt === null && error === null
   useLayoutEffect(() => {
     if (call) setSelectedEvent(call)
     else if (isEventLoaded && !choosing) setStarted(true)

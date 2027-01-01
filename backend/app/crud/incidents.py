@@ -1201,8 +1201,11 @@ async def update_incident_status(
         request=request,
     )
 
-    # Update event activity timestamp
-    await events_crud.update_event_activity(db, incident.event_id)
+    # The GPS automation is nobody at work (`events.active_at`).
+    from ..services.gps_automation import GPS_SYSTEM_USER_ID  # circular: it moves cards through here
+
+    if current_user is None or current_user.id != GPS_SYSTEM_USER_ID:
+        await events_crud.update_event_activity(db, incident.event_id)
 
     # Auto-print the assignment slip on the first dispatch — same rule as
     # update_incident above (`_dispatch_print_due`): into `enroute` or straight

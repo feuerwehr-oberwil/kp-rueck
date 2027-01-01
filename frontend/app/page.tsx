@@ -360,14 +360,14 @@ export default function FireStationDashboard() {
 
   const startPanel = useStartPanel({ event: selectedEvent, enabled: isEditor && !isMobile })
   // It stands where the Material-Leiste stands: whoever asks for that one (its key, the search, the
-  // palette) gets it.
-  const { open: startOpen, close: closeStart } = startPanel
+  // palette) gets it, on this desk.
+  const { open: startOpen, hide: hideStart } = startPanel
   const rightSidebar: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
     if (startOpen) {
-      closeStart()
+      hideStart()
       setShowRightSidebar(true)
     } else setShowRightSidebar(next)
-  }, [startOpen, closeStart, setShowRightSidebar])
+  }, [startOpen, hideStart, setShowRightSidebar])
   const materialShown = showRightSidebar && !startOpen
 
   // Refresh operations when the Kanban page opens – once, whatever identity the function has
@@ -967,7 +967,7 @@ export default function FireStationDashboard() {
           checklistPopoverOpen={checklistPopoverOpen}
           checklistProgress={checklistProgress}
           checklistReminds={checklistReminds}
-          startPanel={startPanel.available ? { open: startPanel.open, toggle: startPanel.open ? startPanel.close : startPanel.show } : null}
+          startPanel={startPanel.available ? { open: startPanel.open, toggle: startPanel.open ? startPanel.hide : startPanel.show } : null}
           cmdHint={cmdHint}
           filedRapports={filedRapports}
           handleChecklistOpenChange={handleChecklistOpenChange}

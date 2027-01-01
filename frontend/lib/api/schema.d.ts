@@ -888,7 +888,8 @@ export interface paths {
          *     snapshot blindly»): it runs only while the alarm is still linked to the card that attach
          *     made, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with
          *     nothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.
-         *     The card is soft-deleted like any deleted card.
+         *     The card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is
+         *     empty now, goes to the archive.
          *
          *     Editor role required.
          */
@@ -1183,7 +1184,7 @@ export interface paths {
          *     address makes only so many per hour: every login is a new visitor, so the count per login
          *     alone would let one caller fill the demo.
          *
-         *     `take_alarm_ids` moves alarms here with their Einsatz. One that somebody has started on
+         *     `take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved
          *     meanwhile stays where it is: `alarm_count` of the answer says how many came.
          */
         post: operations["create_event_api_events__post"];
@@ -1202,7 +1203,7 @@ export interface paths {
         };
         /**
          * List Takeable Alarms
-         * @description The fresh alarms a new Ereignis may take along (`take_alarm_ids` of the create), per Ereignis
+         * @description The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis
          *     they stand on. Only alarms whose Einsatz nobody has worked on.
          */
         get: operations["list_takeable_alarms_api_events_takeable_alarms_get"];
@@ -7907,6 +7908,8 @@ export interface components {
             id: number;
             /** Number */
             number?: string | null;
+            /** Foreign Id */
+            foreign_id?: string | null;
             /** Title */
             title: string;
             /** Text */
@@ -8055,8 +8058,8 @@ export interface components {
              * @default false
              */
             auto_attach_divera?: boolean;
-            /** Take Alarm Ids */
-            take_alarm_ids?: string[];
+            /** Take Alarms */
+            take_alarms?: components["schemas"]["TakeAlarms"][];
         };
         /**
          * EventFigures
@@ -13866,6 +13869,19 @@ export interface components {
         SyncVersion: {
             /** Version */
             version: string;
+        };
+        /**
+         * TakeAlarms
+         * @description Alarms that a new Ereignis takes from one other Ereignis.
+         */
+        TakeAlarms: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Alarm Ids */
+            alarm_ids: string[];
         };
         /**
          * TakeableAlarm

@@ -311,9 +311,11 @@ export default function EventsPage() {
     try {
       const wanted = newEventTraining
         ? []
-        : takeable.filter((offer) => !leftThere.includes(offer.event_id)).flatMap((offer) => offer.alarms.map((alarm) => alarm.alarm_id))
+        : takeable
+            .filter((offer) => !leftThere.includes(offer.event_id))
+            .map((offer) => ({ event_id: offer.event_id, alarm_ids: offer.alarms.map((alarm) => alarm.alarm_id) }))
       const event = await createEvent(newEventName, newEventTraining, newEventAutoAttachDivera, wanted)
-      const stayed = wanted.length - event.alarm_count
+      const stayed = wanted.reduce((sum, offer) => sum + offer.alarm_ids.length, 0) - event.alarm_count
       if (stayed > 0) toast.info(t('createDialog.takeStayed', { count: stayed }))
       setShowCreateDialog(false)
       setNewEventName('')

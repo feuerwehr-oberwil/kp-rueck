@@ -2,12 +2,12 @@
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator, model_validator
 
-from .alarms import AlarmPayload
+from .alarms import AlarmPayload, storable
 from .incidents import IncidentResponse
 
 
@@ -27,6 +27,8 @@ class DiveraWebhookPayload(AlarmPayload):
     # The pool's column limits (`DiveraEmergency`): longer used to reach the database and
     # answer 500 – it is the sender's input to fix, so 422 (hunt 2026-11-24).
     number: str | None = Field(default=None, max_length=50)  # Incident number like "E-123"
+    # The sender's own id of the alarm. Read only to know the alarms KP Rück sent out itself.
+    foreign_id: str | None = None
     # No minimum: Divera may send an empty title, and the poller fills a missing one with "".
     title: str = Field(max_length=255)
     text: str | None = None
@@ -37,6 +39,11 @@ class DiveraWebhookPayload(AlarmPayload):
     vehicle: list[str] | None = None
     ts_create: int | None = None
     ts_update: int | None = None
+
+    @field_validator("foreign_id", mode="before")
+    @classmethod
+    def _never_keeps_an_alarm_out(cls, v: Any) -> str | None:
+        return storable(v) if isinstance(v, str) else None
 
     @property
     def version(self) -> int | None:

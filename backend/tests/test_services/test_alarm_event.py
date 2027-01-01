@@ -11,6 +11,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import settings
+from app.crud import incidents as incidents_crud
 from app.database import AppSession
 from app.environment import ROLE_STANDBY
 from app.models import (
@@ -20,12 +21,18 @@ from app.models import (
     EventAttendance,
     Incident,
     IncidentAssignment,
+    JournalEntry,
     Personnel,
+    Setting,
+    StatusTransition,
+    User,
     Vehicle,
 )
+from app.schemas.divera import DiveraWebhookPayload
 from app.schemas.events import EVENT_ACTIVE_FOR
-from app.services import alarm_event
+from app.services import alarm_event, divera_poller
 from app.services.alarm_attach import AUTO_ATTACH_MAX_AGE, try_auto_attach
+from app.services.gps_automation import GPS_SYSTEM_USER_ID
 from tests.conftest import wait_until_blocked
 
 NOW = datetime.now(UTC)
@@ -59,6 +66,21 @@ async def _take_in(db: AsyncSession, **more: Any) -> DiveraEmergency:
     await db.commit()
     await db.refresh(alarm)
     return alarm
+
+
+async def _gps_user(db: AsyncSession) -> User:
+    user = await db.get(User, GPS_SYSTEM_USER_ID)
+    if user is None:
+        user = User(id=GPS_SYSTEM_USER_ID, username="gps-automation", password_hash="", role="editor")
+        db.add(user)
+        await db.commit()
+    return user
+
+
+async def _set_status(db: AsyncSession, card_id: UUID | None, by: User) -> None:
+    assert card_id is not None
+    await incidents_crud.update_incident_status(db, card_id, "enroute", by, None)
+    await db.commit()
 
 
 async def _events(db: AsyncSession) -> list[Event]:
@@ -107,6 +129,91 @@ async def test_a_quiet_ereignis_takes_no_alarm(db_session: AsyncSession):
     db_session.add(quiet)
     alarm = await _take_in(db_session)
     assert alarm.attached_to_event_id not in (None, quiet.id)
+
+
+@pytest.mark.parametrize("work", ["journal", "check-in", "assignment", "gps"])
+async def test_only_work_of_a_person_keeps_an_ereignis_running(db_session: AsyncSession, test_user: User, work: str):
+    event = _event(created_at=QUIET, last_activity_at=QUIET)
+    db_session.add(event)
+    await db_session.flush()
+    card = Incident(
+        event_id=event.id, title="Keller", type="elementarereignis", priority="low", status="incoming", created_at=QUIET
+    )
+    db_session.add(card)
+    await db_session.commit()
+    await db_session.execute(update(JournalEntry).values(occurred_at=QUIET))
+    if work == "journal":
+        db_session.add(JournalEntry(event_id=event.id, kind="manual", text="Strom aus", author_name="Muster"))
+    elif work == "check-in":
+        person = Personnel(id=uuid4(), name="Muster Eva", status="available")
+        db_session.add(person)
+        await db_session.flush()
+        db_session.add(EventAttendance(event_id=event.id, personnel_id=person.id, checked_in=True, checked_in_at=NOW))
+    elif work == "assignment":
+        vehicle = Vehicle(id=uuid4(), name="TLF", type="TLF", display_order=1, status="available", radio_call_sign="M1")
+        db_session.add(vehicle)
+        await db_session.flush()
+        db_session.add(
+            IncidentAssignment(
+                incident_id=card.id, resource_type="vehicle", resource_id=vehicle.id, assigned_by=test_user.id
+            )
+        )
+    else:
+        await _set_status(db_session, card.id, await _gps_user(db_session))
+    await db_session.commit()
+
+    alarm = await _take_in(db_session)
+    assert (alarm.attached_to_event_id == event.id) is (work != "gps")
+
+
+async def test_auto_attach_off_keeps_the_alarm_in_the_pool(db_session: AsyncSession):
+    older = _event(created_at=QUIET, last_activity_at=QUIET)
+    off = _event(auto_attach_divera=False)
+    db_session.add_all([older, off])
+    alarm = await _take_in(db_session)
+    assert alarm.attached_to_event_id is None
+    assert len(await _events(db_session)) == 2
+
+
+async def _poll(db: AsyncSession, monkeypatch: pytest.MonkeyPatch, **item: Any) -> DiveraEmergency:
+    """One open Divera alarm as the poll stores it."""
+    maker = async_sessionmaker(bind=db.bind, expire_on_commit=False, join_transaction_mode="create_savepoint")
+    monkeypatch.setattr(divera_poller, "async_session_maker", maker)
+    assert await divera_poller._take_in_polled_alarm(DiveraWebhookPayload(id=556000, title="FEUER Schopf", **item))
+    return (await db.scalars(select(DiveraEmergency).where(DiveraEmergency.divera_id == 556000))).one()
+
+
+async def test_a_polled_alarm_without_a_time_opens_nothing(db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch):
+    alarm = await _poll(db_session, monkeypatch)
+    assert alarm.attached_to_event_id is None
+    assert await _events(db_session) == []
+
+
+@pytest.mark.parametrize("sent_as", ["kprueck-7920dc15-1f39-45f0-924a-ac144dafa878", "kprueck-test-4711"])
+@pytest.mark.parametrize("via", ["poll", "webhook"])
+@pytest.mark.parametrize("running", [False, True])
+async def test_what_kp_rueck_sent_itself_makes_no_card(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    sent_as: str,
+    via: str,
+    running: bool,
+):
+    if running:
+        db_session.add(_event())
+        await db_session.commit()
+    if via == "poll":
+        # The poll hands on Divera's `foreign_id` as the number.
+        await _poll(db_session, monkeypatch, number=sent_as, ts_create=int(NOW.timestamp()))
+    else:
+        db_session.add(Setting(key="alarm_webhook_secret", value="not-a-secret"))
+        await db_session.commit()
+        body = {"id": 556000, "title": "FEUER Schopf", "foreign_id": sent_as}
+        response = await client.post("/api/divera/webhook", json=body, params={"secret": "not-a-secret"})
+        assert response.status_code == 200, response.text
+    assert (await db_session.scalars(select(Incident))).all() == []
+    assert len(await _events(db_session)) == running
 
 
 @pytest.mark.parametrize(
@@ -166,32 +273,72 @@ async def _board_with_two_cards(db: AsyncSession) -> tuple[Event, DiveraEmergenc
     return old, await _take_in(db), await _take_in(db, title="Brand, Musterweg 9", address="Musterweg 9")
 
 
-async def _create(client: AsyncClient, alarms: list[UUID], **more: Any) -> dict[str, Any]:
-    response = await client.post(
-        "/api/events/", json={"name": "Neue Lage", "take_alarm_ids": [str(alarm) for alarm in alarms]} | more
-    )
+async def _create(client: AsyncClient, source: Event, alarms: list[UUID], **more: Any) -> dict[str, Any]:
+    offer = {"event_id": str(source.id), "alarm_ids": [str(alarm) for alarm in alarms]}
+    response = await client.post("/api/events/", json={"name": "Neue Lage", "take_alarms": [offer]} | more)
     assert response.status_code == 201, response.text
     return response.json()
 
 
-async def test_a_move_leaves_one_card_with_its_alarm_and_its_time(editor_client: AsyncClient, db_session: AsyncSession):
-    old, first, _ = await _board_with_two_cards(db_session)
+async def test_a_move_takes_the_card_itself_along(editor_client: AsyncClient, db_session: AsyncSession):
+    old, first, second = await _board_with_two_cards(db_session)
     came_in = NOW - timedelta(minutes=16)
-    old_card = first.created_incident_id
-    await db_session.execute(update(Incident).where(Incident.id == old_card).values(created_at=came_in))
+    offer = {"address": "Musterweg 5", "revision": 105, "answer": None}
+    # The second came in first, so it gets the first number there.
+    for card_id, at in ((first.created_incident_id, NOW), (second.created_incident_id, came_in)):
+        await db_session.execute(
+            update(Incident).where(Incident.id == card_id).values(created_at=at, address_offer=offer)
+        )
     await db_session.commit()
 
-    new = await _create(editor_client, [first.id])
+    new = await _create(editor_client, old, [first.id, second.id])
 
-    assert new["alarm_count"] == new["incident_count"] == 1
-    cards = (await db_session.scalars(select(Incident).where(Incident.deleted_at.is_(None)))).all()
-    assert sorted(str(card.event_id) for card in cards) == sorted([new["id"], str(old.id)])
+    assert new["alarm_count"] == new["incident_count"] == 2
+    # No card stays behind, not even a deleted one that «Wiederherstellen» could bring back.
+    cards = (await db_session.scalars(select(Incident).order_by(Incident.number))).all()
+    for card in cards:
+        await db_session.refresh(card)
+    assert [(card.id, str(card.event_id), card.number, card.created_at) for card in cards] == [
+        (second.created_incident_id, new["id"], 1, came_in),
+        (first.created_incident_id, new["id"], 2, NOW),
+    ]
+    assert all(card.address_offer == offer and card.deleted_at is None for card in cards)
     await db_session.refresh(first)
     assert str(first.attached_to_event_id) == new["id"]
-    moved = await db_session.get_one(Incident, first.created_incident_id)
-    assert moved.id != old_card and str(moved.event_id) == new["id"]
-    assert moved.created_at == came_in
-    assert moved.title == (await db_session.get_one(Incident, old_card)).title
+
+
+async def test_a_move_stands_in_both_verlaeufe(editor_client: AsyncClient, db_session: AsyncSession):
+    old, first, _ = await _board_with_two_cards(db_session)
+    new = await _create(editor_client, old, [first.id])
+    rows = (await db_session.scalars(select(JournalEntry))).all()
+    moves = {
+        (str(row.event_id), row.data["action"], row.data["other_event"])
+        for row in rows
+        if (row.data or {}).get("action") in ("moved_to", "moved_from")
+    }
+    assert moves == {(str(old.id), "moved_to", "Neue Lage"), (new["id"], "moved_from", "Alte Lage")}
+
+
+async def test_a_second_desk_with_the_same_offer_moves_nothing(editor_client: AsyncClient, db_session: AsyncSession):
+    old, first, second = await _board_with_two_cards(db_session)
+    new = await _create(editor_client, old, [first.id])
+    late = await _create(editor_client, old, [first.id, second.id], name="Zweites Pult")
+    assert late["alarm_count"] == 1
+    await db_session.refresh(first)
+    assert str(first.attached_to_event_id) == new["id"]
+
+
+async def test_an_alarm_sent_more_than_a_day_ago_is_not_offered(editor_client: AsyncClient, db_session: AsyncSession):
+    _, first, second = await _board_with_two_cards(db_session)
+    sent = NOW - timedelta(hours=25)
+    await db_session.execute(
+        update(DiveraEmergency)
+        .where(DiveraEmergency.id == first.id)
+        .values(raw_payload_json={"started_at": sent.isoformat()})
+    )
+    await db_session.commit()
+    [offer] = (await editor_client.get("/api/events/takeable-alarms")).json()
+    assert [alarm["alarm_id"] for alarm in offer["alarms"]] == [str(second.id)]
 
 
 async def test_a_card_somebody_works_on_stays(editor_client: AsyncClient, db_session: AsyncSession):
@@ -209,7 +356,7 @@ async def test_a_card_somebody_works_on_stays(editor_client: AsyncClient, db_ses
     assert offer[0]["alarms"][0]["address"] == first.address
 
     # Also when the dialog still showed it as free.
-    new = await _create(editor_client, [first.id, second.id])
+    new = await _create(editor_client, old, [first.id, second.id])
     assert new["alarm_count"] == 1
     await db_session.refresh(second)
     assert second.attached_to_event_id == old.id
@@ -217,7 +364,7 @@ async def test_a_card_somebody_works_on_stays(editor_client: AsyncClient, db_ses
 
 async def test_an_uebung_takes_no_real_alarm(editor_client: AsyncClient, db_session: AsyncSession):
     old, first, _ = await _board_with_two_cards(db_session)
-    new = await _create(editor_client, [first.id], training_flag=True)
+    new = await _create(editor_client, old, [first.id], training_flag=True)
     assert new["incident_count"] == 0
     await db_session.refresh(first)
     assert first.attached_to_event_id == old.id
@@ -226,11 +373,17 @@ async def test_an_uebung_takes_no_real_alarm(editor_client: AsyncClient, db_sess
 # --- the archive of an untouched one ------------------------------------------
 
 
+async def _go_quiet(db: AsyncSession, event: Event) -> None:
+    await db.execute(update(Event).where(Event.id == event.id).values(last_activity_at=QUIET))
+    await db.execute(update(JournalEntry).where(JournalEntry.event_id == event.id).values(occurred_at=QUIET))
+    await db.commit()
+
+
 async def _opened_and_quiet(db: AsyncSession) -> Event:
     alarm = await _take_in(db)
-    await db.execute(update(Event).where(Event.id == alarm.attached_to_event_id).values(last_activity_at=QUIET))
-    await db.commit()
-    return await db.get_one(Event, alarm.attached_to_event_id, populate_existing=True)
+    event = await db.get_one(Event, alarm.attached_to_event_id)
+    await _go_quiet(db, event)
+    return event
 
 
 async def _archived(db: AsyncSession, event: Event) -> bool:
@@ -254,11 +407,46 @@ async def test_one_that_is_still_running_stays(db_session: AsyncSession):
     assert not await _archived(db_session, await db_session.get_one(Event, alarm.attached_to_event_id))
 
 
+async def test_a_gps_status_change_is_nobody(db_session: AsyncSession):
+    event = await _opened_and_quiet(db_session)
+    card = (await db_session.scalars(select(Incident).where(Incident.event_id == event.id))).one()
+    await _set_status(db_session, card.id, await _gps_user(db_session))
+    await _go_quiet(db_session, event)
+    assert await _archived(db_session, event)
+
+
+async def test_a_deleted_card_somebody_worked_on_counts(db_session: AsyncSession, test_user: User):
+    event = await _opened_and_quiet(db_session)
+    card = (await db_session.scalars(select(Incident).where(Incident.event_id == event.id))).one()
+    await _set_status(db_session, card.id, test_user)
+    await db_session.execute(update(Incident).where(Incident.id == card.id).values(deleted_at=NOW))
+    await _go_quiet(db_session, event)
+    assert not await _archived(db_session, event)
+
+
+@pytest.mark.parametrize("more", [False, True], ids=["the only alarm", "another card"])
+async def test_undo_of_the_alarm_that_opened_it_archives_the_empty_ereignis(
+    editor_client: AsyncClient, db_session: AsyncSession, more: bool
+):
+    alarm = await _take_in(db_session)
+    if more:
+        await _take_in(db_session, title="Brand, Musterweg 9", address="Musterweg 9")
+    event = await db_session.get_one(Event, alarm.attached_to_event_id)
+    response = await editor_client.post(
+        f"/api/divera/emergencies/{alarm.id}/detach", json={"incident_id": str(alarm.created_incident_id)}
+    )
+    assert response.status_code == 204, response.text
+    await db_session.refresh(event)
+    assert (event.archived_at is None) is more
+
+
 @pytest.mark.parametrize("touch", ["status", "person", "rename"])
 async def test_one_that_somebody_touched_stays(db_session: AsyncSession, test_user, touch: str):
     event = await _opened_and_quiet(db_session)
     if touch == "status":
-        await db_session.execute(update(Incident).where(Incident.event_id == event.id).values(status="active"))
+        card_id = await db_session.scalar(select(Incident.id).where(Incident.event_id == event.id))
+        # Without a user: a crew on /feld.
+        db_session.add(StatusTransition(incident_id=card_id, from_status="incoming", to_status="active"))
     elif touch == "person":
         person = Personnel(id=uuid4(), name="Muster Eva", status="available")
         db_session.add(person)
@@ -270,7 +458,7 @@ async def test_one_that_somebody_touched_stays(db_session: AsyncSession, test_us
                 user_id=test_user.id, action_type="update", resource_type="event", resource_id=event.id, changes_json={}
             )
         )
-    await db_session.commit()
+    await _go_quiet(db_session, event)
     assert not await _archived(db_session, event)
 
 
@@ -280,6 +468,5 @@ async def test_later_on_the_start_panel_is_kept_and_counts_as_touched(
     event = await _opened_and_quiet(db_session)
     response = await editor_client.put(f"/api/events/{event.id}", json={"start_panel_closed": True})
     assert response.json()["start_panel_closed"] is True
-    await db_session.execute(update(Event).where(Event.id == event.id).values(last_activity_at=QUIET))
-    await db_session.commit()
+    await _go_quiet(db_session, event)
     assert not await _archived(db_session, event)

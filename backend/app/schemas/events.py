@@ -22,11 +22,19 @@ class EventBase(BaseModel):
     auto_attach_divera: bool = False
 
 
+class TakeAlarms(BaseModel):
+    """Alarms that a new Ereignis takes from one other Ereignis."""
+
+    # Where they stood when they were offered: one that is somewhere else by now stays there.
+    event_id: UUID
+    alarm_ids: list[UUID] = Field(max_length=100)
+
+
 class EventCreate(EventBase):
     """Schema for creating a new event."""
 
     # Alarms on other Ereignisse that come along (`GET /events/takeable-alarms`).
-    take_alarm_ids: list[UUID] = Field(default_factory=list, max_length=100)
+    take_alarms: list[TakeAlarms] = Field(default_factory=list, max_length=20)
 
 
 class EventUpdate(BaseModel):

@@ -26,11 +26,12 @@ from ..crud import special_functions as special_functions_crud
 from ..crud.locking import lock_incident
 from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..services import alerting, divera_responses, duplicates, incident_display
+from ..services import alarm_event, alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
 from ..services.alarm_attach import attach, relink, try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
 from ..services.audit import log_action
+from ..services.divera_alarm import OWN_PREFIX
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
 from ..services.divera_members import (
     build_sync_preview,
@@ -405,7 +406,8 @@ async def detach_emergency_from_event(
     snapshot blindly»): it runs only while the alarm is still linked to the card that attach
     made, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with
     nothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.
-    The card is soft-deleted like any deleted card.
+    The card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is
+    empty now, goes to the archive.
 
     Editor role required.
     """
@@ -438,6 +440,8 @@ async def detach_emergency_from_event(
     event_id = emergency.attached_to_event_id
     await incidents_crud.delete_incident(db=db, incident_id=incident.id, current_user=current_user, request=request)
     await divera_crud.detach_emergency(db, emergency)
+    by = current_user.display_name.strip() or current_user.username
+    await alarm_event.close_if_emptied(db, event_id, emergency, by=by)
 
     background_tasks.add_task(broadcast_incident_update, {"id": str(incident.id)}, "delete")
     # «Anrückend» on that Ereignis no longer counts this alarm.
@@ -844,7 +848,7 @@ async def send_incident_alarm(
             )
         )
 
-    foreign_id = f"kprueck-{incident_id}"
+    foreign_id = f"{OWN_PREFIX}{incident_id}"
 
     if not sent:
         return schemas.DiveraAlarmResponse(
@@ -1080,7 +1084,7 @@ async def send_divera_message(
 
     title = (request_data.title or "").strip() or "KP-Rück"
     text = request_data.text.strip()
-    foreign_id = f"kprueck-info-{uuid4().hex[:12]}"
+    foreign_id = f"{OWN_PREFIX}info-{uuid4().hex[:12]}"
 
     # Training: run the flow, send nothing — same contract as the incident alarm.
     if request_data.event_id is not None:
@@ -1170,7 +1174,7 @@ async def send_test_alarm(
     provider = await _require_alerting(db, (ErrorCode.DIVERA_NOT_CONFIGURED, ErrorMessages.DIVERA_NOT_CONFIGURED))
 
     name = request_data.name or "Testperson"
-    foreign_id = f"kprueck-test-{request_data.divera_user_id}"
+    foreign_id = f"{OWN_PREFIX}test-{request_data.divera_user_id}"
 
     # Same reason as the incident alarm above, including why it is `commit` and not `rollback`:
     # give the pooled connection back before a call that can take ~60 s to fail. Rarer than the

@@ -47,4 +47,12 @@ describe("PrintPosters", () => {
     expect(screen.getByText("482913")).toBeTruthy()
     expect(api.queueQRCodePrint).not.toHaveBeenCalled()
   })
+
+  it("shows the codes when a print job fails", async () => {
+    api.queueQRCodePrint.mockRejectedValueOnce(new Error("no paper"))
+    renderWithIntl(<PrintPosters eventId="ev-3" vehicleCount={3} onPrinted={vi.fn()} />)
+    tap()
+    expect(await screen.findByText("Drucken fehlgeschlagen – Codes am Bildschirm")).toBeTruthy()
+    expect(screen.getByText("482913")).toBeTruthy()
+  })
 })

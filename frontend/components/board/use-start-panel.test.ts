@@ -29,6 +29,20 @@ describe("useStartPanel", () => {
     expect(result.current.open).toBe(true)
   })
 
+  it("hides on this desk only for the material list", () => {
+    const { result } = render(call)
+    act(() => result.current.hide())
+    expect(result.current.open).toBe(false)
+    expect(updateEvent).not.toHaveBeenCalled()
+  })
+
+  it("closes an open panel when another desk says «Später»", () => {
+    const { result, rerender } = render(call)
+    expect(result.current.open).toBe(true)
+    rerender({ shown: { ...call, start_panel_closed: true } })
+    expect(result.current.open).toBe(false)
+  })
+
   it.each([
     ["somebody said «Später»", { start_panel_closed: true }, true],
     ["a planned Ereignis", { alarm_count: 0 }, false],

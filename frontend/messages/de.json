@@ -1514,6 +1514,8 @@
         "againConfirm": "Nochmals drucken",
         "offTitle": "Drucker aus – Codes am Bildschirm",
         "offDescription": "Es wurde nichts gedruckt. Hier scannen, oder den Drucker einschalten und nochmals drucken.",
+        "failedTitle": "Drucken fehlgeschlagen – Codes am Bildschirm",
+        "failedDescription": "Es wurden nicht alle Zettel gedruckt. Hier scannen, oder nochmals drucken.",
         "feldCode": "Feld-Code"
       }
     }
@@ -3170,7 +3172,7 @@
       "takeLabel": "Alarme",
       "takeLoading": "Alarme werden geprüft …",
       "takeAlarms": "{count, plural, one {# Einsatz} other {# Einsätze}} von «{name}» übernehmen",
-      "takeStayed": "{count, plural, one {# Einsatz ist} other {# Einsätze sind}} dort geblieben – jemand hat schon daran gearbeitet"
+      "takeStayed": "{count, plural, one {# Einsatz} other {# Einsätze}} nicht übernommen – inzwischen bearbeitet oder verschoben"
     },
     "archiveDialog": {
       "title": "Ereignis archivieren?",
@@ -5395,6 +5397,8 @@
       "unknown": "Unbekannt",
       "merge": "Meldung «{other}» zusammengeführt",
       "mergedInto": "Zusammengeführt in «{other}»",
+      "movedTo": "«{title}» ins Ereignis «{other}» verschoben",
+      "movedFrom": "Aus dem Ereignis «{other}» übernommen",
       "unmerge": "Zusammenführung mit «{other}» aufgehoben",
       "sourceKp": "im KP erfasst",
       "sourceGps": "GPS",

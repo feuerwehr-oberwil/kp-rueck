@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   getEvent: vi.fn(),
   getEvents: vi.fn(),
   auth: { isAuthenticated: true, loading: false, sessionUnknown: false, isViewer: false },
+  path: '/',
   push: new Map<string, (payload: { event_id: string | null }) => void>(),
 }))
 vi.mock('@/lib/api-client', async () => ({
@@ -13,6 +14,10 @@ vi.mock('@/lib/api-client', async () => ({
   apiClient: { getEvent: mocks.getEvent, getEvents: mocks.getEvents },
 }))
 vi.mock('./auth-context', () => ({ useAuth: () => mocks.auth }))
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  usePathname: () => mocks.path,
+}))
 vi.mock('@/lib/websocket-client', () => ({
   wsClient: {
     on: (name: string, listener: (payload: { event_id: string | null }) => void) => {
@@ -52,6 +57,7 @@ beforeEach(() => {
     },
   })
   mocks.auth.isViewer = false
+  mocks.path = '/'
   mocks.getEvents.mockReset()
   mocks.getEvent.mockReset()
 })
@@ -111,6 +117,33 @@ describe('EventProvider and a running call', () => {
       await waitFor(() => expect(result.current.events).toHaveLength(2))
       expect(result.current.selectedEvent?.id).toBe(isViewer ? CALL : OTHER)
       unmount()
+    }
+  })
+
+  it.each([
+    ['a desk', '/', false],
+    ['a wall screen', '/display', false],
+    ['a viewer', '/', true],
+  ])('never takes %s off a running Ereignis, also when its copy of it is a day old', async (_, path, isViewer) => {
+    mocks.path = path
+    mocks.auth.isViewer = isViewer
+    const running = row(OTHER, 1)
+    remember(running)
+    list(running)
+    const { result, rerender } = start()
+    await waitFor(() => expect(result.current.events).toHaveLength(1))
+
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 30 * 3_600_000 })
+    try {
+      rerender()
+      expect(result.current.selectedEvent?.id).toBe(OTHER)
+      // The next read says: somebody still works there, and a call opened beside it.
+      list(call, { ...running, active_until: new Date(Date.now() + 23 * 3_600_000).toISOString() })
+      act(() => mocks.push.get('event_update')?.({ event_id: CALL }))
+      await waitFor(() => expect(result.current.events).toHaveLength(2))
+      expect(result.current.selectedEvent?.id).toBe(OTHER)
+    } finally {
+      vi.useRealTimers()
     }
   })
 

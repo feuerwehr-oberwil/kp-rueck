@@ -46,7 +46,7 @@ async function posterLinks(eventId: string): Promise<Links> {
 
 /**
  * «Alle QR drucken»: the check-in and the alarm poster once, the Feld poster once per vehicle. The
- * printer is asked at the tap: when it does not answer, the codes come up on the screen instead.
+ * printer is asked at the tap: when it does not answer, or a job is refused, the codes come up on the screen instead.
  * The posters it printed tick their steps in the checklist (`onPrinted`: read them again).
  */
 export function PrintPosters({
@@ -63,23 +63,29 @@ export function PrintPosters({
   const trackPrint = usePrintJobToast()
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState(false)
-  const [codes, setCodes] = useState<{ links: Links; feldCode: string | null } | null>(null)
+  const [codes, setCodes] = useState<{ links: Links; feldCode: string | null; failed: boolean } | null>(null)
+
+  const showCodes = async (links: Links, failed: boolean) => {
+    const feldCode = await apiClient.getFeldAccess(eventId).then((access) => access.code, () => null)
+    setCodes({ links, feldCode, failed })
+  }
 
   const print = async () => {
     setBusy(true)
     const copies: Poster[] = ["checkIn", "alarm", ...Array.from({ length: Math.max(1, vehicleCount) }, () => "feld" as const)]
     let sent = 0
+    let links: Links | null = null
     try {
-      const [status, links] = await Promise.all([apiClient.getPrinterStatus().catch(() => null), posterLinks(eventId)])
+      const [status, minted] = await Promise.all([apiClient.getPrinterStatus().catch(() => null), posterLinks(eventId)])
+      links = minted
       if (!printerReady(status)) {
-        const feldCode = await apiClient.getFeldAccess(eventId).then((access) => access.code, () => null)
-        setCodes({ links, feldCode })
+        await showCodes(minted, false)
         return
       }
       let last = ""
       for (const poster of copies) {
         const job = await queueLinkQrPrint(LINK_KIND[poster], eventId, {
-          ...links[poster],
+          ...minted[poster],
           title: tSlip(`${poster}Title`),
           subtitle: tSlip(`${poster}Subtitle`),
         })
@@ -96,6 +102,7 @@ export function PrintPosters({
       toast.error(t("failed", { sent, total: copies.length }), {
         description: error instanceof Error ? error.message : undefined,
       })
+      if (links) await showCodes(links, true)
     } finally {
       setBusy(false)
     }
@@ -124,8 +131,8 @@ export function PrintPosters({
       <Dialog open={codes !== null} onOpenChange={(open) => !open && setCodes(null)}>
         <DialogContent size="lg">
           <DialogHeader>
-            <DialogTitle>{t("offTitle")}</DialogTitle>
-            <DialogDescription>{t("offDescription")}</DialogDescription>
+            <DialogTitle>{t(codes?.failed ? "failedTitle" : "offTitle")}</DialogTitle>
+            <DialogDescription>{t(codes?.failed ? "failedDescription" : "offDescription")}</DialogDescription>
           </DialogHeader>
           {codes && (
             <ul className="grid gap-4 py-2 sm:grid-cols-3">

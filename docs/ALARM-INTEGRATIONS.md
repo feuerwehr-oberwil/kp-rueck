@@ -146,17 +146,25 @@ setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch
 ## Welches Ereignis nimmt den Alarm?
 
 - Das **neueste laufende**: offen, keine Übung, Auto-Anhängen aktiviert, und in den letzten
-  24 Stunden hat sich darin etwas getan. Ein vergessenes Ereignis fängt also nichts mehr auf.
+  24 Stunden kam ein Alarm oder hat jemand daran gearbeitet (Einsätze, Verlauf, Appell,
+  Zuweisungen; GPS-Automatik zählt nicht). Ein vergessenes Ereignis fängt also nichts mehr auf.
+- Ist beim einzigen laufenden Ereignis das Auto-Anhängen **aus** (`auto_attach_divera`), bleibt der
+  Alarm im Alarmeingang.
 - Gibt es keines, **eröffnet der Alarm selbst eines** – auch während einer Übung. Es heisst nach
   Einsatzart und Tag («Elementarereignis, 1. Januar»), und jeder Bildschirm ohne laufendes
   Ereignis zeigt es sofort. Zwei Alarme in derselben Sekunde landen im selben Ereignis.
 - Rührt es 24 Stunden lang niemand an, wandert es von selbst ins Archiv. Sobald jemand etwas
   darin getan hat, bleibt es offen, bis es jemand archiviert.
-- Übungsalarme, archivierte und über 24 Stunden alte Alarme eröffnen nichts. Ein
+- «Rückgängig» des einzigen Alarms archiviert das Ereignis, das er eröffnet hat, wenn sonst nichts
+  darin ist und es noch so heisst.
+- Übungsalarme, archivierte und über 24 Stunden alte Alarme eröffnen nichts. Auch nicht: ein
+  Divera-Alarm aus der Abfrage ohne lesbare Alarmzeit, und was KP Rück selbst über Divera
+  verschickt hat (Ausalarmierung, Testalarm). Diese bleiben im Alarmeingang. Ein
   Ausfall-Notebook und die öffentliche Demo auch nicht.
 
 Wer trotzdem ein neues Ereignis erstellt, kann die frischen Alarme mitnehmen: Der Dialog bietet
-jeden Einsatz an, an dem noch niemand gearbeitet hat.
+jeden Einsatz der letzten 24 Stunden an, an dem noch niemand gearbeitet hat. Die Karte zieht mit
+allem um, was darauf steht, und bekommt dort die nächste Nummer.
 
 ## Stabilität der Schnittstelle
 

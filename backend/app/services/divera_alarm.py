@@ -44,6 +44,10 @@ NOTIFICATION_TYPE_SELECTED_USERS = 4
 NOTIFICATION_TYPE_SELECTED_GROUPS = 3
 NOTIFICATION_TYPE_ALL = 2
 
+# Starts the ``foreign_id`` of everything KP Rück sends out. Divera lists those alarms too, and
+# hands them back through the poll and the webhook (``alarm_attach.is_own_alarm``).
+OWN_PREFIX = "kprueck-"
+
 # Field caps enforced client-side (Divera truncates/ rejects beyond these).
 MAX_TITLE = 50
 MAX_TEXT = 1000

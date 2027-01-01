@@ -64,16 +64,18 @@ def _archived_by_for(event: Event, user: User) -> str | None:
 
 
 async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User) -> list[schemas.EventResponse]:
-    """The Ereignisse as this login reads them, with the counts of their boards (two queries in all)."""
+    """The Ereignisse as this login reads them, with the counts of their boards and their last activity (three queries in all)."""
     ids = [event.id for event in events]
     incident_counts = await crud.get_event_incident_counts_batch(db, ids)
     alarm_counts = await crud.get_event_alarm_counts_batch(db, ids)
+    active_at = await crud.get_event_active_at_batch(db, ids)
     return [
         schemas.EventResponse.model_validate(event).model_copy(
             update={
                 "archived_by": _archived_by_for(event, user),
                 "incident_count": incident_counts.get(event.id, 0),
                 "alarm_count": alarm_counts.get(event.id, 0),
+                "last_activity_at": active_at.get(event.id, event.last_activity_at),
             }
         )
         for event in events
@@ -84,7 +86,7 @@ async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User
 async def list_takeable_alarms(
     db: Annotated[AsyncSession, Depends(get_db)], current_user: CurrentEditor
 ) -> list[schemas.TakeableAlarms]:
-    """The fresh alarms a new Ereignis may take along (`take_alarm_ids` of the create), per Ereignis
+    """The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis
     they stand on. Only alarms whose Einsatz nobody has worked on."""
     return await alarm_event.takeable_alarms(db)
 
@@ -142,13 +144,13 @@ async def create_event(
     address makes only so many per hour: every login is a new visitor, so the count per login
     alone would let one caller fill the demo.
 
-    `take_alarm_ids` moves alarms here with their Einsatz. One that somebody has started on
+    `take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved
     meanwhile stays where it is: `alarm_count` of the answer says how many came."""
     await refuse_past_login_cap(db)
     # Their locks come before the ones of a new Ereignis (crud/locking.py).
-    alarm_ids = [] if event_data.training_flag else await alarm_event.lock_takeable(db, event_data.take_alarm_ids)
+    alarm_ids = [] if event_data.training_flag else await alarm_event.lock_takeable(db, event_data.take_alarms)
     event = await crud.create_event(db, event_data, created_by=current_user.id)
-    await alarm_event.take_alarms(db, event.id, alarm_ids, user=current_user, request=request)
+    await alarm_event.take_alarms(db, event, alarm_ids, user=current_user, request=request)
     after_commit(db, broadcast_event_update, event.id)
 
     return (await _event_responses(db, [event], current_user))[0]
