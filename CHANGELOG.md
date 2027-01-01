@@ -36,8 +36,9 @@ The steps of the update itself are in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT
 
 **Before the update**
 
-1. **Let phones and tablets finish sending.** A Reko report or Rapport that is typed but not sent on 0.9.0 is not
-   shown by the new version. Ask the crews to send, and check on the board that it arrived.
+1. **Let phones and tablets finish sending.** Ask the crews to send open Reko reports and Rapporte, and check on
+   the board that they arrived. After the update a Reko note that was not sent is offered in a box above the form; the
+   text of a Rapport and a photo that were not sent do not come back.
 2. **Take a backup of the database and the photos and check it** (`just backup`,
    [§6](docs/DEPLOYMENT.md#6-backups)), and keep a copy of `.env` and of
    the 0.9.0 folder. Version 0.9.0 does not start on a migrated database.
