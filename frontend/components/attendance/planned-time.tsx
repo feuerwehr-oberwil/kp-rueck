@@ -5,6 +5,8 @@
  * used by the Appell row's clock button (`PlannedTimeClock`, pick 2C), the check-in link's chip
  * (`PlannedTimeChip`) and /feld.
  *
+ * The frame (`PickerShell`, `PickerForm`) is shared with the Appell's pencil (`attendance-times.tsx`).
+ *
  * `PlannedTimePicker` wraps any trigger: a popover at the trigger on a desk, a bottom sheet on a
  * phone (FRONTEND.md phone forms: label above the field, footer on the keys, no keyboard until a
  * tap). Inside: the time field, «+1 h» / «+2 h» (KP Front's half-hour steps), «Zeit löschen»
@@ -12,7 +14,7 @@
  * `lib/planned-times.ts` (`resolveClock` + `keepOrdered`), so the caller only ever gets ISO.
  */
 
-import { cloneElement, forwardRef, useId, useState, type ComponentProps, type ReactElement } from 'react'
+import { cloneElement, forwardRef, useId, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Clock, LogOut, Plus } from 'lucide-react'
 import { toast } from 'sonner'
@@ -52,33 +54,52 @@ type PickerProps = {
 }
 
 export function PlannedTimePicker({ kind, value, other, title, hint, fieldLabel, onSave, trigger }: PickerProps) {
-  const isMobile = useIsMobile()
   const [open, setOpen] = useState(false)
-  const form = (
-    <PlannedTimeForm
-      kind={kind}
-      value={value}
-      other={other}
-      fieldLabel={fieldLabel}
-      // A phone sheet raises no keyboard until a tap; on a desk the field takes the keys.
-      autoFocus={!isMobile}
-      inSheet={isMobile}
-      onSave={onSave}
-      onDone={() => setOpen(false)}
-    />
+  return (
+    <PickerShell open={open} onOpenChange={setOpen} title={title} hint={hint} trigger={trigger}>
+      {(inSheet) => (
+        <PlannedTimeForm
+          kind={kind}
+          value={value}
+          other={other}
+          fieldLabel={fieldLabel}
+          // A phone sheet raises no keyboard until a tap; on a desk the field takes the keys.
+          autoFocus={!inSheet}
+          inSheet={inSheet}
+          onSave={onSave}
+          onDone={() => setOpen(false)}
+        />
+      )}
+    </PickerShell>
   )
+}
 
+/** The frame of a time editor: a popover at the trigger on a desk, a bottom sheet on a phone.
+ *  `children` gets which one, for `PickerForm`. */
+export function PickerShell({
+  open,
+  onOpenChange,
+  title,
+  hint,
+  trigger,
+  children,
+}: Pick<PickerProps, 'title' | 'hint' | 'trigger'> & {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: (inSheet: boolean) => ReactNode
+}) {
+  const isMobile = useIsMobile()
   if (isMobile) {
     return (
       <>
-        {cloneElement(trigger, { onClick: () => setOpen(true), 'aria-haspopup': 'dialog' })}
-        <Sheet open={open} onOpenChange={setOpen}>
+        {cloneElement(trigger, { onClick: () => onOpenChange(true), 'aria-haspopup': 'dialog' })}
+        <Sheet open={open} onOpenChange={onOpenChange}>
           <SheetContent side="bottom" className="mx-auto max-w-md gap-0 rounded-t-2xl p-0">
             <SheetHeader className="gap-1 px-4 pt-5 pb-3 pr-12">
               <SheetTitle className="text-lg leading-tight">{title}</SheetTitle>
               <SheetDescription>{hint}</SheetDescription>
             </SheetHeader>
-            {form}
+            {children(true)}
           </SheetContent>
         </Sheet>
       </>
@@ -86,14 +107,51 @@ export function PlannedTimePicker({ kind, value, other, title, hint, fieldLabel,
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="end" className="w-80" aria-label={title}>
         <p className="text-sm font-semibold break-words">{title}</p>
         <p className="mt-0.5 mb-3 text-xs text-muted-foreground">{hint}</p>
-        {form}
+        {children(false)}
       </PopoverContent>
     </Popover>
+  )
+}
+
+/** The form inside a `PickerShell`: in a sheet the fields scroll and the answers are its footer. */
+export function PickerForm({
+  inSheet,
+  fields,
+  answers,
+  onSubmit,
+}: {
+  inSheet: boolean
+  fields: ReactNode
+  answers: ReactNode
+  onSubmit: () => void
+}) {
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        onSubmit()
+      }}
+      className={cn(inSheet && 'flex min-h-0 flex-1 flex-col')}
+    >
+      {inSheet ? (
+        <>
+          <SheetBody className="px-4 pb-3">{fields}</SheetBody>
+          <SheetFooter className="mt-0 border-t px-4 pt-3 pb-sheet-safe">
+            <div className="flex w-full items-center gap-2">{answers}</div>
+          </SheetFooter>
+        </>
+      ) : (
+        <>
+          {fields}
+          <div className="mt-3 flex items-center justify-end gap-2">{answers}</div>
+        </>
+      )}
+    </form>
   )
 }
 
@@ -148,7 +206,7 @@ function PlannedTimeForm({
   }
 
   const answers = (
-    <div className={cn('flex items-center gap-2', inSheet ? 'w-full' : 'mt-3 justify-end')}>
+    <>
       {value && (
         <Button type="button" variant="ghost" size={inSheet ? 'lg' : 'sm'} disabled={busy} onClick={() => void write(null)}>
           {t('clear')}
@@ -158,7 +216,7 @@ function PlannedTimeForm({
         {busy && <ShellLoader />}
         {t('save')}
       </Button>
-    </div>
+    </>
   )
 
   const fields = (
@@ -197,27 +255,7 @@ function PlannedTimeForm({
     </>
   )
 
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault()
-        submit()
-      }}
-      className={cn(inSheet && 'flex min-h-0 flex-1 flex-col')}
-    >
-      {inSheet ? (
-        <>
-          <SheetBody className="px-4 pb-3">{fields}</SheetBody>
-          <SheetFooter className="mt-0 border-t px-4 pt-3 pb-sheet-safe">{answers}</SheetFooter>
-        </>
-      ) : (
-        <>
-          {fields}
-          {answers}
-        </>
-      )}
-    </form>
-  )
+  return <PickerForm inSheet={inSheet} fields={fields} answers={answers} onSubmit={submit} />
 }
 
 /** The plan button's name: «Geht um setzen» / «Geht um 22:00 – ändern» (and «Kommt um …»). */

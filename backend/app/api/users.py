@@ -10,11 +10,12 @@ from sqlalchemy import exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
+from ..auth import station_devices
 from ..auth.dependencies import CurrentAdmin
 from ..auth.security import hash_password_async
 from ..config import settings
 from ..database import Base, get_db
-from ..models import User
+from ..models import StationDevice, User
 from ..services.audit import log_action
 from ..utils.answers import DEMO_OFF, refusals
 from ..utils.errors import ErrorMessages
@@ -37,10 +38,12 @@ def _refuse_blank_username(username: str) -> None:
 
 async def _stands_in_history(db: AsyncSession, user_id: uuid.UUID) -> bool:
     """Whether any row of any table names this account. Read from the foreign keys, so a new
-    table counts without a change here."""
+    table counts without a change here. A marked device goes with the
+    account and is no history."""
     references = [
         column
         for table in Base.metadata.tables.values()
+        if table is not StationDevice.__table__
         for column in table.columns
         if any(key.column is User.__table__.c.id for key in column.foreign_keys)
     ]
@@ -217,6 +220,9 @@ async def update_user(
         if old_value != value:
             changes[key] = {"old": old_value, "new": value}
             setattr(user, key, value)
+
+    if "role" in changes and user.role == "admin":
+        await station_devices.end_for_user(db, user.id)
 
     if changes:
         await log_action(

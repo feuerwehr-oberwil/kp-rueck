@@ -184,25 +184,26 @@ def create_access_token(data: dict[str, Any], expires_delta: timedelta | None = 
     return encoded_jwt
 
 
-def create_refresh_token(data: dict[str, Any]) -> str:
+def create_refresh_token(data: dict[str, Any], *, jti: str | None = None, expires_at: datetime | None = None) -> str:
     """
     Create a JWT refresh token (longer expiration).
 
     Args:
         data: Payload to encode (minimal data, just user ID)
+        jti, expires_at: of the login this token continues (default: a new login of 7 days)
 
     Returns:
         Encoded JWT string
     """
     to_encode = data.copy()
 
-    expire = datetime.now(UTC) + timedelta(days=auth_settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    expire = expires_at or datetime.now(UTC) + timedelta(days=auth_settings.REFRESH_TOKEN_EXPIRE_DAYS)
 
     to_encode.update(
         {
             "exp": expire,
             "iat": datetime.now(UTC),
-            "jti": str(uuid.uuid4()),
+            "jti": jti or str(uuid.uuid4()),
             "type": "refresh",
             "auth_version": AUTH_CREDENTIAL_VERSION,
             "user_session_version": to_encode.get("user_session_version", 0),

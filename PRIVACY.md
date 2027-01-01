@@ -66,6 +66,10 @@ Of the records below, the app deletes nothing by age unless the line says so.
   it, of the photos. A photo it copied stays on the box after it is removed on the hosted board
   ([`docs/STANDBY.md`](docs/STANDBY.md)). Your hosting and proxy logs have their own retention.
 
+- **Stations-PCs.** For each marked device the database keeps the name an admin gave it, the
+  account, who marked it, and when it was marked and last used. Removing the mark deletes the
+  row; the audit log keeps that it was marked and removed.
+
 On the public demo a reset empties the database and the photos: at every start, and at midnight
 (Swiss time) while it is in use. Between two resets the demo keeps what visitors enter. A boot
 whose reset fails does not start, and the next start resets again. A midnight reset that fails

@@ -26,6 +26,7 @@ const mount = () => renderHook(() => useAuth(), { wrapper: AuthProvider })
 beforeEach(() => {
   vi.clearAllMocks()
   client.logout.mockResolvedValue(undefined)
+  client.refreshToken.mockResolvedValue(null)
 })
 
 // --- The silent local login -------------------------------------------------
@@ -83,6 +84,29 @@ describe("passwordless local login on mount", () => {
     await act(async () => void await result.current.recheckSession())
     expect(result.current.user).toEqual(EDITOR)
     expect(result.current.sessionUnknown).toBe(false)
+  })
+
+  it("renews a login that outlived its access token, before any form or local login", async () => {
+    client.getCurrentUser.mockResolvedValue(null)
+    client.refreshToken.mockResolvedValue(EDITOR)
+
+    const { result } = mount()
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.user).toEqual(EDITOR)
+    expect(client.localLogin).not.toHaveBeenCalled()
+  })
+
+  it("does not call a login ended when its renewal got no answer", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+    client.getCurrentUser.mockResolvedValue(null)
+    client.refreshToken.mockRejectedValue(new Error("502"))
+
+    const { result } = mount()
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.sessionUnknown).toBe(true)
+    expect(client.localLogin).not.toHaveBeenCalled()
   })
 
   it("does not sign back in when the operator signs out", async () => {

@@ -49,6 +49,17 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   An admin password reset or account deactivation revokes that account's existing access,
   refresh and socket sessions. Rotating `VIEWER_PASSWORD` through a redeploy does the same
   for the viewer account; restarting with the same password preserves its sessions.
+- **How long a login lasts:** 7 days from the sign-in, and 90 days on a device that an admin
+  marked as «Stations-PC» (Einstellungen › Benutzer). Neither end moves with use.
+  - The mark is for one browser and one account, and it signs nobody in by itself: it is a
+    random secret in an httpOnly cookie, and the database keeps only its SHA-256.
+  - An admin account cannot be marked, and a marked account that becomes admin is signed out.
+  - «Abmelden und entfernen» in the list signs the device out with the next request, sockets
+    included. A new password, a deactivated or a deleted account does too.
+  - A renewal is safe to repeat and to run in several tabs at once: it never ends a login.
+  - **What remains:** whoever stands at that PC works with the rights of its account, and a full
+    copy of the browser profile does as well until the login ends. Use a station
+    account without admin rights, and remove the mark at once when the PC is stolen.
 - **Brute-force protection:** failed password logins are counted **per client address and
   username**. By default, 5 failures lock that pair for 5 minutes. A failure more than 15
   minutes after the one before starts the count again, and a correct login clears it. Only

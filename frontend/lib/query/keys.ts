@@ -63,6 +63,7 @@ export const queryKeys = {
   unsentOnDevice: publicKind("unsent-on-device"),
   integrations: privateKind("integrations"),
   telemetry: privateKind("telemetry"),
+  stationDevices: privateKind("station-devices"),
 
   gpsSimulations: privateKind("gps-simulations"),
   /** The Ereignisse not archived – the «Welche Übung?» picker's own read on /training. */

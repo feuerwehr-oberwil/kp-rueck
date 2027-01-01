@@ -859,7 +859,7 @@
           "authentication"
         ],
         "summary": "Refresh Token",
-        "description": "Refresh access token using refresh token.\n\nFrontend calls this when access token is about to expire (8 hours).",
+        "description": "Refresh access token using refresh token.\n\nThe frontend calls this before the access token ends (8 hours), and when a start or a request\nfinds it ended. The login itself keeps its end.",
         "operationId": "refresh_token_api_auth_refresh_post",
         "security": [
           {
@@ -1122,6 +1122,23 @@
         "summary": "Microsoft Start",
         "description": "Start a browser-bound Microsoft login with state, PKCE and an OIDC nonce.",
         "operationId": "microsoft_start_api_auth_microsoft_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MicrosoftLoginStartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1134,11 +1151,38 @@
             }
           },
           "400": {
-            "description": "The Microsoft sign-in is not configured.",
+            "description": "The Microsoft sign-in is not configured. The body cannot be read.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
                 }
               }
             }
@@ -1268,6 +1312,238 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/station-devices": {
+      "get": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "List Station Devices",
+        "description": "The marked devices, newest first.",
+        "operationId": "list_station_devices_api_auth_station_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StationDeviceResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Station Devices Api Auth Station Devices Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Mark Station Device",
+        "description": "Mark the browser that sends this request for one account. The account signs in on it next.",
+        "operationId": "mark_station_device_api_auth_station_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationDeviceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationDeviceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is an administrator's, or it cannot sign in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/auth/station-devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "End Station Device",
+        "description": "Take the mark away. The device is signed out with the commit, before this answers; its open\nboard loses its socket right after, which sends it to the login.",
+        "operationId": "end_station_device_api_auth_station_devices__device_id__delete",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The device is not marked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
                 }
               }
             }
@@ -14898,6 +15174,144 @@
                     },
                     {
                       "$ref": "#/components/schemas/HTTPValidationError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/personnel/check-in/{personnel_id}/times": {
+      "put": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Correct Times",
+        "description": "Correct when a person came and went – the Appell's pencil.\n\nTakes every stint, oldest first, and changes times only: nobody is checked in or out by it.\nBroadcasts the same `personnel_update` as a tick.",
+        "operationId": "correct_times_api_personnel_check_in__personnel_id__times_put",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "personnel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Personnel Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Event whose attendance is corrected",
+              "title": "Event Id"
+            },
+            "description": "Event whose attendance is corrected"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceTimesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonnelCheckInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The times overlap, run backwards or lie in the future. The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The person does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The attendance changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
                     }
                   ]
                 }
@@ -30568,6 +30982,60 @@
         "title": "AttendanceStint",
         "description": "One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."
       },
+      "AttendanceTimes": {
+        "properties": {
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked In At"
+          },
+          "checked_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_in_at"
+        ],
+        "title": "AttendanceTimes",
+        "description": "One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."
+      },
+      "AttendanceTimesUpdate": {
+        "properties": {
+          "expected": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Expected"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected",
+          "stints"
+        ],
+        "title": "AttendanceTimesUpdate",
+        "description": "Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,\noldest first. `expected` is what the editor showed, so a stale one writes nothing."
+      },
       "AuditCleanupHealth": {
         "properties": {
           "status": {
@@ -33603,6 +34071,8 @@
           "event_archived",
           "event_archived_editors_only",
           "account_pending",
+          "station_device_admin",
+          "station_device_no_account",
           "event_archived_no_new",
           "event_archive_check_changed",
           "person_guest_elsewhere",
@@ -41332,6 +41802,18 @@
         "title": "MicrosoftLoginRequest",
         "description": "Schema for Microsoft login callback."
       },
+      "MicrosoftLoginStartRequest": {
+        "properties": {
+          "select_account": {
+            "type": "boolean",
+            "title": "Select Account",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "MicrosoftLoginStartRequest",
+        "description": "How the Microsoft login starts."
+      },
       "MicrosoftLoginStartResponse": {
         "properties": {
           "authorization_url": {
@@ -47161,6 +47643,101 @@
         ],
         "title": "StandbyStatus",
         "description": "`GET /api/standby` (and the takeover answers). The mirror fields are null on the hosted board."
+      },
+      "StationDeviceCreate": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "label"
+        ],
+        "title": "StationDeviceCreate",
+        "description": "Mark this browser as «Stations-PC» for one account (admin only)."
+      },
+      "StationDeviceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "marked_by": {
+            "type": "string",
+            "title": "Marked By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "signed_in_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed In Until"
+          },
+          "is_this_device": {
+            "type": "boolean",
+            "title": "Is This Device"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "user_id",
+          "user_name",
+          "marked_by",
+          "created_at",
+          "last_used_at",
+          "signed_in_until",
+          "is_this_device"
+        ],
+        "title": "StationDeviceResponse",
+        "description": "A marked device as the settings list it."
       },
       "StationIndexFile": {
         "properties": {

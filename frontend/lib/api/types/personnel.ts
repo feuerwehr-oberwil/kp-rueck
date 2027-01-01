@@ -23,6 +23,9 @@ export type ApiCheckInResponse = Out<'PersonnelCheckInResponse'>
  */
 export type ApiAttendancePlan = { planned_from?: string | null; planned_until?: string | null }
 
+/** One «von – bis» of the Appell's pencil; no departure while the person is here. */
+export type ApiAttendanceTimes = { checked_in_at: string; checked_out_at: string | null }
+
 /** The roll-call header's numbers (`GET /api/personnel/check-in/stats`). */
 export type ApiCheckInStats = Out<'CheckInStats'>
 
