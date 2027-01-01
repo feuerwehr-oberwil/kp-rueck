@@ -64,7 +64,8 @@
       "users": "Benutzer werden geladen …",
       "auditLog": "Protokoll wird geladen …",
       "checklist": "Checkliste wird geladen …",
-      "templates": "Vorlagen werden geladen …"
+      "templates": "Vorlagen werden geladen …",
+      "stationDevices": "Stations-PCs werden geladen …"
     },
     "emptyState": {
       "noHits": "Keine Treffer",
@@ -3000,6 +3001,37 @@
     "device": {
       "title": "Dieses Gerät",
       "subtitle": "Gilt nur auf diesem Bildschirm. Alles andere in den Einstellungen gilt für die ganze Station."
+    },
+    "stationDevices": {
+      "title": "Stations-PCs",
+      "description": "Ein Stations-PC bleibt 90 Tage angemeldet, jedes andere Gerät 7 Tage. Wer davor steht, arbeitet mit dem Recht dieses Kontos.",
+      "markThis": "Dieses Gerät einrichten",
+      "markDescription": "Gilt für diesen Browser und ein Konto. Nimm ein Stationskonto ohne Admin-Recht.",
+      "label": "Name des Geräts",
+      "labelPlaceholder": "PC Einsatzzentrale",
+      "labelRequired": "Gib dem Gerät einen Namen",
+      "account": "Konto",
+      "accountPlaceholder": "Konto wählen",
+      "accountRequired": "Wähle ein Konto",
+      "adminRefused": "Ein Admin-Konto bleibt nicht 90 Tage angemeldet: Wer am PC steht, könnte Benutzer und Einstellungen ändern.",
+      "mark": "Einrichten",
+      "markFailed": "Gerät nicht eingerichtet",
+      "cancel": "Abbrechen",
+      "nextStep": "Eingerichtet. Melde dich jetzt ab und mit «{name}» an – ab dann gelten die 90 Tage.",
+      "signOut": "Abmelden",
+      "device": "Gerät",
+      "signedInUntil": "Angemeldet bis",
+      "lastUsed": "Zuletzt benutzt",
+      "notSignedIn": "Nicht angemeldet",
+      "thisDevice": "Dieses Gerät",
+      "markedBy": "Eingerichtet von {name}, {date}",
+      "end": "Abmelden und entfernen",
+      "endAria": "{device} abmelden und entfernen",
+      "endTitle": "{device} abmelden und entfernen?",
+      "endDescription": "Das Gerät ist sofort abgemeldet. Danach gilt dort wieder die Anmeldung für 7 Tage.",
+      "endFailed": "Gerät nicht entfernt",
+      "loadFailed": "Stations-PCs nicht geladen",
+      "empty": "Noch kein Stations-PC eingerichtet."
     }
   },
   "login": {
@@ -4202,7 +4234,9 @@
       "kp_front_changed": "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden",
       "kp_front_unreachable": "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an",
       "kp_front_refused": "KP Front lehnt das Secret ab. Nichts übergeben",
-      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen"
+      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen",
+      "station_device_admin": "Ein Admin-Konto bleibt nicht 90 Tage angemeldet: Wer am PC steht, könnte Benutzer und Einstellungen ändern. Nimm ein Stationskonto ohne Admin-Recht.",
+      "station_device_no_account": "Dieses Konto kann sich nicht anmelden."
     }
   },
   "training": {
@@ -4674,6 +4708,15 @@
       "outEmpty": "Niemand ist draussen.",
       "rekoBy": "Reko · {name}",
       "leader": "{name} (EL)"
+    },
+    "viewOnly": {
+      "title": "Dieses Konto kann nur zuschauen",
+      "signedInAs": "Angemeldet als <strong>{name}</strong>. Zum Führen braucht es ein Konto mit Bearbeitungsrecht.",
+      "switchAccount": "Mit anderem Konto anmelden",
+      "justWatch": "Nur zuschauen",
+      "goesOn": "Ohne Antwort öffnet in {seconds} s die Wandanzeige.",
+      "line": "Angemeldet als {name} – dieses Konto kann nur zuschauen.",
+      "switchFailed": "Anmeldung nicht gestartet. Bitte nochmals versuchen."
     }
   },
   "intake": {

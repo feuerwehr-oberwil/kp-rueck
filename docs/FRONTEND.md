@@ -137,7 +137,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   pin above the peek (`chromeFitPadding`'s `foot`). The desktop /map is not touched by any of it.
 - **A viewer on a phone gets the same shell, read-only (owner pick 4A, 24.11.2026)**. Below
   `md` a signed-in viewer opens the board, the Lagekarte and «Alle Ereignisse»; every other
-  page sends it to the phone board. Anywhere wider it gets the wall board (`/display/board`).
+  page sends it to the phone board. Anywhere wider it gets the wall board (`/display/board`), and
+  before an Ereignis is on it the page that names the account (`components/display/view-only-notice.tsx`).
   The rule lives in `lib/role-home.ts` (`ProtectedRoute`, the login's landing). The viewer's
   head says «Nur Ansicht» (`ViewOnlyTag`). Its pill has no Einstellungen, its Meldungen no
   Alarmeingang and no dismiss, its «Mehr» only Verlauf and Kennzahlen. A phone control that

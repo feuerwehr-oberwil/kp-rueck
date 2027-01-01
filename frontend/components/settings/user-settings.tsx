@@ -15,6 +15,7 @@ import { useState, useEffect } from 'react';
 import { useEffectEvent } from '@/lib/hooks/use-effect-event';
 import { apiClient, type ApiUser, type ApiUserCreate, type ApiUserUpdate } from '@/lib/api-client';
 import { SettingCard } from '@/components/settings/setting-row';
+import { StationDevicesCard } from '@/components/settings/station-devices-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DetailField } from '@/components/kanban/detail-field';
@@ -459,6 +460,8 @@ export function UserSettings() {
         </TableBody>
       </Table>
       </SettingCard>
+
+      <StationDevicesCard users={users} />
 
       {/* Create User Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={createGuard.handleOpenChange}>

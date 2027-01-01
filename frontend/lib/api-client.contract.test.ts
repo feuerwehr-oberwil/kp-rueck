@@ -86,7 +86,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'deleteEvent', 'deleteFeldPhoto', 'deleteIncident', 'deleteIncidentGroup', 'deleteMaterialGroup',
     'deleteMaterialResource', 'deletePersonnel', 'deleteRapportPhoto', 'deleteRekoPhoto',
     'deleteRekoPhotoAsEditor', 'deleteReportLogo', 'deleteUser', 'deleteVehicle', 'detachEmergency', 'dismissDuplicate', 'dismissNotification',
-    'downloadImportTemplate', 'executeDiveraSync', 'executeExcelImport', 'exportAllData', 'exportEventAudit',
+    'downloadImportTemplate', 'endStationDevice', 'executeDiveraSync', 'executeExcelImport', 'exportAllData', 'exportEventAudit',
     'exportEventEinsaetze', 'exportEventLageblatt', 'exportEventReport', 'feldPhotoUrl', 'feldReportArrived',
     'feldReportComplete', 'feldReportPickup', 'feldSendMessage', 'generateAlarmLink', 'generateCheckInLink',
     'generateFeldLink', 'generateRekoLink', 'generateTrainingEmergency', 'generateViewerLink',
@@ -105,11 +105,11 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getMaterialGroups', 'getNotificationSettings', 'getNotifications', 'getOpenPendenzen',
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
-    'getStandbyConflicts',
+    'getStandbyConflicts', 'getStationDevices',
     'getSyncVersion', 'getTelemetry', 'getTraccarStatus', 'getTrainingLocations',
     'getUsers', 'getVehiclePositions', 'getVehicleStatuses', 'getVehicleTrails',
     'getVehicles', 'getViewerData', 'getWeather', 'handOverToKpFront', 'logoutFeld', 'manualDispatch',
-    'markKpFrontRadio', 'markRekoArrived',
+    'markKpFrontRadio', 'markRekoArrived', 'markStationDevice',
     'mergeIncidentInto', 'mergeReport', 'mintFeldRekoLink',
     'planResource', 'previewExcelImport', 'promotePlanned', 'queueAbhollistePrint', 'queueAssignmentPrint', 'queueBoardPrint',
     'queueQRCodePrint', 'queueTestPrint', 'recordGroupAnnouncement', 'regenerateFeldCode',
@@ -371,6 +371,29 @@ describe('apiClient — the transport rules every method inherits', () => {
     await expect(apiClient.getUsers()).rejects.toMatchObject({ status: 401 })
     expect(dispatch.mock.calls.some(([event]) => event.type === 'kp:session-expired')).toBe(true)
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('a 401 of an ended access token renews the login and sends the write again, once', async () => {
+    const dispatch = vi.spyOn(window, 'dispatchEvent')
+    const user = { id: 'u1', username: 'kp', role: 'editor' }
+    fetchMock
+      .mockResolvedValueOnce(json({}, { status: 401 }))
+      .mockResolvedValueOnce(json(user))
+      .mockResolvedValueOnce(json({ id: 'i1' }))
+    await expect(apiClient.updateIncident('i1', {})).resolves.toEqual({ id: 'i1' })
+    expect(fetchMock.mock.calls.map(([url]) => String(url).replace(/^.*\/api/, '/api'))).toEqual([
+      '/api/incidents/i1', '/api/auth/refresh', '/api/incidents/i1',
+    ])
+    expect(dispatch.mock.calls.some(([event]) => event.type === 'kp:session-expired')).toBe(false)
+  })
+
+  it('a 401 whose renewal gets no answer is an outage, not the end of the login', async () => {
+    const dispatch = vi.spyOn(window, 'dispatchEvent')
+    fetchMock
+      .mockResolvedValueOnce(json({}, { status: 401 }))
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(apiClient.updateIncident('i1', {})).rejects.toBeInstanceOf(NetworkError)
+    expect(dispatch.mock.calls.some(([event]) => event.type === 'kp:session-expired')).toBe(false)
   })
 
   it('a rejected share credential leaves the editor session alone', async () => {

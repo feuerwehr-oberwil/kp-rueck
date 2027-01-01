@@ -53,7 +53,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const recheckSession = useCallback(async () => {
     try {
-      let found = await getCurrentUser();
+      // The access token ends after 8 hours, the login after 7 days (90 on a «Stations-PC»):
+      // a device that was closed in between is still signed in.
+      let found = (await getCurrentUser()) ?? (await refreshToken());
       // No session? This might be the machine the stack runs on. ONE silent attempt at the
       // passwordless local login before anyone sees a form (lib/auth-client.localLogin) —
       // 404 everywhere it isn't configured, 403 everywhere that isn't that machine. Once per
@@ -80,8 +82,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [recheckSession]); // Only runs once, on mount
 
   useEffect(() => {
-    // A cookie-authenticated request answered 401, e.g. after the laptop slept
-    // past token expiry. Public form and viewer tokens expire independently.
+    // A cookie-authenticated request answered 401 and the login could not be renewed
+    // (`lib/api/http.ts` tries first): it ended or was revoked. Public form and viewer tokens expire independently.
     // Without it, every mutation fails silently and optimistic UI reverts
     // with no explanation until the user happens to reload.
     const handleSessionExpired = () => {

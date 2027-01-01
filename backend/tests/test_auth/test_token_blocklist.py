@@ -206,8 +206,8 @@ async def test_revoke_falls_back_to_select_then_insert_on_non_postgres(blocklist
 
     async with session_factory() as session:
         monkeypatch.setattr(session.bind.dialect, "name", "sqlite")
-        await blocklist._revoke(session, jti, expires_at)
-        await blocklist._revoke(session, jti, expires_at)  # no-op, must not raise
+        await blocklist.revoke_in(session, jti, expires_at)
+        await blocklist.revoke_in(session, jti, expires_at)  # no-op, must not raise
         await session.commit()
 
     assert await blocklist.is_revoked(jti) is True

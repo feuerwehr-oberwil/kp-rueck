@@ -19,6 +19,7 @@ from ..utils.error_codes import CodedHTTPException, ErrorCode
 from .config import auth_settings
 from .schemes import SessionToken
 from .security import SessionFamily, decode_token, session_family
+from .station_devices import DEVICE_CLAIM
 from .token_blocklist import token_blocklist
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,10 @@ async def get_session_user(
         raise credentials_exception
 
     if payload["user_session_version"] != user.session_version:
+        raise credentials_exception
+
+    # A marked device never holds an administrator's rights, however the role got there.
+    if DEVICE_CLAIM in payload and user.role == "admin":
         raise credentials_exception
 
     logger.debug("User authenticated: %s", user.username)

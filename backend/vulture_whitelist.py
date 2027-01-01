@@ -548,4 +548,6 @@ ingest_configured  # unused variable (app/schemas/system.py:189)
 x_forwarded_for  # unused variable (app/schemas/system.py:211)
 x_real_ip  # unused variable (app/schemas/system.py:212)
 socket  # unused variable (app/schemas/system.py:213)
+signed_in_until  # unused variable (app/schemas/user.py:150) – the Stations-PCs list reads it
+is_this_device  # unused variable (app/schemas/user.py:152) – the Stations-PCs list reads it
 attempts_left  # unused variable (app/utils/answers.py:37)

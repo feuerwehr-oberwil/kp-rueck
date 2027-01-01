@@ -6,7 +6,8 @@
  */
 
 import { request as httpRequest, requestVoid } from '../http'
-import type { ApiUser, ApiUserCreate, ApiUserUpdate } from '../types'
+import type { ApiStationDevice, ApiUser, ApiUserCreate, ApiUserUpdate } from '../types'
+import type { In } from '../wire'
 
 export class UsersApi {
   // User Management (Admin only)
@@ -40,5 +41,22 @@ export class UsersApi {
     return requestVoid(url, {
       method: 'DELETE',
     })
+  }
+
+  // «Stations-PC» (Admin only)
+  async getStationDevices(): Promise<ApiStationDevice[]> {
+    return httpRequest<ApiStationDevice[]>('/api/auth/station-devices')
+  }
+
+  /** Marks the browser this runs in. */
+  async markStationDevice(device: In<'StationDeviceCreate'>): Promise<ApiStationDevice> {
+    return httpRequest<ApiStationDevice>('/api/auth/station-devices', {
+      method: 'POST',
+      body: JSON.stringify(device),
+    })
+  }
+
+  async endStationDevice(deviceId: string): Promise<void> {
+    return requestVoid(`/api/auth/station-devices/${deviceId}`, { method: 'DELETE' })
   }
 }

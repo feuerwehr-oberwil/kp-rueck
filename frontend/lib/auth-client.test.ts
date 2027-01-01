@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AuthErrorType, fetchWsToken, localLogin, microsoftLogin, refreshToken, startMicrosoftLogin } from './auth-client';
+import { onAppEvent } from './app-events';
+import { AuthErrorType, fetchWsToken, localLogin, logout, microsoftLogin, refreshToken, startMicrosoftLogin } from './auth-client';
 
 vi.mock('./env', () => ({ getApiUrl: () => '/backend-api' }));
 vi.mock('./i18n-messages', () => ({ translateOutsideReact: () => 'Anmeldung fehlgeschlagen' }));
@@ -32,6 +33,15 @@ describe('legacy session upgrade for sockets', () => {
     vi.stubGlobal('fetch', fetch);
     expect(await fetchWsToken()).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('says that the login ended when it cannot be renewed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 401 })));
+    const ended = vi.fn();
+    const stop = onAppEvent('kp:session-expired', ended);
+    expect(await fetchWsToken()).toBeNull();
+    stop();
+    expect(ended).toHaveBeenCalledOnce();
   });
 });
 
@@ -114,4 +124,38 @@ describe('refreshToken', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(refreshToken()).rejects.toThrow();
   });
+});
+
+describe('the account list after «Abmelden»', () => {
+  const asked = (fetch: ReturnType<typeof vi.fn>) => JSON.parse(String(fetch.mock.lastCall?.[1].body)) as unknown;
+  const start = () => new Response(JSON.stringify({ authorization_url: 'https://login.microsoftonline.com/a' }));
+
+  afterEach(() => localStorage.clear());
+
+  it('asks which account until somebody signed in, also after a cancelled choice', async () => {
+    const fetch = vi.fn().mockImplementation(async () => start());
+    vi.stubGlobal('fetch', fetch);
+    await startMicrosoftLogin();
+    expect(asked(fetch)).toEqual({ select_account: false });
+
+    await logout();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await startMicrosoftLogin();
+      expect(asked(fetch)).toEqual({ select_account: true });
+    }
+
+    fetch.mockResolvedValueOnce(new Response(account({ role: 'editor' })));
+    await microsoftLogin('code', 'state');
+    await startMicrosoftLogin();
+    expect(asked(fetch)).toEqual({ select_account: false });
+  });
+});
+
+it('renews once for callers that ask together, and again later', async () => {
+  const fetch = vi.fn().mockImplementation(async () => new Response(account({ role: 'editor' })));
+  vi.stubGlobal('fetch', fetch);
+  await Promise.all([refreshToken(), refreshToken()]);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  await refreshToken();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });

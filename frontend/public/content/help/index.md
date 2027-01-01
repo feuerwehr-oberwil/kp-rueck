@@ -100,7 +100,7 @@ Ereignisse verwalten, wechseln, archivieren, exportieren.
 **Wer ein archiviertes Ereignis noch sieht.** Nur Editoren und Admins. Viewer sehen laufende Ereignisse. Die Telefone im Feld, der Feld-Code und die Reko-Links enden 48 Stunden nach dem Archivieren. Was dort noch nicht gesendet ist, bleibt auf dem Telefon. Öffnest du das Ereignis wieder, gelten sie weiter, solange ihre eigene Frist läuft.
 
 ### Einstellungen (`G S`)
-System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Wer sich zum ersten Mal mit Microsoft anmeldet, sieht noch nichts: Ein Admin gibt das Konto unter «Benutzer» mit einer Rolle frei. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
+System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Wer sich zum ersten Mal mit Microsoft anmeldet, sieht noch nichts: Ein Admin gibt das Konto unter «Benutzer» mit einer Rolle frei. Eine Anmeldung gilt 7 Tage. Einen PC in der Wache richtet ein Admin unter «Benutzer» als **Stations-PC** ein: Er bleibt mit einem Konto ohne Admin-Recht 90 Tage angemeldet und lässt sich dort jederzeit abmelden. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
 
 ### Hilfe (`G H`)
 Diese Dokumentationsseite.

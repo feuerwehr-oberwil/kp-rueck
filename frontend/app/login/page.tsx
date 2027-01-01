@@ -137,7 +137,7 @@ export default function LoginPage() {
     let current = true;
     void Promise.all([
       apiClient.getDemoStatus(),
-      getMicrosoftAuthConfig(),
+      getMicrosoftAuthConfig().catch(() => null),
     ]).then(([status, microsoft]) => {
       if (!current) return;
       setIsDemo(status?.demo ?? false);
