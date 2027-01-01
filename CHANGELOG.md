@@ -32,39 +32,48 @@ until one runs it in the field, KP Rück is proven at Oberwil only.
 
 **Read these before you update: some setups need a change first, or the new version does not start.** The database is
 migrated on the first start; the way back is the backup you took before it. Plan a quiet hour, with no open Einsatz.
-The steps of the update itself are in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT.md#4-updating).
+The steps of the update itself: with Docker Compose in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT.md#4-updating), on
+Railway in [`docs/RAILWAY.md` §8](docs/RAILWAY.md#8-updating).
 
 **Before the update**
 
-1. **Let phones and tablets finish sending.** Ask the crews to send open Reko reports and Rapporte, and check on
-   the board that they arrived. After the update a Reko note that was not sent is offered in a box above the form; the
-   text of a Rapport and a photo that were not sent do not come back.
-2. **Take a backup of the database and the photos and check it** (`just backup`,
-   [§6](docs/DEPLOYMENT.md#6-backups)), and keep a copy of `.env` and of
-   the 0.9.0 folder. Version 0.9.0 does not start on a migrated database.
+1. **Let phones and tablets finish sending.** Ask the crews to send open Reko reports and Rapporte, and check on the
+   board that they arrived. What was not sent stays on that phone at best: a Reko note is offered in a box above the
+   form, a Rapport text may come back in its form, a photo does not.
+2. **Take a backup of the database and the photos and check it.** Compose: `just backup`
+   ([§6](docs/DEPLOYMENT.md#6-backups)), and keep a copy of `.env` and of the 0.9.0 folder. Railway: the photos are in no
+   automatic backup, so save both before you deploy ([§9](docs/RAILWAY.md#9-backups)). Version 0.9.0 does not start on a
+   migrated database.
 3. **Check the length of three secrets:** `PRINT_AGENT_TOKEN`, `ALARM_WEBHOOK_SECRET` and `STANDBY_SYNC_TOKEN`. If one
    is set and shorter than 32 characters, the backend does not start. Make a new one with `openssl rand -hex 32` and
    change it at both ends at the same time (print agent, dispatch system, standby box). An empty one is fine.
+   `DIVERA_POLL_MAX_ALARMS=0` also stops the start now: remove it (the default is 50) or set 1 or more.
 4. **`MASTER_TOKEN` is gone.** Remove it from `.env` (or the Railway variables). A script that used it signs in with an
    account instead (`POST /api/auth/login`, [`docs/PRINT_AGENT.md`](docs/PRINT_AGENT.md) «Remote Configuration»). The
    value was as good as a password: do not use it anywhere else.
 5. **Railway ↔ local sync is gone.** If you used it, set up its replacement, the standby box
    ([`docs/STANDBY.md`](docs/STANDBY.md)). Its history and the stored connection are deleted; your backup still has them.
 6. **Microsoft sign-in with guests:** a guest of your tenant can no longer sign in. If one must, put its object ID into
-   `SSO_GUEST_ALLOWLIST` first.
+   `SSO_GUEST_ALLOWLIST` first. A guest who already has an account also needs an administrator to link it in the
+   database; the e-mail alone is not enough ([`docs/SETUP.md`](docs/SETUP.md), «A guest is never linked»).
 7. **Railway:** `LOCAL_AUTOLOGIN_USER` and `LOCAL_AUTOLOGIN_SECRET` stop the start there; remove them. Set
    `CLIENT_ADDRESS_SECRET` (`openssl rand -hex 32`) to the same value on the backend and the frontend
    ([`docs/RAILWAY.md` §5](docs/RAILWAY.md)).
-8. **Scripts of your own:** seven API routes that the app did not use are gone; «Removed» below names each and what to
-   call instead.
+8. **Scripts of your own:** the API routes under «Removed» below are gone, with what to call instead. A start command
+   of your own with `python -m app.seed` becomes `python -m app.seeds`.
+9. **Board without a password on the station's own machine:** the address must be `http://localhost:8081` or
+   `http://127.0.0.1:8081` (or your `LOCAL_PORT`). Any other name gets no page; change the shortcut and `CORS_ORIGINS`.
 
 **After the update**
 
 1. **Load every open page again once:** boards, wall displays, and the phones at `/feld`. An open page of 0.9.0 takes only
    four of the six digits that a new Feld-Code has.
-2. **Update the print agent to the same version.** If it also prints for KP Front, it needs its `kp-front` entry in the
-   config file (or the `KP_*` variables) and, outside the container, a working CUPS queue (`lp`, `lpstat`). An agent of
-   0.8.0 or 0.9.0 skipped that entry with a log line; it prints again now, without a config change.
+2. **Update the print agent to the same version** ([`docs/PRINT_AGENT.md`](docs/PRINT_AGENT.md) «Updating»).
+   - Outside the container the thermal printer needs Python 3.11 or later. With an older one the agent starts, but
+     every slip fails: change the start command first, as that page says.
+   - A `kp-front` entry or the `KP_*` variables, skipped with a log line in 0.8.0 and 0.9.0, work again. If you do not
+     print for KP Front, remove them: an incomplete entry stops the whole agent. If you do, it needs address, secret,
+     printer and a working CUPS queue (`lp`, `lpstat`).
 3. **Microsoft sign-in:** have every admin and editor sign in once soon. That ties the account to its Microsoft identity.
    New people see «Konto noch nicht freigegeben» until an administrator gives them a role (Einstellungen › Benutzer).
    Then add the optional claim `acct` to the ID token of your Entra app registration ([`docs/SETUP.md`](docs/SETUP.md))
@@ -72,11 +81,14 @@ The steps of the update itself are in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT
    created inside your own tenant counts as a member.
 4. **Tell people who only watch:** a Betrachter login no longer sees archived Ereignisse, and crew phones and Reko links
    end 48 hours after an Ereignis is archived.
-5. **Tidy `.env`:** `FELD_CODE_MAX_FAILED_ATTEMPTS` and `FELD_CODE_FAILED_WINDOW_SECONDS` are no longer read.
-   `FELD_CODE_EVENT_FAILURES_PER_HOUR` takes their place; its default is fine.
+5. **Limits of your own for wrong Feld-Codes:** `FELD_CODE_MAX_FAILED_ATTEMPTS` and `FELD_CODE_FAILED_WINDOW_SECONDS`
+   are no longer read. Put your number into `FELD_CODE_EVENT_FAILURES_PER_HOUR` (default 50, `0` = off); the window is
+   always one hour.
 
-**If you must go back:** put back the 0.9.0 files and images and restore the backup from step 2
-([§4.1](docs/DEPLOYMENT.md#41-recovering-the-previous-release)). What was written after the backup is then lost.
+**If you must go back:** restore the backup from step 2 and start 0.9.0 on it – Compose: the 0.9.0 files and images
+([§4.1](docs/DEPLOYMENT.md#41-recovering-the-previous-release)); Railway: backend and frontend, both on 0.9.0
+([§8.1](docs/RAILWAY.md#81-rolling-back-code-leaves-the-database-ahead--and-the-app-will-not-start)). What was written
+after the backup is then lost.
 
 ### Added
 
@@ -195,8 +207,8 @@ The steps of the update itself are in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT
   `kp-front` protocol, the `cups` output, the `KP_BASE_URL` / `KP_PRINT_AGENT_SECRET` /
   `KP_PRINTER` variables, and `cups-client` in the `kp-print-agent` image. One agent with a
   `backends` list serves both systems again; KP Rück's thermal slips print exactly as before.
-  A bare-Pi install of the A4 path runs on Python 3.9 again (the thermal extra still needs
-  3.10).
+  A bare-Pi install of the A4 path runs on Python 3.9 again (the thermal extra needs
+  3.11).
 - **The Alarmeingang is a panel over the board, not a page.** An inbox icon beside the bell
   counts the alarms of the last 24 hours that are on no board yet; it opens the Alarmeingang on
   the right, between header and footer, and the board behind stays usable – an attached alarm
@@ -862,8 +874,14 @@ The steps of the update itself are in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT
   `GET /api/audit/resource/{type}/{id}` (filter `GET /api/audit` instead),
   `GET /api/incidents/{id}/history` (the status changes are in `/timeline`),
   `POST /api/incidents/{id}/release-all` (completing an Einsatz still releases its crew), and
-  `POST /api/admin/seed-training` (`python -m app.seed` seeds the training templates). A script
+  `POST /api/admin/seed-training` (`python -m app.seeds.training` seeds the training templates). A script
   that called one of them gets a 404 or 405.
+
+- **Nine more API endpoints:** `GET /api/divera/incidents/{id}/responses` (`/api/divera/events/{id}/responses`
+  answers for the whole Ereignis), `GET /api/help/topics` and `POST /api/help/export-pdf` (no replacement: the help is a
+  page of the app), and six of the Übung: `simulate/divera`, `simulate/reko/{id}`, `simulate/reko-arrived/{id}`,
+  `simulate/field-complete/{id}`, `gps-sim/start` and `gps-sim/speed` (the Regie runs the Übung, `…/regie` and
+  `…/regie/step/{id}`).
 
 - **The Railway ↔ local sync** (Einstellungen › Synchronisation, `/api/sync/*`, the sync dot
   in the user menu). It needed a write login to the hosted database on the local box, never

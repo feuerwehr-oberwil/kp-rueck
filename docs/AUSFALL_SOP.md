@@ -89,8 +89,9 @@ Ereignisse, Einsätze, Personal, Fotos (`docs/STANDBY.md`). Fällt das Internet 
 Geräte die LAN-Adresse der Box; dort das laufende Ereignis mit «Dieses Ereignis offline
 übernehmen …» übernehmen und weiterführen. Sobald das Internet zurück ist, geht die Arbeit der Box
 von selbst an das gehostete Board – nichts von Hand nachtragen; was beide Seiten gleichzeitig
-geändert haben, steht in der Konfliktliste. Wer danach weiterführt, übernimmt («Hier übernehmen»
-auf dem gehosteten Board). Papier braucht es dann nur, falls auch die Box ausfällt.
+geändert haben, steht in der Konfliktliste. Erst wenn die Box «alles an KP Rück Online übertragen»
+zeigt und die Konflikte gelöst sind, übernimmt, wer weiterführt («Hier übernehmen» auf dem gehosteten
+Board). Papier braucht es dann nur, falls auch die Box ausfällt.
 
 Der Wert des automatischen Druckens/Downloads liegt darin, dass **im Moment des
 Ausfalls** ein höchstens 15 Minuten alter Stand auf Papier bzw. lokal auf dem
