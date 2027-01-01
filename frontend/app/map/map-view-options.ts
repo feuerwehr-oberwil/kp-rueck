@@ -10,6 +10,10 @@ export interface MapViewOptions {
   /** Zuweisungslinien and Distanz draw from vehicle GPS – the page offers them only with GPS. */
   showAssignmentLines: boolean
   showDistances: boolean
+  /** Fahrspuren (where each vehicle drove) and the vehicle pills – offered only with GPS too. */
+  showVehicleTrails: boolean
+  showVehicles: boolean
+  showClosures: boolean
   showGroupRoutes: boolean
   /** «Wetter»: the radar layer – offered only when the backend serves weather. */
   showWeather: boolean
@@ -26,6 +30,9 @@ export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
   showLabels: true,
   showAssignmentLines: true,
   showDistances: false,
+  showVehicleTrails: true,
+  showVehicles: true,
+  showClosures: true,
   showGroupRoutes: false,
   showWeather: false,
   showSurfaceWater: false,
@@ -34,7 +41,7 @@ export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
 }
 
 export type MapViewChange =
-  | { type: 'toggle'; option: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showSurfaceWater' }
+  | { type: 'toggle'; option: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showClosures' | 'showGroupRoutes' | 'showSurfaceWater' }
   | { type: 'statusGroup'; group: StatusGroup }
   /** The operator's own pick: the menu, P/K/F/T/A, the command palette. */
   | { type: 'colorBy'; colorBy: ColorByDimension }

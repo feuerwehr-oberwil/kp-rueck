@@ -533,6 +533,7 @@ export default function MapPage() {
         changeView(change)
       }}
       gpsAvailable={gpsAvailable}
+      hasClosures={closureList.closures.length > 0}
       weatherAvailable={weatherAvailable}
       isMobile={isMobile}
       statusGroupCounts={statusGroupCounts}
@@ -609,6 +610,8 @@ export default function MapPage() {
               filterExceptionId={deepLinkExceptionId}
               showAssignmentLines={view.showAssignmentLines}
               showDistances={view.showDistances}
+              showVehicleTrails={view.showVehicleTrails}
+              showVehicles={view.showVehicles}
               showLabels={view.showLabels}
               focusVehicleName={focusVehicleName}
               focusVehicleTrigger={focusVehicleTrigger}
@@ -643,7 +646,8 @@ export default function MapPage() {
                     : route?.addMode ? handleMapAddStop : undefined
               }
               pickingPoint={closureDraft.kind === "placing"}
-              closures={closureList.closures}
+              // The Sperrungen editor always shows what it edits.
+              closures={view.showClosures || closureModeActive ? closureList.closures : undefined}
               selectedClosureId={selectedClosureId}
               // On the desk a click on a mark opens the Sperrungen editor on it (an editor's; a
               // viewer reads the mark's label). A tap picks the mark on a phone: there, with no

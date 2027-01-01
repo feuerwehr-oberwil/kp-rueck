@@ -42,6 +42,7 @@ export function MapViewMenu({
   options,
   changeView,
   gpsAvailable,
+  hasClosures,
   weatherAvailable,
   isMobile,
   statusGroupCounts,
@@ -50,6 +51,8 @@ export function MapViewMenu({
   options: MapViewOptions
   changeView: (change: MapViewChange) => void
   gpsAvailable: boolean
+  /** «Sperrungen» is offered only while there is one. */
+  hasClosures: boolean
   weatherAvailable: boolean
   isMobile: boolean
   statusGroupCounts: Record<StatusGroup, number>
@@ -58,10 +61,10 @@ export function MapViewMenu({
   const t = useTranslations('map')
   // KP Rück Offline runs without internet, and this map comes from the federal server only.
   const surfaceWaterOffered = useHostedConfirmed()
-  const { statusFilters, showLabels, showAssignmentLines, showDistances, showGroupRoutes, showWeather, showSurfaceWater, colorBy } = options
+  const { statusFilters, showLabels, showAssignmentLines, showDistances, showVehicleTrails, showVehicles, showClosures, showGroupRoutes, showWeather, showSurfaceWater, colorBy } = options
   const statusFiltered = isMobile && (!statusFilters.open || !statusFilters.active || statusFilters.completed)
   const viewChanged =
-    !showLabels || (gpsAvailable && (!showAssignmentLines || showDistances)) || showGroupRoutes || colorBy !== 'priority' || (weatherAvailable && showWeather) || showSurfaceWater || statusFiltered
+    !showLabels || (gpsAvailable && (!showAssignmentLines || showDistances || !showVehicleTrails || !showVehicles)) || (hasClosures && !showClosures) || showGroupRoutes || colorBy !== 'priority' || (weatherAvailable && showWeather) || showSurfaceWater || statusFiltered
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -106,7 +109,7 @@ export function MapViewMenu({
           <span className="flex-1">{t('page.labels')}</span>
           {!isMobile && <Kbd className="text-2xs">L</Kbd>}
         </DropdownMenuCheckboxItem>
-        {/* Both are drawn from vehicle GPS — without it they are dead
+        {/* All drawn from vehicle GPS — without it they are dead
             switches, so they only exist when GPS does. */}
         {gpsAvailable && (
           <>
@@ -124,7 +127,27 @@ export function MapViewMenu({
             >
               <span className="flex-1">{t('page.distance')}</span>
             </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={showVehicleTrails}
+              onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showVehicleTrails' }) }}
+            >
+              <span className="flex-1">{t('page.trails')}</span>
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={showVehicles}
+              onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showVehicles' }) }}
+            >
+              <span className="flex-1">{t('page.vehicles')}</span>
+            </DropdownMenuCheckboxItem>
           </>
+        )}
+        {hasClosures && (
+          <DropdownMenuCheckboxItem
+            checked={showClosures}
+            onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showClosures' }) }}
+          >
+            <span className="flex-1">{t('page.closures')}</span>
+          </DropdownMenuCheckboxItem>
         )}
         {/* Switching this on also forces "Färben nach" to Auftrag.
             Silently taking over another control is the kind of thing

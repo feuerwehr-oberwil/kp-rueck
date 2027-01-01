@@ -128,6 +128,8 @@ interface MapViewProps {
   filterExceptionId?: string | null
   showAssignmentLines?: boolean // Show animated lines from vehicles to assigned incidents
   showDistances?: boolean // Show vehicle→incident distance labels on assignments
+  showVehicleTrails?: boolean // Show where each vehicle drove (dashed lines)
+  showVehicles?: boolean // Show the vehicle pills
   showLabels?: boolean // Show permanent labels on incident markers
   focusVehicleName?: string | null // Vehicle name to zoom to (keys 1-5)
   focusVehicleTrigger?: number // Counter to re-trigger zoom to the same vehicle
@@ -200,6 +202,8 @@ export default function MapView({
   filterExceptionId = null,
   showAssignmentLines = true,
   showDistances = false,
+  showVehicleTrails = true,
+  showVehicles = true,
   showLabels = true,
   focusVehicleName = null,
   focusVehicleTrigger = 0,
@@ -318,6 +322,7 @@ export default function MapView({
     magazinCoords,
     incidents,
     compactMap,
+    showVehicles,
     onGpsAvailabilityChange,
   })
 
@@ -632,7 +637,7 @@ export default function MapView({
         <RekoRouteLine color={rekoRoute?.color ?? null} points={rekoRoutePoints} />
 
         {/* Vehicle breadcrumb trails */}
-        <VehicleTrails enabled={traccarConfigured} pauseWhenHidden={!unattended} />
+        <VehicleTrails enabled={traccarConfigured && showVehicleTrails} pauseWhenHidden={!unattended} />
 
         {/* The river gauge's place, with the Wetter layer (its reading is in the panel). */}
         {radarOn && gauge && <GaugeMarker gauge={gauge} />}
@@ -766,7 +771,7 @@ export default function MapView({
       <MapLegend
         colorBy={legendShowsRoutes ? "auftrag" : colorBy}
         colorGroups={legendShowsRoutes ? routeColorGroups : colorGroups}
-        showVehicles={mappedVehiclePositions.length > 0}
+        showVehicles={showVehicles && mappedVehiclePositions.length > 0}
         showAssignments={showAssignmentLines && mappedVehiclePositions.length > 0}
         showClosures={closures.length > 0}
         surfaceWater={showSurfaceWater ? (surfaceWaterFailed ? "failed" : "on") : null}

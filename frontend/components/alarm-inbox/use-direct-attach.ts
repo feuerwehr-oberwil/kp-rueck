@@ -9,11 +9,12 @@ import { apiClient, ApiError, type ApiDiveraEmergency } from '@/lib/api-client'
 import { useEvent } from '@/lib/contexts/event-context'
 
 /**
- * «Anhängen» without a dialog (owner pick UX-02 A, 10.11.2026): a new alarm goes straight
- * onto the Ereignis this window shows, and the toast offers «Rückgängig».
+ * «Anhängen» without a dialog: an alarm goes straight onto the Ereignis this window shows, and
+ * the toast offers «Rückgängig». An alarm on another Ereignis goes on too: that one keeps its
+ * card, and «Rückgängig» puts the alarm into the Alarmeingang, not back.
  *
  * The dialog (`openDialog`) still asks wherever there is something to decide:
- * - no open Ereignis in this window, or the alarm is already on one (a re-attach);
+ * - no open Ereignis in this window;
  * - a real alarm into a training Ereignis, or a training alarm into a real one;
  * - the alarm may be the same Schadenplatz as an open card – or that could not be checked.
  *
@@ -52,7 +53,7 @@ export function useDirectAttach({
     async (alarm: ApiDiveraEmergency) => {
       const event = selectedEvent
       const plain =
-        !!event && !event.archived_at && !alarm.attached_to_event_id && !!alarm.is_training === event.training_flag
+        !!event && !event.archived_at && !!alarm.is_training === event.training_flag
       if (!plain || busyId) {
         if (!busyId) openDialog([alarm])
         return

@@ -356,16 +356,14 @@ Gesendetes Payload (Tercero, bestätigt 2026-08):
 
 ## DIVERA-Rückmeldungen («Anrückend»)
 
-Wer auf einen DIVERA-Alarm «Komme» oder «Komme nicht» (bzw. einen gleichbedeutenden Status)
-gedrückt hat, steht im Appell und oben in der Personen-Leiste unter **Anrückend** – nur ja/nein:
-die Zahlen («4 kommen · 2 kommen nicht») und die Namen, gruppiert nach «kommt» und «kommt
-nicht», mit Grad und einem Klick zum Einchecken. Keine Antwortzeit, keine geschätzte Ankunft,
-keine Status-Namen, keine Notizen. Wer an diesem Ereignis schon anwesend war – auch wer wieder
-gegangen ist –, fällt heraus. Es zählen nur Alarme der letzten 6 Stunden (nach DIVERA-Alarmzeit);
-bei mehreren Alarmen gilt pro Person der neuere Alarm. «Kommt nicht» ist eine eigene, gedämpfte
-Gruppe mit ✕ und dem Wort (Anmelden bleibt angeboten – es kann ein Fehlklick sein). **Eine
-DIVERA-Antwort meldet nie jemanden an**; anwesend ist man erst durch den Klick an der Tafel oder
-den Check-in-Link.
+Wer auf einen DIVERA-Alarm «Komme» (oder einen gleichbedeutenden Status) gedrückt hat, steht im
+Appell und oben in der Personen-Leiste unter **Anrückend**: die Zahl («4 kommen») und die Namen mit
+Grad und einem Klick zum Einchecken. «Kommt nicht» wird nicht angezeigt; es zählt nur, damit ein
+späteres Nein ein früheres Ja aufhebt. Keine Antwortzeit, keine geschätzte Ankunft, keine
+Status-Namen, keine Notizen. Wer an diesem Ereignis schon anwesend war – auch wer wieder gegangen
+ist –, fällt heraus. Es zählen nur Alarme der letzten 6 Stunden (nach DIVERA-Alarmzeit); bei
+mehreren Alarmen gilt pro Person der neuere Alarm. **Eine DIVERA-Antwort meldet nie jemanden an**;
+anwesend ist man erst durch den Klick an der Tafel oder den Check-in-Link.
 
 - **Quelle:** dieselbe `GET /alarms`-Antwort, die der Fallback-Poll ohnehin holt (nur solange
   jemand verbunden ist, Intervall `DIVERA_POLL_INTERVAL_SECONDS`). Pro Alarm `ucr_answered`
@@ -391,7 +389,7 @@ den Check-in-Link.
   `GET /api/divera/events/{id}/responses` (alle DIVERA-Alarme des Ereignisses, zusammengeführt):
   `counts` (`coming`, `not_coming`, Unverknüpfte
   eingerechnet), `people` (`personnel_id`, `name`, `role`, `tags`, `kind`, `attended`) und
-  `unmapped`. Ist DIVERA nicht eingerichtet, kam nichts davon aus DIVERA oder trägt kein Alarm
+  `unmapped` (nur, wer kommt). Ist DIVERA nicht eingerichtet, kam nichts davon aus DIVERA oder trägt kein Alarm
   der letzten 6 h gespeicherte Antworten (auch: der Einheits-Schlüssel liefert kein
   `ucr_answered`), antworten sie `available: false` mit `reason` `not_configured` /
   `not_linked` / `no_data`, und die Oberfläche zeigt nichts. Der Zugangsschlüssel steht nie in

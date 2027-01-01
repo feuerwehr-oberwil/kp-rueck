@@ -40,6 +40,8 @@ interface MapViewOptions {
   showLabels: boolean
   showAssignmentLines: boolean
   showDistances: boolean
+  showVehicleTrails: boolean
+  showVehicles: boolean
   showGroupRoutes: boolean
   /** «Wetter»: the radar layer (warnings show as a chip regardless). Per device, see lib/weather. */
   showWeather: boolean
@@ -56,6 +58,8 @@ const DEFAULT_VIEW_OPTIONS: MapViewOptions = {
   // Auftrag context should be visible without anyone touching the screen.
   showGroupRoutes: true,
   showDistances: false,
+  showVehicleTrails: true,
+  showVehicles: true,
   showWeather: false,
   showSurfaceWater: false,
   colorBy: 'priority',
@@ -107,7 +111,7 @@ export default function DisplayMapPage() {
     setOptions((prev) => ({ ...prev, colorBy: value }))
     if (typeof window !== 'undefined') localStorage.setItem(COLOR_BY_STORAGE_KEY, value)
   }
-  const toggleOption = (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => {
+  const toggleOption = (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => {
     if (key === 'showWeather') writeWeatherLayerPref(!options.showWeather)
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }))
   }
@@ -180,7 +184,7 @@ interface DisplayMapVariantProps {
   panTrigger: number
   options: MapViewOptions
   onToggleStatusFilter: (group: StatusGroup) => void
-  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => void
+  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => void
   onSetColorBy: (value: ColorByDimension) => void
   detailIncidentId: string | null
   onCloseDetail: () => void
@@ -200,16 +204,19 @@ function DisplayMapControls({
   onSetColorBy,
   colorLegend,
   gpsAvailable,
+  trailsAvailable = false,
   weatherAvailable,
 }: {
   options: MapViewOptions
   statusCounts: Record<StatusGroup, number>
   onToggleStatusFilter: (group: StatusGroup) => void
-  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => void
+  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => void
   onSetColorBy: (value: ColorByDimension) => void
   colorLegend: ColorGroup[]
   /** Linien/Distanz need vehicle GPS; without it they are dead switches. */
   gpsAvailable: boolean
+  /** The viewer link carries positions but no Fahrspuren. */
+  trailsAvailable?: boolean
   /** «Wetter» only where the backend serves weather. */
   weatherAvailable: boolean
 }) {
@@ -217,7 +224,8 @@ function DisplayMapControls({
   // As on /map (view-menu.tsx): KP Rück Offline has no internet to read it from.
   const surfaceWaterOffered = useHostedConfirmed()
   const optionsChanged =
-    !options.showLabels || (gpsAvailable && (!options.showAssignmentLines || options.showDistances))
+    !options.showLabels || (gpsAvailable && (!options.showAssignmentLines || options.showDistances || !options.showVehicles))
+    || (trailsAvailable && !options.showVehicleTrails)
     || !options.showGroupRoutes || options.colorBy !== 'priority' || (weatherAvailable && options.showWeather)
     || options.showSurfaceWater
 
@@ -285,6 +293,20 @@ function DisplayMapControls({
                 onSelect={(e) => { e.preventDefault(); onToggleOption('showDistances') }}
               >
                 {t('page.distance')}
+              </DropdownMenuCheckboxItem>
+              {trailsAvailable && (
+                <DropdownMenuCheckboxItem
+                  checked={options.showVehicleTrails}
+                  onSelect={(e) => { e.preventDefault(); onToggleOption('showVehicleTrails') }}
+                >
+                  {t('page.trails')}
+                </DropdownMenuCheckboxItem>
+              )}
+              <DropdownMenuCheckboxItem
+                checked={options.showVehicles}
+                onSelect={(e) => { e.preventDefault(); onToggleOption('showVehicles') }}
+              >
+                {t('page.vehicles')}
               </DropdownMenuCheckboxItem>
             </>
           )}
@@ -449,6 +471,8 @@ function AuthenticatedDisplayMap({
         statusFilters={options.statusFilters}
         showAssignmentLines={options.showAssignmentLines}
         showDistances={options.showDistances}
+        showVehicleTrails={options.showVehicleTrails}
+        showVehicles={options.showVehicles}
         showLabels={options.showLabels}
         markerAccents={markerAccents}
         colorBy={options.colorBy}
@@ -470,6 +494,7 @@ function AuthenticatedDisplayMap({
             onSetColorBy={onSetColorBy}
             colorLegend={colorLegend}
             gpsAvailable={gpsAvailable}
+            trailsAvailable={gpsAvailable}
             weatherAvailable={weatherAvailable}
           />
         }
@@ -536,6 +561,8 @@ function TokenDisplayMap({
         statusFilters={options.statusFilters}
         showAssignmentLines={options.showAssignmentLines}
         showDistances={options.showDistances}
+        showVehicleTrails={options.showVehicleTrails}
+        showVehicles={options.showVehicles}
         showLabels={options.showLabels}
         markerAccents={markerAccents}
         colorBy={options.colorBy}

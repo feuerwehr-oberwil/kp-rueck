@@ -342,7 +342,7 @@ class DiveraResponsesSummary(BaseModel):
     alarm_count: int = 0
     counts: DiveraResponseKindCounts = DiveraResponseKindCounts()
     people: list[DiveraResponsePerson] = []
-    # Answers from Divera members no roster person is linked to (count only, in `counts` too).
+    # «Coming» answers of Divera members no roster person is linked to (count only, in `counts` too).
     unmapped: int = 0
     updated_at: datetime | None = None
 

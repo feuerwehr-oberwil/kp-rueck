@@ -600,7 +600,7 @@ def summarize(
         "alarm_count": len(rows),
         "counts": counts,
         "people": people,
-        "unmapped": sum(unmapped.values()),
+        "unmapped": unmapped["coming"],
         "updated_at": updated_at,
     }
 

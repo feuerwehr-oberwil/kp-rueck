@@ -27,6 +27,7 @@ export function useVehicleMarks({
   magazinCoords,
   incidents,
   compactMap,
+  showVehicles,
   onGpsAvailabilityChange,
 }: {
   tokenMode: boolean
@@ -39,6 +40,8 @@ export function useVehicleMarks({
   magazinCoords: [number, number] | null
   incidents: MapIncident[]
   compactMap: boolean
+  /** Off: no pills and no room kept for them; positions still feed the lines and the keys 1–5. */
+  showVehicles: boolean
   onGpsAvailabilityChange: ((available: boolean) => void) | undefined
 }) {
   const t = useTranslations('map')
@@ -95,13 +98,14 @@ export function useVehicleMarks({
   // Vehicles that share (roughly) the same GPS coord collapse into one spot, its list in fleet
   // order (kanban, vehicle sheet, settings), online first (`clusterVehicles`).
   const vehicleSpots = useMemo(() => {
+    if (!showVehicles) return []
     // device_name (already mapped to vehicle name) → display_order
     const nameToOrder = new Map<string, number>(vehicles.map((v) => [v.name.toLowerCase(), v.display_order]))
     return clusterVehicles(
       mappedVehiclePositions,
       (v) => nameToOrder.get(v.device_name.toLowerCase()) ?? Number.MAX_SAFE_INTEGER,
     )
-  }, [mappedVehiclePositions, vehicles])
+  }, [mappedVehiclePositions, vehicles, showVehicles])
 
   const vehicleNameFor = useCallback(
     (vehicle: ApiVehiclePosition) => deviceNameToVehicleName.get(vehicle.device_name) || vehicle.device_name,

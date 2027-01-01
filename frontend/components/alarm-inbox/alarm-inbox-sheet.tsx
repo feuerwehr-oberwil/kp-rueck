@@ -21,6 +21,7 @@ import { useTranslations } from 'next-intl'
 import { formatAgo } from '@/lib/duration'
 import { ChevronRight, Info, Link2, RefreshCw } from 'lucide-react'
 import { useAuth } from '@/lib/contexts/auth-context'
+import { useEvent } from '@/lib/contexts/event-context'
 import { useOperations } from '@/lib/contexts/operations-context'
 import { apiClient, type ApiDiveraEmergency } from '@/lib/api-client'
 import { formatDurationSince } from '@/lib/duration'
@@ -183,6 +184,7 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
   const tDuration = useTranslations('common.duration')
   const { isEditor } = useAuth()
   const { operations } = useOperations()
+  const { selectedEvent } = useEvent()
   const pool = useAlarmPool()
   const [query, setQuery] = useState('')
   const [earlierOpen, setEarlierOpen] = useState(false)
@@ -244,7 +246,17 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
           <span className="font-mono font-semibold">{number}</span>
         </span>
       )
-    if (e.attached_to_event_id) return <span className="text-xs text-muted-foreground">{tPool('assigned')}</span>
+    if (e.attached_to_event_id) {
+      const state = <span className="text-xs text-muted-foreground">{tPool('assigned')}</span>
+      if (!isEditor || e.attached_to_event_id === selectedEvent?.id) return state
+      // On another Ereignis: it can come onto this one too.
+      return (
+        <span className="flex items-center gap-2">
+          {state}
+          {attachButton([e], tPool('attach'), t('attachOneAria', { title: e.title }), true)}
+        </span>
+      )
+    }
     if (e.is_archived) return <span className="text-xs text-muted-foreground">{tPool('archived')}</span>
     return isEditor ? attachButton([e], tPool('attach'), t('attachOneAria', { title: e.title }), true) : null
   }

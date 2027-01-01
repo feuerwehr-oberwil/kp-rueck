@@ -221,6 +221,19 @@ describe('AlarmInboxSheet', () => {
     expect(pool.detach).toHaveBeenCalledWith('a1', 'inc-new')
   })
 
+  it('offers «Anhängen» for an alarm on another Ereignis, not for one on this', async () => {
+    pool.emergencies = [
+      alarm('here', 'Ziegel auf Gehweg', { attached_to_event_id: 'ev', attached_at: minutesAgo(3) }),
+      alarm('elsewhere', 'Sturmschaden', { attached_to_event_id: 'ev-old', attached_at: minutesAgo(3) }),
+    ]
+    const user = userEvent.setup()
+    renderInbox()
+    act(() => openAlarmInbox())
+    await user.click(await screen.findByRole('button', { name: '«Sturmschaden» anhängen' }))
+    await waitFor(() => expect(pool.attached).toEqual(['elsewhere']))
+    expect(screen.queryByRole('button', { name: '«Ziegel auf Gehweg» anhängen' })).toBeNull()
+  })
+
   it('still asks when the alarm may be the same Schadenplatz as an open card', async () => {
     pool.candidates = [{ id: 'inc-6' }]
     const user = userEvent.setup()
