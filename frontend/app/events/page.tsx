@@ -153,6 +153,9 @@ export default function EventsPage() {
   // stay – they only read.
   const manages = !isMobile
   const canCreate = manages && (!standby.mirror || standby.canTakeOver)
+  // A name changed beside the system that leads the Ereignis is refused, or lost in the sync.
+  const canRename = (event: Event) =>
+    manages && (standby.leads.get(event.id)?.holder ?? 'hosted') === (standby.mirror ? 'standby' : 'hosted')
   const newEventLabel = standby.mirror ? tStandby('newOffline.button') : t('page.newEvent')
 
   const [showCreateDialog, setShowCreateDialog] = useState(false)
@@ -531,14 +534,12 @@ export default function EventsPage() {
               </DropdownMenuItem>
             </>
           )}
-          {manages && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setRenamingEvent(event)} className="cursor-pointer">
-                <Pencil className="mr-2 h-4 w-4" />
-                {t('page.rename')}
-              </DropdownMenuItem>
-            </>
+          {(canRename(event) || (manages && (!archived || isAdmin))) && <DropdownMenuSeparator />}
+          {canRename(event) && (
+            <DropdownMenuItem onClick={() => setRenamingEvent(event)} className="cursor-pointer">
+              <Pencil className="mr-2 h-4 w-4" />
+              {t('page.rename')}
+            </DropdownMenuItem>
           )}
           {!manages ? null : archived ? (
             isAdmin && (

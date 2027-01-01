@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { DetailField } from '@/components/kanban/detail-field'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { fieldMessageProps } from '@/components/ui/form-message'
+import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { Input } from '@/components/ui/input'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { UnsavedChangesDialog } from '@/components/ui/unsaved-changes-dialog'
@@ -31,7 +31,11 @@ export function RenameEventDialog({ event, onClose }: { event: Event; onClose: (
   })
 
   const save = async () => {
-    if (!typed || isSaving) return
+    if (isSaving) return
+    if (!typed) {
+      focusFirstBlockingField(['rename-event-name'])
+      return
+    }
     if (typed === event.name) {
       onClose()
       return

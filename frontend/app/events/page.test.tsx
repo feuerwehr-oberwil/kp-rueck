@@ -71,6 +71,10 @@ vi.mock('@/lib/contexts/auth-context', () => ({
   useAuth: () => ({ isAdmin: role.isAdmin, isEditor: true }),
 }))
 
+/** Who leads which Ereignis, with a standby box in play. */
+const standby = vi.hoisted(() => ({ mirror: false, leads: new Map<string, { holder: string }>() }))
+vi.mock('@/lib/contexts/standby-context', () => ({ useStandby: () => ({ ...standby, canTakeOver: true }) }))
+
 vi.mock('@/lib/api-client', () => ({
   apiClient: {
     getPrinterStatus: vi.fn().mockResolvedValue({ enabled: false }),
@@ -663,6 +667,24 @@ describe('Ereignisse — Umbenennen', () => {
     await user.type(field, ' Silvester 2027 {Enter}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(updateEvent).toHaveBeenCalledExactlyOnceWith(id, { name: 'Silvester 2027' })
+  })
+
+  it.each([
+    { where: 'the hosted board', mirror: false, holder: 'standby' },
+    { where: 'the standby box', mirror: true, holder: 'hosted' },
+  ])('is not offered on $where while the other system leads the Ereignis', async ({ mirror, holder }) => {
+    standby.mirror = mirror
+    standby.leads.set('evt-active', { holder })
+    try {
+      const user = userEvent.setup()
+      renderWithIntl(<EventsPage />)
+      await user.click(screen.getAllByRole('button', { name: 'Aktionen' })[0])
+      expect(await screen.findByRole('menuitem', { name: 'Archivieren' })).toBeVisible()
+      expect(screen.queryByRole('menuitem', { name: 'Umbenennen' })).toBeNull()
+    } finally {
+      standby.mirror = false
+      standby.leads.clear()
+    }
   })
 
   it('sends no empty name, and keeps the typed one when the save fails', async () => {
