@@ -9,8 +9,8 @@ The check is deliberately *outward*: a watchdog living inside the thing it watch
 it, which is exactly what makes the silence meaningful here. Absence of a ping is the signal.
 
 A ping says «the board works», not «the process lives»: it goes out only when the database
-takes a write. A live process on a dead, read-only or full Postgres keeps no board, so its pings
-stop too and the monitor alerts.
+takes a write. A live process on a dead or read-only Postgres keeps no board, so its pings stop too
+and the monitor alerts.
 
 Two things need a person although the board runs: an off-site backup that is overdue or cannot
 delete its old sets (background/offsite_backup.py), and a disk that is nearly full. Then the ping
@@ -65,9 +65,10 @@ _database_failures = FailureLatch(logger, "Heartbeat withheld: database check")
 
 
 async def _database_answers(session_maker: Callable[[], AsyncSession]) -> bool:
-    """One tiny write through the app's pool, bounded by `DB_CHECK_TIMEOUT_SECONDS`: a database that
-    is full or read-only still answers a question. A row lock IS a write, and it leaves no row, no
-    audit entry and nothing for a standby box to copy. A failure is logged once until it recovers."""
+    """One tiny write through the app's pool, bounded by `DB_CHECK_TIMEOUT_SECONDS`: a
+    read-only database still answers a question. A row lock IS a write, and it leaves no row, no audit
+    entry and nothing for a standby box to copy. It needs no new page, so it does not prove that there
+    is room: that is `_disk_concern`. A failure is logged once until it recovers."""
     try:
         async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS):
             async with session_maker() as db:
