@@ -456,6 +456,62 @@ async def set_plan(
     return _door_view(person, current_user)
 
 
+@router.put(
+    "/{personnel_id}/times",
+    response_model=schemas.PersonnelCheckInResponse,
+    responses=refusals(
+        {
+            400: "The times overlap, run backwards or lie in the future.",
+            404: "The person does not exist.",
+            409: "The attendance changed meanwhile.",
+        }
+    ),
+)
+async def correct_times(
+    personnel_id: uuid.UUID,
+    update: schemas.AttendanceTimesUpdate,
+    current_user: CurrentEditor,  # Board only – a correction of the record, like the bin
+    background_tasks: BackgroundTasks,
+    request: Request,
+    event_id: uuid.UUID = Query(..., description="Event whose attendance is corrected"),
+    db: AsyncSession = Depends(get_db),
+) -> schemas.PersonnelCheckInResponse:
+    """Correct when a person came and went – the Appell's pencil.
+
+    Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
+    Broadcasts the same `personnel_update` as a tick.
+    """
+    try:
+        person = await crud.correct_attendance_times(
+            db=db,
+            event_id=event_id,
+            personnel_id=personnel_id,
+            update=update,
+            current_user=current_user,
+            request=request,
+        )
+    except crud.CheckOutChangedError as e:
+        raise HTTPException(
+            status_code=409, detail="Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
+        ) from e
+    if not person:
+        raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
+
+    background_tasks.add_task(
+        broadcast_personnel_update,
+        {
+            "id": str(person.id),
+            "name": person.name,
+            "role": person.role,
+            "status": person.status,
+            "checked_in": person.checked_in,
+            "event_id": str(event_id),
+        },
+        "update",
+    )
+    return person
+
+
 @router.delete(
     "/{personnel_id}",
     response_model=schemas.PersonnelCheckInResponse,

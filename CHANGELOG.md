@@ -31,6 +31,8 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **Correct when somebody came and went.** In the Appell, a pencil on each person who came opens «Von» and «Bis» with
+  date and time, also for earlier stays at the same Ereignis. The hours in the report follow. Editors only.
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
   «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
   a card takes the new address at once. Additive migration, runs on boot.

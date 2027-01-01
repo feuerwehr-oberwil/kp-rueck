@@ -79,7 +79,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'assignResource', 'assignSpecialFunction', 'attachEmergencyToEvent', 'bulkAttachEmergencies',
     'checkInGuest', 'checkInPersonnel', 'checkInPersonnelForEvent', 'checkOutAllPersonnel', 'checkOutPersonnel',
     'checkOutPersonnelForEvent', 'claimFeldPerson', 'claimSetup', 'clearKpFrontRadio',
-    'clearPersonnelAttendance', 'collectMaterial', 'correctJournal',
+    'clearPersonnelAttendance', 'collectMaterial', 'correctAttendanceTimes', 'correctJournal',
     'createAuftragTemplate', 'createClosure', 'createDemoSandbox', 'createEvent', 'createFeldIncident', 'createIncident',
     'createIncidentGroup', 'createIntakeAlarm', 'createMaterialGroup', 'createMaterialResource',
     'createPersonnel', 'createRekoReportAsEditor', 'createUser', 'createVehicle', 'deleteAuftragTemplate',
@@ -208,6 +208,7 @@ const rows: Row[] = [
   ['clearPersonnelAttendance', () => apiClient.clearPersonnelAttendance('p1', 'e1', '2026-12-13T05:28:00+00:00'), 'DELETE', '/api/personnel/check-in/p1?event_id=e1&departure=2026-12-13T05%3A28%3A00%2B00%3A00'],
   ['checkOutAllPersonnel', () => apiClient.checkOutAllPersonnel('e1'), 'POST', '/api/personnel/check-in/event/e1/out-all'],
   ['setAttendancePlan(board)', () => apiClient.setAttendancePlan('p1', { eventId: 'e1' }, { planned_until: null }), 'PUT', '/api/personnel/check-in/p1/plan?event_id=e1', { planned_until: null }],
+  ['correctAttendanceTimes', () => apiClient.correctAttendanceTimes('p1', 'e1', { expected: [], stints: [] }), 'PUT', '/api/personnel/check-in/p1/times?event_id=e1', { expected: [], stints: [] }],
   ['setAttendancePlan(link)', () => apiClient.setAttendancePlan('p1', { token: 't/1' }, { planned_from: '2026-11-19T19:00:00.000Z' }), 'PUT', '/api/personnel/check-in/p1/plan?token=t%2F1', { planned_from: '2026-11-19T19:00:00.000Z' }],
   // Reko
   ['unassignRekoPersonnel(row)', () => apiClient.unassignRekoPersonnel('i1', 'p1', 'a1'), 'DELETE', '/api/reko/incidents/i1/unassign-reko/p1?assignment_id=a1'],

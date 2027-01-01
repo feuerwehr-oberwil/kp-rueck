@@ -522,6 +522,10 @@ dem Handy oben im Sheet «Personal».
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
   ist, ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht führt
   nur, wer da war – mit Von und Bis.
+- **Zeiten korrigieren:** Der Stift in der Zeile öffnet «Von» und «Bis» mit Datum und
+  Uhrzeit, auch für frühere Aufenthalte am selben Ereignis. Die Stunden im
+  Ereignisbericht folgen. Wer noch da ist, hat nur ein «Von»: zuerst auschecken, dann
+  das «Bis» korrigieren.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
 - **«Alle auschecken»** setzt am Ende des Ereignisses alle Anwesenden auf
   «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt.

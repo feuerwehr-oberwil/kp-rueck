@@ -1244,7 +1244,19 @@
       "checkOutAllDescription": "{count, plural, one {# anwesende Person wird} other {# anwesende Personen werden}} auf «gegangen» gesetzt. Zuweisungen bleiben bestehen.",
       "quickAddHint": "Ist danach gleich anwesend",
       "writeFailed": "Anwesenheit konnte nicht gespeichert werden",
-      "openButton": "Appell"
+      "openButton": "Appell",
+      "times": {
+        "edit": "Zeiten korrigieren",
+        "title": "Anwesend · {name}",
+        "hint": "Korrigiert, wann die Person kam und ging.",
+        "hintHere": "Korrigiert, wann die Person kam. Das «Bis» kommt beim Auschecken.",
+        "from": "Von",
+        "to": "Bis",
+        "missing": "Bitte Datum und Uhrzeit angeben.",
+        "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
+        "future": "Die Zeit liegt in der Zukunft.",
+        "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
+      }
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",
@@ -2515,6 +2527,7 @@
           "check_out": "Ausgecheckt",
           "check_out_undone": "Check-out zurückgenommen",
           "attendance_plan": "Geplante Zeiten geändert",
+          "attendance_times": "Anwesenheitszeiten korrigiert",
           "divera_alarm": "Divera-Alarm gesendet",
           "divera_message": "Divera-Mitteilung gesendet",
           "divera_test_alarm": "Divera-Testalarm gesendet",

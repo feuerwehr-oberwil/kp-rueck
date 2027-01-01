@@ -3275,6 +3275,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/personnel/check-in/{personnel_id}/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct Times
+         * @description Correct when a person came and went – the Appell's pencil.
+         *
+         *     Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
+         *     Broadcasts the same `personnel_update` as a tick.
+         */
+        put: operations["correct_times_api_personnel_check_in__personnel_id__times_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personnel/check-in/{personnel_id}": {
         parameters: {
             query?: never;
@@ -6718,6 +6741,30 @@ export interface components {
              * Format: date-time
              */
             checked_out_at: string;
+        };
+        /**
+         * AttendanceTimes
+         * @description One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here.
+         */
+        AttendanceTimes: {
+            /**
+             * Checked In At
+             * Format: date-time
+             */
+            checked_in_at: string;
+            /** Checked Out At */
+            checked_out_at?: string | null;
+        };
+        /**
+         * AttendanceTimesUpdate
+         * @description Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
+         *     oldest first. `expected` is what the editor showed, so a stale one writes nothing.
+         */
+        AttendanceTimesUpdate: {
+            /** Expected */
+            expected: components["schemas"]["AttendanceTimes"][];
+            /** Stints */
+            stints: components["schemas"]["AttendanceTimes"][];
         };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
@@ -25072,6 +25119,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"] | components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_times_api_personnel_check_in__personnel_id__times_put: {
+        parameters: {
+            query: {
+                /** @description Event whose attendance is corrected */
+                event_id: string;
+            };
+            header?: never;
+            path: {
+                personnel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceTimesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                };
+            };
+            /** @description The times overlap, run backwards or lie in the future. The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The person does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The attendance changed meanwhile. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
                 };
             };
         };

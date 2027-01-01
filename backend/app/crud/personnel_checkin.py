@@ -638,6 +638,75 @@ async def set_attendance_plan(
     return _response(person, attendance, is_assigned=await _is_personnel_assigned(db, event_id, personnel_id))
 
 
+async def correct_attendance_times(
+    db: AsyncSession,
+    event_id: uuid.UUID,
+    personnel_id: uuid.UUID,
+    update: schemas.AttendanceTimesUpdate,
+    current_user: User,
+    request: Request,
+) -> schemas.PersonnelCheckInResponse | None:
+    """Correct the recorded «von – bis» of one person: the Appell's pencil, board only.
+
+    Changes times, never the state: as many stints as before, and an open one stays open –
+    arriving and leaving stay check-in and check-out. Allowed at an archived Ereignis, like
+    every correction (`events.ensure_event_open`).
+
+    Returns None when the person is not listed at this Ereignis. Raises `CheckOutChangedError`
+    when the stints are not the ``expected`` ones any more, and ``DomainError``
+    (``feld_plan_invalid``, 400) for times that overlap, run backwards or lie in the future.
+    """
+    # Same locks as the clear: the person, then the row, read fresh.
+    person = await db.scalar(select(Personnel).where(Personnel.id == personnel_id).with_for_update())
+    if not person or person.guest_event_id not in (None, event_id):
+        return None
+    attendance = await db.scalar(
+        select(EventAttendance)
+        .where(EventAttendance.event_id == event_id, EventAttendance.personnel_id == personnel_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    before = attendance.stints() if attendance is not None else []
+    if (
+        attendance is None
+        or attendance.checked_in_at is None
+        or before != [(s.checked_in_at, s.checked_out_at) for s in update.expected]
+    ):
+        raise CheckOutChangedError(personnel_id)
+
+    after = [(s.checked_in_at, s.checked_out_at) for s in update.stints]
+    same_shape = [end is None for _, end in after] == [end is None for _, end in before]
+    instants = [at for stint in after for at in stint if at is not None]
+    if not same_shape or instants != sorted(instants) or instants[-1] > datetime.now(UTC):
+        raise DomainError(ErrorCode.FELD_PLAN_INVALID, "Diese Zeit geht nicht. Bitte neu wählen.", status_code=400)
+
+    *earlier, (arrival, departure) = after
+    attendance.earlier_stints = [[start.isoformat(), end.isoformat()] for start, end in earlier if end is not None]
+    attendance.checked_in_at = arrival
+    attendance.checked_out_at = departure
+
+    def logged(stints: list[tuple[datetime, datetime | None]]) -> list[list[str | None]]:
+        return [[start.isoformat(), end.isoformat() if end else None] for start, end in stints]
+
+    await log_action(
+        db=db,
+        action_type="attendance_times",
+        resource_type="personnel",
+        resource_id=person.id,
+        user=current_user,
+        changes={
+            "name": person.name,
+            "event_id": str(event_id),
+            "before": logged(before),
+            "after": logged(after),
+        },
+        request=request,
+    )
+    await db.flush()
+    await db.refresh(attendance)
+    return _response(person, attendance, is_assigned=await _is_personnel_assigned(db, event_id, personnel_id))
+
+
 async def check_out_all_personnel(
     db: AsyncSession,
     event_id: uuid.UUID,
