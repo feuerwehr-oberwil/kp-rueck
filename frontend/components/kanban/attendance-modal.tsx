@@ -342,12 +342,18 @@ function AttendanceOfEvent({
     onAttendanceChange?.()
   }
 
-  /** The pencil. False keeps the editor open with what was typed. */
+  /** The pencil. False keeps the editor open with what was typed; a 409 closes it, because what
+   *  it shows is not the record any more. */
   const correctTimes = async (person: ApiPersonnelListItem, expected: ApiAttendanceTimes[], stints: ApiAttendanceTimes[]) => {
     try {
       applyAnswer(await apiClient.correctAttendanceTimes(person.id, eventId, { expected, stints }))
       return true
     } catch (error) {
+      if (ApiError.isConflictError(error)) {
+        toast.error(t('times.conflict'))
+        void load()
+        return true
+      }
       writeFailed('Correcting times', error)
       return false
     }
@@ -770,7 +776,7 @@ function AttendanceRow({
           </>
         )}
       </button>
-      {onTimes && !unavailable && person.checked_in_at && (
+      {onTimes && person.checked_in_at && (
         <AttendanceTimesEditor person={person} name={name} onSave={onTimes} />
       )}
       {planCell}

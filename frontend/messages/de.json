@@ -1254,7 +1254,8 @@
         "to": "Bis",
         "missing": "Bitte Datum und Uhrzeit angeben.",
         "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
-        "future": "Die Zeit liegt in der Zukunft."
+        "future": "Die Zeit liegt in der Zukunft.",
+        "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
       }
     },
     "diveraIncoming": {

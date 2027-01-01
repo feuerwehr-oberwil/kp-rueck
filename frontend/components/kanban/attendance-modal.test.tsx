@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
@@ -543,6 +544,18 @@ describe('AttendanceModal · the pencil', () => {
       expected: [was],
       stints: [{ ...was, checked_in_at: '2026-08-10T15:00:00.000Z' }],
     })
+  })
+
+  it('a record that changed meanwhile closes the editor, also for somebody «nicht verfügbar»', async () => {
+    correctAttendanceTimes.mockReset().mockRejectedValue(new ApiError('changed', 409, true))
+    getEventCheckInList.mockResolvedValue({
+      personnel: [{ ...left, status: 'unavailable' }], event_id: 'ev-1', event_name: 'Unwetter 08.08.',
+    })
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Zeiten korrigieren' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }))
+    await waitFor(() => expect(screen.queryByLabelText('Von')).not.toBeInTheDocument())
+    expect(toast.error).toHaveBeenCalledWith('Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert.')
   })
 })
 

@@ -5,8 +5,6 @@
 
 import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
 
-const MINUTE_MS = 60_000
-
 /** Every stint, oldest first, the current one last. Empty for somebody who never came. */
 export function attendanceTimes(
   person: Pick<ApiPersonnelListItem, 'checked_in_at' | 'checked_out_at' | 'earlier_stints'>,
@@ -39,5 +37,5 @@ export function timesProblem(stints: ApiAttendanceTimes[], now: number): 'missin
   if (given.includes('')) return 'missing'
   const instants = given.map((iso) => new Date(iso).getTime())
   if (instants.some((at, i) => i > 0 && at < instants[i - 1])) return 'order'
-  return instants.some((at) => at > now + MINUTE_MS) ? 'future' : null
+  return instants.some((at) => at > now) ? 'future' : null
 }

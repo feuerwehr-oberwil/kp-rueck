@@ -1,7 +1,7 @@
 """Personnel check-in CRUD operations."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import Request
 from sqlalchemy import func, select
@@ -677,9 +677,7 @@ async def correct_attendance_times(
     after = [(s.checked_in_at, s.checked_out_at) for s in update.stints]
     same_shape = [end is None for _, end in after] == [end is None for _, end in before]
     instants = [at for stint in after for at in stint if at is not None]
-    # A minute of slack for the clock of the board's device.
-    latest = datetime.now(UTC) + timedelta(minutes=1)
-    if not same_shape or instants != sorted(instants) or instants[-1] > latest:
+    if not same_shape or instants != sorted(instants) or instants[-1] > datetime.now(UTC):
         raise DomainError(ErrorCode.FELD_PLAN_INVALID, "Diese Zeit geht nicht. Bitte neu wählen.", status_code=400)
 
     *earlier, (arrival, departure) = after

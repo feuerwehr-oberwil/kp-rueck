@@ -2731,7 +2731,8 @@
         "to": "À",
         "missing": "Indique la date et l’heure.",
         "order": "Les heures se chevauchent ou sont inversées.",
-        "future": "Cette heure est dans le futur."
+        "future": "Cette heure est dans le futur.",
+        "conflict": "La présence a changé entre-temps – rien n’a été enregistré."
       }
     },
     "diveraIncoming": {

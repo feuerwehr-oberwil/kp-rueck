@@ -28,7 +28,7 @@ export function AttendanceTimesEditor({
 }: {
   person: ApiPersonnelListItem
   name: string
-  /** Writes the corrected stints over the `expected` ones. True when saved; it says a failure itself. */
+  /** Writes the corrected stints over the `expected` ones and says a failure itself. True closes the editor. */
   onSave: (expected: ApiAttendanceTimes[], stints: ApiAttendanceTimes[]) => Promise<boolean>
 }) {
   const t = useTranslations('kanban.attendance.times')
@@ -114,7 +114,8 @@ function TimesForm({
       onSubmit={() => void submit()}
       fields={
         <>
-          <div className="flex flex-col gap-4">
+          {/* Many stints scroll here, in the popover and the sheet alike; the padding keeps the focus ring. */}
+          <div className="-m-1 flex max-h-[50dvh] flex-col gap-4 overflow-y-auto p-1">
             {shown.map((stint, index) => (
               <div key={stint.checked_in_at} className="flex flex-col gap-2">
                 {field(index, 'checked_in_at')}
