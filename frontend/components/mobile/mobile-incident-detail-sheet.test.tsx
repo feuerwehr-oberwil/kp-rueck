@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Material } from '@/lib/contexts/operations-context'
 
@@ -9,6 +9,7 @@ import type { Material } from '@/lib/contexts/operations-context'
  * too.
  */
 
+vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({}) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: null }) }))
 vi.mock('@/lib/contexts/personnel-context', () => ({ usePersonnel: () => ({ personnel: [] }) }))
@@ -60,10 +61,10 @@ const OPERATION = makeOperation({
   contactPhone: '061 111 11 11',
 })
 
-function renderSheet() {
+function renderSheet(operation = OPERATION) {
   return renderWithIntl(
     <MobileIncidentDetailSheet
-      operation={OPERATION}
+      operation={operation}
       open
       onOpenChange={vi.fn()}
       materials={[] as Material[]}
@@ -88,6 +89,23 @@ describe('the phone Einsatz sheet is read-only', () => {
   it('makes the Melder one tel: link', () => {
     renderSheet()
     expect(screen.getByRole('link', { name: 'Muster Anna · 061 111 11 11' })).toHaveAttribute('href', 'tel:0611111111')
+  })
+
+  it('shows what KP Front says, with its question and no answer to tap', async () => {
+    const closed_at = '2026-12-01T19:28:00'
+    renderSheet({
+      ...OPERATION,
+      kpFrontLink: {
+        front_id: 'f1', status: 'linked', title: null, address: null, started_at: null, as_of: closed_at, silent: false,
+        leader_name: 'Probe Carla', on_site_since: null, summary: null, rapport_in_front: true, rapport_open: 2, rapport_done: false,
+        offer_own_rapport: false, closed_at, ask_end: true, present: [], elsewhere: [], photos: [],
+        contact_from_front_at: null, contact_question: null, address_differs: null,
+      },
+    })
+    const block = await screen.findByTestId('kp-front-link')
+    expect(block).toHaveTextContent('Probe Carla')
+    expect(block).toHaveTextContent('KP Front hat den Einsatz um 19:28 abgeschlossen')
+    expect(within(block).queryByRole('button')).toBeNull()
   })
 })
 
