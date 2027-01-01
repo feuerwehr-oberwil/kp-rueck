@@ -5645,6 +5645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Incidents
+         * @description Closed Einsätze of the last 90 days, oldest first. Without Übungen, deleted and merged cards.
+         */
+        get: operations["export_incidents_api_stats_incidents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/traccar/status": {
         parameters: {
             query?: never;
@@ -8326,7 +8346,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -8701,6 +8721,31 @@ export interface components {
              * Format: date-time
              */
             timestamp: string;
+        };
+        /** ExportedIncident */
+        ExportedIncident: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Type */
+            type: string;
+            /** Location Address */
+            location_address: string | null;
+            /** Source */
+            source: string;
+            /** Source Ref */
+            source_ref: string | null;
+            /** Alarm Number */
+            alarm_number: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Completed At */
+            completed_at: string | null;
         };
         /**
          * FeldAccessState
@@ -32928,6 +32973,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    export_incidents_api_stats_incidents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportedIncident"][];
+                };
+            };
+            /** @description The token is wrong or missing, or none is configured. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };

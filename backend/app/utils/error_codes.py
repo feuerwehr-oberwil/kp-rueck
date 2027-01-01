@@ -233,6 +233,8 @@ class ErrorCode(StrEnum):
     # Printing (the print agent's token, the printer settings, the job queue).
     PRINT_AGENT_DISABLED = "print_agent_disabled"
     PRINT_AGENT_TOKEN_INVALID = "print_agent_token_invalid"  # noqa: S105 — an error code, not a secret
+    # The token of `GET /api/stats/incidents`: wrong, missing, or none configured – one 403.
+    INCIDENT_EXPORT_REFUSED = "incident_export_refused"
     PRINTING_OFF = "printing_off"
     PRINTER_ADDRESS_MISSING = "printer_address_missing"
     PRINT_JOB_NOT_FOUND = "print_job_not_found"
