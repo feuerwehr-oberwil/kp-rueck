@@ -624,6 +624,7 @@ export default function MapPage() {
               hoverCardsDisabled={isMobile || planningActive || rekoModeActive}
               onGpsAvailabilityChange={setGpsAvailable}
               showWeather={view.showWeather}
+              showSurfaceWater={view.showSurfaceWater}
               onWeatherAvailabilityChange={setWeatherAvailable}
               // The phone: a tap on empty map closes the peek and the search hits.
               onMapClick={

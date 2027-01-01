@@ -3264,6 +3264,17 @@
       "gaugeNoData": "Station {station} : pas de mesures pour le moment.",
       "gaugeSource": "Niveau – source : OFEV"
     },
+    "surfaceWater": {
+      "layer": "Ruissellement",
+      "layerHint": "Où l'eau de pluie s'accumule – carte de l'aléa de la Confédération",
+      "deep": "plus de 25 cm de profondeur",
+      "medium": "10–25 cm de profondeur",
+      "shallow": "jusqu'à 10 cm de profondeur",
+      "openWater": "Cours d'eau et lacs",
+      "limits": "Fortes pluies, environ une fois tous les 100 ans. Non pris en compte : égouts, passages d'eau, passages inférieurs et ruisseaux qui débordent. Aperçu général, pas pour des maisons isolées.",
+      "unavailable": "Carte actuellement injoignable – elle nécessite Internet.",
+      "source": "Source : Office fédéral de l'environnement OFEV"
+    },
     "vehicles": {
       "online": "en ligne",
       "offline": "hors ligne",

@@ -1,0 +1,68 @@
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { act, renderHook, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import type { Map as MlMap } from "maplibre-gl"
+import { MapLegend } from "@/components/map-legend"
+import { MapViewMenu } from "@/app/map/view-menu"
+import { DEFAULT_MAP_VIEW_OPTIONS } from "@/app/map/map-view-options"
+import { apiClient } from "@/lib/api-client"
+import { SURFACE_WATER_SOURCE_ID } from "@/lib/surface-water"
+import { renderWithIntl } from "@/test-utils/render-with-intl"
+import { useSurfaceWaterFailed } from "./surface-water"
+
+afterEach(() => vi.restoreAllMocks())
+
+const menu = (
+  <MapViewMenu
+    options={DEFAULT_MAP_VIEW_OPTIONS}
+    changeView={() => {}}
+    gpsAvailable={false}
+    weatherAvailable={false}
+    isMobile={false}
+    statusGroupCounts={{ open: 0, active: 0, completed: 0 }}
+    colorLegend={[]}
+  />
+)
+
+describe("the surface-water layer", () => {
+  it("opens the legend when it goes on: depth classes, what is missing, the source", async () => {
+    const { rerender } = renderWithIntl(<MapLegend />)
+    await userEvent.click(screen.getByRole("button", { name: "Legende ausblenden" }))
+    expect(screen.queryByText("Oberflächenabfluss")).not.toBeInTheDocument()
+
+    rerender(<MapLegend surfaceWater="on" />)
+    expect(screen.getByText("über 25 cm tief")).toBeVisible()
+    expect(screen.getByText(/Nicht eingerechnet: Kanalisation/)).toBeVisible()
+    expect(screen.getByRole("link", { name: /BAFU/ })).toBeVisible()
+
+    rerender(<MapLegend surfaceWater="failed" />)
+    expect(screen.getByText(/braucht Internet/)).toBeVisible()
+  })
+
+  it("is offered on the hosted board, not on KP Rück Offline", async () => {
+    const role = vi.spyOn(apiClient, "getDeployment")
+    role.mockResolvedValue({ role: "production", label: null, blocked_domains: [] })
+    const hosted = renderWithIntl(menu)
+    await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
+    expect(screen.getByRole("menuitemcheckbox", { name: /Oberflächenabfluss/ })).not.toBeChecked()
+    hosted.unmount()
+
+    role.mockResolvedValue({ role: "standby", label: "Offline", blocked_domains: [] })
+    renderWithIntl(menu)
+    await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
+    await vi.waitFor(() => expect(screen.queryByText("Oberflächenabfluss")).not.toBeInTheDocument())
+    expect(screen.getByRole("menuitemcheckbox", { name: /Labels/ })).toBeVisible()
+  })
+
+  it("says that the service does not answer, until a tile arrives", () => {
+    const listeners = new Map<string, (event: object) => void>()
+    const map = { on: (name: string, listener: (event: object) => void) => listeners.set(name, listener), off: () => {} }
+    const { result } = renderHook(() => useSurfaceWaterFailed(map as unknown as MlMap, true))
+    act(() => listeners.get("error")?.({ sourceId: "kp-basemap" }))
+    expect(result.current).toBe(false)
+    act(() => listeners.get("error")?.({ sourceId: SURFACE_WATER_SOURCE_ID }))
+    expect(result.current).toBe(true)
+    act(() => listeners.get("sourcedata")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile: {} }))
+    expect(result.current).toBe(false)
+  })
+})

@@ -31,6 +31,7 @@ import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
+import { SURFACE_WATER_SOURCE_ID } from '@/lib/surface-water'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MapAttribution } from './map-attribution'
@@ -287,7 +288,7 @@ export function baseLayerMoves(layers: OrderedLayer[]): LayerMove[] {
  * The live layer order, classified.
  *
  * The surfaces draw their overlays from GeoJSON sources they hand in as children, and the rain
- * radar from an image source; everything else in the style – our raster basemap, and the offline
+ * radar from an image source. The surface-water map is the one raster overlay, so it is named. Everything else in the style – our raster basemap, and the offline
  * vector style's own ~47 layers with their `background` and vector sources – is basemap. Classifying by source type rather than by layer id
  * keeps this true for overlays that do not exist yet, and needs no import of the overlay
  * components (which would be a cycle, and a list to keep in sync).
@@ -298,7 +299,7 @@ function orderedLayers(map: MlMap): OrderedLayer[] {
   return (style.layers ?? []).map((layer) => {
     const id = 'source' in layer && typeof layer.source === 'string' ? layer.source : null
     const source = id ? sources[id] : undefined
-    const overlay = source?.type === 'geojson' || source?.type === 'image'
+    const overlay = source?.type === 'geojson' || source?.type === 'image' || id === SURFACE_WATER_SOURCE_ID
     return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !overlay }
   })
 }

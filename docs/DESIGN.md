@@ -109,7 +109,7 @@ below; a deliberate exception goes into the rule's allow-list with its reason.
 | none / no value | `MAP_NONE` (`COLOR_NONE`) | one grey |
 | Übung | `training-hatch` / `training-hatch-band` | hatched ink, no hue |
 | paper | `paper_palette.py`, mirrored as `--color-paper-*` for the print view | cool slate family |
-| exempt | Einsatzart map colours, MeteoSwiss levels, radar ramp, Microsoft logo, app icon, `theme-color` / manifest, `global-error.tsx` | listed in the test with the reason |
+| exempt | Einsatzart map colours, MeteoSwiss levels, radar ramp, the federal surface-water classes, Microsoft logo, app icon, `theme-color` / manifest, `global-error.tsx` | listed in the test with the reason |
 
 Every semantic colour that is also written as TEXT has a text tone (`--destructive-text`,
 `--success-text`, `--warning-text`, `--free-text`, `--prio-*-text`), wired through

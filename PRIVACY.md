@@ -95,6 +95,9 @@ is logged and not retried: the demo then keeps the earlier data until the next r
 - **Online maps:** the selected tile provider receives tile coordinates and request metadata.
   Tile coordinates identify the area being viewed. Locally hosted offline tiles avoid these
   external map requests when used without an online layer.
+- **Surface-water layer:** off on every load. While somebody has «Oberflächenabfluss» switched on, the
+  browser loads the federal map from `wmts.geo.admin.ch` (swisstopo), which receives tile coordinates
+  and request metadata like an online map provider. KP Rück Offline does not offer it.
 - **Weather layer:** unless `WEATHER_ENABLED=false`, the backend downloads MeteoSwiss's public
   radar files from `data.geo.admin.ch` every 5 minutes and the national warning feeds from
   `feeds.meteoalarm.org` and `www.alert.swiss` every 10 minutes. These are plain downloads of

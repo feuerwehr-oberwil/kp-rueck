@@ -59,6 +59,7 @@ import { usePinClusters } from "./use-pin-clusters"
 import { useVehicleMarks } from "./use-vehicle-marks"
 import { mapChromeBoxes, useVehiclePlacement } from "./use-vehicle-placement"
 import { VehicleSpotMarker } from "./vehicle-marker"
+import { SurfaceWaterLayer, useSurfaceWaterFailed } from "./surface-water"
 import { VehicleTrails } from "./vehicle-trails"
 import { WeatherRadarLayer } from "./weather-radar"
 import { WeatherRadarControls, useRadarPlayback } from "./weather-radar-controls"
@@ -175,6 +176,8 @@ interface MapViewProps {
   /** The «Wetter» layer: precipitation radar + its panel. Official warnings at the station show
    *  as a chip whether this is on or not. */
   showWeather?: boolean
+  /** The «Oberflächenabfluss» layer: the federal surface-water map, explained in the legend. */
+  showSurfaceWater?: boolean
   /** Whether this deployment serves weather at all (WEATHER_ENABLED) – the page offers the
    *  «Wetter» switch only then. */
   onWeatherAvailabilityChange?: (available: boolean) => void
@@ -227,6 +230,7 @@ export default function MapView({
   floating,
   onFirstIdle,
   showWeather = false,
+  showSurfaceWater = false,
   onWeatherAvailabilityChange,
   viewerToken,
 }: MapViewProps) {
@@ -544,6 +548,8 @@ export default function MapView({
   const [radarOpacity, setRadarOpacity] = useState(0.7)
   const warnings = useMemo(() => (weatherAvailable ? activeWarnings(weather, now) : []), [weatherAvailable, weather, now])
 
+  const surfaceWaterFailed = useSurfaceWaterFailed(map, showSurfaceWater)
+
   // The «n ohne Koordinaten» list; open only while there is something in it.
   const [missingOpen, setMissingOpen] = useState(false)
   const missingListOpen = missingOpen && incidentsWithoutLocation.length > 0
@@ -577,7 +583,8 @@ export default function MapView({
         <NavigationControl position={floating ? "top-right" : "top-left"} showCompass={false} />
 
         {/* Overlay layers, bottom to top — the mount order IS the draw order. */}
-        {/* Radar first: weather lies under every line, route and marker. Always mounted (a
+        <SurfaceWaterLayer visible={showSurfaceWater} />
+        {/* Then the radar: weather lies under every line, route and marker. Always mounted (a
             transparent pixel until the first frame) so its place in the order is fixed. */}
         <WeatherRadarLayer
           radar={radar}
@@ -752,6 +759,7 @@ export default function MapView({
         showVehicles={mappedVehiclePositions.length > 0}
         showAssignments={showAssignmentLines && mappedVehiclePositions.length > 0}
         showClosures={closures.length > 0}
+        surfaceWater={showSurfaceWater ? (surfaceWaterFailed ? "failed" : "on") : null}
         staleMinutes={staleMinutes}
         // Both live on the map's right edge: while the «ohne Koordinaten» list is open the legend
         // folds to its pill, and comes back as it was when the list closes. Its pill closes the list.
