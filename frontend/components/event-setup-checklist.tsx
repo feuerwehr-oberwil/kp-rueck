@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import { apiClient, type ApiShareLink } from '@/lib/api-client'
 import { FeldAccessCard } from '@/components/feld/feld-access-card'
 import { queueLinkQrPrint, type LinkKind } from '@/lib/link-qr-print'
-import { REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from '@/components/incidents/assign-reko-dialog'
+import { markAsReko, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from '@/components/incidents/assign-reko-dialog'
 import { PickerDialog } from '@/components/ui/picker-dialog'
 import { FormMessage } from '@/components/ui/form-message'
 import { ShellLoader } from '@/components/ui/shell-loader'
@@ -509,11 +509,7 @@ export function RekoPickerDialog({
     setPickMessage(null)
     setMarking(true)
     try {
-      await apiClient.assignSpecialFunction(eventId, {
-        personnel_id: person.id,
-        function_type: 'reko',
-        vehicle_id: null,
-      })
+      await markAsReko(eventId, person)
       toast.success(t('marked', { name: person.name }))
       await refreshOperations()
       mark.reset()

@@ -54,7 +54,8 @@ vi.mock("./operations/use-resource-lists", () => ({
   useRosterNames: ((names: ReadonlyMap<string, string>) => () => names)(new Map()),
   usePersonnelList: () => {
     const [personnel, setPersonnel] = useState<unknown[]>([])
-    return { personnel, setPersonnel, refreshPersonnel }
+    const [notCheckedIn] = useState<unknown[]>([])
+    return { personnel, setPersonnel, notCheckedIn, refreshPersonnel }
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])

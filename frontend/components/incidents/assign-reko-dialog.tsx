@@ -19,6 +19,8 @@ import { incidentSubject } from "@/lib/incident-types"
 import { RESOURCE_STATE_BADGE_CLASSES } from "@/lib/resource-status"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
+import { translateOutsideReact } from "@/lib/i18n-messages"
+import { withNotCheckedIn } from "@/lib/not-checked-in"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "@/lib/utils/route-geo"
 import { toast } from "sonner"
@@ -31,7 +33,24 @@ import { RetryNotice } from "@/components/ui/retry-notice"
 export const REKO_PICK_MESSAGE_ID = "reko-pick-message"
 
 /**
- * «Person als Reko markieren» – the checked-in people who are not Reko yet, as the same
+ * Give `person` the Reko function. Somebody picked from «Nicht eingecheckt» is checked in with
+ * it, in one request, and a toast says so. Rejects as `assignSpecialFunction` does.
+ */
+export async function markAsReko(eventId: string, person: Person): Promise<void> {
+  await apiClient.assignSpecialFunction(eventId, {
+    personnel_id: person.id,
+    function_type: "reko",
+    vehicle_id: null,
+    ...(person.notCheckedIn && { check_in: true }),
+  })
+  if (person.notCheckedIn) {
+    toast.success(translateOutsideReact("common.personPick.checkedInAndAssigned", { name: person.name }))
+  }
+}
+
+/**
+ * «Person als Reko markieren» – the people of the Ereignis who are not Reko yet (checked in
+ * first, then «Nicht eingecheckt»: `markAsReko` checks those in), as the same
  * person tiles as every picker (`PersonPickTile`), one to choose (radio dot), each with the
  * Fahrer picker's «where · roles» line (`usePersonTileFacts`: the Einsatz they are on, their
  * other roles) – facts only, nobody is refused. Used by the four Reko surfaces (Reko zuweisen,
@@ -66,14 +85,19 @@ export function useRekoCandidatePicker({
   reset: () => void
 } {
   const t = useTranslations("incidents.assignReko")
+  const tPick = useTranslations("common.personPick")
   const isMobile = useIsMobile()
   const [search, setSearch] = useState("")
   const [chosenId, setChosenId] = useState<string | null>(null)
   const factsOf = usePersonTileFacts()
   const { groups } = useGroups()
   const matchesPerson = usePersonMatcher()
-  const eligible = personnel.filter((person) => !person.isReko && !excludedPersonnelIds?.has(person.id))
+  const { notCheckedIn } = useOperations()
+  const eligible = withNotCheckedIn(personnel, notCheckedIn).filter(
+    (person) => !person.isReko && !excludedPersonnelIds?.has(person.id),
+  )
   const candidates = search.trim() ? eligible.filter((person) => matchesPerson(person, search)) : eligible
+  const firstNotCheckedIn = candidates.findIndex((person) => person.notCheckedIn)
 
   const searchField = (
     <SearchInput
@@ -84,9 +108,14 @@ export function useRekoCandidatePicker({
       placeholder={t("markSearchPlaceholder")}
     />
   )
-  const tiles = candidates.map((person) => {
+  const tiles = candidates.flatMap((person, index) => {
     const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups) })
-    return (
+    return [
+      index === firstNotCheckedIn && (
+        <p key="not-checked-in" className="px-1 pt-3 text-xs font-medium tracking-wide text-muted-foreground" title={tPick("checksInFull")}>
+          {tPick("notCheckedInSection", { count: candidates.length - firstNotCheckedIn })}
+        </p>
+      ),
       <PersonPickTile
         key={person.id}
         name={person.name}
@@ -103,15 +132,15 @@ export function useRekoCandidatePicker({
           setChosenId((current) => (current === person.id ? null : person.id))
           onChoose?.()
         }}
-      />
-    )
+      />,
+    ]
   })
   const list =
     candidates.length === 0 && search.trim() ? (
       <SearchEmptyState query={search} onClear={() => setSearch("")} />
     ) : candidates.length === 0 ? (
       <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-        {personnel.length === 0 ? t("markNoCheckedIn") : t("markAllReko")}
+        {personnel.length + notCheckedIn.length === 0 ? t("markNoCheckedIn") : t("markAllReko")}
       </p>
     ) : (
       tiles
@@ -294,11 +323,7 @@ export function AssignRekoDialog({
     if (!selectedEvent) return
     let roleAssigned = false
     try {
-      await apiClient.assignSpecialFunction(selectedEvent.id, {
-        personnel_id: person.id,
-        function_type: 'reko',
-        vehicle_id: null,
-      })
+      await markAsReko(selectedEvent.id, person)
       roleAssigned = true
       await apiClient.assignRekoPersonnel(incidentId, person.id)
       finishAssigned()

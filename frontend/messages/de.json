@@ -214,7 +214,12 @@
       "planUntil": "bis {time}",
       "planFrom": "ab {time}",
       "leavesSoon": "Geht um {time} – in {duration}. Zuweisen geht trotzdem.",
-      "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem."
+      "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem.",
+      "notCheckedInSection": "Nicht eingecheckt · {count}",
+      "checksIn": "wird eingecheckt",
+      "checksInFull": "Nicht eingecheckt – wird beim Zuweisen eingecheckt.",
+      "checkedInAndAssigned": "{name} eingecheckt und zugewiesen",
+      "alreadyKnown": "{name} ist schon erfasst und jetzt gewählt. «Übernehmen» weist zu."
     },
     "surfaceStep": {
       "back": "Zurück",
@@ -1628,7 +1633,7 @@
       "removeConfirmDescription": "<strong>{name}</strong> ist danach nicht mehr Fahrer von <strong>{vehicle}</strong> und gilt wieder als normale Einsatzkraft.",
       "removeConfirmAction": "Fahrer entfernen",
       "addPersonButton": "Person hinzufügen",
-      "addPersonHint": "Nicht anwesende Aushilfe (z. B. früherer Fahrer) direkt als Fahrer erfassen",
+      "addPersonHint": "Aushilfe, die nicht im Personal erfasst ist (z. B. früherer Fahrer), direkt als Fahrer erfassen",
       "addNamePlaceholder": "Name der Person",
       "addAndAssign": "Hinzufügen & als Fahrer",
       "adding": "Wird hinzugefügt …",

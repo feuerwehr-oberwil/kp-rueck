@@ -79,7 +79,12 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const eventId = selectedEvent?.id ?? null
   const selectedEventIdRef = useRef(eventId)
   selectedEventIdRef.current = eventId
-  const { personnel, setPersonnel, refreshPersonnel } = usePersonnelList(eventId)
+  const { personnel, setPersonnel, notCheckedIn: rosterNotCheckedIn, refreshPersonnel } = usePersonnelList(eventId)
+  // A person picked a moment ago is on the roster already (`checkedInNow`), ahead of the next read.
+  const notCheckedIn = useMemo(() => {
+    const here = new Set(personnel.map((person) => person.id))
+    return rosterNotCheckedIn.filter((person) => !here.has(person.id))
+  }, [rosterNotCheckedIn, personnel])
   const { materials, setMaterials, materialGroups, setMaterialGroups, refreshMaterials, loadMaterialGroups, setMaterialOutOfService } =
     useMaterialList(eventId)
 
@@ -268,6 +273,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const board: BoardMutationContext = {
     operations,
     personnel,
+    notCheckedIn,
     materials,
     isLoaded,
     selectedEvent,
@@ -457,6 +463,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<OperationsContextType>(
     () => ({
       personnel: personnelOnBoard,
+      notCheckedIn,
       setPersonnel,
       refreshPersonnel,
       materials,
@@ -494,6 +501,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     }),
     [
       personnelOnBoard,
+      notCheckedIn,
       setPersonnel,
       refreshPersonnel,
       materials,

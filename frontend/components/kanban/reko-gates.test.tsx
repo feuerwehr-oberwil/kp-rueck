@@ -28,7 +28,7 @@ vi.mock("@/lib/api-client", () => ({
 }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: { id: "event-1" } }) }))
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ personnel: checkedIn, operations: [], refreshOperations: vi.fn(), formatLocation: (a: string) => a }),
+  useOperations: () => ({ personnel: checkedIn, notCheckedIn: [], operations: [], refreshOperations: vi.fn(), formatLocation: (a: string) => a }),
 }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 vi.mock("@/lib/contexts/auth-context", () => ({ useAuth: () => ({ user: { id: "user-1" } }) }))

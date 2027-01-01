@@ -323,7 +323,12 @@
       "planUntil": "jusqu’à {time}",
       "planFrom": "dès {time}",
       "leavesSoon": "Part à {time} – dans {duration}. L’attribution reste possible.",
-      "leftAlready": "Voulait partir à {time}. L’attribution reste possible."
+      "leftAlready": "Voulait partir à {time}. L’attribution reste possible.",
+      "notCheckedInSection": "Arrivée non enregistrée · {count}",
+      "checksIn": "sera enregistré",
+      "checksInFull": "Arrivée non enregistrée – elle le sera avec l’attribution.",
+      "checkedInAndAssigned": "{name} enregistré et attribué",
+      "alreadyKnown": "{name} existe déjà et est maintenant choisi. «Valider» l’attribue."
     },
     "surfaceStep": {
       "back": "Retour",
@@ -1645,7 +1650,7 @@
       "removeConfirmDescription": "<strong>{name}</strong> ne sera alors plus conducteur de <strong>{vehicle}</strong> et redeviendra un intervenant ordinaire.",
       "removeConfirmAction": "Retirer le conducteur",
       "addPersonButton": "Ajouter une personne",
-      "addPersonHint": "Saisir directement comme conducteur un renfort non présent (p. ex. un ancien conducteur)",
+      "addPersonHint": "Saisir directement comme conducteur un renfort qui n’est pas dans le personnel (p. ex. un ancien conducteur)",
       "addNamePlaceholder": "Nom de la personne",
       "addAndAssign": "Ajouter et désigner conducteur",
       "adding": "Ajout en cours …",

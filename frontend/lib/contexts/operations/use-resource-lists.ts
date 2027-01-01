@@ -71,9 +71,16 @@ type RefreshOptions = {
   skipStateUpdate?: boolean
 }
 
-/** The checked-in roster of the selected Ereignis. */
+/**
+ * The roster of the selected Ereignis from ONE read: `personnel` are the people checked in (the
+ * person bar, the board's reconciliation), `notCheckedIn` everybody else a picker may still
+ * take – the station's roster and the Ereignis's own guests, without the people marked «nicht
+ * verfügbar» (the server refuses their check-in). Picking one of them checks them in with the
+ * assignment (`check_in` on the assign routes).
+ */
 export function usePersonnelList(eventId: string | null) {
   const [personnel, setPersonnel] = useState<Person[]>([])
+  const [notCheckedIn, setNotCheckedIn] = useState<Person[]>([])
   // Deduplicate the "failed to load" toast across one outage — the board load
   // runs on every poll and broadcast, so an outage would fire it dozens of
   // times a minute.
@@ -82,18 +89,29 @@ export function usePersonnelList(eventId: string | null) {
   const shownEventId = useRef(eventId)
   useEffect(() => {
     shownEventId.current = eventId
+    // Another Ereignis has its own guests and its own attendance.
+    setNotCheckedIn([])
   }, [eventId])
 
   const refreshPersonnel = useCallback(
     async (options?: RefreshOptions): Promise<Person[]> => {
       if (!eventId || !isValidUUID(eventId)) {
         if (!options?.skipStateUpdate) setPersonnel([])
+        setNotCheckedIn([])
         return []
       }
       try {
-        const apiPersonnel = await apiClient.getAllPersonnel({ checked_in_only: true, event_id: eventId })
-        const personnelList = apiPersonnel.map(apiPersonToPerson)
-        if (!options?.skipStateUpdate && shownEventId.current === eventId) setPersonnel(personnelList)
+        const roster = await apiClient.getAllPersonnel({ event_id: eventId })
+        const personnelList = roster.filter((person) => person.checked_in).map(apiPersonToPerson)
+        if (shownEventId.current === eventId) {
+          if (!options?.skipStateUpdate) setPersonnel(personnelList)
+          // Nothing reconciles this list, so it goes into state with every read.
+          setNotCheckedIn(
+            roster
+              .filter((person) => !person.checked_in && person.status !== "unavailable")
+              .map((person) => ({ ...apiPersonToPerson(person), notCheckedIn: true })),
+          )
+        }
         hasShownLoadErrorRef.current = false
         return personnelList
       } catch (error) {
@@ -116,7 +134,7 @@ export function usePersonnelList(eventId: string | null) {
     [eventId],
   )
 
-  return { personnel, setPersonnel, refreshPersonnel }
+  return { personnel, setPersonnel, notCheckedIn, setNotCheckedIn, refreshPersonnel }
 }
 
 /**

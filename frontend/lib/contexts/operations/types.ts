@@ -259,6 +259,9 @@ export interface VehicleNeedingDriver {
 export interface OperationsContextType {
   // Roster — the board load writes the event-scoped list; `isOnAuftrag` is folded in
   personnel: Person[]
+  /** Everybody else a picker may take: roster people and this Ereignis's guests who are not
+   *  checked in (nobody «nicht verfügbar»). Picking one checks them in with the assignment. */
+  notCheckedIn: Person[]
   setPersonnel: React.Dispatch<React.SetStateAction<Person[]>>
   /** Fetch the roster; without `skipStateUpdate` the raw list goes into state
    *  until the next board load reconciles it. */

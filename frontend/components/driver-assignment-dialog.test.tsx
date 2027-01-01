@@ -15,9 +15,11 @@ const unassignSpecialFunction = vi.hoisted(() => vi.fn())
 const refreshOperations = vi.hoisted(() => vi.fn())
 const toastError = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
+/** The roster people who are not checked in (`useOperations().notCheckedIn`). */
+const roster = vi.hoisted(() => ({ notCheckedIn: [] as unknown[] }))
 
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ refreshOperations, operations: [], personnel: [] }),
+  useOperations: () => ({ refreshOperations, operations: [], personnel: [], notCheckedIn: roster.notCheckedIn }),
 }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 
@@ -89,6 +91,55 @@ beforeEach(() => {
   refreshOperations.mockReset().mockResolvedValue(undefined)
   toastError.mockReset()
   toastSuccess.mockReset()
+  roster.notCheckedIn = []
+})
+
+describe("DriverAssignmentDialog «Nicht eingecheckt»", () => {
+  const absent = (id: string, name: string): Person => ({ ...person(id, name), notCheckedIn: true })
+
+  it("lists the rest of the roster under its own heading, and the search covers both groups", async () => {
+    roster.notCheckedIn = [absent("p-max", "Muster Max"), absent("p-eva", "Keller Eva")]
+    renderDialog([person("p-here", "Brunner Marco")])
+    const user = userEvent.setup()
+
+    expect(screen.getByText("Nicht eingecheckt · 2")).toBeInTheDocument()
+    const tiles = screen.getAllByRole("radio").map((tile) => tile.textContent)
+    expect(tiles.map((text) => text?.includes("wird eingecheckt"))).toEqual([false, true, true])
+
+    await user.type(screen.getByPlaceholderText(/suchen/i), "Muster")
+    expect(screen.getAllByRole("radio")).toHaveLength(1)
+    expect(screen.getByText("Nicht eingecheckt · 1")).toBeInTheDocument()
+  })
+
+  it("assigns and checks in with one request, and the toast says both", async () => {
+    roster.notCheckedIn = [absent("p-max", "Muster Max")]
+    renderDialog()
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole("radio", { name: /Muster Max/ }))
+    await user.click(screen.getByRole("button", { name: "Übernehmen" }))
+
+    await waitFor(() =>
+      expect(assignSpecialFunction).toHaveBeenCalledWith("event-1", {
+        personnel_id: "p-max",
+        function_type: "driver",
+        vehicle_id: "vehicle-1",
+        check_in: true,
+      }),
+    )
+    expect(checkInPersonnelForEvent).not.toHaveBeenCalled()
+    expect(toastSuccess).toHaveBeenCalledWith("Muster Max eingecheckt und zugewiesen")
+  })
+
+  it("offers the roster person for a typed name instead of creating a guest", async () => {
+    roster.notCheckedIn = [absent("p-max", "Muster Max")]
+    renderDialog()
+    await addWalkIn("  muster   max ")
+
+    expect(createPersonnel).not.toHaveBeenCalled()
+    expect(screen.getByRole("radio", { name: /Muster Max/ })).toBeChecked()
+    expect(screen.getByText(/Muster Max ist schon erfasst und jetzt gewählt/)).toBeInTheDocument()
+  })
 })
 
 describe("DriverAssignmentDialog walk-in", () => {

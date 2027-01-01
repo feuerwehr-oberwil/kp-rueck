@@ -34,10 +34,12 @@ from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from .assignments import (
     _reko_personnel_ids,
+    check_in_assignee,
     ensure_assignable,
     ensure_not_down_in_exercise,
     leader_not_personnel_error,
     leader_rank,
+    open_event_for_check_in,
     released_error,
 )
 from .locking import lock_groups, lock_resource
@@ -155,8 +157,12 @@ async def assign_group_resource(
     request: Request,
     *,
     exclusive: bool = False,
+    check_in: bool = False,
 ) -> IncidentGroupAssignment:
     """Assign a resource to an Auftrag with transaction isolation.
+
+    ``check_in``: as in ``assignments.assign_resource`` – a person who is not checked in is
+    checked in with the assignment.
 
     ``exclusive``: as in ``assignments.assign_resource`` – the board refuses a resource that is
     Jetzt elsewhere (owner pick 2B). A Danach of the resource on this Auftrag is fulfilled.
@@ -180,6 +186,9 @@ async def assign_group_resource(
     )
     if group is None or group.deleted_at is not None:
         raise LookupError(f"incident group {group_id} does not exist")
+    check_in = check_in and resource_type == "personnel"
+    if check_in:
+        await open_event_for_check_in(db, group.event_id)
     resource = await lock_resource(db, resource_type, resource_id)
     if resource is None:
         model_by_type: dict[str, type[Any]] = {"personnel": Personnel, "vehicle": Vehicle, "material": Material}
@@ -216,6 +225,9 @@ async def assign_group_resource(
     )
     if existing.scalar_one_or_none() is not None:
         raise DomainError(ErrorCode.ASSIGNMENT_RACE, ErrorMessages.RESOURCE_ALREADY_ASSIGNED)
+
+    if check_in:
+        await check_in_assignee(db, group.event_id, resource_id, current_user, request)
 
     assignment = IncidentGroupAssignment(
         incident_group_id=group_id,

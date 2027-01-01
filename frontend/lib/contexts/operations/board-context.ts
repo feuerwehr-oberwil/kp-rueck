@@ -21,6 +21,8 @@ export const MUTATION_COOLDOWN_GRACE_MS = 500
 export interface BoardMutationContext {
   operations: Operation[]
   personnel: Person[]
+  /** `OperationsContextType.notCheckedIn`. */
+  notCheckedIn: Person[]
   materials: Material[]
   isLoaded: boolean
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]

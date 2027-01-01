@@ -33,6 +33,8 @@ from ..services.rapport_rows import left_on_site_assignment_ids
 from ..services.vehicle_facts import assignments_with_fact, vehicles_down_in
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
+from . import events as events_crud
+from . import personnel_checkin
 from .locking import (
     AssignableResource,
     lock_incident_crew,
@@ -155,6 +157,32 @@ async def ensure_not_down_in_exercise(db: AsyncSession, resource: AssignableReso
         )
 
 
+async def open_event_for_check_in(db: AsyncSession, event_id: uuid.UUID) -> None:
+    """First half of «assign and check in»: the Ereignis' numbering lock, which a check-in takes
+    before the person's row (``crud/locking.py``). Call it after the Auftrag and card locks and
+    BEFORE ``lock_resource``; ``check_in_assignee`` follows once the assignment may be written.
+    Refuses an archived Ereignis (409)."""
+    await events_crud.ensure_event_open(db, event_id)
+
+
+async def check_in_assignee(
+    db: AsyncSession, event_id: uuid.UUID, personnel_id: uuid.UUID, current_user: User, request: Request
+) -> None:
+    """Second half of «assign and check in»: the operator picked a person who is not checked in,
+    and knows they are there. The ordinary operator check-in (time = now, done by
+    ``current_user``), in the transaction of the assignment: a refusal of either leaves neither.
+    Somebody checked in meanwhile stays as they are. Releasing the assignment later does not
+    check the person out. The caller holds the person's row and has refused a guest of another
+    Ereignis, so the check-in finds them.
+
+    Raises:
+        DomainError: ``person_unavailable`` – marked «nicht verfügbar».
+    """
+    await personnel_checkin.check_in_personnel(
+        db, event_id=event_id, personnel_id=personnel_id, current_user=current_user, request=request
+    )
+
+
 async def lock_for_new_assignment(
     db: AsyncSession,
     incident_id: uuid.UUID,
@@ -202,9 +230,13 @@ async def assign_resource(
     request: Request,
     *,
     exclusive: bool = False,
+    check_in: bool = False,
 ) -> IncidentAssignment:
     """
     Assign resource to incident with transaction isolation.
+
+    ``check_in``: a person who is not checked in at the Ereignis is checked in with the
+    assignment (``check_in_assignee``). Read for a person only.
 
     ``exclusive``: the board's assign (and «Zuteilen» of a Danach) – refuse while the resource
     is Jetzt on another Einsatz or Auftrag (owner pick 2B, 24.11.2026: never on two;
@@ -250,6 +282,9 @@ async def assign_resource(
     if incident.deleted_at is not None or incident.merged_into_id is not None:
         raise not_on_board_error()
 
+    check_in = check_in and resource_type == "personnel"
+    if check_in:
+        await open_event_for_check_in(db, incident.event_id)
     resource = await lock_resource(db, resource_type, resource_id)
     if resource is None:
         raise LookupError(f"{resource_type} {resource_id} does not exist")
@@ -286,6 +321,9 @@ async def assign_resource(
     # Check if assigned to OTHER incidents (conflict)
     # Note: We allow override with warning (UI should show warning to user before calling this)
     # The lock ensures we have accurate conflict information even under concurrent access
+
+    if check_in:
+        await check_in_assignee(db, incident.event_id, resource_id, current_user, request)
 
     # Create assignment
     assignment = IncidentAssignment(

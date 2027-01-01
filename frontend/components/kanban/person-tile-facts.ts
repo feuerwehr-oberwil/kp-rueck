@@ -2,7 +2,7 @@
 
 import { useCallback } from "react"
 import { useTranslations } from "next-intl"
-import { Binoculars, MonitorCog, Phone, Truck, Warehouse } from "lucide-react"
+import { Binoculars, LogIn, MonitorCog, Phone, Truck, Warehouse } from "lucide-react"
 import { useMinuteTick } from "@/components/ui/incident-time"
 import type { PersonWhere, TileRole } from "@/components/kanban/assignment-list-section"
 import type { Operation } from "@/lib/contexts/operations-context"
@@ -40,6 +40,7 @@ type FactsOptions = {
  * The one «where · roles · bis» rule of every person tile (crew grid, Fahrer, Reko pickers): the
  * Ereignis roles a person holds – Reko, Magazin, Telefondienst, KP, the driven vehicle last –
  * where they are, and their plan («bis 22:00», `planned_until` from the Appell / check-in).
+ * A person who is not checked in says «wird eingecheckt» first.
  * `elsewhere` (an Einsatz/Auftrag) wins the where slot; otherwise the first role that IS a
  * place takes it. The driven vehicle is not a place, except in the Fahrer picker
  * (`driverFor`). Facts only – a picker never refuses a person because of them.
@@ -65,9 +66,11 @@ export function usePersonTileFacts(): (person: Person, options: FactsOptions) =>
         : { label: vehicle, Icon: Truck, place: false })
     }
     const placeRole = elsewhere ? undefined : held.find((role) => role.place)
+    // Said before the pick: taking this person checks them in (`Person.notCheckedIn`).
+    const checksIn: TileRole[] = person.notCheckedIn ? [{ label: tPick("checksIn"), Icon: LogIn }] : []
     return {
       where: elsewhere ?? (placeRole ? { head: placeRole.label, full: placeRole.label, Icon: placeRole.Icon } : null),
-      roles: held.filter((role) => role !== placeRole).map(({ label, Icon }) => ({ label, Icon })),
+      roles: [...checksIn, ...held.filter((role) => role !== placeRole).map(({ label, Icon }) => ({ label, Icon }))],
       plan: tilePlan(person, Date.now(), tPick),
     }
   }, [t, tDriver, tPick])

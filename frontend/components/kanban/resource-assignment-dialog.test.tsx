@@ -10,6 +10,7 @@ import type { Person } from "@/lib/contexts/operations-context"
 // resolves readiness from this context itself, not from a caller prop.
 const operationsState = vi.hoisted(() => ({
   operations: [] as unknown[],
+  notCheckedIn: [] as unknown[],
   outOfServiceVehicleIds: new Set<string>(),
   requestResourceConflict: vi.fn(),
   removeMaterial: vi.fn(async () => true),

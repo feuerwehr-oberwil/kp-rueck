@@ -5,6 +5,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,11 +14,11 @@ from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import assignments as crud
 from ..crud.planned_assignments import ResourceBusyError
 from ..database import get_db
-from ..models import IncidentAssignment
+from ..models import Incident, IncidentAssignment
 from ..utils.answers import NOT_ASSIGNABLE, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_assignment_update
+from ..websocket_manager import broadcast_assignment_update, broadcast_checked_in
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +31,10 @@ router = APIRouter(prefix="/incidents", tags=["assignments"])
     responses=refusals(
         {
             404: "The Einsatz or the resource does not exist.",
-            409: f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}",
+            409: (
+                f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}"
+                " With `check_in`: the person is marked unavailable, or the Ereignis is archived."
+            ),
         }
     ),
 )
@@ -52,6 +56,9 @@ async def assign_resource(
     A missing incident or resource is a 404 (``LookupError``) — previously the first
     crashed on a foreign-key violation and the second quietly stored an orphan row.
     A resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.
+
+    ``check_in`` (a person the operator knows is there, but who is not checked in): the person
+    is checked in with the assignment, in one transaction.
     """
     try:
         result = await crud.assign_resource(
@@ -62,6 +69,7 @@ async def assign_resource(
             current_user=current_user,
             request=request,
             exclusive=True,
+            check_in=assignment.check_in,
         )
     except LookupError as e:
         # Not warn-worthy: a stale id from a client that missed a delete is routine.
@@ -75,6 +83,9 @@ async def assign_resource(
 
     # Broadcast WebSocket update
     background_tasks.add_task(broadcast_assignment_update, assignment_response.model_dump(mode="json"), "create")
+    if assignment.check_in and assignment.resource_type == "personnel":
+        event_id = await db.scalar(select(Incident.event_id).where(Incident.id == incident_id))
+        background_tasks.add_task(broadcast_checked_in, assignment.resource_id, event_id)
 
     return assignment_response
 

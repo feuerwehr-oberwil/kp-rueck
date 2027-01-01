@@ -11546,7 +11546,7 @@
           "incident-groups"
         ],
         "summary": "Assign Group Resource",
-        "description": "Assign a resource directly to an Auftrag (editor only).\n\nThe resource is shared across ALL the Auftrag's stops and may be assigned\neven when the Auftrag has zero stops. A duplicate active assignment on the\nsame Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.",
+        "description": "Assign a resource directly to an Auftrag (editor only).\n\nThe resource is shared across ALL the Auftrag's stops and may be assigned\neven when the Auftrag has zero stops. A duplicate active assignment on the\nsame Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.\n``check_in``: a person who is not checked in is checked in with the assignment.",
         "operationId": "assign_group_resource_api_incident_groups__group_id__assign_post",
         "security": [
           {
@@ -11627,7 +11627,7 @@
             }
           },
           "409": {
-            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12182,7 +12182,7 @@
           "assignments"
         ],
         "summary": "Assign Resource",
-        "description": "Assign resource to incident (editor only).\n\nA resource that is Jetzt on another Einsatz or Auftrag is a 409 ``resource_busy``\n(owner pick 2B, 24.11.2026: never on two). The board asks first – «Jetzt verschieben»\nreleases it there, «Danach vormerken» plans it (``/planned-assignments/``).\n\nA missing incident or resource is a 404 (``LookupError``) — previously the first\ncrashed on a foreign-key violation and the second quietly stored an orphan row.\nA resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.",
+        "description": "Assign resource to incident (editor only).\n\nA resource that is Jetzt on another Einsatz or Auftrag is a 409 ``resource_busy``\n(owner pick 2B, 24.11.2026: never on two). The board asks first – «Jetzt verschieben»\nreleases it there, «Danach vormerken» plans it (``/planned-assignments/``).\n\nA missing incident or resource is a 404 (``LookupError``) — previously the first\ncrashed on a foreign-key violation and the second quietly stored an orphan row.\nA resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.\n\n``check_in`` (a person the operator knows is there, but who is not checked in): the person\nis checked in with the assignment, in one transaction.",
         "operationId": "assign_resource_api_incidents__incident_id__assign_post",
         "security": [
           {
@@ -12263,7 +12263,7 @@
             }
           },
           "409": {
-            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -25158,7 +25158,7 @@
             }
           },
           "409": {
-            "description": "The vehicle has a driver, or the person no longer drives the vehicle they should leave.",
+            "description": "The vehicle has a driver, or the person no longer drives the vehicle they should leave. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30803,6 +30803,12 @@
             "type": "string",
             "format": "uuid",
             "title": "Resource Id"
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.",
+            "default": false
           }
         },
         "type": "object",
@@ -34569,6 +34575,12 @@
               }
             ],
             "title": "From Vehicle Id"
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "Check the person in at the Ereignis with the function, in one step (now, by this operator).",
+            "default": false
           }
         },
         "type": "object",
@@ -37618,6 +37630,12 @@
             "type": "string",
             "format": "uuid",
             "title": "Resource Id"
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.",
+            "default": false
           }
         },
         "type": "object",

@@ -15,7 +15,7 @@ import { apiClient } from "@/lib/api-client"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
-import { MarkRekoRow, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
+import { markAsReko, MarkRekoRow, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
 import { toast } from "sonner"
 
 interface TransferRekoDialogProps {
@@ -87,11 +87,7 @@ export function TransferRekoDialog({
     if (!selectedEvent) return
     let roleAssigned = false
     try {
-      await apiClient.assignSpecialFunction(selectedEvent.id, {
-        personnel_id: toPerson.id,
-        function_type: 'reko',
-        vehicle_id: null,
-      })
+      await markAsReko(selectedEvent.id, toPerson)
       roleAssigned = true
       await apiClient.transferRekoAssignments(fromPerson.id, toPerson.id, selectedEvent.id)
       onTransferred()

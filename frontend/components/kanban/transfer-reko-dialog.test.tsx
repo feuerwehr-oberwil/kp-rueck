@@ -17,7 +17,7 @@ vi.mock("@/lib/contexts/event-context", () => ({
 }))
 
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ personnel: state.personnel, operations: state.operations, refreshOperations, formatLocation: (address: string) => address }),
+  useOperations: () => ({ personnel: state.personnel, notCheckedIn: [], operations: state.operations, refreshOperations, formatLocation: (address: string) => address }),
 }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 

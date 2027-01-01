@@ -136,6 +136,10 @@ class EventSpecialFunctionCreate(BaseModel):
     # driver only.
     replaces_personnel_id: UUID | None = None  # The driver of `vehicle_id` whom this person replaces
     from_vehicle_id: UUID | None = None  # The vehicle this person stops driving
+    check_in: bool = Field(
+        default=False,
+        description="Check the person in at the Ereignis with the function, in one step (now, by this operator).",
+    )
 
 
 class EventSpecialFunctionDelete(BaseModel):

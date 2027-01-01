@@ -2703,6 +2703,7 @@ export interface paths {
          *     The resource is shared across ALL the Auftrag's stops and may be assigned
          *     even when the Auftrag has zero stops. A duplicate active assignment on the
          *     same Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.
+         *     ``check_in``: a person who is not checked in is checked in with the assignment.
          */
         post: operations["assign_group_resource_api_incident_groups__group_id__assign_post"];
         delete?: never;
@@ -2861,6 +2862,9 @@ export interface paths {
          *     A missing incident or resource is a 404 (``LookupError``) — previously the first
          *     crashed on a foreign-key violation and the second quietly stored an orphan row.
          *     A resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.
+         *
+         *     ``check_in`` (a person the operator knows is there, but who is not checked in): the person
+         *     is checked in with the assignment, in one transaction.
          */
         post: operations["assign_resource_api_incidents__incident_id__assign_post"];
         delete?: never;
@@ -6761,6 +6765,12 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
+            /**
+             * Check In
+             * @description A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * AssignmentResponse
@@ -8461,6 +8471,12 @@ export interface components {
             replaces_personnel_id?: string | null;
             /** From Vehicle Id */
             from_vehicle_id?: string | null;
+            /**
+             * Check In
+             * @description Check the person in at the Ereignis with the function, in one step (now, by this operator).
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * EventSpecialFunctionDelete
@@ -9799,6 +9815,12 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
+            /**
+             * Check In
+             * @description A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * GroupAssignmentResponse
@@ -23315,7 +23337,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23754,7 +23776,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -32245,7 +32267,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The vehicle has a driver, or the person no longer drives the vehicle they should leave. */
+            /** @description The vehicle has a driver, or the person no longer drives the vehicle they should leave. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;

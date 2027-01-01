@@ -421,6 +421,11 @@ async def broadcast_personnel_update(personnel_data: dict[str, Any], action: str
     await ws_manager.broadcast_update("personnel_update", {"action": action, "data": personnel_data}, room="operations")
 
 
+async def broadcast_checked_in(personnel_id: Any, event_id: Any) -> None:
+    """A person was checked in with an assignment or a function: the open Appell reads again."""
+    await broadcast_personnel_update({"id": str(personnel_id), "event_id": str(event_id), "checked_in": True})
+
+
 async def broadcast_divera_responses_update(event_ids: set[Any], incident_ids: set[Any]) -> None:
     """Tell the boards that Divera Rückmeldungen changed; they re-read the summary themselves.
 

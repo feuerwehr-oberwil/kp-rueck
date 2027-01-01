@@ -4,9 +4,9 @@ import type { Person } from '../personnel-context'
 import type { BoardMutationContext } from './board-context'
 import type { Operation } from './types'
 
-const api = vi.hoisted(() => ({ assignRekoPersonnel: vi.fn(), unassignRekoPersonnel: vi.fn() }))
-vi.mock('@/lib/api-client', () => ({ apiClient: api }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn() } }))
+const api = vi.hoisted(() => ({ assignRekoPersonnel: vi.fn(), unassignRekoPersonnel: vi.fn(), assignResource: vi.fn() }))
+vi.mock('@/lib/api-client', () => ({ apiClient: api, ApiError: { isConflictError: () => false } }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() } }))
 
 import { createResourceActions } from './resource-actions'
 import { makeOperation } from '@/test-utils/operation-fixtures'
@@ -156,5 +156,49 @@ describe('Reko assign and release', () => {
     actions.removeReko('op-14', 'a-1')
 
     expect(api.unassignRekoPersonnel).not.toHaveBeenCalled()
+  })
+})
+
+describe('a person picked from «Nicht eingecheckt»', () => {
+  const max = { id: 'p-max', name: 'Muster Max', status: 'available', notCheckedIn: true } as Person
+
+  /** The board with nobody checked in and Max on the rest of the roster. */
+  function withMax() {
+    const made = board({ status: 'incoming', crew: [] })
+    const roster = { personnel: [] as Person[] }
+    const fresh = () =>
+      createResourceActions({
+        ...made.context,
+        operations: made.state.operations,
+        personnel: roster.personnel,
+        notCheckedIn: [max],
+        recentRemovalsRef: { current: new Map() },
+        reloadWhenSettled: vi.fn(),
+        setPersonnel: (next: SetStateAction<Person[]>) => {
+          roster.personnel = typeof next === 'function' ? next(roster.personnel) : next
+        },
+      } as unknown as BoardMutationContext)
+    return { ...made, roster, fresh }
+  }
+
+  it('is assigned and checked in with one request, and stands on the roster at once', async () => {
+    api.assignResource.mockResolvedValue({ id: 'a-9' })
+    const { state, roster, fresh } = withMax()
+
+    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true)).toBe(true)
+
+    expect(api.assignResource).toHaveBeenCalledWith('op-14', { resource_type: 'personnel', resource_id: 'p-max', check_in: true })
+    expect(state.operations[0].crew).toEqual([{ personnelId: 'p-max', assignmentId: 'a-9', name: 'Muster Max' }])
+    expect(roster.personnel).toEqual([expect.objectContaining({ id: 'p-max', status: 'assigned', notCheckedIn: undefined })])
+  })
+
+  it('is neither on the Einsatz nor on the roster after a refusal', async () => {
+    api.assignResource.mockRejectedValue(new Error('refused'))
+    const { state, roster, fresh } = withMax()
+
+    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true)).toBe(false)
+
+    expect(state.operations[0].crew).toEqual([])
+    expect(roster.personnel).toEqual([])
   })
 })

@@ -37,12 +37,14 @@ export function usePersonFunctions({
   personnelName: string
 }): { items: PersonFunctionItem[]; toggle: (item: PersonFunctionItem) => void; busy: boolean; dialogs: ReactNode } {
   const t = useTranslations("kanban")
+  const tPick = useTranslations("common.personPick")
   const { selectedEvent } = useEvent()
-  const { operations, personnel, removeCrew, refreshOperations, vehicles: fleet } = useOperations()
+  const { operations, personnel, notCheckedIn, removeCrew, refreshOperations, vehicles: fleet } = useOperations()
   // «Meier Alex · 1985» when the name is not unique — the dialogs say who.
   const personLabel = usePersonNaming().inline({ name: personnelName, personnelId })
   const drivers = useVehicleDrivers()
-  const thisPerson = personnel.find((p) => p.id === personnelId) ?? null
+  // A person who is not checked in (a name on a card) takes a function too, and is checked in with it.
+  const thisPerson = personnel.find((p) => p.id === personnelId) ?? notCheckedIn.find((p) => p.id === personnelId) ?? null
 
   // The fleet in board order, off the board sync – no fetch when the menu opens.
   const vehicles = useMemo(
@@ -75,7 +77,9 @@ export function usePersonFunctions({
         personnel_id: personnelId,
         function_type: functionType,
         vehicle_id: vehicleId || null,
+        ...(thisPerson?.notCheckedIn && { check_in: true }),
       })
+      if (thisPerson?.notCheckedIn) toast.success(tPick("checkedInAndAssigned", { name: personnelName }))
       void refreshOperations()
     } catch (error) {
       console.error("Failed to assign function:", error)
