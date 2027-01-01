@@ -40,6 +40,7 @@ from typing import Any
 
 import asyncpg
 
+from .services.address_display import same_place
 from .standby import SKIPPED_TABLES, event_links
 
 logger = logging.getLogger(__name__)
@@ -334,47 +335,53 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
 
 def _merge_place(base: Row, lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
     """`PLACE` merged as ONE value: a change only one side made is taken whole; where both changed it,
-    the leader's stands whole and the other one is ONE conflict – unless only a map point is missing."""
+    the leader's stands whole and the other one is ONE conflict – unless they decided the same
+    (`_completed`)."""
     cols = [col for col in PLACE if col in lead and col in other]
     base, lead, other = ({col: row.get(col) for col in cols} for row in (base, lead, other))
     for col in cols:
         clashes.pop(col, None)
-    was, ours, theirs = _decided(base), _decided(lead), _decided(other)
-    if ours == theirs:
-        return
-    if was in (ours, theirs):
-        merged.update(other if ours == was else lead)
-    elif _decided(filled := _with_points(lead, other)) == _decided(_with_points(other, lead)):
-        merged.update(filled)
+    if base in (lead, other):
+        merged.update(other if lead == base else lead)
+    elif (completed := _completed(lead, other)) == _completed(other, lead):
+        merged.update(completed)
     else:
         merged.update(lead)
         clashes.update({col: {"kept": lead[col], "lost": other[col]} for col in cols})
 
 
-def _decided(place: Row) -> Row:
-    """`PLACE` without the version of its offer: nobody decides that one."""
-    return {**place, "address_offer": {**(place.get("address_offer") or {}), "revision": None}}
-
-
-def _with_points(place: Row, by: Row) -> Row:
-    """`place` with the map points it lacks, of the card and of its offer, from `by`."""
+def _completed(place: Row, by: Row) -> Row:
+    """`place` with what nobody decided from `by`: the map points it lacks, of the card and of its
+    offer, the higher version of the offer, and one spelling where both surely name one place."""
     offer, late = place.get("address_offer"), by.get("address_offer")
-    if offer and late and offer["lat"] is None:
-        place = {**place, "address_offer": {**offer, "lat": late["lat"], "lng": late["lng"]}}
+    if offer and late:
+        point = offer if offer["lat"] is not None else late
+        offer = {**offer, "lat": point["lat"], "lng": point["lng"]}
+        offer["revision"] = max(offer["revision"] or 0, late["revision"] or 0) or None
+        if same_place(offer["address"], late["address"], ""):
+            offer["address"] = min(offer["address"], late["address"])
+        place = {**place, "address_offer": offer}
     if "location_lat" in place and place["location_lat"] is None:
         place = {**place, "location_lat": by["location_lat"], "location_lng": by["location_lng"]}
     return place
 
 
 def _merge_alarm_version(lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
-    """A pool alarm both systems heard again: Divera's newer version stands, its address with its place."""
+    """A pool alarm both systems heard again: Divera's newer version stands, its address with its
+    place. Of one address, the place that one side already has."""
     ours, theirs = lead.get("ts_update"), other.get("ts_update")
-    if ours is None or theirs is None or ours == theirs:
-        return
-    newer = lead if ours > theirs else other
-    moved = lead.get("address") != other.get("address")
-    for col in ("ts_update", *(("address", "latitude", "longitude") if moved else ())):
-        merged[col] = newer[col]
+    taken: Row = {}
+    if lead.get("address") == other.get("address"):
+        if "latitude" in lead and "latitude" in other and None in (lead["latitude"], other["latitude"]):
+            placed = lead if other["latitude"] is None else other
+            taken = {col: placed[col] for col in ("latitude", "longitude")}
+    elif ours is not None and theirs is not None and ours != theirs:
+        newer = lead if ours > theirs else other
+        taken = {col: newer[col] for col in ("address", "latitude", "longitude")}
+    if ours is not None and theirs is not None:
+        taken["ts_update"] = max(ours, theirs)
+    merged.update(taken)
+    for col in taken:
         clashes.pop(col, None)
 
 

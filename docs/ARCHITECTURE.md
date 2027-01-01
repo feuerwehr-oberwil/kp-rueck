@@ -547,9 +547,8 @@ Reaktionszeiten count the place from its first report – the merge is not a dis
 ### A Divera alarm that repeats with another address
 
 The pool alarm holds the newest version Divera sent (webhook and poller,
-`services/new_address.take_repeat`): one with an older `ts_update` changes nothing. Once the alarm
-has a version, one without a `ts_update` changes nothing either while the Divera poll runs: the poll
-brings the real state. Without the poll (only the webhook is set up) it can add a band, never take one back. Its card keeps its own address and map point and
+`services/new_address.take_repeat`): one with an older `ts_update` changes nothing. One without a
+`ts_update` can add a band for an address that was not answered yet, never take one back. Its card keeps its own address and map point and
 carries one record, `incidents.address_offer`: the address, its own map point if one is known, its
 version and the answer. The record never goes away again: when the alarm returns to the card's address
 the answer is `withdrawn`. The board shows an open one as the band «Neue Adresse».

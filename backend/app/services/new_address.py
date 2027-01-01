@@ -42,13 +42,12 @@ REFUSED_ACTION = "new_address_refused"
 
 
 async def store_or_take_repeat(
-    db: AsyncSession, payload: schemas.DiveraWebhookPayload, *, poll_follows: bool = False
+    db: AsyncSession, payload: schemas.DiveraWebhookPayload
 ) -> models.DiveraEmergency | None:
     """One Divera delivery, webhook or poll: the new pool alarm, or None for a repeat of a known one.
 
     Two first deliveries can meet: the unique ``divera_id`` lets one in, and the other is a repeat
-    like any later one – it may be the corrected version. ``poll_follows``: see ``take_repeat``.
-    Flushes; the caller commits.
+    like any later one – it may be the corrected version. Flushes; the caller commits.
     """
     if await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) is None:
         try:
@@ -57,17 +56,17 @@ async def store_or_take_repeat(
         except IntegrityError:
             if await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) is None:
                 raise
-    await take_repeat(db, payload, poll_follows=poll_follows)
+    await take_repeat(db, payload)
     return None
 
 
-async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload, *, poll_follows: bool = False) -> None:
+async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -> None:
     """What a repeat of a known alarm brings: another address, or the place its first version did
     not have. A new address without a place is looked up after the commit. Flushes; the caller commits.
 
-    A delivery without ``ts_update`` cannot be put in order. Once the alarm has a version it changes
-    nothing when a poll brings the real state anyway (``poll_follows``). Otherwise its new address
-    counts – a band too many costs one tap – but it takes nothing back: it may be a late copy.
+    A delivery without ``ts_update`` cannot be put in order. Its new address counts – a band too
+    many costs one tap – but it may be a late copy: it takes nothing back, and an address that was
+    already answered stays answered.
     """
     known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id)
     emergency = await divera_crud.lock_divera_emergency(db, known.id) if known else None
@@ -79,8 +78,6 @@ async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload, *
             return
         emergency.ts_update = version
         await db.flush()  # `fill_pin` reads the row again
-    elif newest is not None and poll_follows:
-        return
 
     address = (payload.address or "").strip()
     place = pin(payload.lat, payload.lng)
@@ -101,7 +98,8 @@ async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload, *
         await db.flush()
         return
     back = card is not None and same_place(card.location_address, address, home_city)
-    if back and version is None:
+    answered = offer and offer["answer"] and same_place(offer["address"], address, home_city)
+    if version is None and (back or answered):
         await db.flush()
         return
     emergency.address = address

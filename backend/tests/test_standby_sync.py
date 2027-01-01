@@ -483,6 +483,9 @@ TAKEN = _at(NEW_PLACE, "taken", lat=47.52)
         ),
         pytest.param(BARE, _at(OLD_PLACE, revision=105), _at(OLD_PLACE, **THIRD), id="two open offers"),
         pytest.param(
+            _at(OLD_PLACE), _at(OLD_PLACE, revision=105), _at(OLD_PLACE, **THIRD), id="confirmed here, a third there"
+        ),
+        pytest.param(
             OPEN, _at({**OLD_PLACE, "location_address": "Teststrasse 30"}, lat=47.52), TAKEN, id="typed and taken"
         ),
         pytest.param(
@@ -510,7 +513,20 @@ def test_two_decisions_about_the_place_are_one_conflict(base, one, two, swapped)
     [
         pytest.param(BARE, BARE, OPEN, OPEN, id="only one side has the offer"),
         pytest.param(OPEN, OPEN, TAKEN, TAKEN, id="only one side answered"),
-        pytest.param(OPEN, _at(OLD_PLACE, lat=47.52, revision=105), TAKEN, TAKEN, id="the same offer, confirmed"),
+        pytest.param(
+            _at(OLD_PLACE, revision=100),
+            _at(OLD_PLACE, revision=105),
+            _at(OLD_PLACE, lat=47.52),
+            _at(OLD_PLACE, lat=47.52, revision=105),
+            id="only the version differs, and a point is missing",
+        ),
+        pytest.param(
+            OPEN,
+            _at(OLD_PLACE, "refused", "Oberwil (BL), Teststrasse 82", lat=47.52),
+            _at(OLD_PLACE, "refused", "Teststrasse 82, Oberwil BL", lat=47.52),
+            _at(OLD_PLACE, "refused", "Oberwil (BL), Teststrasse 82", lat=47.52),
+            id="refused in two spellings",
+        ),
         pytest.param(
             _at(OLD_PLACE), _at({**NEW_PLACE, **NO_POINT}, "taken"), TAKEN, TAKEN, id="only the point is missing"
         ),
@@ -523,7 +539,15 @@ def test_one_decision_about_the_place_stands_whole(base, one, two, merged, swapp
     assert plan.conflicts == 0
 
 
-def test_the_newer_version_of_an_alarm_stands_with_its_own_place():
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize(
+    ("one", "stands"),
+    [
+        pytest.param(("Teststrasse 82", 101, 47.52), ("Teststrasse 90", 103, None), id="the newer version"),
+        pytest.param(("Teststrasse 90", 103, None), ("Teststrasse 90", 103, 47.53), id="the point one side has"),
+    ],
+)
+def test_of_a_pool_alarm_the_newer_version_stands_with_its_own_place(one, stands, swapped):
     key = ("divera_emergencies", "33333333-3333-3333-3333-333333333333")
     row = lambda address, ts, lat: {
         "id": key[1],
@@ -532,12 +556,13 @@ def test_the_newer_version_of_an_alarm_stands_with_its_own_place():
         "longitude": lat,
         "ts_update": ts,
     }
-    newer = row("Teststrasse 90", 103, None)
+    newer = row(*stands)
+    lead, other = (newer, row(*one)) if swapped else (row(*one), newer)
 
     plan = merge(
         {key: row("Teststrasse 28", 100, 47.51)},
-        {key: row("Teststrasse 82", 101, 47.52)},
-        {key: newer},
+        {key: lead},
+        {key: other},
         event_id=EVENT,
         leader=STANDBY,
         takeover=TAKEOVER,

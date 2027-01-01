@@ -296,20 +296,27 @@ async def test_an_alarm_stored_before_the_column_knows_its_version_from_the_payl
     assert (await _alarm(db_session)).address == THIRD
 
 
-@pytest.mark.parametrize(("polls", "asks"), [(True, None), (False, NEW)])
-async def test_a_late_copy_without_its_version_waits_for_the_poll(
-    editor_client, db_session, board, monkeypatch, polls, asks
-):
-    """Without a poll nothing would bring the real state: then the copy counts, and the band asks."""
-    monkeypatch.setattr(DiveraPoller, "is_polling", polls)
-    for version, address in ((100, OLD), (101, NEW), (103, THIRD)):
-        await _deliver(editor_client, address, ts_update=version)
-    card = await _card(db_session)
-    assert await _answer(editor_client, card, THIRD, take=False) == 200
+async def test_a_webhook_without_its_version_asks_while_the_poll_fails(editor_client, db_session, board, monkeypatch):
+    monkeypatch.setattr(DiveraPoller, "is_polling", True)  # it runs, and every poll fails
+    await _deliver(editor_client, OLD, ts_update=100)
     await _deliver(editor_client, NEW)
-    assert await _shown(editor_client, card) == asks
-    await _deliver(editor_client, THIRD, ts_update=103)
-    assert await _shown(editor_client, card) == (THIRD if asks else None)
+    assert await _shown(editor_client, await _card(db_session)) == NEW
+
+
+@pytest.mark.parametrize("answer", ["taken", "refused", "withdrawn"])
+async def test_a_copy_without_its_version_of_an_answered_address_stays_quiet(editor_client, db_session, board, answer):
+    await _deliver(editor_client, OLD, ts_update=100)
+    await _deliver(editor_client, NEW, ts_update=101)
+    card = await _card(db_session)
+    if answer == "withdrawn":
+        await _deliver(editor_client, OLD, ts_update=102)
+    else:
+        assert await _answer(editor_client, card, NEW, take=answer == "taken") == 200
+    await _deliver(editor_client, NEW)
+    assert await _shown(editor_client, card) is None
+    assert (await _card(db_session)).address_offer["answer"] == answer
+    await _deliver(editor_client, THIRD)
+    assert await _shown(editor_client, card) == THIRD
 
 
 @pytest.mark.parametrize("via", ["webhook", "poll"])

@@ -63,7 +63,8 @@ alarms keep writing to it. When the two meet again, per row and field:
   decide on the leading system. Viewers see the number of open conflicts;
 - address, map point and «Neue Adresse» (the offered address and its answer) of an Einsatz are one
   value: changed on one side only, it is taken whole; changed on both, the leader's stands whole and
-  the other side's is one conflict. Only a missing map point is filled in without one;
+  the other side's is one conflict. No conflict when both
+  decided the same: a missing map point is filled in, and the higher version of the alarm stands;
 - deleted on one side, changed on the other: the leader decides; the Einsatz stays when the
   leader changed it, and the deletion waits in the list («Löschen»), and vice versa
   («Wiederherstellen»);
