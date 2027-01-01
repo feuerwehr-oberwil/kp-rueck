@@ -442,11 +442,21 @@ written since may be lost. You need the dump from before the update (§9):
    public address), and restore the dump into it:
    `pg_restore --no-owner --no-privileges --exit-on-error -d "<public address of the new database>" <dump>`.
    The newer database stays untouched until you are sure.
-3. Point the backend's `DATABASE_URL` at the new database, with the private address.
+3. Point the backend's `DATABASE_URL` at the new database, with the private address, **without a
+   deploy**: `--skip-deploys` in the CLI, or hold Alt on «Deploy» in the dashboard. A deploy at this
+   point can start the newer version, which migrates the restored database. If that happened, drop
+   that database and do step 2 again.
 4. Deploy the source of the earlier version on both services as a new deployment. Do not use the
    dashboard's «Rollback»: it also brings back the old variables, and with them the address of the
-   migrated database. The photos on the volume can stay: the older
-   database names only its own. A photo deleted since then comes from the photo archive.
+   migrated database. Then read the backend's deploy log: it starts without a migration, and the
+   board shows the Einsätze of the backup.
+5. The photos on the volume can stay: the older database names only its own. A photo deleted since
+   the backup is missing, though. Put it back from the photo archive (§9); files that exist stay
+   as they are:
+   `railway ssh --service backend 'tar xzf - --skip-old-files -C /mnt/data/photos' < photos-<date>.tar.gz`.
+   Then open an Einsatz with photos and look at them.
+
+Steps 3 to 5 are not rehearsed on Railway. Try them on a test environment before you need them.
 
 ### 8.1 Rolling back code leaves the database ahead – and the app will not start
 

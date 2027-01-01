@@ -91,7 +91,8 @@ Geräte die LAN-Adresse der Box; dort das laufende Ereignis mit «Dieses Ereigni
 von selbst an das gehostete Board – nichts von Hand nachtragen; was beide Seiten gleichzeitig
 geändert haben, steht in der Konfliktliste. Erst wenn die Box «alles an KP Rück Online übertragen»
 zeigt und die Konflikte gelöst sind, übernimmt, wer weiterführt («Hier übernehmen» auf dem gehosteten
-Board). Papier braucht es dann nur, falls auch die Box ausfällt.
+Board). Diese Anzeige zählt die Fotos nicht mit, sie folgen danach: Die Box eingeschaltet lassen, bis
+die Fotos auf dem gehosteten Board zu sehen sind. Papier braucht es dann nur, falls auch die Box ausfällt.
 
 Der Wert des automatischen Druckens/Downloads liegt darin, dass **im Moment des
 Ausfalls** ein höchstens 15 Minuten alter Stand auf Papier bzw. lokal auf dem

@@ -508,9 +508,10 @@ shell it was started from, and nothing on the server remembers what you passed â
 above in a small wrapper script or your shell profile, and a tile refresh in two years
 reproduces the same coverage instead of quietly rendering Basel-Landschaft again.
 
-The download is large (about 500 MB, plus about 2 GB of temporary disk), the result is not:
-about 12 MB. Do it on a quiet afternoon, not during setup of the
-first live event. See [`OFFLINE_MAPS.md`](OFFLINE_MAPS.md).
+For Basel-Landschaft the download is large (about 500 MB, plus about 2 GB of temporary disk), the
+result is not: about 12 MB. A larger region needs more â€“ all of Switzerland ends at about 500 MB
+([sizes by region](OFFLINE_MAPS.md#size-estimates-by-region)). Do it on a quiet afternoon, not
+during setup of the first live event.
 
 ## 5. Connect what you have (all optional)
 
