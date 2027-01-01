@@ -10,6 +10,7 @@ from pydantic import (
     BaseModel,
     BeforeValidator,
     ConfigDict,
+    Field,
     StringConstraints,
     field_validator,
     model_validator,
@@ -158,6 +159,21 @@ class AttendancePlanUpdate(BaseModel):
         if self.planned_from and self.planned_until and self.planned_until <= self.planned_from:
             raise ValueError("planned_until must be after planned_from")
         return self
+
+
+class AttendanceTimes(BaseModel):
+    """One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."""
+
+    checked_in_at: AwareDatetime
+    checked_out_at: AwareDatetime | None = None
+
+
+class AttendanceTimesUpdate(BaseModel):
+    """Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
+    oldest first. `expected` is what the editor showed, so a stale one writes nothing."""
+
+    expected: list[AttendanceTimes] = Field(min_length=1)
+    stints: list[AttendanceTimes] = Field(min_length=1)
 
 
 # ZWNJ and ZWJ are format characters too, but some scripts need them inside a name.

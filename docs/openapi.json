@@ -14907,6 +14907,144 @@
         }
       }
     },
+    "/api/personnel/check-in/{personnel_id}/times": {
+      "put": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Correct Times",
+        "description": "Correct when a person came and went – the Appell's pencil.\n\nTakes every stint, oldest first, and changes times only: nobody is checked in or out by it.\nBroadcasts the same `personnel_update` as a tick.",
+        "operationId": "correct_times_api_personnel_check_in__personnel_id__times_put",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "personnel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Personnel Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Event whose attendance is corrected",
+              "title": "Event Id"
+            },
+            "description": "Event whose attendance is corrected"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceTimesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonnelCheckInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The times overlap, run backwards or lie in the future. The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The person does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The attendance changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/personnel/check-in/{personnel_id}": {
       "delete": {
         "tags": [
@@ -30261,6 +30399,60 @@
         ],
         "title": "AttendanceStint",
         "description": "One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."
+      },
+      "AttendanceTimes": {
+        "properties": {
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked In At"
+          },
+          "checked_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_in_at"
+        ],
+        "title": "AttendanceTimes",
+        "description": "One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."
+      },
+      "AttendanceTimesUpdate": {
+        "properties": {
+          "expected": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Expected"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected",
+          "stints"
+        ],
+        "title": "AttendanceTimesUpdate",
+        "description": "Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,\noldest first. `expected` is what the editor showed, so a stale one writes nothing."
       },
       "AuditCleanupHealth": {
         "properties": {

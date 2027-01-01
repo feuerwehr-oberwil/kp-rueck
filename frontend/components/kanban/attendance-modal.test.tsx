@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import { setViewportWidth } from '@/test-utils/viewport'
 import { ApiError } from '@/lib/api/types'
+import { toLocalInput } from '@/lib/attendance-times'
 import type { ApiPersonnelListItem } from '@/lib/api-client'
 
 const getEventCheckInList = vi.fn()
@@ -13,6 +14,7 @@ const notConfigured = { available: false, reason: 'not_configured', counts: { co
 const getEventDiveraResponses = vi.fn().mockResolvedValue(notConfigured)
 const setAttendancePlan = vi.fn()
 const clearPersonnelAttendance = vi.fn()
+const correctAttendanceTimes = vi.fn()
 
 const undoToast = vi.fn()
 vi.mock('@/lib/toast-undo', () => ({ undoToast: (...args: unknown[]) => undoToast(...args) }))
@@ -26,6 +28,7 @@ vi.mock('@/lib/api-client', async () => ({
     createPersonnel: vi.fn(),
     getEventDiveraResponses: (...args: unknown[]) => getEventDiveraResponses(...args),
     setAttendancePlan: (...args: unknown[]) => setAttendancePlan(...args),
+    correctAttendanceTimes: (...args: unknown[]) => correctAttendanceTimes(...args),
     clearPersonnelAttendance: (...args: unknown[]) => clearPersonnelAttendance(...args),
   },
 }))
@@ -516,6 +519,30 @@ describe('AttendanceModal · the time line and its clock (pick 2C)', () => {
     renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." />)
     expect(await screen.findByRole('button', { name: /Frey Marc/ })).toHaveTextContent(`ab ${clockOf(from)}`)
     expect(screen.queryByRole('button', { name: /setzen|ändern/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('AttendanceModal · the pencil', () => {
+  it('corrects «Von» and «Bis» of who came, and keeps a wrong order from the server', async () => {
+    correctAttendanceTimes.mockReset().mockResolvedValue({ ...left, checked_in_at: '2026-08-10T15:00:00Z' })
+    getEventCheckInList.mockResolvedValue({ personnel: [left, absent], event_id: 'ev-1', event_name: 'Unwetter 08.08.' })
+    renderWithIntl(<AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Zeiten korrigieren' }))
+    const from = screen.getByLabelText('Von')
+    fireEvent.change(from, { target: { value: toLocalInput('2026-08-10T20:00:00Z') } })
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }))
+    expect(screen.getByText('Die Zeiten überschneiden sich oder laufen rückwärts.')).toBeInTheDocument()
+    expect(correctAttendanceTimes).not.toHaveBeenCalled()
+
+    fireEvent.change(from, { target: { value: toLocalInput('2026-08-10T15:00:00Z') } })
+    await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }))
+    await waitFor(() => expect(screen.queryByLabelText('Von')).not.toBeInTheDocument())
+    const was = { checked_in_at: left.checked_in_at, checked_out_at: left.checked_out_at }
+    expect(correctAttendanceTimes).toHaveBeenCalledWith('Hofer Silvia', 'ev-1', {
+      expected: [was],
+      stints: [{ ...was, checked_in_at: '2026-08-10T15:00:00.000Z' }],
+    })
   })
 })
 

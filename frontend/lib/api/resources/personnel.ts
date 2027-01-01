@@ -15,6 +15,7 @@ import type {
   ApiPersonnelCreate,
   ApiPersonnelUpdate,
   ApiAttendancePlan,
+  ApiAttendanceTimes,
   ApiShareLink,
 } from '../types'
 
@@ -169,6 +170,19 @@ export class PersonnelApi {
     return 'token' in door
       ? linkRequest<ApiPersonnelListItem>(`${path}?token=${encodeURIComponent(door.token)}`, body)
       : httpRequest<ApiPersonnelListItem>(`${path}?event_id=${encodeURIComponent(door.eventId)}`, body)
+  }
+
+  /** The Appell's pencil: corrected times of every stint, oldest first. Board only. `expected`
+   *  is what the editor showed – 409 when the stints are others by now. */
+  async correctAttendanceTimes(
+    personnelId: string,
+    eventId: string,
+    times: { expected: ApiAttendanceTimes[]; stints: ApiAttendanceTimes[] },
+  ): Promise<ApiCheckInResponse> {
+    return httpRequest<ApiCheckInResponse>(
+      `/api/personnel/check-in/${personnelId}/times?event_id=${encodeURIComponent(eventId)}`,
+      { method: 'PUT', body: JSON.stringify(times) }
+    )
   }
 
   /** "Alle auschecken" – everyone still present goes to `gegangen`. Board only. */
