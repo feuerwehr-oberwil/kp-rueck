@@ -93,24 +93,23 @@ function EventName({ event }: { event: Event }) {
   const { updateEvent } = useEvent()
   /** What is typed; null while the field just shows the name. */
   const [draft, setDraft] = useState<string | null>(null)
-  const saving = useRef(false)
+  /** One rename after the other: a second name typed during the first is the one that stays. */
+  const saves = useRef(Promise.resolve())
 
   const save = async () => {
     const name = draft?.trim()
-    if (saving.current) return
     if (!name || name === event.name) {
       setDraft(null)
       return
     }
-    saving.current = true
+    const saved = saves.current.then(() => updateEvent(event.id, { name }))
+    saves.current = saved.catch(() => {})
     try {
-      await updateEvent(event.id, { name })
-      setDraft(null)
+      await saved
+      setDraft((typed) => (typed?.trim() === name ? null : typed))
     } catch (error) {
       // The text stays in the field for the next try.
       toast.error(t("renameFailed"), { description: error instanceof Error ? error.message : undefined })
-    } finally {
-      saving.current = false
     }
   }
 
@@ -208,7 +207,7 @@ function WhoIsHere({ eventId, onOpenAttendance }: { eventId: string; onOpenAtten
                   className="flex h-10 w-full min-w-0 items-center gap-3 rounded-md px-2 text-left text-sm font-medium transition-colors hover:bg-muted data-first:bg-muted"
                 >
                   <UserPlus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{person.name}</span>
+                  <span className="truncate" title={person.name}>{person.name}</span>
                 </button>
               </li>
             ))}
@@ -243,7 +242,7 @@ function WhoDrives() {
             >
               {driver && <Check aria-hidden className="size-4 text-success" />}
               {vehicle.name}
-              {driver && <span className="truncate font-normal text-muted-foreground">{driver.name}</span>}
+              {driver && <span className="truncate font-normal text-muted-foreground" title={driver.name}>{driver.name}</span>}
             </Button>
           )
         })}

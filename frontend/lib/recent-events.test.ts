@@ -65,6 +65,11 @@ describe('callElsewhere', () => {
     expect(callElsewhere([uebung, call('am Morgen', 8, 5)], uebung, NOW)).toBeNull()
   })
 
+  it('names the call that got an alarm during the Übung, also beside a newer one that is over', () => {
+    const events = [uebung, call('neuer Alarm', 8, 0.1), call('am Morgen', 5, 3)]
+    expect(callElsewhere(events, uebung, NOW)?.id).toBe('neuer Alarm')
+  })
+
   it('names a newer one, not an older one the operator left', () => {
     const open = call('offen', 2, 0.1)
     expect(callElsewhere([open, call('neuer', 1, 1)], open, NOW)?.id).toBe('neuer')

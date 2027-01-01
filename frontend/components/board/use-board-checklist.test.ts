@@ -16,7 +16,7 @@ vi.mock("@/components/alarm-inbox/alarm-inbox-store", () => ({ useAlarmInboxOpen
 
 vi.mock("next-intl", () => ({ useNow: () => new Date() }))
 
-const event = { id: "ev-1", name: "Sturm" } as Pick<Event, "id" | "name"> as Event
+const event = { id: "ev-1", name: "Sturm", created_at: new Date(0) } as Pick<Event, "id" | "name" | "created_at"> as Event
 
 describe("useBoardChecklist auto-open", () => {
   beforeEach(() => {
@@ -65,7 +65,7 @@ describe("useBoardChecklist auto-open", () => {
   // Sol review, round 2: right after a switch the previous Ereignis's empty board is still in
   // state – it must not open the checklist over the new one's running board.
   it("does not decide on the previous Ereignis's board after a switch", async () => {
-    const busy = { id: "ev-2", name: "Hochwasser" } as Pick<Event, "id" | "name"> as Event
+    const busy: Event = { ...event, id: "ev-2", name: "Hochwasser" }
     const { result, rerender } = renderHook(({ selected }) => useBoardChecklist({ selectedEvent: selected, isMounted: true, footerSheetOpen: false }), {
       initialProps: { selected: busy },
     })
@@ -94,13 +94,15 @@ describe("useBoardChecklist auto-open", () => {
 
   it("reminds of what is open once a call has had no new card for 15 minutes", () => {
     const call = { ...event, alarm_count: 1 }
-    const reminds = (minutes: number) => {
+    const reminds = (minutes: number, openedAt = new Date(0)) => {
       board.operations = [makeOperation({ dispatchTime: new Date(Date.now() - minutes * 60_000) })]
-      return renderHook(() => useBoardChecklist({ selectedEvent: call, isMounted: true, footerSheetOpen: false })).result
+      return renderHook(() => useBoardChecklist({ selectedEvent: { ...call, created_at: openedAt }, isMounted: true, footerSheetOpen: false })).result
         .current.checklistReminds
     }
     expect(reminds(14)).toBe(false)
     expect(reminds(16)).toBe(true)
+    // An old card that a new Ereignis took along has only just arrived.
+    expect(reminds(16, new Date())).toBe(false)
   })
 
   // Fable hunt kp-rueck-4: an Übung opened under the real-callout checklist.

@@ -60,9 +60,15 @@ export class EventsApi {
     return httpRequest<ApiEvent>(`/api/events/${eventId}`, { method: 'PUT', body: JSON.stringify(data) })
   }
 
-  /** The fresh alarms a new Ereignis may take along (`take_alarms` of the create). */
+  /** The fresh alarms a new Ereignis may take along (`take_alarms` of the create). «Erstellen»
+   *  waits for the answer, so it gives up after seconds. */
   async getTakeableAlarms(): Promise<ApiTakeableAlarms[]> {
-    return httpRequest<ApiTakeableAlarms[]>('/api/events/takeable-alarms', { skipToast: true })
+    return httpRequest<ApiTakeableAlarms[]>('/api/events/takeable-alarms', {
+      skipToast: true,
+      maxRetries: 1,
+      reportsOutage: false,
+      signal: AbortSignal.timeout(5_000),
+    })
   }
 
   async archiveEvent(eventId: string, options?: { checkoutAttendees?: boolean; revision?: string }): Promise<ApiEvent> {

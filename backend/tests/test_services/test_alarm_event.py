@@ -6,11 +6,14 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from fastapi import BackgroundTasks, Request
 from httpx import AsyncClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.api.divera import detach_emergency_from_event
 from app.config import settings
+from app.crud import events as events_crud
 from app.crud import incidents as incidents_crud
 from app.database import AppSession
 from app.environment import ROLE_STANDBY
@@ -28,7 +31,7 @@ from app.models import (
     User,
     Vehicle,
 )
-from app.schemas.divera import DiveraWebhookPayload
+from app.schemas.divera import DetachEmergencyRequest, DiveraWebhookPayload
 from app.schemas.events import EVENT_ACTIVE_FOR
 from app.services import alarm_event, divera_poller
 from app.services.alarm_attach import AUTO_ATTACH_MAX_AGE, try_auto_attach
@@ -475,6 +478,49 @@ async def test_undo_of_the_alarm_that_opened_it_archives_the_empty_ereignis(
     assert response.status_code == 204, response.text
     await db_session.refresh(event)
     assert (event.archived_at is None) is more
+
+
+@pytest.mark.usefixtures("real_commits")
+async def test_a_check_in_during_the_undo_keeps_the_ereignis(test_engine):
+    sessions = async_sessionmaker(test_engine, class_=AppSession, expire_on_commit=False, autoflush=False)
+    alarm, person = _alarm(), Personnel(id=uuid4(), name="Muster Eva", status="available")
+    user = User(id=uuid4(), username="undo-race", password_hash="", role="editor")
+    async with sessions() as db:
+        db.add_all([alarm, person, user])
+        await db.commit()
+        await try_auto_attach(db, alarm)
+        await db.commit()
+        await db.refresh(alarm)
+    event_id, card_id = alarm.attached_to_event_id, alarm.created_incident_id
+    assert event_id is not None and card_id is not None
+
+    async def undo() -> None:
+        async with sessions() as db:
+            await detach_emergency_from_event(
+                alarm.id,
+                DetachEmergencyRequest(incident_id=card_id, event_id=event_id),
+                Request({"type": "http", "method": "POST", "path": "/", "headers": [], "client": None}),
+                BackgroundTasks(),
+                db,
+                user,
+            )
+            await db.commit()
+
+    async with sessions() as desk:
+        # A check-in takes the numbering lock first and stamps the Ereignis last.
+        await events_crud.ensure_event_open(desk, event_id)
+        undoing = asyncio.create_task(undo())
+        await wait_until_blocked(sessions)
+        desk.add(EventAttendance(event_id=event_id, personnel_id=person.id, checked_in=True, checked_in_at=NOW))
+        await desk.flush()
+        await asyncio.wait_for(events_crud.update_event_activity(desk, event_id), timeout=10)
+        await desk.commit()
+        await asyncio.wait_for(undoing, timeout=10)
+
+    async with sessions() as db:
+        event = await db.get_one(Event, event_id)
+        assert event.archived_at is None
+        assert (await db.get_one(Incident, card_id)).deleted_at is not None
 
 
 @pytest.mark.parametrize("touch", ["status", "person", "rename"])

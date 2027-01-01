@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 
@@ -407,6 +407,38 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
     await waitFor(() => expect(createEvent).toHaveBeenCalledWith('Sturm West', false, true, [{ event_id: 'a', alarm_ids: ['alarm-a'] }]))
     // Somebody started on it meanwhile: the new board is empty, and the page says why.
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('nicht übernommen')))
+  })
+
+  describe('the alarms of other Ereignisse, before they are read', () => {
+    const offers = [{ event_id: 'a', event_name: 'Alte Lage', alarms: [{ alarm_id: 'alarm-a', title: 'Brand', address: null }] }]
+    const openNew = async () => {
+      createEvent.mockReset().mockResolvedValue(event({ id: 'evt-new', alarm_count: 1 }))
+      const user = userEvent.setup()
+      renderWithIntl(<EventsPage />)
+      await user.click(screen.getAllByRole('button', { name: 'Neues Ereignis' })[0])
+      const dialog = await screen.findByRole('dialog')
+      await user.type(within(dialog).getByRole('textbox'), 'Sturm West')
+      return { user, dialog }
+    }
+
+    it('«Erstellen» waits for them and takes them along', async () => {
+      let answer = (_: typeof offers) => {}
+      vi.mocked(apiClient.getTakeableAlarms).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      const { user, dialog } = await openNew()
+      await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
+      expect(createEvent).not.toHaveBeenCalled()
+      await act(async () => answer(offers))
+      await waitFor(() => expect(createEvent).toHaveBeenCalledWith('Sturm West', false, true, [{ event_id: 'a', alarm_ids: ['alarm-a'] }]))
+    })
+
+    it('says that they failed, and offers a retry or to create without', async () => {
+      vi.mocked(apiClient.getTakeableAlarms).mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+      const { user, dialog } = await openNew()
+      expect(await within(dialog).findByText('Die Alarme anderer Ereignisse sind nicht geladen')).toBeInTheDocument()
+      await user.click(within(dialog).getByRole('button', { name: 'Erneut versuchen' }))
+      await user.click(await within(dialog).findByRole('button', { name: 'Ohne Alarme erstellen' }))
+      await waitFor(() => expect(createEvent).toHaveBeenCalledWith('Sturm West', false, true, []))
+    })
   })
 
   it('zeigt «Löschen fehlgeschlagen» und lässt den Dialog offen', async () => {

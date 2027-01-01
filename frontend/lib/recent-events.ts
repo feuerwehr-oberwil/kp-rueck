@@ -35,8 +35,8 @@ export function runningCall(events: readonly Event[], now: Date): Event | null {
  */
 export function callElsewhere(events: readonly Event[], open: Event | null, now: Date): Event | null {
   if (!open) return null
-  const call = runningCall(events.filter((e) => e.id !== open.id), now)
-  if (!call) return null
-  const since = open.training_flag ? call.last_activity_at : call.created_at
-  return !isRunning(open, now) || since > open.created_at ? call : null
+  const openRuns = isRunning(open, now)
+  const isNews = (call: Event) =>
+    !openRuns || (open.training_flag ? call.last_activity_at : call.created_at) > open.created_at
+  return runningCall(events.filter((e) => e.id !== open.id && isNews(e)), now)
 }

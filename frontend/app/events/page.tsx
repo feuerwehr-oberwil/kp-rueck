@@ -173,14 +173,16 @@ export default function EventsPage() {
   // Fresh alarms on other Ereignisse that nobody has worked on: a new live one takes them along,
   // unless somebody unticks their row (`leftThere`, by Ereignis).
   const [leftThere, setLeftThere] = useState<string[]>([])
-  // Read at every opening. Without an answer the dialog is the plain one; the alarms stay where they are.
+  // Read at every opening. «Erstellen» waits for the answer; without one the dialog says so, and the
+  // button creates without the alarms.
   const reader = useReader()
   const offers = useQuery({
     queryKey: queryKeys.takeableAlarms.for(reader),
     queryFn: () => apiClient.getTakeableAlarms(),
     enabled: showCreateDialog && manages,
   })
-  const takeable = offers.data ?? []
+  const offersFailed = offers.isError && !offers.isFetching
+  const takeable = offersFailed ? [] : (offers.data ?? [])
   // Archive and delete run against the same button the operator just clicked, and
   // delete takes every incident under the event with it — so both get the same
   // in-flight guard the create button already has (disabled + spinner), and the
@@ -309,11 +311,15 @@ export default function EventsPage() {
 
     setIsCreating(true)
     try {
-      const wanted = newEventTraining
-        ? []
-        : takeable
-            .filter((offer) => !leftThere.includes(offer.event_id))
-            .map((offer) => ({ event_id: offer.event_id, alarm_ids: offer.alarms.map((alarm) => alarm.alarm_id) }))
+      let offered = newEventTraining ? [] : takeable
+      if (!newEventTraining && offers.isFetching) {
+        const answer = await offers.refetch({ cancelRefetch: false }) // the read under way
+        if (!answer.isSuccess) return
+        offered = answer.data
+      }
+      const wanted = offered
+        .filter((offer) => !leftThere.includes(offer.event_id))
+        .map((offer) => ({ event_id: offer.event_id, alarm_ids: offer.alarms.map((alarm) => alarm.alarm_id) }))
       const event = await createEvent(newEventName, newEventTraining, newEventAutoAttachDivera, wanted)
       const stayed = wanted.reduce((sum, offer) => sum + offer.alarm_ids.length, 0) - event.alarm_count
       if (stayed > 0) toast.info(t('createDialog.takeStayed', { count: stayed }))
@@ -886,6 +892,12 @@ export default function EventsPage() {
                   </button>
                 </div>
               </DetailField>
+              {!newEventTraining && offersFailed && (
+                <RetryNotice
+                  title={t('createDialog.takeFailed')}
+                  onRetry={() => offers.refetch()}
+                />
+              )}
               {!newEventTraining && offers.isLoading && (
                 <DetailField label={t('createDialog.takeLabel')}>
                   <LoadingStatus className="text-sm">{t('createDialog.takeLoading')}</LoadingStatus>
@@ -929,7 +941,9 @@ export default function EventsPage() {
               </Button>
               <Button onClick={() => void handleCreateEvent()} disabled={isCreating}>
                 {isCreating && <ShellLoader className="size-4" />}
-                {isCreating ? t('createDialog.creating') : t('createDialog.create')}
+                {isCreating
+                  ? t('createDialog.creating')
+                  : t(!newEventTraining && offersFailed ? 'createDialog.createWithout' : 'createDialog.create')}
               </Button>
             </DialogFooter>
           </DialogContent>

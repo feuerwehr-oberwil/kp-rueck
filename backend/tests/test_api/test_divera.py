@@ -1038,7 +1038,8 @@ async def test_webhook_no_auto_attach_without_flag(
     emergency = (
         await db_session.execute(select(DiveraEmergency).where(DiveraEmergency.divera_id == 555002))
     ).scalar_one()
-    assert emergency.attached_to_event_id != test_event.id
+    assert emergency.attached_to_event_id is None
+    assert response.json()["auto_attached_incident_id"] is None
 
 
 @pytest.mark.asyncio

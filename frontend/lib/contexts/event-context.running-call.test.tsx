@@ -138,12 +138,42 @@ describe('EventProvider and a running call', () => {
       rerender()
       expect(result.current.selectedEvent?.id).toBe(OTHER)
       // The next read says: somebody still works there, and a call opened beside it.
-      list(call, { ...running, active_until: new Date(Date.now() + 23 * 3_600_000).toISOString() })
+      const fresh = row(CALL, 0.1, { alarm_count: 2 })
+      expect(new Date(fresh.active_until).getTime()).toBeGreaterThan(Date.now())
+      list(fresh, { ...running, active_until: new Date(Date.now() + 23 * 3_600_000).toISOString() })
       act(() => mocks.push.get('event_update')?.({ event_id: CALL }))
       await waitFor(() => expect(result.current.events).toHaveLength(2))
       expect(result.current.selectedEvent?.id).toBe(OTHER)
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('chooses from the list of this sign-in, not of the one before', async () => {
+    list(call)
+    const { result, rerender } = start()
+    await waitFor(() => expect(result.current.selectedEvent?.id).toBe(CALL))
+    // Asked for before the sign-out, answered after the next sign-in.
+    let late = (_: object) => {}
+    mocks.getEvents.mockReturnValueOnce(new Promise((resolve) => (late = resolve)))
+    act(() => void result.current.refreshEvents())
+    try {
+      mocks.auth.isAuthenticated = false
+      rerender()
+      await waitFor(() => expect(result.current.selectedEvent).toBeNull())
+      let answer = (_: object) => {}
+      mocks.getEvents.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      mocks.auth.isAuthenticated = true
+      rerender()
+      await act(async () => late({ events: [call], total: 1 }))
+      expect(result.current.selectedEvent).toBeNull()
+      expect(result.current.isEventLoaded).toBe(false)
+
+      const newer = row(OTHER, 0, { alarm_count: 1 })
+      await act(async () => answer({ events: [call, newer], total: 2 }))
+      expect(result.current.selectedEvent?.id).toBe(OTHER)
+    } finally {
+      mocks.auth.isAuthenticated = true
     }
   })
 

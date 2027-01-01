@@ -136,7 +136,8 @@ export function useBoardChecklist(input: UseBoardChecklistInput) {
   }
 
   const now = useNow({ updateInterval: 60_000 })
-  const newestCard = Math.max(0, ...operations.map((operation) => operation.dispatchTime.getTime()))
+  // A card taken along from another Ereignis keeps its time and arrived here when this one was opened.
+  const newestCard = Math.max(selectedEvent?.created_at.getTime() ?? 0, ...operations.map((operation) => operation.dispatchTime.getTime()))
   const calm = inCall && hasIncidents && now.getTime() - newestCard >= CALM_AFTER_MS
 
   return {

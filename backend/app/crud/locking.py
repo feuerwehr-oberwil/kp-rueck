@@ -68,7 +68,8 @@ lets that key-share through: a merge holds its target and then takes the numberi
 new Meldung, and with FOR UPDATE an attach flagging that target waited for the merge while the
 merge waited for the attach (hunt follow-up q35). The card a merge folds away stays FOR UPDATE
 (``lock_pair``): the merge moves every flag that points at it to the target, so a flag being
-written must commit before the merge looks. So does the card an alarm detach deletes.
+written must commit before the merge looks. So does the card an alarm detach
+deletes, once it holds the numbering lock: no flag is then being written.
 """
 
 import uuid

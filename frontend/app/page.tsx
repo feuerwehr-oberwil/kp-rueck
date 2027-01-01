@@ -504,7 +504,7 @@ export default function FireStationDashboard() {
     holdStatusMove: statusWorkflow.holdStatusMove,
     isMoveQuestionOpen: statusWorkflow.isMoveQuestionOpen,
     resourceBindings,
-    layout,
+    layout: { ...layout, setShowRightSidebar: rightSidebar },
     sheets,
     setPersonnelSearchQuery,
     setMaterialSearchQuery,

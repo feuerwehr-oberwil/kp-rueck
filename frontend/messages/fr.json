@@ -866,6 +866,8 @@
       "create": "Créer",
       "takeLabel": "Alarmes",
       "takeLoading": "Vérification des alarmes …",
+      "takeFailed": "Les alarmes des autres événements ne sont pas chargées",
+      "createWithout": "Créer sans les alarmes",
       "takeAlarms": "Reprendre {count, plural, one {# intervention} other {# interventions}} de « {name} »",
       "takeStayed": "{count, plural, one {# intervention non reprise} other {# interventions non reprises}} – modifiées ou déplacées entre-temps"
     },

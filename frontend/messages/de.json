@@ -3171,6 +3171,8 @@
       "create": "Erstellen",
       "takeLabel": "Alarme",
       "takeLoading": "Alarme werden geprüft …",
+      "takeFailed": "Die Alarme anderer Ereignisse sind nicht geladen",
+      "createWithout": "Ohne Alarme erstellen",
       "takeAlarms": "{count, plural, one {# Einsatz} other {# Einsätze}} von «{name}» übernehmen",
       "takeStayed": "{count, plural, one {# Einsatz} other {# Einsätze}} nicht übernommen – inzwischen bearbeitet oder verschoben"
     },

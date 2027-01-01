@@ -23,7 +23,7 @@ from ..crud import external_identities as identities_crud
 from ..crud import incidents as incidents_crud
 from ..crud import personnel as personnel_crud
 from ..crud import special_functions as special_functions_crud
-from ..crud.locking import lock_incident
+from ..crud.locking import lock_incident, lock_incident_numbering
 from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..services import alarm_event, alerting, divera_responses, duplicates, incident_display
@@ -424,7 +424,12 @@ async def detach_emergency_from_event(
         raise changed
     if request_data.event_id not in (None, emergency.attached_to_event_id):
         raise changed
-    # FOR UPDATE, like a card a merge folds away: the card leaves the board (crud/locking.py).
+    event_id = emergency.attached_to_event_id
+    # The card first, then the numbering lock (crud/locking.py), kept through the look whether the
+    # Ereignis is empty: a check-in at the same moment is seen, or is refused by the archive.
+    await lock_incident(db, request_data.incident_id)
+    await lock_incident_numbering(db, event_id)
+    # FOR UPDATE, like a card a merge folds away: the card leaves the board.
     incident = await lock_incident(db, request_data.incident_id, folded_away=True)
     if incident is None or incident.deleted_at is not None or incident.status != "incoming" or incident.group_id:
         raise changed
@@ -439,7 +444,6 @@ async def detach_emergency_from_event(
     if assigned is not None:
         raise changed
 
-    event_id = emergency.attached_to_event_id
     await incidents_crud.delete_incident(db=db, incident_id=incident.id, current_user=current_user, request=request)
     await divera_crud.detach_emergency(db, emergency)
     by = current_user.display_name.strip() or current_user.username

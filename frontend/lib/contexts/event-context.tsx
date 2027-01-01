@@ -116,6 +116,8 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   // restore cannot lock the board again. An answer for another Ereignis than the one open now
   // never applies (and a late 404 cannot clear the selection made since).
   const readSeq = useRef(0)
+  /** Counts the sign-outs: a list asked for before one says nothing to the next person. */
+  const session = useRef(0)
   const selectedIdRef = useRef<string | undefined>(undefined)
   /** Every change of the selection goes through here, so the ref follows at once. */
   const showSelected = useCallback((event: Event | null) => {
@@ -187,12 +189,18 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
 
   // On logout, drop the selected event (state + localStorage) so the next user
   // on a shared command-post machine doesn't land inside the previous operator's
-  // event. Only on a real sign-out: not during the initial auth probe, and not while the
+  // event, and the list: the next sign-in chooses from its own. Only on a real sign-out: not during the initial auth probe, and not while the
   // server did not say who is signed in.
   useEffect(() => {
     if (authLoading || isAuthenticated || sessionUnknown) return
     showSelected(null)
     setRestoringEvent(null)
+    session.current++
+    setEvents([])
+    setEventsTotal(0)
+    setListReadAt(null)
+    setError(null)
+    setStarted(false)
     removeItem(SELECTED_EVENT_KEY)
     removeItem(SELECTED_EVENT_TITLE_KEY)
   }, [authLoading, isAuthenticated, sessionUnknown, showSelected])
@@ -219,18 +227,20 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
   const readEvents = useCallback(async (options?: { skipToast: boolean }) => {
     setIsLoading(true)
     const askedAt = new Date()
+    const askedIn = session.current
     try {
       const read = apiClient.getEvents(true, options) // Include archived
       listRead.current = read.then((response) => response.events, () => [])
       const response = await read
+      if (askedIn !== session.current) return
       setEvents(response.events.map(apiEventToEvent))
       setEventsTotal(response.total)
       setListReadAt(askedAt)
       setError(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load events')
+      if (askedIn === session.current) setError(err instanceof Error ? err.message : 'Failed to load events')
     } finally {
-      setIsLoading(false)
+      if (askedIn === session.current) setIsLoading(false)
     }
   }, [])
   const refreshEvents = useCallback(() => readEvents(), [readEvents])

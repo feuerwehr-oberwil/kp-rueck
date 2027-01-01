@@ -151,8 +151,10 @@ setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch
 - Ist beim einzigen laufenden Ereignis das Auto-Anhängen **aus** (`auto_attach_divera`), bleibt der
   Alarm im Alarmeingang.
 - Gibt es keines, **eröffnet der Alarm selbst eines** – auch während einer Übung. Es heisst nach
-  Einsatzart und Tag («Elementarereignis, 1. Januar»), und jeder Bildschirm ohne laufendes
-  Ereignis zeigt es sofort. Zwei Alarme in derselben Sekunde landen im selben Ereignis.
+  Einsatzart und Tag («Elementarereignis, 1. Januar»), und jeder Bildschirm erfährt es sofort.
+  Von selbst wechselt dorthin: ein Bildschirm ohne Ereignis, einer, der beim Öffnen von KP Rück ein
+  ruhiges oder archiviertes gemerkt hat, und eine Wandanzeige oder reine Ansicht, deren Ereignis
+  ruhig ist. Ein Pult mit offenem Ereignis bleibt dort und zeigt den Hinweis mit «Öffnen». Zwei Alarme in derselben Sekunde landen im selben Ereignis.
 - Rührt es 24 Stunden lang niemand an, wandert es von selbst ins Archiv. Sobald jemand etwas
   darin getan hat, bleibt es offen, bis es jemand archiviert.
 - «Rückgängig» des einzigen Alarms archiviert das Ereignis, das er eröffnet hat, wenn sonst nichts
