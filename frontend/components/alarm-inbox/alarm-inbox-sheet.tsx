@@ -455,7 +455,7 @@ function AlarmInboxPanel({ isMobile }: { isMobile: boolean }) {
         )}
       </div>
 
-      <AttachAlarmsDialog alarms={attachFor} onClose={() => setAttachFor(null)} onAttached={() => void reloadAlarmPool()} />
+      <AttachAlarmsDialog alarms={attachFor} onClose={() => setAttachFor(null)} onAttached={() => void reloadAlarmPool()} announce={direct.announce} />
     </>
   )
 }

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { unmutedToast } from '@/lib/toast-lifetime'
 import { undoToast } from '@/lib/toast-undo'
-import { apiClient, ApiError, type ApiDiveraEmergency } from '@/lib/api-client'
+import { apiClient, ApiError, type ApiDiveraEmergency, type ApiIncident } from '@/lib/api-client'
 import { useEvent } from '@/lib/contexts/event-context'
 
 /**
@@ -49,6 +49,15 @@ export function useDirectAttach({
     [t, onChanged],
   )
 
+  const announce = useCallback(
+    (alarmId: string, eventName: string, incident: ApiIncident) =>
+      undoToast(t('attachedTo', { event: eventName }), {
+        description: incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined,
+        onUndo: () => undo(alarmId, incident.id),
+      }),
+    [t, undo],
+  )
+
   const attach = useCallback(
     async (alarm: ApiDiveraEmergency) => {
       const event = selectedEvent
@@ -81,10 +90,7 @@ export function useDirectAttach({
       setBusyId(alarm.id)
       try {
         const incident = await apiClient.attachEmergencyToEvent(alarm.id, event.id)
-        undoToast(t('attachedTo', { event: event.name }), {
-          description: incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined,
-          onUndo: () => undo(alarm.id, incident.id),
-        })
+        announce(alarm.id, event.name, incident)
         onChanged()
       } catch (error) {
         console.error('Failed to attach emergency:', error)
@@ -93,8 +99,8 @@ export function useDirectAttach({
         setBusyId(null)
       }
     },
-    [selectedEvent, busyId, openDialog, onChanged, t, undo],
+    [selectedEvent, busyId, openDialog, onChanged, t, announce],
   )
 
-  return { attach, busyId }
+  return { attach, announce, busyId }
 }

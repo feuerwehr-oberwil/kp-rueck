@@ -506,7 +506,6 @@
       "newEmergency": "Nouvelle urgence Divera",
       "autoAttached": "{title} – rattaché automatiquement",
       "attachedSuccess": "Rattachement réussi",
-      "attachedOne": "1 urgence a été attribuée à l’événement",
       "partiallyAttached": "Rattachement partiel",
       "partiallyAttachedDescription": "{created} sur {total} attribuées, {failed} en échec.",
       "attachedMany": "{count} urgences ont été attribuées à l’événement",

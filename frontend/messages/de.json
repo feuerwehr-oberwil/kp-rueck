@@ -3587,7 +3587,6 @@
       "newEmergency": "Neuer Divera-Notfall",
       "autoAttached": "{title} – automatisch angehängt",
       "attachedSuccess": "Erfolgreich angehängt",
-      "attachedOne": "1 Notfall wurde dem Ereignis zugewiesen",
       "partiallyAttached": "Teilweise angehängt",
       "partiallyAttachedDescription": "{created} von {total} zugewiesen, {failed} fehlgeschlagen.",
       "attachedMany": "{count} Notfälle wurden dem Ereignis zugewiesen",

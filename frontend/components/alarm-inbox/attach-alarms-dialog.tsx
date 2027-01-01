@@ -20,7 +20,7 @@ import { useEffect, useId, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { AlertTriangle } from 'lucide-react'
-import { apiClient, ApiError, type ApiDiveraEmergency, type ApiDuplicateCandidate, type ApiEvent } from '@/lib/api-client'
+import { apiClient, ApiError, type ApiDiveraEmergency, type ApiDuplicateCandidate, type ApiEvent, type ApiIncident } from '@/lib/api-client'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useDuplicateCandidates } from '@/lib/hooks/use-duplicate-candidates'
 import { DuplicateHint } from '@/components/duplicates/duplicate-hint'
@@ -37,9 +37,11 @@ interface AttachAlarmsDialogProps {
   onClose: () => void
   /** After a write that went through (the pool is reloaded by the caller). */
   onAttached: () => void
+  /** One alarm made a card of its own: say so, with «Rückgängig» (`useDirectAttach`). */
+  announce: (alarmId: string, eventName: string, incident: ApiIncident) => void
 }
 
-export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarmsDialogProps) {
+export function AttachAlarmsDialog({ alarms, onClose, onAttached, announce }: AttachAlarmsDialogProps) {
   const t = useTranslations('divera.pool')
   const tDuplicates = useTranslations('duplicates')
   const { selectedEvent: currentEvent } = useEvent()
@@ -157,8 +159,8 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached }: AttachAlarms
     try {
       const ids = selected.map((e) => e.id)
       if (ids.length === 1) {
-        await apiClient.attachEmergencyToEvent(ids[0], selectedEventId)
-        toast.success(t('attachedSuccess'), { description: t('attachedOne') })
+        const incident = await apiClient.attachEmergencyToEvent(ids[0], selectedEventId)
+        announce(ids[0], selectedAttachEvent?.name ?? '', incident)
       } else {
         const { created, errors } = await apiClient.bulkAttachEmergencies(ids, selectedEventId)
         if (errors.length > 0) {
