@@ -386,11 +386,16 @@ export function MapLegend({
   )
 }
 
+/** An open legend can be scrolled down when this section arrives at its top. */
+const scrollLegendToTop = (section: HTMLElement | null) => {
+  if (section?.parentElement) section.parentElement.scrollTop = 0
+}
+
 /** The federal surface-water map: its depth classes, what it leaves out, and its source. */
 function SurfaceWaterLegend({ failed }: { failed: boolean }) {
   const t = useTranslations("map.surfaceWater")
   return (
-    <div className="mb-3 space-y-2 border-b border-border pb-3">
+    <div ref={scrollLegendToTop} className="mb-3 space-y-2 border-b border-border pb-3">
       <p className="text-xs font-semibold text-muted-foreground tracking-wide">{t("layer")}</p>
       {failed && <p className="text-xs font-medium">{t("unavailable")}</p>}
       <div className="space-y-1.5">

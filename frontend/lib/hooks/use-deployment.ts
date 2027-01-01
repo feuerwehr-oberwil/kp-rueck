@@ -31,6 +31,15 @@ export function useDeployment(): ApiDeployment {
   return useDeploymentQuery().data ?? PRODUCTION_DEPLOYMENT
 }
 
+/**
+ * True once the server has said that this is not KP Rück Offline: what needs the internet is
+ * offered only then, never on a guess.
+ */
+export function useHostedConfirmed(): boolean {
+  const { data } = useDeploymentQuery()
+  return data != null && data.role !== 'standby'
+}
+
 const isLabel = (value: unknown): value is string => typeof value === 'string'
 
 /**

@@ -6,7 +6,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Kbd } from "@/components/ui/kbd"
 import type { ColorByDimension, ColorGroup } from "@/lib/kanban-utils"
 import type { StatusGroup } from "@/lib/types/incidents"
-import { useDeployment } from "@/lib/hooks/use-deployment"
+import { useHostedConfirmed } from "@/lib/hooks/use-deployment"
 import type { MapViewChange, MapViewOptions } from "./map-view-options"
 
 /**
@@ -57,7 +57,7 @@ export function MapViewMenu({
 }) {
   const t = useTranslations('map')
   // KP Rück Offline runs without internet, and this map comes from the federal server only.
-  const surfaceWaterOffered = useDeployment().role !== 'standby'
+  const surfaceWaterOffered = useHostedConfirmed()
   const { statusFilters, showLabels, showAssignmentLines, showDistances, showGroupRoutes, showWeather, showSurfaceWater, colorBy } = options
   const statusFiltered = isMobile && (!statusFilters.open || !statusFilters.active || statusFilters.completed)
   const viewChanged =

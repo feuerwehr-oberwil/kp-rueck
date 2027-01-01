@@ -21,7 +21,7 @@ import { colorGroupFor, COLOR_BY_STORAGE_KEY, COLOR_NONE, rekoColorOrder, type C
 import { IncidentDetailModal } from "@/components/lazy-surfaces"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { translateOutsideReact } from "@/lib/i18n-messages"
-import { useDeployment } from "@/lib/hooks/use-deployment"
+import { useHostedConfirmed } from "@/lib/hooks/use-deployment"
 import { readWeatherLayerPref, writeWeatherLayerPref } from "@/lib/weather"
 import { PersonNamingProvider } from "@/components/person-name"
 
@@ -215,7 +215,7 @@ function DisplayMapControls({
 }) {
   const t = useTranslations('map')
   // As on /map (view-menu.tsx): KP Rück Offline has no internet to read it from.
-  const surfaceWaterOffered = useDeployment().role !== 'standby'
+  const surfaceWaterOffered = useHostedConfirmed()
   const optionsChanged =
     !options.showLabels || (gpsAvailable && (!options.showAssignmentLines || options.showDistances))
     || !options.showGroupRoutes || options.colorBy !== 'priority' || (weatherAvailable && options.showWeather)

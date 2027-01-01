@@ -8,7 +8,7 @@ import { DEFAULT_MAP_VIEW_OPTIONS } from "@/app/map/map-view-options"
 import { apiClient } from "@/lib/api-client"
 import { SURFACE_WATER_SOURCE_ID } from "@/lib/surface-water"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
-import { useSurfaceWaterFailed } from "./surface-water"
+import { useSurfaceWaterFailed } from "@/lib/hooks/use-surface-water-failed"
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -44,7 +44,7 @@ describe("the surface-water layer", () => {
     role.mockResolvedValue({ role: "production", label: null, blocked_domains: [] })
     const hosted = renderWithIntl(menu)
     await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
-    expect(screen.getByRole("menuitemcheckbox", { name: /Oberflächenabfluss/ })).not.toBeChecked()
+    expect(await screen.findByRole("menuitemcheckbox", { name: /Oberflächenabfluss/ })).not.toBeChecked()
     hosted.unmount()
 
     role.mockResolvedValue({ role: "standby", label: "Offline", blocked_domains: [] })
@@ -54,15 +54,26 @@ describe("the surface-water layer", () => {
     expect(screen.getByRole("menuitemcheckbox", { name: /Labels/ })).toBeVisible()
   })
 
-  it("says that the service does not answer, until a tile arrives", () => {
+  it("is not offered before the server has named its role", async () => {
+    vi.spyOn(apiClient, "getDeployment").mockReturnValue(new Promise(() => {}))
+    renderWithIntl(menu)
+    await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
+    expect(screen.getByRole("menuitemcheckbox", { name: /Labels/ })).toBeVisible()
+    expect(screen.queryByText("Oberflächenabfluss")).not.toBeInTheDocument()
+  })
+
+  it("says that a tile is missing for as long as it is in view", () => {
     const listeners = new Map<string, (event: object) => void>()
     const map = { on: (name: string, listener: (event: object) => void) => listeners.set(name, listener), off: () => {} }
     const { result } = renderHook(() => useSurfaceWaterFailed(map as unknown as MlMap, true))
     act(() => listeners.get("error")?.({ sourceId: "kp-basemap" }))
     expect(result.current).toBe(false)
-    act(() => listeners.get("error")?.({ sourceId: SURFACE_WATER_SOURCE_ID }))
+    const tile = { state: "errored", uses: 1 }
+    act(() => listeners.get("error")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile }))
+    act(() => listeners.get("sourcedata")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile: { state: "loaded", uses: 1 } }))
     expect(result.current).toBe(true)
-    act(() => listeners.get("sourcedata")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile: {} }))
+    tile.uses = 0
+    act(() => listeners.get("idle")?.({}))
     expect(result.current).toBe(false)
   })
 })
