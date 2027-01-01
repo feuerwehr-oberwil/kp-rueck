@@ -1,0 +1,197 @@
+"use client"
+
+/**
+ * «Ebenen» on the Lagekarte: map or aerial photo, KP Front's layers, the flood maps, and the
+ * page's own marks (Sperrungen, vehicles). What is on lives in `useMapLayers`; this only shows it.
+ */
+
+import { useId, type ReactNode } from "react"
+import { useTranslations } from "next-intl"
+import { Layers } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Switch } from "@/components/ui/switch"
+import type { ApiMapLayer } from "@/lib/api/types"
+import type { MapLayers } from "@/lib/hooks/use-map-layers"
+import { useNightTheme } from "@/lib/hooks/use-night-theme"
+import { dataDate, groupLayers, layerColor, SURFACE_WATER_ID, type LayerStatus } from "@/lib/map-layers/layers"
+import { SURFACE_WATER_CLASSES } from "@/lib/surface-water"
+import { useIntlLocale } from "@/lib/date-locale"
+import { cn } from "@/lib/utils"
+
+/** A switch of the page's own marks, under «Lage». */
+export interface SituationRow {
+  key: string
+  label: string
+  on: boolean
+  toggle: () => void
+}
+
+const HAZARD_GROUP = "Gefahren"
+
+/** The day of the pipe data in the reader's format. */
+export function useDataDate(layers: readonly ApiMapLayer[]): string | null {
+  const locale = useIntlLocale()
+  const date = dataDate(layers)
+  return date && new Date(date).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
+}
+
+export function LayerPanel({
+  layers,
+  situation,
+  iconOnly,
+}: {
+  layers: MapLayers
+  situation: readonly SituationRow[]
+  /** The phone Lagekarte: a 44px square in the column of the map's buttons. */
+  iconOnly: boolean
+}) {
+  const t = useTranslations("map.layers")
+  const tWater = useTranslations("map.surfaceWater")
+  const night = useNightTheme()
+  const utilities = layers.layers.filter((layer) => layer.kind !== "raster")
+  const date = useDataDate(utilities)
+  const onCount = layers.on.size + (layers.surfaceWater ? 1 : 0)
+  const changed = onCount > 0 || layers.photo
+  const groups = groupLayers(layers.layers)
+  // The federal surface-water map stands with the Kanton's flood areas – also where there are none.
+  if (layers.surfaceWaterOffered && !groups.some(({ group }) => group === HAZARD_GROUP)) groups.push({ group: HAZARD_GROUP, layers: [] })
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          data-testid="map-layers-button"
+          aria-label={onCount > 0 ? t("openWithCount", { count: onCount }) : t("open")}
+          title={t("open")}
+          className={cn(
+            "flex items-center justify-center gap-1.5 rounded-md border text-xs font-medium shadow-md backdrop-blur-sm",
+            iconOnly ? "relative size-11" : "h-9 px-3 pointer-coarse:h-11",
+            changed
+              ? "border-sel-edge bg-card bg-[image:linear-gradient(var(--sel-wash),var(--sel-wash))] text-sel-foreground"
+              : "border-border bg-card/95 text-foreground hover:bg-card",
+          )}
+        >
+          <Layers className="size-4" aria-hidden />
+          {!iconOnly && t("open")}
+          {onCount > 0 && (
+            <span
+              aria-hidden
+              className={cn(
+                "flex h-4 min-w-4 items-center justify-center rounded-full bg-sel px-1 text-2xs font-semibold text-background tabular-nums",
+                iconOnly && "absolute -top-1 -right-1",
+              )}
+            >
+              {onCount}
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" side={iconOnly ? "left" : "bottom"} collisionPadding={8} aria-label={t("open")} className="w-72 space-y-3 p-3">
+        <Section heading={t("base")}>
+          <div role="group" aria-label={t("base")} className="grid grid-cols-2 gap-1">
+            {([false, true] as const).map((photo) => (
+              <Button
+                key={String(photo)}
+                size="xs"
+                variant={layers.photo === photo ? "selected" : "outline"}
+                aria-pressed={layers.photo === photo}
+                onClick={() => layers.setPhoto(photo)}
+              >
+                {photo ? t("photo") : t("map")}
+              </Button>
+            ))}
+          </div>
+        </Section>
+
+        {groups.map(({ group, layers: members }) => (
+          // The names of groups and layers are KP Front's, as its map shows them.
+          <Section key={group} heading={group}>
+            {members.map((layer) => (
+              <LayerRow
+                key={layer.id}
+                label={layer.label}
+                on={layers.on.has(layer.id)}
+                onToggle={() => layers.toggle(layer.id)}
+                status={layers.status.get(layer.id)}
+                swatch={layer.kind === "raster" ? null : <Swatch color={layerColor(layer, night)} dot={layer.kind === "point"} />}
+              />
+            ))}
+            {group === HAZARD_GROUP && layers.surfaceWaterOffered && (
+              <LayerRow
+                label={tWater("layer")}
+                on={layers.surfaceWater}
+                onToggle={() => layers.toggle(SURFACE_WATER_ID)}
+                status={layers.status.get(SURFACE_WATER_ID)}
+                swatch={<Swatch color={SURFACE_WATER_CLASSES[0].color} dot={false} />}
+              />
+            )}
+          </Section>
+        ))}
+
+        {situation.length > 0 && (
+          <Section heading={t("situation")}>
+            {situation.map(({ key, label, on, toggle }) => (
+              <LayerRow key={key} label={label} on={on} onToggle={toggle} />
+            ))}
+          </Section>
+        )}
+
+        {(date || layers.fromCopy) && (
+          <p className="text-xs text-muted-foreground">
+            {[date && t("dataDate", { date }), layers.fromCopy && t("fromCopy")].filter(Boolean).join(" ")}
+          </p>
+        )}
+        <Button variant="outline" size="xs" className="w-full" disabled={onCount === 0} onClick={layers.allOff}>
+          {t("allOff")}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function Section({ heading, children }: { heading: string; children: ReactNode }) {
+  return (
+    <section className="space-y-0.5">
+      <h3 className="pb-1 text-xs font-semibold text-muted-foreground">{heading}</h3>
+      {children}
+    </section>
+  )
+}
+
+/** The layer's colour: a dash for a line, a dot for a point. */
+function Swatch({ color, dot }: { color: string; dot: boolean }) {
+  return <span aria-hidden className={cn("shrink-0 rounded-full", dot ? "size-2.5" : "h-1 w-5")} style={{ backgroundColor: color }} />
+}
+
+function LayerRow({
+  label,
+  on,
+  onToggle,
+  status,
+  swatch,
+}: {
+  label: string
+  on: boolean
+  onToggle: () => void
+  status?: LayerStatus
+  swatch?: ReactNode
+}) {
+  const t = useTranslations("map.layers")
+  const id = useId()
+  return (
+    <div className="flex min-h-8 items-center gap-2.5 pointer-coarse:min-h-11 max-md:min-h-11">
+      <Switch id={id} checked={on} onCheckedChange={onToggle} />
+      <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer py-1 text-sm">
+        {label}
+        {on && status && status !== "ready" && (
+          <span className={cn("block text-xs", status === "failed" ? "font-medium text-warning-foreground" : "text-muted-foreground")}>
+            {t(`status.${status}`)}
+          </span>
+        )}
+      </label>
+      {swatch}
+    </div>
+  )
+}

@@ -2,9 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MapLegend } from "@/components/map-legend"
-import { MapViewMenu } from "@/app/map/view-menu"
-import { DEFAULT_MAP_VIEW_OPTIONS } from "@/app/map/map-view-options"
-import { apiClient } from "@/lib/api-client"
 import { SURFACE_WATER_SOURCE_ID } from "@/lib/surface-water"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 import { SurfaceWaterLayer } from "./surface-water"
@@ -17,19 +14,6 @@ vi.mock("react-map-gl/maplibre", () => {
 })
 
 afterEach(() => vi.restoreAllMocks())
-
-const menu = (
-  <MapViewMenu
-    options={DEFAULT_MAP_VIEW_OPTIONS}
-    changeView={() => {}}
-    gpsAvailable={false}
-    hasClosures={false}
-    weatherAvailable={false}
-    isMobile={false}
-    statusGroupCounts={{ open: 0, active: 0, completed: 0 }}
-    colorLegend={[]}
-  />
-)
 
 describe("the surface-water layer", () => {
   it("opens the legend when it goes on: depth classes, what is missing, the source", async () => {
@@ -44,29 +28,6 @@ describe("the surface-water layer", () => {
 
     rerender(<MapLegend surfaceWater="failed" />)
     expect(screen.getByText(/braucht Internet/)).toBeVisible()
-  })
-
-  it("is offered on the hosted board, not on KP Rück Offline", async () => {
-    const role = vi.spyOn(apiClient, "getDeployment")
-    role.mockResolvedValue({ role: "production", label: null, blocked_domains: [] })
-    const hosted = renderWithIntl(menu)
-    await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
-    expect(await screen.findByRole("menuitemcheckbox", { name: /Oberflächenabfluss/ })).not.toBeChecked()
-    hosted.unmount()
-
-    role.mockResolvedValue({ role: "standby", label: "Offline", blocked_domains: [] })
-    renderWithIntl(menu)
-    await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
-    await vi.waitFor(() => expect(screen.queryByText("Oberflächenabfluss")).not.toBeInTheDocument())
-    expect(screen.getByRole("menuitemcheckbox", { name: /Labels/ })).toBeVisible()
-  })
-
-  it("is not offered before the server has named its role", async () => {
-    vi.spyOn(apiClient, "getDeployment").mockReturnValue(new Promise(() => {}))
-    renderWithIntl(menu)
-    await userEvent.click(screen.getByRole("button", { name: /Ansicht/ }))
-    expect(screen.getByRole("menuitemcheckbox", { name: /Labels/ })).toBeVisible()
-    expect(screen.queryByText("Oberflächenabfluss")).not.toBeInTheDocument()
   })
 
   it("says that a tile is missing for as long as it is in view, also before the map has loaded", () => {

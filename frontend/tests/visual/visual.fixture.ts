@@ -52,8 +52,8 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
  * Nothing leaves the box. A foreign tile (OSM, CARTO, ArcGIS — lib/hooks/use-map-mode.ts)
- * becomes a flat tile; any other foreign request is aborted, so a new third-party call
- * shows up as a broken thing in a diff instead of as a flaky one. The local offline
+ * becomes a flat tile, a swisstopo vector tile an empty one (the style's own ground); any other
+ * foreign request is aborted, so a new third-party call shows up as a broken thing in a diff instead of as a flaky one. The local offline
  * tileserver (`/tiles/*`) answers 404: the seed sets map_mode «online», and a probe that
  * failed fast is the same on every run.
  */
@@ -69,6 +69,7 @@ async function stubNetwork(context: BrowserContext) {
           body: /dark/.test(url) ? TILE_DARK : TILE_LIGHT,
         });
       }
+      if (url.endsWith('.pbf')) return route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' });
       return route.abort('blockedbyclient');
     },
   );

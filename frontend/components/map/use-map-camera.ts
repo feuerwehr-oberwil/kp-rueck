@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { ApiVehiclePosition } from "@/lib/api-client"
 import { isLocatedIncident, type MapIncident } from "@/lib/map-incident"
-import { boxInside, fitTo, type LatLngPoint } from "@/lib/map-view"
+import { boxInside, fitTo, inView, type ClientBox, type LatLngPoint } from "@/lib/map-view"
 import { focusOffset } from "@/lib/map-labels"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { SELECTED_LABEL_ATTR } from "./incident-label"
@@ -87,9 +87,10 @@ function selectedLabelBox(map: MlMap, lngLat: [number, number]) {
 }
 
 /**
- * Pan to the selected incident, KEEPING the operator's zoom. On the desktop the pin is centred; on
- * a phone (`compact`) the pin AND its card are – the pin lands left of centre so the card ends
- * inside the map, clear of the chrome (`focusOffset`, owner pick 6A).
+ * Bring the selected incident into view, KEEPING the operator's zoom. A pin in view stays where it
+ * is: the map moves only for one outside, or under the map's chrome. Then the desktop centres the
+ * pin; a phone (`compact`) the pin AND its card – the pin lands left of centre so the card ends
+ * inside the map, clear of the chrome (`focusOffset`).
  */
 export function usePanToSelected(
   map: MlMap | null,
@@ -98,6 +99,7 @@ export function usePanToSelected(
   trigger: number,
   compact: boolean,
   padding: FitPadding,
+  covers: () => ClientBox[],
 ) {
   // The incidents are read, not depended on: a poll tick must not re-fly the map.
   const incidentsRef = useRef(incidents)
@@ -116,10 +118,13 @@ export function usePanToSelected(
       : undefined,
   )
 
+  const isInView = useEffectEvent((point: LatLngPoint) => map !== null && inView(map, point, covers(), FOCUS_MARGIN))
+
   useEffect(() => {
     if (!map || !selectedIncidentId) return
     const incident = incidentsRef.current.find((inc) => inc.id === selectedIncidentId)
     if (!incident || !incident.location_lat || !incident.location_lng) return
+    if (isInView([incident.location_lat, incident.location_lng])) return
 
     // This used to fly to 16 every time, so clicking down a list of incidents zoomed in, out, in
     // again — the operator set a working scale and every click threw it away. The zoom is only

@@ -53,6 +53,10 @@ import { PlanningAddConfirm, RekoOverwriteConfirm, type PlanningAddQuestion, typ
 import { MapIncidentRail } from "./incident-rail"
 import { ClosuresPanel, type ClosureDraft } from "@/components/map/closures-panel"
 import { useClosures } from "@/lib/hooks/use-closures"
+import { useMapLayers } from "@/lib/hooks/use-map-layers"
+import { SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import type { MapPlace } from "@/components/map/map-place"
+import type { MapTools } from "@/components/map/map-view"
 import { MapPageHeader } from "./map-page-header"
 import { useMapViewOptions } from "./map-view-options"
 import { PhoneMapCountChip, PhoneMapSearch } from "./phone-map-chrome"
@@ -164,6 +168,8 @@ export default function MapPage() {
   // «Ansicht»: status groups, layers and «Färben nach» – one object, one change function.
   const [view, changeView] = useMapViewOptions()
   const { statusFilters, colorBy } = view
+  const layers = useMapLayers(selectedEvent?.id ?? null, incidents)
+  const [place, setPlace] = useState<MapPlace | null>(null)
   // The board's numbering (display_order), so «3» is the same truck on both screens.
   const vehicleTypes = useVehicleShortcuts()
   // Zuweisungslinien and Distanz are drawn from vehicle GPS positions. Without
@@ -527,20 +533,35 @@ export default function MapPage() {
   const viewMenu = (
     <MapViewMenu
       options={view}
-      changeView={(change) => {
-        // The phone's Einsatz peek covers the legend, which opens with the surface-water layer.
-        const waterOn = change.type === 'toggle' && change.option === 'showSurfaceWater' && !view.showSurfaceWater
-        if (isMobile && waterOn) setSelectedIncidentId(null)
-        changeView(change)
-      }}
+      changeView={changeView}
       gpsAvailable={gpsAvailable}
-      hasClosures={closureList.closures.length > 0}
       weatherAvailable={weatherAvailable}
       isMobile={isMobile}
       statusGroupCounts={statusGroupCounts}
       colorLegend={colorLegend}
     />
   )
+  const tools: MapTools = {
+    layers: {
+      ...layers,
+      toggle: (id) => {
+        // The phone's Einsatz peek covers the legend, which opens with the surface-water layer.
+        if (isMobile && id === SURFACE_WATER_ID && !layers.surfaceWater) setSelectedIncidentId(null)
+        layers.toggle(id)
+      },
+    },
+    // Offered only while there is something to switch: a Sperrung, a vehicle with GPS.
+    situation: [
+      ...(closureList.closures.length > 0
+        ? [{ key: 'closures', label: t('page.closures'), on: view.showClosures, toggle: () => changeView({ type: 'toggle', option: 'showClosures' }) }]
+        : []),
+      ...(gpsAvailable
+        ? [{ key: 'vehicles', label: t('legend.vehiclesGps'), on: view.showVehicles, toggle: () => changeView({ type: 'toggle', option: 'showVehicles' }) }]
+        : []),
+    ],
+    place,
+    onPlaceChange: setPlace,
+  }
   // The phone Lagekarte's floating chrome (owner pick 3A, 24.11.2026; MapView `floating`).
   const phoneSearchRow = (
     <PhoneMapSearch
@@ -550,6 +571,7 @@ export default function MapPage() {
       onHitsOpenChange={setSearchHitsOpen}
       hits={searchHits}
       onPick={focusOnPhoneMap}
+      onPickPlace={setPlace}
       viewMenu={viewMenu}
       formatLocation={formatLocation}
     />
@@ -633,7 +655,7 @@ export default function MapPage() {
               hoverCardsDisabled={isMobile || planningActive || rekoModeActive}
               onGpsAvailabilityChange={setGpsAvailable}
               showWeather={view.showWeather}
-              showSurfaceWater={view.showSurfaceWater}
+              tools={tools}
               onWeatherAvailabilityChange={setWeatherAvailable}
               // The phone: a tap on empty map closes the peek and the search hits.
               onMapClick={

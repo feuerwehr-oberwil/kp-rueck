@@ -24,14 +24,18 @@ import Map, {
   type ViewStateChangeEvent,
 } from 'react-map-gl/maplibre'
 
-import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT } from '@/lib/map-view'
-import { offlineBasemapFor, useMapMode } from '@/lib/hooks/use-map-mode'
+import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT, NIGHT_PHOTO_PAINT, PHOTO_PAINT } from '@/lib/map-view'
+import { LAYER_SOURCE_PREFIX } from '@/lib/map-layers/layers'
+import { getApiUrl } from '@/lib/env'
+import { offlineBasemapFor, useMapMode, type RasterBasemap } from '@/lib/hooks/use-map-mode'
+import { useOwnMap } from '@/lib/hooks/use-own-map'
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability'
 import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
 import { SURFACE_WATER_SOURCE_ID } from '@/lib/surface-water'
+import { AERIAL_PHOTO, inSwitzerland, SWISSTOPO_ATTRIBUTION, swisstopoStyle } from '@/lib/swisstopo-style'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MapAttribution } from './map-attribution'
@@ -43,9 +47,13 @@ import { MapAttribution } from './map-attribution'
 // surface imports this module.
 if (typeof window !== 'undefined') setWorkerUrl(MAPLIBRE_WORKER_URL)
 
+const SWISSTOPO_ATTRIBUTION_TEXT = '© swisstopo'
+
 /** Ids of the basemap source/layer pair. Surface layers stay above it by rendering after it. */
 export const BASE_SOURCE_ID = 'kp-basemap'
 export const BASE_LAYER_ID = 'kp-basemap-tiles'
+/** swisstopo's vector tiles. An id of their own: a raster basemap that follows them would else bind to this source. */
+const SWISS_SOURCE_ID = 'kp-basemap-swisstopo'
 
 /**
  * WebGL context attributes for the one surface that captures the canvas (print).
@@ -76,9 +84,24 @@ const MAP_CANVAS_STYLE: CSSProperties = { width: '100%', height: '100%' }
  * `blob:` URL, which has no base to resolve against: `new Request('/tiles/data/v3/13/…pbf')`
  * throws «Failed to parse URL». The result is a map that looks like it loaded and then draws
  * nothing. Unconditional on purpose: it is a no-op for the absolute online tile URLs.
+ *
+ * A flood layer's tiles come from our own backend behind the login, so they carry the session
+ * also where the backend has another origin than the page.
  */
-const transformRequest: RequestTransformFunction = (url) =>
-  url.startsWith('/') ? { url: window.location.origin + url } : { url }
+const transformRequest: RequestTransformFunction = (url) => {
+  const absolute = url.startsWith('/') ? window.location.origin + url : url
+  return absolute.includes('/api/map-layers/') ? { url: absolute, credentials: 'include' } : { url: absolute }
+}
+
+/** The aerial photo as a raster basemap: swisstopo's, or this server's own copy. */
+const aerialPhoto = (own: boolean): RasterBasemap => ({
+  tiles: own ? [`${getApiUrl()}/api/map-layers/own-map/photo/{z}/{x}/{y}`] : AERIAL_PHOTO.tiles,
+  tileSize: 256,
+  maxzoom: own ? AERIAL_PHOTO.ownMaxzoom : AERIAL_PHOTO.maxzoom,
+  bounds: AERIAL_PHOTO.bounds,
+  attribution: SWISSTOPO_ATTRIBUTION,
+  dark: false,
+})
 
 /**
  * Muting for the offline VECTOR style, where the basemap is not ours to paint.
@@ -192,6 +215,10 @@ export interface BaseMapProps {
   enlarged?: number
   /** A layer is on that is read by its colours (surface water): mute nothing that is drawn. */
   trueColors?: boolean
+  /** The aerial photo instead of the map – in Switzerland only. */
+  photo?: boolean
+  /** A note beside the map's source – the date of the pipe data. */
+  sourceNote?: string | null
   onClick?: (event: MapLayerMouseEvent) => void
   /** The live instance, for surfaces that drive it from outside (`fitBounds`, `flyTo`). */
   onLoad?: (map: MlMap) => void
@@ -206,7 +233,8 @@ export interface BaseMapProps {
  * it belongs to. That field is not in react-map-gl's `ErrorEvent` type, hence the narrowing.
  */
 function isBasemapTileError(event: ErrorEvent): boolean {
-  return (event as { sourceId?: unknown }).sourceId === BASE_SOURCE_ID
+  const { sourceId } = event as { sourceId?: unknown }
+  return sourceId === BASE_SOURCE_ID || sourceId === SWISS_SOURCE_ID
 }
 
 /**
@@ -292,7 +320,8 @@ export function baseLayerMoves(layers: OrderedLayer[]): LayerMove[] {
  * The live layer order, classified.
  *
  * The surfaces draw their overlays from GeoJSON sources they hand in as children, and the rain
- * radar from an image source. The surface-water map is the one raster overlay, so it is named. Everything else in the style – our raster basemap, and the offline
+ * radar from an image source. The raster overlays (surface water, flood areas) are known by their
+ * source id. Everything else in the style – our raster basemap, and the offline
  * vector style's own ~47 layers with their `background` and vector sources – is basemap. Classifying by source type rather than by layer id
  * keeps this true for overlays that do not exist yet, and needs no import of the overlay
  * components (which would be a cycle, and a list to keep in sync).
@@ -303,7 +332,7 @@ function orderedLayers(map: MlMap): OrderedLayer[] {
   return (style.layers ?? []).map((layer) => {
     const id = 'source' in layer && typeof layer.source === 'string' ? layer.source : null
     const source = id ? sources[id] : undefined
-    const overlay = source?.type === 'geojson' || source?.type === 'image' || id === SURFACE_WATER_SOURCE_ID
+    const overlay = source?.type === 'geojson' || source?.type === 'image' || id === SURFACE_WATER_SOURCE_ID || !!id?.startsWith(LAYER_SOURCE_PREFIX)
     return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !overlay }
   })
 }
@@ -318,6 +347,8 @@ export function BaseMap({
   forceDayPaint,
   enlarged = 1,
   trueColors = false,
+  photo = false,
+  sourceNote = null,
   onClick,
   onLoad,
   children,
@@ -331,7 +362,10 @@ export function BaseMap({
     'NavigationControl.ZoomOut': t('controls.zoomOut'),
     'Popup.Close': t('controls.closePopup'),
   }
-  const { isOnline, getOnlineRasterBasemap, handleTileError } = useMapMode()
+  const { isOnline, mapStyle: station, getOnlineRasterBasemap, handleTileError } = useMapMode()
+  // swisstopo draws Switzerland alone: a map that opens abroad keeps OpenStreetMap.
+  const [swiss] = useState(() => inSwitzerland(initialViewState))
+  const ownMap = useOwnMap(!isOnline)
   const { availability } = useTileAvailability()
   // A paint spec is data handed to the renderer, so unlike a CSS class it has to be recomputed
   // when the operator flips the theme.
@@ -371,7 +405,19 @@ export function BaseMap({
   // blank rectangle with no error. Settings already refuses to select offline in that state; this
   // is what happens if it becomes effective anyway.
   const onlineRaster = useMemo(() => getOnlineRasterBasemap(), [getOnlineRasterBasemap])
-  const raster = offline?.kind === 'raster' ? offline.source : offline ? null : onlineRaster
+  // The aerial photo and swisstopo's map, online or from this server's own copy. Offline without
+  // such a copy, the tileserver's map stands in for both; until the server has said which copies it
+  // holds, the map in view stays.
+  const photoRaster = useMemo(
+    () => (photo && swiss && (isOnline || !ownMap || ownMap.photo) ? aerialPhoto(!isOnline && ownMap !== null) : null),
+    [photo, swiss, isOnline, ownMap],
+  )
+  const swissStyle = useMemo(() => {
+    if (photoRaster || station !== 'swisstopo' || !swiss || !(isOnline || !ownMap || ownMap.base)) return null
+    return swisstopoStyle(SWISS_SOURCE_ID, night, isOnline || !ownMap ? undefined : `${getApiUrl()}/api/map-layers/own-map/base/{z}/{x}/{y}`)
+  }, [photoRaster, station, swiss, isOnline, ownMap, night])
+  const tileserver = photoRaster || swissStyle ? null : offline
+  const raster = photoRaster ?? (swissStyle ? null : tileserver?.kind === 'raster' ? tileserver.source : tileserver ? null : onlineRaster)
 
   const fallbackScheduled = useRef(false)
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -460,7 +506,7 @@ export function BaseMap({
         MAP_STACKING,
         CONTROL_Z_ORDER,
         CONTROL_LOOK,
-        offline?.kind === 'vector' && (trueColors ? VECTOR_CANVAS_FILTER_TRUE_COLORS : VECTOR_CANVAS_FILTER),
+        tileserver?.kind === 'vector' && (trueColors ? VECTOR_CANVAS_FILTER_TRUE_COLORS : VECTOR_CANVAS_FILTER),
         className,
       )}
     >
@@ -470,7 +516,7 @@ export function BaseMap({
         // Consumed once per instance, so on a recovery remount it must see the view as it stood a
         // moment ago: healing must not throw the operator back to the opening framing.
         initialViewState={viewRef.current ?? initialViewState}
-        mapStyle={offline?.kind === 'vector' ? offline.styleUrl : EMPTY_STYLE}
+        mapStyle={swissStyle ?? (tileserver?.kind === 'vector' ? tileserver.styleUrl : EMPTY_STYLE)}
         style={MAP_CANVAS_STYLE}
         transformRequest={transformRequest}
         interactive={interactive}
@@ -515,6 +561,7 @@ export function BaseMap({
             tiles={raster.tiles}
             tileSize={raster.tileSize / enlarged}
             maxzoom={raster.maxzoom}
+            {...(raster.bounds && { bounds: raster.bounds })}
             attribution={raster.attribution}
           >
             {/* An already-dark raster («Dunkel (CARTO)») is lifted in BOTH themes, print included:
@@ -523,13 +570,26 @@ export function BaseMap({
             <Layer
               id={BASE_LAYER_ID}
               type="raster"
-              paint={raster.dark ? DARK_BASE_PAINT : night ? NIGHT_BASE_PAINT : DAY_BASE_PAINT}
+              paint={
+                photoRaster ? (night ? NIGHT_PHOTO_PAINT : PHOTO_PAINT)
+                  : raster.dark ? DARK_BASE_PAINT : night ? NIGHT_BASE_PAINT : DAY_BASE_PAINT
+              }
             />
           </Source>
         )}
 
         {children}
       </Map>
+
+      {/* swisstopo's terms ask for the source in view; the ⓘ beside it holds the rest. */}
+      {(photoRaster || swissStyle || sourceNote) && (
+        <p
+          data-map-source
+          className="pointer-events-none absolute right-10 bottom-2 rounded-sm bg-card/80 px-1 text-2xs text-card-foreground"
+        >
+          {[sourceNote, (photoRaster || swissStyle) && SWISSTOPO_ATTRIBUTION_TEXT].filter(Boolean).join(' · ')}
+        </p>
+      )}
 
       {/* No map, working chrome. Either auto-healing gave up (the GPU keeps dropping the context)
           or it never started at all (no WebGL on this machine – the wall-display case). Both are

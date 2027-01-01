@@ -24,6 +24,11 @@ import { STATUS_GROUP_BORDER_STYLE, type StatusGroup } from "./types/incidents"
 /** THE map ink (slate-800): a thing, not a state, so no hue (hill climb r18, COL-09). It
  *  holds white text (14:1) and reads on the light basemap and the dimmed night one alike. */
 export const MAP_INK = "#1e293b"
+/** The light edge of a dot on the map, in both themes. */
+export const MAP_PAPER = "#ffffff"
+
+/** The measured line on the Lagekarte: yellow is no priority, no state and no layer. It lies on an ink casing. */
+export const MEASURE_COLOR = "#facc15"
 
 /** THE «nothing here» grey: an incident with no value in the «Färben nach» dimension, a pin
  *  in no Auftrag in the pickers. One grey for one meaning (COL-09) – lighter than `offline`. */

@@ -8,7 +8,7 @@
  */
 
 import { Layer, Source, useMap } from "react-map-gl/maplibre"
-import { useSurfaceWaterFailed } from "@/lib/hooks/use-surface-water-failed"
+import { useTilesFailed } from "@/lib/hooks/use-tiles-failed"
 import { vis } from "@/lib/map-view"
 import { SURFACE_WATER_OPACITY, SURFACE_WATER_SOURCE_ID, SURFACE_WATER_TILES } from "@/lib/surface-water"
 
@@ -22,7 +22,7 @@ interface SurfaceWaterLayerProps {
 
 export function SurfaceWaterLayer({ visible, onFailedChange }: SurfaceWaterLayerProps) {
   const map = useMap().current?.getMap() ?? null
-  useSurfaceWaterFailed(map, visible, onFailedChange)
+  useTilesFailed(map, SURFACE_WATER_SOURCE_ID, visible, onFailedChange)
   return (
     <Source id={SURFACE_WATER_SOURCE_ID} type="raster" {...SURFACE_WATER_TILES}>
       <Layer id="surface-water-layer" type="raster" layout={vis(visible)} paint={PAINT} />

@@ -6,6 +6,7 @@
  */
 
 import { SURFACE_WATER_HOST } from '@/lib/surface-water'
+import { SWISSTOPO_TILE_HOST } from '@/lib/swisstopo-host'
 
 /**
  * The backend origin the browser is allowed to address directly, handed down by the
@@ -169,6 +170,7 @@ export function buildContentSecurityPolicy(env: CspEnvironment = {}): string {
       'https://*.basemaps.cartocdn.com',
       'https://server.arcgisonline.com',
       SURFACE_WATER_HOST,
+      SWISSTOPO_TILE_HOST,
       ...devTiles,
       ...devSockets,
     ]),

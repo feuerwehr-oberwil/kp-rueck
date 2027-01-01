@@ -1,0 +1,30 @@
+import { useEffect, useState } from 'react'
+import { getApiUrl } from '@/lib/env'
+import type { ApiOwnMap } from '@/lib/api/types'
+
+const NONE: ApiOwnMap = { base: null, photo: null }
+const isOwnMap = (value: unknown): value is ApiOwnMap =>
+  typeof value === 'object' && value !== null && 'base' in value && 'photo' in value
+
+/**
+ * This server's own copy of the swisstopo map, asked for only while a map runs without internet
+ * (`needed`). The route is open, so the wall display reads it too. Null until the server has
+ * answered; a failed request = no copy.
+ */
+export function useOwnMap(needed: boolean): ApiOwnMap | null {
+  const [own, setOwn] = useState<ApiOwnMap | null>(null)
+  useEffect(() => {
+    if (!needed) return
+    const controller = new AbortController()
+    fetch(`${getApiUrl()}/api/map-layers/own-map/`, { signal: controller.signal })
+      .then(async (answer) => {
+        const body: unknown = await answer.json()
+        setOwn(answer.ok && isOwnMap(body) ? body : NONE)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setOwn(NONE)
+      })
+    return () => controller.abort()
+  }, [needed])
+  return own
+}

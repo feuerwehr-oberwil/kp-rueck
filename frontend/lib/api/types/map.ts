@@ -8,3 +8,9 @@ import type { In, Out } from '../wire'
 export type ApiClosure = Out<'ClosureResponse'>
 
 export type ApiClosureCreate = In<'ClosureCreate'>
+
+/** The layers of KP Front this board may show (`lib/map-layers`). */
+export type ApiMapLayers = Out<'MapLayersOut'>
+export type ApiMapLayer = Out<'MapLayerOut'>
+/** This server's own copy of the swisstopo map. */
+export type ApiOwnMap = Out<'OwnMapOut'>

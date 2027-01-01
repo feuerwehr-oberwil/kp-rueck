@@ -5,6 +5,13 @@ import { useTranslations } from "next-intl"
 import type { Map as MlMap } from "maplibre-gl"
 import { Marker } from "react-map-gl/maplibre"
 import { BaseMap } from "@/components/map/base-map"
+import { LayerAnchor, MapLayers } from "@/components/map/map-layers"
+import { SurfaceWaterLayer } from "@/components/map/surface-water"
+import { useDataDate } from "@/components/map/layer-panel"
+import { useEvent } from "@/lib/contexts/event-context"
+import { useMapLayers } from "@/lib/hooks/use-map-layers"
+import { layerColor, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import { SURFACE_WATER_CLASSES } from "@/lib/surface-water"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { PRIORITY_MARKER_COLORS } from "@/lib/map-colors"
 import { getIncidentLocationLabel } from "@/lib/incident-types"
@@ -68,6 +75,9 @@ const PRINT_MAP_CSS = `
 .print-map .maplibregl-canvas {
   filter: saturate(0.3) brightness(1.05) contrast(0.95) !important;
 }
+.print-map[data-true-colors="true"] .maplibregl-canvas {
+  filter: none !important;
+}
 .print-map .maplibregl-ctrl-bottom-right {
   display: none !important;
 }
@@ -125,6 +135,21 @@ interface PrintableMapProps {
  */
 export default function PrintableMap({ operations, numbering, onReady, onError, onLoading }: PrintableMapProps) {
   const t = useTranslations("print.map")
+  const tWater = useTranslations("map.surfaceWater")
+  // The layers that are on in this tab's Lagekarte print along, by its own rules (storm included).
+  const { selectedEvent } = useEvent()
+  const layers = useMapLayers(
+    selectedEvent?.id ?? null,
+    useMemo(() => operations.map((one) => ({ type: one.incidentType, status: one.status })), [operations]),
+  )
+  const { reportFailed } = layers
+  const reportSurfaceWater = useCallback((failed: boolean) => reportFailed(SURFACE_WATER_ID, failed), [reportFailed])
+  const shownLayers = layers.layers.filter((layer) => layers.on.has(layer.id))
+  const dataDate = useDataDate(shownLayers)
+  const shownNames = [...shownLayers.map((layer) => layer.label), ...(layers.surfaceWater ? [tWater("layer")] : [])]
+  const nameOf = (id: string) => (id === SURFACE_WATER_ID ? tWater("layer") : (layers.layers.find((layer) => layer.id === id)?.label ?? id))
+  const failedNames = [...layers.status].flatMap(([id, status]) => (status === "failed" ? [nameOf(id)] : []))
+  const layersLoading = [...layers.status.values()].includes("loading")
   const [ready, setReady] = useState(false)
   const mapRef = useRef<MlMap | null>(null)
   const deadlineRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -147,6 +172,9 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
 
   const geometryKey = points.map((point) => point.join(",")).sort().join(";")
   const lastGeometryRef = useRef(geometryKey)
+  // A layer that goes on, or arrives, is drawn before the sheet is ready again.
+  const layerKey = [...layers.status].map(([id, status]) => `${id}:${status === "loading"}`).join(";")
+  const lastLayerRef = useRef(layerKey)
 
   const fit = useCallback(
     (map: MlMap) => {
@@ -169,6 +197,9 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
   onErrorRef.current = onError
   const onLoadingRef = useRef(onLoading)
   onLoadingRef.current = onLoading
+  // A layer still on its way is missing on paper: the map counts as ready only without one.
+  const loadingRef = useRef(layersLoading)
+  loadingRef.current = layersLoading
   const awaitIdle = useCallback(() => {
     if (deadlineRef.current !== null) clearTimeout(deadlineRef.current)
     setReady(false)
@@ -180,11 +211,13 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
     fitRef.current = fit
     const geometryChanged = lastGeometryRef.current !== geometryKey
     lastGeometryRef.current = geometryKey
-    if (mapRef.current && geometryChanged) {
-      awaitIdle()
-      fit(mapRef.current)
-    }
-  }, [fit, geometryKey, awaitIdle])
+    const layersChanged = lastLayerRef.current !== layerKey
+    lastLayerRef.current = layerKey
+    if (!mapRef.current || (!geometryChanged && !layersChanged)) return
+    awaitIdle()
+    if (geometryChanged) fit(mapRef.current)
+    else mapRef.current.triggerRepaint()
+  }, [fit, geometryKey, layerKey, awaitIdle])
 
   // Nothing to map means nothing to wait for: without this the print button, which
   // holds until the map reports in, would stay disabled forever on a board whose
@@ -217,6 +250,7 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
       fitRef.current(map)
     }
     const idle = () => {
+      if (loadingRef.current) return
       if (deadlineRef.current !== null) clearTimeout(deadlineRef.current)
       setReady(true)
       onReadyRef.current?.()
@@ -253,6 +287,7 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
         className="print-map border border-paper-rule"
         style={{ height: MAP_HEIGHT, width: MAP_WIDTH }}
         data-testid="printable-map"
+        data-true-colors={shownNames.length > 0 || layers.photo ? "true" : "false"}
         data-map-ready={ready ? "true" : "false"}
       >
         <BaseMap
@@ -263,8 +298,13 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
           preserveDrawingBuffer
           // Paper is light in every theme – see PRINT_MAP_CSS.
           forceDayPaint
+          trueColors={shownNames.length > 0}
+          photo={layers.photo}
           onLoad={handleLoad}
         >
+          <SurfaceWaterLayer visible={layers.surfaceWater} onFailedChange={reportSurfaceWater} />
+          <LayerAnchor />
+          <MapLayers layers={layers} dark={layers.photo} />
           {mappableOperations.map((operation) => (
             <Marker
               key={operation.id}
@@ -294,6 +334,29 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
           <span>{t("legendLow")}</span>
         </div>
       </div>
+
+      {(shownNames.length > 0 || failedNames.length > 0) && (
+        <div className="mt-1 text-[9px] leading-tight" style={{ width: MAP_WIDTH }} data-testid="print-map-layers">
+          <div className="flex flex-wrap gap-x-3">
+            {shownLayers.map((layer) => (
+              <span key={layer.id} className="flex items-center gap-1">
+                {layer.kind !== "raster" && (
+                  <span className={layer.kind === "line" ? "h-0.5 w-3" : "size-1.5 rounded-full"} style={{ backgroundColor: layerColor(layer, layers.photo) }} />
+                )}
+                {layer.label}
+              </span>
+            ))}
+            {layers.surfaceWater && (
+              <span className="flex items-center gap-1">
+                <span className="h-1.5 w-3" style={{ backgroundColor: SURFACE_WATER_CLASSES[0].color }} />
+                {tWater("layer")}
+              </span>
+            )}
+            {dataDate && <span>{t("dataDate", { date: dataDate })}</span>}
+          </div>
+          {failedNames.length > 0 && <p className="font-semibold">{t("failed", { names: failedNames.join(", ") })}</p>}
+        </div>
+      )}
 
       {/* Marker key – a pin is only useful if it can be named without turning
           the page. Three columns so a dozen incidents cost four lines. */}

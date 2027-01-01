@@ -3426,6 +3426,42 @@
       "zoomOut": "Zoom arrière",
       "closePopup": "Fermer",
       "attribution": "Sources de la carte"
+    },
+    "layers": {
+      "open": "Couches",
+      "openWithCount": "Couches – {count} affichées",
+      "base": "Fond de carte",
+      "map": "Carte",
+      "photo": "Photo aérienne",
+      "situation": "Situation",
+      "allOff": "Masquer toutes les couches",
+      "dataDate": "Données des conduites du {date}",
+      "fromCopy": "KP Front ne répond pas – les couches viennent de la dernière copie.",
+      "status": {
+        "loading": "chargement …",
+        "empty": "aucune donnée",
+        "failed": "non chargé"
+      },
+      "failed": "Non chargé : {names}",
+      "failedHazard": "Une carte vide ne veut pas dire «aucun danger»."
+    },
+    "measure": {
+      "start": "Mesurer",
+      "end": "Terminer la mesure",
+      "undo": "Supprimer le dernier point",
+      "first": "Placer le premier point",
+      "next": "Placer le point suivant",
+      "total": "Mesuré : {distance}"
+    },
+    "place": {
+      "placeholder": "Chercher une adresse ou un lieu …",
+      "hits": "Adresses",
+      "showOnMap": "Montrer sur la carte",
+      "clear": "Retirer l’adresse de la carte"
+    },
+    "outside": {
+      "count": "{count, plural, one {# intervention} other {# interventions}} hors de la vue",
+      "show": "Montrer toutes les interventions"
     }
   },
   "nav": {
@@ -3938,7 +3974,9 @@
       "loading": "Chargement de la carte …",
       "legendHigh": "Haute",
       "legendMedium": "Moyenne",
-      "legendLow": "Basse"
+      "legendLow": "Basse",
+      "dataDate": "Données des conduites du {date}",
+      "failed": "Non chargé : {names}. Une carte vide ne veut pas dire «aucun danger»."
     }
   },
   "reko": {
@@ -4303,7 +4341,8 @@
             "label": "Style de carte",
             "description": "Style visuel de la carte (uniquement en mode en ligne)",
             "options": {
-              "osm": "OpenStreetMap (standard)",
+              "swisstopo": "swisstopo (par défaut)",
+              "osm": "OpenStreetMap",
               "topo": "Topographique (Esri)",
               "carto-light": "Voyager / clair (CARTO)",
               "carto-dark": "Sombre (CARTO)"
@@ -4337,6 +4376,12 @@
           "weather_gauge_station": {
             "label": "Niveau d’eau (station OFEV)",
             "description": "Numéro de la station de mesure de l’OFEV dont le panneau Météo de la carte montre le niveau, p. ex. 2106 (Birse, Münchenstein). Les numéros figurent sur hydrodaten.admin.ch. Vide = pas de niveau."
+          },
+          "map": {
+            "utility_layers": {
+              "label": "Conduites et hydrants",
+              "description": "Eau, eaux usées et gaz de KP Front sur la carte de situation, seulement après connexion. À activer seulement si la convention avec les services couvre KP Rück."
+            }
           }
         },
         "logo": {

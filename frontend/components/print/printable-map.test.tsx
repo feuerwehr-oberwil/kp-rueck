@@ -8,8 +8,15 @@ vi.mock("@/components/map/base-map", () => ({
     return null
   },
 }))
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key }))
+vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key, useLocale: () => "de" }))
 vi.mock("@/lib/map-view", () => ({ fitTo: vi.fn() }))
+vi.mock("@/components/map/map-layers", () => ({ LayerAnchor: () => null, MapLayers: () => null }))
+vi.mock("@/components/map/surface-water", () => ({ SurfaceWaterLayer: () => null }))
+vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: null }) }))
+const layers = vi.hoisted(() => ({ status: new Map<string, string>() }))
+vi.mock("@/lib/hooks/use-map-layers", () => ({
+  useMapLayers: () => ({ layers: [], on: new Set(), data: new Map(), status: layers.status, photo: false, surfaceWater: false, reportFailed: () => {} }),
+}))
 import PrintableMap from "./printable-map"
 import { makeOperation } from "@/test-utils/operation-fixtures"
 
@@ -26,12 +33,16 @@ function mount() {
   let idle: (() => void) | undefined
   const map = {
     off: vi.fn(),
+    triggerRepaint: vi.fn(),
     on: vi.fn((event: string, callback: () => void) => { if (event === "idle") idle = callback }),
   }
   return { ...result, onReady, onError, onLoading, map, load: () => act(() => fixture.onLoad?.(map)), idle: () => act(() => idle?.()) }
 }
 
-beforeEach(() => { vi.useFakeTimers() })
+beforeEach(() => {
+  vi.useFakeTimers()
+  layers.status = new Map()
+})
 afterEach(() => { cleanup(); vi.useRealTimers() })
 
 describe("print map readiness", () => {
@@ -54,6 +65,20 @@ describe("print map readiness", () => {
     view.idle()
     expect(view.onReady).toHaveBeenCalledOnce()
     expect(screen.getByTestId("printable-map")).toHaveAttribute("data-map-ready", "true")
+  })
+
+  it("waits for a layer that is still loading, and names one that failed", () => {
+    layers.status = new Map([["sewer", "loading"]])
+    const view = mount()
+    view.load()
+    view.idle()
+    expect(view.onReady).not.toHaveBeenCalled()
+    layers.status = new Map([["sewer", "failed"]])
+    view.rerender(<PrintableMap operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
+    expect(view.map.triggerRepaint).toHaveBeenCalled()
+    view.idle()
+    expect(view.onReady).toHaveBeenCalledOnce()
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed")
   })
 
   it("cancels the deadline when the map becomes idle in time", () => {
