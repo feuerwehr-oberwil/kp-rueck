@@ -136,9 +136,8 @@ class TestCreateAlarm:
     ):
         """«Meldung» → `description`, «Weitere Hinweise» → the first Notiz, by «Alarmannahme».
 
-        The board reads them as «Meldung» and «Notizen». The form used to have
-        nowhere to put the second one, so the first was pushed into `title` —
-        which a card only shows when it has no address, i.e. never for an alarm
+        The board reads them as «Meldung» and «Notizen». Neither goes into `title`:
+        a card only shows that when it has no address, i.e. never for an alarm
         the caller could name a street for.
         """
         token = generate_link_token("alarm", test_event.id)
