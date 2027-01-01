@@ -1,14 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { act, renderHook, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { Map as MlMap } from "maplibre-gl"
 import { MapLegend } from "@/components/map-legend"
 import { MapViewMenu } from "@/app/map/view-menu"
 import { DEFAULT_MAP_VIEW_OPTIONS } from "@/app/map/map-view-options"
 import { apiClient } from "@/lib/api-client"
 import { SURFACE_WATER_SOURCE_ID } from "@/lib/surface-water"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
-import { useSurfaceWaterFailed } from "@/lib/hooks/use-surface-water-failed"
+import { SurfaceWaterLayer } from "./surface-water"
+
+const { listeners } = vi.hoisted(() => ({ listeners: new Map<string, (event: object) => void>() }))
+vi.mock("react-map-gl/maplibre", () => {
+  // A map that has not loaded yet: it has listeners, and never fires `load`.
+  const map = { on: (name: string, listener: (event: object) => void) => listeners.set(name, listener), off: () => {} }
+  return { Layer: () => null, Source: () => null, useMap: () => ({ current: { getMap: () => map } }) }
+})
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -62,18 +68,17 @@ describe("the surface-water layer", () => {
     expect(screen.queryByText("Oberflächenabfluss")).not.toBeInTheDocument()
   })
 
-  it("says that a tile is missing for as long as it is in view", () => {
-    const listeners = new Map<string, (event: object) => void>()
-    const map = { on: (name: string, listener: (event: object) => void) => listeners.set(name, listener), off: () => {} }
-    const { result } = renderHook(() => useSurfaceWaterFailed(map as unknown as MlMap, true))
+  it("says that a tile is missing for as long as it is in view, also before the map has loaded", () => {
+    const onFailedChange = vi.fn()
+    render(<SurfaceWaterLayer visible onFailedChange={onFailedChange} />)
     act(() => listeners.get("error")?.({ sourceId: "kp-basemap" }))
-    expect(result.current).toBe(false)
+    expect(onFailedChange).not.toHaveBeenCalled()
     const tile = { state: "errored", uses: 1 }
     act(() => listeners.get("error")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile }))
     act(() => listeners.get("sourcedata")?.({ sourceId: SURFACE_WATER_SOURCE_ID, tile: { state: "loaded", uses: 1 } }))
-    expect(result.current).toBe(true)
+    expect(onFailedChange).toHaveBeenLastCalledWith(true)
     tile.uses = 0
     act(() => listeners.get("idle")?.({}))
-    expect(result.current).toBe(false)
+    expect(onFailedChange).toHaveBeenLastCalledWith(false)
   })
 })

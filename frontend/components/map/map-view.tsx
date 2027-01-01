@@ -60,7 +60,6 @@ import { useVehicleMarks } from "./use-vehicle-marks"
 import { mapChromeBoxes, useVehiclePlacement } from "./use-vehicle-placement"
 import { VehicleSpotMarker } from "./vehicle-marker"
 import { SurfaceWaterLayer } from "./surface-water"
-import { useSurfaceWaterFailed } from "@/lib/hooks/use-surface-water-failed"
 import { VehicleTrails } from "./vehicle-trails"
 import { WeatherRadarLayer } from "./weather-radar"
 import { WeatherRadarControls, useRadarPlayback } from "./weather-radar-controls"
@@ -549,7 +548,7 @@ export default function MapView({
   const [radarOpacity, setRadarOpacity] = useState(0.7)
   const warnings = useMemo(() => (weatherAvailable ? activeWarnings(weather, now) : []), [weatherAvailable, weather, now])
 
-  const surfaceWaterFailed = useSurfaceWaterFailed(map, showSurfaceWater)
+  const [surfaceWaterFailed, setSurfaceWaterFailed] = useState(false)
 
   // The «n ohne Koordinaten» list; open only while there is something in it.
   const [missingOpen, setMissingOpen] = useState(false)
@@ -594,7 +593,7 @@ export default function MapView({
         <NavigationControl position={floating ? "top-right" : "top-left"} showCompass={false} />
 
         {/* Overlay layers, bottom to top — the mount order IS the draw order. */}
-        <SurfaceWaterLayer visible={showSurfaceWater} />
+        <SurfaceWaterLayer visible={showSurfaceWater} onFailedChange={setSurfaceWaterFailed} />
         {/* Then the radar: weather lies under every line, route and marker. Always mounted (a
             transparent pixel until the first frame) so its place in the order is fixed. */}
         <WeatherRadarLayer
