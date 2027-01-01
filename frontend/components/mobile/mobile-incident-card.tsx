@@ -167,7 +167,7 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
           )}
 
           {/* Read-only here: the KP answers on the board. */}
-          {operation.newAddress && <NewAddressBand newAddress={operation.newAddress} className="mt-1.5" />}
+          {operation.newAddress && <NewAddressBand newAddress={operation.newAddress} className="my-1.5" />}
 
           {/* Einsatzleiter — who to raise on the radio. The desk's «EL» mark,
               never a star (leader-badge.tsx says why). */}
