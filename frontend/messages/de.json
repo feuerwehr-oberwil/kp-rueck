@@ -1870,7 +1870,7 @@
       "spotAriaNoNumbers": "{count} Einsätze – {address}",
       "spotHint": "Klick: Einsatz wählen · Doppelklick: öffnen",
       "spotClose": "Liste schliessen",
-      "groundMissing": "Ohne Internet: In diesem Ausschnitt fehlt die Grundkarte ganz oder teilweise."
+      "groundMissing": "Die Grundkarte fehlt in diesem Ausschnitt ganz oder teilweise."
     },
     "legend": {
       "show": "Legende anzeigen",

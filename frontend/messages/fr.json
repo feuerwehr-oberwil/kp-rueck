@@ -3183,7 +3183,7 @@
       "spotAriaNoNumbers": "{count} interventions – {address}",
       "spotHint": "Clic : choisir l’intervention · double-clic : ouvrir",
       "spotClose": "Fermer la liste",
-      "groundMissing": "Sans Internet : le fond de carte manque en tout ou en partie dans cette vue."
+      "groundMissing": "Le fond de carte manque en tout ou en partie dans cette vue."
     },
     "legend": {
       "show": "Afficher la légende",

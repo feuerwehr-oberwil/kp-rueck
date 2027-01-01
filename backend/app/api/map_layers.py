@@ -233,7 +233,9 @@ async def get_own_map_tile(kind: MapKind, z: Zoom, x: TileNumber, y: TileNumber)
 @router.get(
     "/{layer_id}/tiles/{z}/{x}/{y}",
     response_class=Response,
-    responses=refusals({404: "No such tile.", 502: "The Kanton's map service does not answer, or the layer is not known."})
+    responses=refusals(
+        {404: "No such tile.", 502: "The Kanton's map service does not answer, or the layer is not known."}
+    )
     | {200: {"content": {"image/png": {}}}},
 )
 async def get_map_layer_tile(

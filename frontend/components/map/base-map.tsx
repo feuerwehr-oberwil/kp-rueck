@@ -443,10 +443,10 @@ export function BaseMap({
   const tileserver = photoRaster || swissStyle ? null : offline
   const raster = photoRaster ?? (swissStyle ? null : tileserver?.kind === 'raster' ? tileserver.source : tileserver ? null : onlineRaster)
 
-  // Without internet an empty ground can look like a quiet area: say where the map is missing.
+  // An empty ground can look like a quiet area: say that the map is missing there.
   const [groundFailed, setGroundFailed] = useState(false)
-  useTilesFailed(liveMap, swissStyle ? SWISS_SOURCE_ID : BASE_SOURCE_ID, !live, setGroundFailed)
-  const groundMissing = !live && availability.status !== 'checking' && (groundFailed || (ground.from !== null && !ground.covered))
+  useTilesFailed(liveMap, swissStyle ? SWISS_SOURCE_ID : BASE_SOURCE_ID, true, setGroundFailed)
+  const groundMissing = groundFailed || (!live && availability.status !== 'checking' && ground.from !== null && !ground.covered)
 
   const fallbackScheduled = useRef(false)
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
