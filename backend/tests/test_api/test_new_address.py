@@ -7,7 +7,7 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_object_session, async_sessionmaker
 
 from app.database import AppSession
 from app.models import DiveraEmergency, Event, Incident, Setting, User
@@ -64,6 +64,9 @@ async def _alarm(db: AsyncSession) -> DiveraEmergency:
 
 
 async def _shown(client: AsyncClient, card: Incident) -> str | None:
+    session = async_object_session(card)
+    assert session is not None
+    await session.refresh(card)  # a poll wrote through a session of its own
     return (await client.get(f"/api/incidents/{card.id}")).json()["new_address"]
 
 
@@ -262,6 +265,47 @@ async def test_a_correction_by_hand_settles_the_offer_and_a_stale_board_cannot_m
     assert await _shown(editor_client, card) is None
 
 
+@pytest.mark.parametrize("first", ["Dorfstrasse 1, Buchs, SG", "4104 Oberwil"])
+async def test_the_band_never_shows_the_text_the_card_has(editor_client, db_session, board, first):
+    new = {"4104 Oberwil": "3298 Oberwil"}.get(first, "Dorfstrasse 1, Buchs, ZH")
+    await _deliver(editor_client, first)
+    await _deliver(editor_client, new)
+    card = (await editor_client.get(f"/api/incidents/{(await _card(db_session)).id}")).json()
+    assert card["new_address_display"] == new
+
+
+async def test_an_answer_stands_until_a_newer_version(editor_client, db_session, board):
+    await _deliver(editor_client, OLD, ts_update=100)
+    await _deliver(editor_client, NEW, ts_update=101)
+    card = await _card(db_session)
+    assert await _answer(editor_client, card, NEW, take=False) == 200
+    await _deliver(editor_client, OLD)  # a late copy without its version
+    await _deliver(editor_client, NEW, "poll", ts_update=101)
+    assert await _shown(editor_client, card) is None
+
+
+@pytest.mark.parametrize("via", ["webhook", "poll"])
+async def test_an_alarm_stored_before_the_column_knows_its_version_from_the_payload(
+    editor_client, db_session, board, via
+):
+    await _deliver(editor_client, THIRD, ts_update=103)
+    (await _alarm(db_session)).ts_update = None
+    await db_session.commit()
+    await _deliver(editor_client, NEW, via, ts_update=101)
+    assert await _shown(editor_client, await _card(db_session)) is None
+    assert (await _alarm(db_session)).address == THIRD
+
+
+async def test_an_offer_the_alarm_took_back_stays_on_the_card_as_withdrawn(editor_client, db_session, board):
+    for version, address in enumerate((OLD, NEW, OLD), start=100):
+        await _deliver(editor_client, address, ts_update=version)
+    card = await _card(db_session)
+    assert (card.address_offer["answer"], card.address_offer["revision"]) == ("withdrawn", 102)
+    for take in (True, False):  # a board that still shows the band
+        assert await _answer(editor_client, card, NEW, take=take) == 409
+    assert (await _place(db_session))[0] == OLD
+
+
 async def test_a_viewer_link_names_the_own_town_when_the_new_address_is_only_that(editor_client, db_session, board):
     await _deliver(editor_client, OLD)
     await _deliver(editor_client, "Oberwil (BL)")
@@ -302,6 +346,10 @@ async def test_a_repeat_without_an_address_changes_nothing(editor_client, db_ses
         ("12, Bahnhofstrasse, Pratteln", "Bahnhofstrasse 12, Pratteln", True),
         ("12a, Bahnhofstrasse, Pratteln", "Pratteln, Bahnhofstrasse 12 A", True),
         ("Teststrasse 1 1", "Teststrasse 11", False),
+        ("Bahnhof, Rheinfelden, Schweiz", "Bahnhof, Rheinfelden, Deutschland", False),
+        ("Bahnhof, Rheinfelden, Schweiz/Suisse/Svizzera/Svizra", "Bahnhof, Rheinfelden, Switzerland", True),
+        ("Teststrasse 28", "Teststrasse 28, Oberwil, Schweiz", True),
+        ("Teststrasse 28", "Teststrasse 28, Oberwil, Deutschland", False),
         (None, " ", True),
         (None, "Oberwil", False),
     ],

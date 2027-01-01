@@ -5,8 +5,9 @@ The alarm always holds the newest version its sender sent: a version older than 
 ``Incident.address_offer``: the address, the place that belongs to it, its version and the answer.
 Nothing of it reaches the card's own address or map point before «Ändern».
 
-The record stays after the answer. So the same address does not ask again, a late answer meets what
-was decided, and the notebook sync can tell × from «nobody answered» (``standby_sync``).
+The record never goes away again. An alarm that returns to the card's address withdraws its offer. So
+a late answer meets what was decided, and the notebook sync sees which side knows more
+(``standby_sync._merge_place``).
 
 Who writes it: a repeat (``take_repeat``, under the alarm's and the card's lock), a place found for
 its address (``alarm_attach.fill_pin``, both locks, only for the address it was found for), the
@@ -70,9 +71,9 @@ async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -
     emergency = await divera_crud.lock_divera_emergency(db, known.id) if known else None
     if emergency is None:
         return
-    version = payload.version
+    version, newest = payload.version, divera_crud.newest_version(emergency.ts_update, emergency.raw_payload_json)
     if version is not None:
-        if emergency.ts_update is not None and version < emergency.ts_update:
+        if newest is not None and version < newest:
             return
         emergency.ts_update = version
         await db.flush()  # `fill_pin` reads the row again
@@ -92,7 +93,7 @@ async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -
     card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
     offer = card.address_offer if card else None
     back = card is not None and same_place(card.location_address, address, home_city)
-    if back and version is None and offer and offer["answer"] is None:
+    if back and version is None:
         await db.flush()
         return
     emergency.address = address
@@ -100,21 +101,18 @@ async def take_repeat(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -
     # An open Alarmeingang reads the pool again; no Ereignis or Einsatz has new Rückmeldungen.
     after_commit(db, broadcast_divera_responses_update, set(), set())
     look_up_after_commit(db, emergency)
-    answered = offer is not None and offer["answer"] is not None
-    if card is not None and back:
-        if not answered or version is not None:
-            card.address_offer = None
-    elif card is not None and not (
-        answered and version is None and offer and same_place(offer["address"], address, home_city)
-    ):
-        card.address_offer = {
-            "address": address,
-            "lat": float(place[0]) if place else None,
-            "lng": float(place[1]) if place else None,
-            "revision": version,
-            "answer": None,
-        }
-    if card is not None and card.address_offer != offer:
+    if card is not None and (offer or not back):
+        card.address_offer = (
+            {**offer, "revision": version, "answer": "withdrawn"}
+            if back and offer
+            else {
+                "address": address,
+                "lat": float(place[0]) if place else None,
+                "lng": float(place[1]) if place else None,
+                "revision": version,
+                "answer": None,
+            }
+        )
         card.updated_at = datetime.now(UTC)
         await db.flush()
         await _tell_boards(db, card)

@@ -11,6 +11,11 @@ from .alarms import AlarmPayload
 from .incidents import IncidentResponse
 
 
+def alarm_version(ts_update: object) -> int | None:
+    """Divera's time of a version, or None for a value that puts nothing in order."""
+    return ts_update if isinstance(ts_update, int) and 0 < ts_update < 2**63 else None
+
+
 class DiveraWebhookPayload(AlarmPayload):
     """Divera 24/7 webhook payload structure (actual format from Divera PRO)."""
 
@@ -33,7 +38,7 @@ class DiveraWebhookPayload(AlarmPayload):
     @property
     def version(self) -> int | None:
         """``ts_update`` when it can put versions in order: Divera may send 0, and the column is a BIGINT."""
-        return self.ts_update if self.ts_update is not None and 0 < self.ts_update < 2**63 else None
+        return alarm_version(self.ts_update)
 
 
 class DiveraEmergencyResponse(BaseModel):

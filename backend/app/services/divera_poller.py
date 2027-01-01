@@ -393,7 +393,7 @@ async def _take_polled_repeats(alarms: list[schemas.DiveraWebhookPayload]) -> No
         known = pool.get(alarm.id)
         if known is None:
             continue
-        newer = alarm.version is not None and (known.ts_update is None or alarm.version > known.ts_update)
+        newer = alarm.version is not None and (known.version is None or alarm.version > known.version)
         moved = bool((alarm.address or "").strip()) and not same_place(known.address, alarm.address, home_city)
         if newer or moved or (pin(alarm.lat, alarm.lng) and not known.has_pin):
             async with async_session_maker() as db:

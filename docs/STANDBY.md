@@ -61,6 +61,8 @@ alarms keep writing to it. When the two meet again, per row and field:
   choice: this version, the other one, or for text **«Beide zusammen»**, both one below the
   other in a field that can be rewritten. Editors can read the details on either system and
   decide on the leading system. Viewers see the number of open conflicts;
+- «Neue Adresse» on an Einsatz: the newer version of the alarm stands, and address, map point and
+  answer stay together. «Ändern» on one system and × on the other is one conflict;
 - deleted on one side, changed on the other: the leader decides; the Einsatz stays when the
   leader changed it, and the deletion waits in the list («Löschen»), and vice versa
   («Wiederherstellen»);
@@ -203,6 +205,11 @@ nor in a round where the box's database cannot say whether it leads one. Run it 
 ```
 */5 * * * *  cd /path/to/kp-rueck && scripts/standby-follow.sh >> $HOME/kp-standby-follow.log 2>&1
 ```
+
+A box that leads an Ereignis while the hosted board gets a new column keeps syncing without it, and
+what only the new version shows is missing there – the band «Neue Adresse», for one. A box on 0.10.0 or
+older can then show «1 Änderung wartet» all the time although its work has arrived, and it writes
+the same Einsatz again in every round. Nothing is lost; it ends when the box has followed.
 
 ## Is it working?
 

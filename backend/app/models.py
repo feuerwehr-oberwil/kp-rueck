@@ -657,7 +657,8 @@ class AddressOffer(TypedDict):
     lat: float | None
     lng: float | None
     revision: int | None  # the alarm's `ts_update` that named it; None: the delivery carried none
-    answer: Literal["taken", "refused"] | None
+    # withdrawn: the alarm went back to the card's address.
+    answer: Literal["taken", "refused", "withdrawn"] | None
 
 
 class Incident(Base):

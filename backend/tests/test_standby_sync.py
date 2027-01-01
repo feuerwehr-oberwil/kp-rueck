@@ -31,6 +31,7 @@ from app.standby_sync import (
     event_tables,
     fetch_rows,
     merge,
+    pending_changes,
     settle_lead,
     sync_event,
 )
@@ -441,7 +442,9 @@ OLD_PLACE = {"location_address": "Teststrasse 28", "location_lat": 47.51, "locat
 NEW_PLACE = {"location_address": "Teststrasse 82", "location_lat": 47.52, "location_lng": 7.56}
 
 
-def _offer(answer: str | None = None, address: str = "Teststrasse 82", lat: float | None = None, revision: int = 101):
+def _offer(
+    answer: str | None = None, address: str = "Teststrasse 82", lat: float | None = None, revision: int | None = 101
+):
     lng = None if lat is None else 7.56
     return {"address_offer": {"address": address, "lat": lat, "lng": lng, "revision": revision, "answer": answer}}
 
@@ -507,14 +510,43 @@ def test_an_offer_that_one_side_alone_has_is_taken_over():
     assert _merge([base], [base], [offered]).merged[_key(base)] == offered
 
 
+@pytest.mark.parametrize("leader_took", [True, False])
+@pytest.mark.parametrize("revision", [101, None])
+def test_opposite_answers_clash_without_a_shared_offer_and_in_two_spellings(leader_took: bool, revision: int | None):
+    base = _incident(**OLD_PLACE, address_offer=None)
+    refused = _incident(**OLD_PLACE, **_offer("refused", "Oberwil (BL), Teststrasse 82", revision=revision))
+    taken = _incident(**NEW_PLACE, **_offer("taken", revision=revision))
+    lead, other = (taken, refused) if leader_took else (refused, taken)
+
+    plan = _merge([base], [lead], [other])
+
+    assert plan.merged[_key(base)] == lead
+    assert plan.conflicts == 1
+
+
 @pytest.mark.parametrize("leader_has_it", [True, False])
 def test_an_offer_the_alarm_took_back_on_one_side_does_not_come_back(leader_has_it: bool):
     base = _incident(**OLD_PLACE, **_offer())
-    gone = _incident(**OLD_PLACE, address_offer=None)
+    withdrawn = _incident(**OLD_PLACE, **_offer("withdrawn", revision=103))
+    point_found = _incident(**OLD_PLACE, **_offer(lat=47.52))
 
-    plan = _merge([base], [base if leader_has_it else gone], [gone if leader_has_it else base])
+    plan = _merge([base], *([withdrawn], [point_found]) if leader_has_it else ([point_found], [withdrawn]))
 
-    assert plan.merged[_key(base)] == gone
+    assert plan.merged[_key(base)] == withdrawn
+    assert plan.conflicts == 0
+
+
+@pytest.mark.parametrize("leader_took", [True, False])
+def test_taking_an_address_the_alarm_took_back_is_a_conflict(leader_took: bool):
+    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
+    withdrawn = _incident(**OLD_PLACE, **_offer("withdrawn", lat=47.52, revision=103))
+    taken = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
+    lead, other = (taken, withdrawn) if leader_took else (withdrawn, taken)
+
+    plan = _merge([base], [lead], [other])
+
+    assert plan.merged[_key(base)] == lead
+    assert plan.conflicts == 1
 
 
 def test_an_address_typed_on_one_side_and_taken_on_the_other_is_one_conflict():
@@ -823,6 +855,22 @@ async def test_opposite_answers_to_a_new_address_end_alike_on_both_and_are_liste
         assert await conn.fetchval("SELECT count(*) FROM event_conflicts") == 1
     again = await sync_event(box, hosted, _push(hosted), event_id)
     assert (again.written_here, again.written_there, again.conflicts) == (0, 0, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_box_without_a_new_column_comes_to_rest(mirrored):
+    box, hosted, event_id, incident_id = mirrored
+    await box.execute("ALTER TABLE incidents DROP COLUMN address_offer")
+    await hosted.execute("UPDATE incidents SET address_offer = $2::jsonb WHERE id = $1", incident_id, json.dumps({}))
+    await box.execute("UPDATE incidents SET description = 'Fahrer gerettet.' WHERE id = $1", incident_id)
+    await sync_event(box, hosted, _push(hosted), event_id)
+
+    again = await sync_event(box, hosted, _push(hosted), event_id)
+
+    assert (again.written_here, again.written_there) == (0, 0)
+    assert await pending_changes(box, await event_tables(box), event_id) == 0
+    assert await _description(hosted, incident_id) == "Fahrer gerettet."
+    assert await hosted.fetchval("SELECT address_offer FROM incidents WHERE id = $1", incident_id) == "{}"
 
 
 @pytest.mark.asyncio

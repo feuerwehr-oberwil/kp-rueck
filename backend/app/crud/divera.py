@@ -2,13 +2,14 @@
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
-from typing import NamedTuple
+from typing import Any, NamedTuple
 from uuid import UUID
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
+from ..schemas.divera import alarm_version
 from ..utils.error_codes import DomainError, ErrorCode
 
 
@@ -166,12 +167,17 @@ async def known_divera_ids(db: AsyncSession, divera_ids: Iterable[int]) -> set[i
     return known
 
 
+def newest_version(ts_update: int | None, raw: dict[str, Any] | None) -> int | None:
+    """The newest version the pool has of an alarm. A row stored without the column has it in its payload."""
+    return ts_update if ts_update is not None else alarm_version((raw or {}).get("ts_update"))
+
+
 class PoolVersion(NamedTuple):
     """What the pool holds of an alarm, to tell whether a repeat brings anything."""
 
     address: str | None
     has_pin: bool  # a place on the map (``divera_intake.pin``)
-    ts_update: int | None
+    version: int | None
 
 
 async def pool_versions(db: AsyncSession, divera_ids: Iterable[int]) -> dict[int, PoolVersion]:
@@ -181,13 +187,13 @@ async def pool_versions(db: AsyncSession, divera_ids: Iterable[int]) -> dict[int
     versions: dict[int, PoolVersion] = {}
     for start in range(0, len(ids), _KNOWN_IDS_CHUNK):
         rows = await db.execute(
-            select(alarm.divera_id, alarm.address, alarm.latitude, alarm.longitude, alarm.ts_update).where(
-                alarm.divera_id.in_(ids[start : start + _KNOWN_IDS_CHUNK])
-            )
+            select(
+                alarm.divera_id, alarm.address, alarm.latitude, alarm.longitude, alarm.ts_update, alarm.raw_payload_json
+            ).where(alarm.divera_id.in_(ids[start : start + _KNOWN_IDS_CHUNK]))
         )
-        for divera_id, address, lat, lng, ts_update in rows:
+        for divera_id, address, lat, lng, ts_update, raw in rows:
             has_pin = lat is not None and lng is not None and not (lat == 0 and lng == 0)
-            versions[divera_id] = PoolVersion(address, has_pin, ts_update)
+            versions[divera_id] = PoolVersion(address, has_pin, newest_version(ts_update, raw))
     return versions
 
 
