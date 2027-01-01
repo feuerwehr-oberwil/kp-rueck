@@ -120,8 +120,8 @@ is logged and not retried: the demo then keeps the earlier data until the next r
   arrives here as an alarm: title, Alarmmeldung, address, coordinates, type, priority, alarm time and
   its id. KP Front sends no contact, phone number or notes, but the Alarmmeldung comes as written. It is
   kept like any other alarm.
-- **Live link with KP Front:** only with `KP_FRONT_LINK=true`, and never on a standby box. For a card that is
-  connected to an Einsatz there, KP Rück sends the card's number and its end, until 30 days after both apps ended it. It receives title, address, coordinates,
+- **Live link with KP Front:** only with `KP_FRONT_LINK` set, and never on a standby box. For a card that is
+  connected to an Einsatz there, KP Rück sends the card's number and its end, until 30 days after both apps ended it and the Rapport is complete. It receives title, address, coordinates,
   alarm time and alarm ids of every real Einsatz in KP Front, and of a connected one the Einsatzleiter's name with the ids
   external systems gave that person, the arrival of the first vehicle, the Kurzbericht, the state of the Rapport and the end. «Verbindung
   lösen» deletes the received state. Title, address, coordinates and alarm time stay, so that the two can be joined

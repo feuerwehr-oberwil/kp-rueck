@@ -33,7 +33,7 @@ from ..schemas.alarms import RESERVED_ALARM_SOURCES
 from ..services import kp_front_link
 from ..services.alarm_attach import try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
-from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
+from ..services.divera_intake import broadcast_emergency_received, check_link_secret, check_webhook_secret
 from ..services.kp_front_link_view import enabled
 from ..services.new_address import take_version
 from ..storable_body import StorableRoute
@@ -178,8 +178,8 @@ async def receive_alarm(
 @link_router.post(
     "/link",
     response_model=live_link.Answer,
-    dependencies=[Security(webhook_header), Security(webhook_query)],
-    responses=refusals({403: "The alarm secret is missing or wrong.", 404: "The live link is off here."}),
+    dependencies=[Security(webhook_header)],
+    responses=refusals({403: "The link's secret is missing or wrong.", 404: "The live link is off here."}),
 )
 @limiter.limit(RateLimits.LINK)
 async def follow_kp_front(
@@ -190,11 +190,12 @@ async def follow_kp_front(
     """The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.
 
     A repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version
-    without the link, so KP Front asks again much later.
+    without the link, so KP Front asks again much later. The secret is the link's own, in the header
+    only: the alarm secret makes alarms and never changes an Einsatz.
     """
-    await _check_webhook_secret(db, request)
     if envelope.sender != live_link.FRONT or not enabled():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
+    await check_link_secret(db, request)
     return await kp_front_link.receive(db, envelope)
 
 

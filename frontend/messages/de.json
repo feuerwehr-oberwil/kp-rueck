@@ -1499,6 +1499,7 @@
       "ownRapport": "Eigenen Rapport schreiben",
       "endTitle": "KP Front hat den Einsatz um {time} abgeschlossen",
       "endBound": "{what} {count, plural, one {ist hier} other {sind hier}} noch gebunden.",
+      "openThere": "In KP Front ist der Einsatz noch offen.",
       "endOpen": "Hier ist der Einsatz noch offen.",
       "crew": "Mannschaft",
       "endClose": "Hier auch abschliessen",
@@ -5464,6 +5465,9 @@
     "dismissFailed": "Konnte nicht gespeichert werden",
     "card": {
       "flag": "Mögliches Duplikat von {label}",
+      "sameFlag": "Gleicher Einsatz wie {label}?",
+      "sameConnect": "Verbinden",
+      "sameOwn": "Eigener Einsatz",
       "flagUnknown": "Mögliches Duplikat",
       "flagTooltip": "Automatisch eingegangen, nahe bei einem offenen Einsatz. «Zusammenführen» hängt diese Meldung dort als Nachtrag an.",
       "merge": "Zusammenführen",

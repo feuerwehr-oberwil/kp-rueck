@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import live_link
 from ..config import settings
 from ..environment import ROLE_STANDBY, blocked_reason, deployment_role
-from ..live_link import Place, State
+from ..live_link import Decision, Place, State
 from ..models import Incident, KpFrontLink
 from ..schemas.kp_front_link import KpFrontLinkView
 from .merge_links import MAX_HOPS
@@ -45,20 +45,24 @@ class Answers(BaseModel):
     own_rapport: bool = False
     #: The board was told that the own Rapport is offered, since KP Front was heard last.
     told_long: bool = False
-    #: The state came while another Einsatz counted on the card: it is not on the card yet.
-    waiting: bool = False
+    #: The card that has what the link writes (kp_front_link._arrange). None: no card has it.
+    on_card: uuid.UUID | None = None
     leader: SetLeader | None = None
 
 
 def enabled() -> bool:
     """Switched on, both ends configured, and a deployment whose data is its own."""
     return (
-        settings.kp_front_link
+        bool(settings.kp_front_link)
         and settings.kp_front_handoff_configured
         and not settings.demo_mode
         and not blocked_reason("handoff")
         and deployment_role() != ROLE_STANDBY
     )
+
+
+def decision_of(link: KpFrontLink) -> Decision:
+    return Decision(link.turn, link.released, link.withdrawn)
 
 
 def answers_of(link: KpFrontLink) -> Answers:
@@ -151,6 +155,7 @@ def _view(
                 and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
             ),
             "closed_at": state.closed_at,
+            "open_there": in_front and complete and state.closed_at is None,
             "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
         }
     )

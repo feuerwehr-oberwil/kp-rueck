@@ -3026,6 +3026,7 @@
       "ownRapport": "Rédiger son propre rapport",
       "endTitle": "KP Front a clôturé l’intervention à {time}",
       "endBound": "Encore {count, plural, one {engagé} other {engagés}} ici : {what}.",
+      "openThere": "Dans KP Front, l’intervention est encore ouverte.",
       "endOpen": "L’intervention est encore ouverte ici.",
       "crew": "équipe",
       "endClose": "Clôturer ici aussi",
@@ -5464,6 +5465,9 @@
     "dismissFailed": "Impossible d’enregistrer",
     "card": {
       "flag": "Doublon possible de {label}",
+      "sameFlag": "Même intervention que {label} ?",
+      "sameConnect": "Connecter",
+      "sameOwn": "Intervention distincte",
       "flagUnknown": "Doublon possible",
       "flagTooltip": "Reçu automatiquement, près d’une intervention ouverte. « Fusionner » y ajoute ce message comme complément.",
       "merge": "Fusionner",

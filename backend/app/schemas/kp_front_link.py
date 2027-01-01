@@ -34,12 +34,14 @@ class KpFrontLinkView(BaseModel):
     closed_at: datetime | None = None
     #: KP Front closed it, and nobody answered that here yet.
     ask_end: bool = False
+    #: The card is closed, and the Einsatz runs in KP Front: still, or opened again.
+    open_there: bool = False
 
 
 class LinkAnswer(BaseModel):
     """One tap on the card."""
 
     front_id: uuid.UUID
-    action: Literal["connect", "decline", "count", "release", "reconnect", "keep_open", "own_rapport"]
-    #: keep_open: the end that was answered.
+    action: Literal["connect", "decline", "count", "release", "reconnect", "keep_open", "close", "own_rapport"]
+    #: keep_open, close: the end that was answered.
     closed_at: AwareDatetime | None = None

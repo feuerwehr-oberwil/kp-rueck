@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 engine = create_async_engine(
     settings.database_url,
     echo=False,
+    hide_parameters=True,  # no name, number or text of a statement in a log or a traceback
     future=True,
     pool_size=20,  # Number of persistent connections
     max_overflow=10,  # Extra connections when pool is full
@@ -140,6 +141,7 @@ async_session_maker = async_sessionmaker(
 audit_engine = create_async_engine(
     settings.database_url,
     echo=False,
+    hide_parameters=True,  # no name, number or text of a statement in a log or a traceback
     future=True,
     pool_size=5,  # Smaller pool for audit operations
     max_overflow=5,  # Limited overflow to prevent pool exhaustion

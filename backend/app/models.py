@@ -1069,7 +1069,9 @@ class KpFrontLink(Base):
     )
     #: Two Einsätze of KP Front on one merged card: the card this one was chosen for.
     chosen_card: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    #: The decision about the connection (live_link.Decision).
     released: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+    withdrawn: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
     turn: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     #: What KP Front said about itself before the two were connected (live_link.Place).
     place: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
@@ -1078,6 +1080,7 @@ class KpFrontLink(Base):
 
     in_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     in_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    in_digest: Mapped[str] = mapped_column(String(64), default="", nullable=False, server_default="")
     in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     #: What the boards were last told about the connection, to redraw them when it breaks.
     told_silent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")

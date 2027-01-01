@@ -32,6 +32,7 @@ const LINK: Link = {
   offer_own_rapport: false,
   closed_at: null,
   ask_end: false,
+  open_there: false,
 }
 
 const card = (parts: Partial<Operation>) =>
@@ -78,9 +79,22 @@ describe("KpFrontLinkBlock", () => {
     expect(screen.getByText("Mannschaft und TLF sind hier noch gebunden.")).toBeInTheDocument()
     expect(screen.getByTestId("kp-front-link-band")).toHaveTextContent("KP Front hat den Einsatz um 19:28 abgeschlossen")
     await userEvent.click(screen.getByRole("button", { name: "Hier auch abschliessen" }))
+    expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "close", closed_at })
     expect(onRequestComplete).toHaveBeenCalledWith("c1")
     await userEvent.click(screen.getByRole("button", { name: "Noch offen lassen" }))
     expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "keep_open", closed_at })
+  })
+
+  it("closes nothing when the server says that the end was taken back, and says that it runs there", async () => {
+    answerKpFrontLink.mockRejectedValueOnce(new Error("Das wurde inzwischen anders beantwortet"))
+    const { onRequestComplete } = show(card({ kpFrontLink: { ...LINK, closed_at: "2026-12-01T19:28:00", ask_end: true } }))
+    await userEvent.click(screen.getByRole("button", { name: "Hier auch abschliessen" }))
+    expect(onRequestComplete).not.toHaveBeenCalled()
+  })
+
+  it("says on a closed card that the Einsatz runs in KP Front", () => {
+    show(card({ status: "complete", kpFrontLink: { ...LINK, open_there: true } }))
+    expect(screen.getByText("In KP Front ist der Einsatz noch offen.")).toBeInTheDocument()
   })
 
   it("asks «Gleicher Einsatz?» with what KP Front calls it, and a viewer only reads", () => {

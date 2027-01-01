@@ -30,15 +30,19 @@ function useLinkAnswer(operationId: string) {
   const t = useTranslations('kanban.kpFrontLink')
   const { refreshOperations } = useOperations()
   const [busy, setBusy] = useState(false)
-  const answer = async (reply: ApiKpFrontAnswer) => {
+  /** False when it was refused. */
+  const answer = async (reply: ApiKpFrontAnswer): Promise<boolean> => {
     setBusy(true)
+    let taken = true
     try {
       await apiClient.answerKpFrontLink(operationId, reply)
     } catch (error) {
+      taken = false
       toast.error(t('failed'), { description: error instanceof Error ? error.message : undefined })
     }
     await refreshOperations().catch(() => {})
     setBusy(false)
+    return taken
   }
   return { busy, answer }
 }
@@ -83,7 +87,12 @@ export function KpFrontLinkBlock({
   if (!link && !question) return null
 
   const time = (iso: string) => formatTime(new Date(iso), locale)
+  /** The card closes only for the end that is asked about: opened again there, the server refuses. */
+  const closeHere = async (front_id: string, closed_at: string) => {
+    if (await answer({ front_id, action: 'close', closed_at })) onRequestComplete?.(operation.id)
+  }
   const linked = link?.status === 'linked'
+  const endedAt = link?.closed_at
   // Nothing was heard yet: the connection stands, and there is nothing to show of it.
   const heard = linked && link.as_of
   const bound = [
@@ -144,14 +153,16 @@ export function KpFrontLinkBlock({
         </Button>
       )}
 
-      {linked && link.ask_end && link.closed_at && (
+      {linked && link.open_there && <p className="text-sm text-warning">{t('openThere')}</p>}
+
+      {linked && link.ask_end && endedAt && (
         <Question
-          title={t('endTitle', { time: time(link.closed_at) })}
+          title={t('endTitle', { time: time(endedAt) })}
           actions={
             canEdit && (
               <>
                 {onRequestComplete && (
-                  <Button size="sm" className={FILLED} disabled={busy} onClick={() => onRequestComplete(operation.id)}>
+                  <Button size="sm" className={FILLED} disabled={busy} onClick={() => void closeHere(link.front_id, endedAt)}>
                     {t('endClose')}
                   </Button>
                 )}
@@ -160,7 +171,7 @@ export function KpFrontLinkBlock({
                   variant="outline"
                   disabled={busy}
                   onClick={() =>
-                    void answer({ front_id: link.front_id, action: 'keep_open', closed_at: link.closed_at })
+                    void answer({ front_id: link.front_id, action: 'keep_open', closed_at: endedAt })
                   }
                 >
                   {t('endKeep')}
