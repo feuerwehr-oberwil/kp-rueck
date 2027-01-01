@@ -553,11 +553,14 @@ export default function MapView({
 
   // The «n ohne Koordinaten» list; open only while there is something in it.
   const [missingOpen, setMissingOpen] = useState(false)
-  // The list folds the legend, and the surface-water layer needs it: switching the layer on closes the list.
+  // Switching the surface-water layer on closes the lists that fold or cover the legend it needs.
   const [surfaceWaterBefore, setSurfaceWaterBefore] = useState(showSurfaceWater)
   if (surfaceWaterBefore !== showSurfaceWater) {
     setSurfaceWaterBefore(showSurfaceWater)
-    if (showSurfaceWater) setMissingOpen(false)
+    if (showSurfaceWater) {
+      setMissingOpen(false)
+      setOpenSpotKey(null)
+    }
   }
   const missingListOpen = missingOpen && incidentsWithoutLocation.length > 0
 
