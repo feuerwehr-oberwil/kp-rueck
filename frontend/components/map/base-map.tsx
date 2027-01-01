@@ -96,6 +96,8 @@ const transformRequest: RequestTransformFunction = (url) =>
 const VECTOR_CANVAS_FILTER =
   '[&_.maplibregl-canvas]:[filter:saturate(0.3)_brightness(1.05)_contrast(0.95)] ' +
   'dark:[&_.maplibregl-canvas]:[filter:saturate(0)_brightness(0.6)_contrast(1.1)]'
+/** The same while a layer is on whose colours are its message: the night map is dimmed, not greyed. */
+const VECTOR_CANVAS_FILTER_TRUE_COLORS = 'dark:[&_.maplibregl-canvas]:[filter:brightness(0.6)_contrast(1.1)]'
 
 /**
  * Map controls sit at the TOP of the z-order.
@@ -188,6 +190,8 @@ export interface BaseMapProps {
    * raster's street names keep their size on screen.
    */
   enlarged?: number
+  /** A layer is on that is read by its colours (surface water): mute nothing that is drawn. */
+  trueColors?: boolean
   onClick?: (event: MapLayerMouseEvent) => void
   /** The live instance, for surfaces that drive it from outside (`fitBounds`, `flyTo`). */
   onLoad?: (map: MlMap) => void
@@ -313,6 +317,7 @@ export function BaseMap({
   preserveDrawingBuffer,
   forceDayPaint,
   enlarged = 1,
+  trueColors = false,
   onClick,
   onLoad,
   children,
@@ -455,7 +460,7 @@ export function BaseMap({
         MAP_STACKING,
         CONTROL_Z_ORDER,
         CONTROL_LOOK,
-        offline?.kind === 'vector' && VECTOR_CANVAS_FILTER,
+        offline?.kind === 'vector' && (trueColors ? VECTOR_CANVAS_FILTER_TRUE_COLORS : VECTOR_CANVAS_FILTER),
         className,
       )}
     >

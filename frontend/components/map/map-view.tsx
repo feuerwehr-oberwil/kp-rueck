@@ -553,6 +553,12 @@ export default function MapView({
 
   // The «n ohne Koordinaten» list; open only while there is something in it.
   const [missingOpen, setMissingOpen] = useState(false)
+  // The list folds the legend, and the surface-water layer needs it: switching the layer on closes the list.
+  const [surfaceWaterBefore, setSurfaceWaterBefore] = useState(showSurfaceWater)
+  if (surfaceWaterBefore !== showSurfaceWater) {
+    setSurfaceWaterBefore(showSurfaceWater)
+    if (showSurfaceWater) setMissingOpen(false)
+  }
   const missingListOpen = missingOpen && incidentsWithoutLocation.length > 0
 
   return (
@@ -575,6 +581,7 @@ export default function MapView({
     >
       <BaseMap
         enlarged={wallScale}
+        trueColors={showSurfaceWater}
         initialViewState={initialViewState}
         onLoad={setMap}
         onClick={onMapClick ? handleMapClick : undefined}
