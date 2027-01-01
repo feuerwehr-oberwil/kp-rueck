@@ -9,7 +9,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { DuplicateFlag } from '@/components/duplicates/duplicate-flag'
-import { KpFrontLinkBand, linkMark } from '@/components/kanban/kp-front-link'
+import { KpFrontLinkBand, linkMark } from '@/components/kanban/kp-front-link-band'
 import { NewAddressBand, NewAddressQuestion } from '@/components/kanban/new-address-band'
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { FieldRequestCardRows } from "@/components/kanban/field-requests"
