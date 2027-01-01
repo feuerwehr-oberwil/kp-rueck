@@ -822,6 +822,7 @@
       "alerting_no_answer": "Pas de réponse de Divera. C’est peut-être arrivé quand même – vérifier d’abord là-bas",
       "print_agent_disabled": "Agent d’impression désactivé (PRINT_AGENT_TOKEN non défini)",
       "print_agent_token_invalid": "Jeton d’agent invalide",
+      "incident_export_refused": "Jeton d’export des interventions invalide",
       "printing_off": "L’impression est désactivée",
       "printer_address_missing": "Aucune adresse d’imprimante définie (Paramètres → Imprimante → Adresse)",
       "print_job_not_found": "Travail d’impression introuvable",

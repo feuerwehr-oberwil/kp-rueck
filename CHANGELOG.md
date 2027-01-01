@@ -31,6 +31,8 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **Another system of the station can read the closed Einsätze** with `GET /api/stats/incidents`: type, address and
+  times, no names or notes, and no Übungen. Off until you set `INCIDENT_EXPORT_TOKEN`.
 - **An Einsatz opened by hand in KP Front arrives here by itself**, like an alarm. Switched on in KP Front. A new
   address shows on the card as «Neue Adresse». If KP Front names the Divera alarm it belongs to, no second card appears.
 - **A real alarm opens its Ereignis.** With no running Ereignis an alarm creates one and stands on its board;
