@@ -8669,6 +8669,8 @@ export interface components {
             source: string;
             /** Source Ref */
             source_ref: string | null;
+            /** Alarm Number */
+            alarm_number: string | null;
             /**
              * Created At
              * Format: date-time

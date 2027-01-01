@@ -34960,6 +34960,17 @@
             ],
             "title": "Source Ref"
           },
+          "alarm_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Number"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -34985,6 +34996,7 @@
           "location_address",
           "source",
           "source_ref",
+          "alarm_number",
           "created_at",
           "completed_at"
         ],

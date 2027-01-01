@@ -2,7 +2,8 @@
 
 A station's own console can offer them for its public website: a card typed at the KP
 has no alarm that another system knows. `INCIDENT_EXPORT_TOKEN` switches it on. A row says what
-happened where and when, and nothing about people: no title (free text), Melder, phone or notes.
+happened where and when: no title, Melder, phone or notes. The address is as the KP typed it, so a
+reader must not publish it as it is.
 """
 
 import secrets
@@ -12,13 +13,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Security
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.schemes import export_header
 from ..config import settings
 from ..database import get_db
-from ..models import Event, Incident
+from ..models import DiveraEmergency, Event, Incident
 from ..utils.answers import refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
 
@@ -46,6 +47,8 @@ class ExportedIncident(BaseModel):
     source: str
     #: The alarm's id in that source.
     source_ref: str | None
+    #: The number the alarm carried, for a card that came from one.
+    alarm_number: str | None
     created_at: datetime
     completed_at: datetime | None
 
@@ -56,11 +59,26 @@ class ExportedIncident(BaseModel):
     dependencies=[Depends(require_export_token)],
     responses=refusals({403: "The token is wrong or missing, or none is configured."}),
 )
-async def export_incidents(db: Annotated[AsyncSession, Depends(get_db)]) -> list[Incident]:
+async def export_incidents(db: Annotated[AsyncSession, Depends(get_db)]) -> list[ExportedIncident]:
     """Closed Einsätze of the last 90 days, oldest first. Without Übungen, deleted and merged cards."""
     since = datetime.now(UTC) - timedelta(days=EXPORT_DAYS)
-    rows = await db.scalars(
-        select(Incident)
+    # max: several alarms can point at one card.
+    alarm_number = (
+        select(func.max(DiveraEmergency.divera_number))
+        .where(DiveraEmergency.created_incident_id == Incident.id)
+        .scalar_subquery()
+    )
+    rows = await db.execute(
+        select(
+            Incident.id,
+            Incident.type,
+            Incident.location_address,
+            Incident.source,
+            Incident.source_ref,
+            alarm_number.label("alarm_number"),
+            Incident.created_at,
+            Incident.completed_at,
+        )
         .join(Event, Event.id == Incident.event_id)
         .where(
             Event.training_flag.is_(False),
@@ -70,4 +88,4 @@ async def export_incidents(db: Annotated[AsyncSession, Depends(get_db)]) -> list
         )
         .order_by(Incident.created_at, Incident.id)
     )
-    return list(rows)
+    return [ExportedIncident.model_validate(row) for row in rows]
