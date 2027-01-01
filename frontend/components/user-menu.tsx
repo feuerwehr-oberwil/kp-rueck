@@ -50,6 +50,7 @@ import {
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
 import { onAppEvent, openCommandPalette } from '@/lib/app-events';
 import { localDay } from '@/lib/local-day';
+import { useReportExport } from '@/components/print/report-form';
 
 interface UserMenuProps {
   // Quick action callbacks (optional, for pages that support them)
@@ -86,14 +87,14 @@ export function UserMenu({
   const cmdHint = useCommandPaletteHint();
 
   // Quick per-event export of the currently selected event (Verwaltung → Export).
-  const downloadEventExport = async (kind: 'pdf' | 'xlsx' | 'lageblatt') => {
+  // «Einsatztagebuch (PDF)»: the form for its four values, then the PDF.
+  const { requestReport, reportForm } = useReportExport();
+  const downloadEventExport = async (kind: 'xlsx' | 'lageblatt') => {
     if (!selectedEvent) return;
     try {
-      const blob = kind === 'pdf'
-        ? await apiClient.exportEventReport(selectedEvent.id)
-        : kind === 'lageblatt'
-          ? await apiClient.exportEventLageblatt(selectedEvent.id)
-          : await apiClient.exportEventAudit(selectedEvent.id);
+      const blob = kind === 'lageblatt'
+        ? await apiClient.exportEventLageblatt(selectedEvent.id)
+        : await apiClient.exportEventAudit(selectedEvent.id);
       // Mirror backend slug: lowercase, umlauts transliterated, non-alnum -> "-"
       const slug = selectedEvent.name
         .toLowerCase()
@@ -103,11 +104,9 @@ export function UserMenu({
       const now = new Date();
       const date = localDay(now);
       const time = now.toTimeString().slice(0, 5).replace(':', '');
-      const filename = kind === 'pdf'
-        ? `einsatztagebuch-${slug}-${date}.pdf`
-        : kind === 'lageblatt'
-          ? `lageblatt-${slug}-${date}-${time}.pdf`
-          : `audit-${slug}-${date}.xlsx`;
+      const filename = kind === 'lageblatt'
+        ? `lageblatt-${slug}-${date}-${time}.pdf`
+        : `audit-${slug}-${date}.xlsx`;
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -463,7 +462,7 @@ export function UserMenu({
                     </DropdownMenuItem>
                   )}
                   <DropdownMenuItem
-                    onClick={() => void downloadEventExport('pdf')}
+                    onClick={() => selectedEvent && requestReport(selectedEvent)}
                     disabled={!selectedEvent}
                     className="cursor-pointer"
                   >
@@ -517,6 +516,7 @@ export function UserMenu({
         </DropdownMenuContent>
     </DropdownMenu>
     {logoutDialog}
+    {reportForm}
     </>
   );
 }

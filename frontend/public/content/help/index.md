@@ -114,7 +114,7 @@ Diese Dokumentationsseite.
 **Drucken & Export:** Footer → «Drucken» oder Taste `D` öffnet **ein** Slide-up mit drei Spalten – alles, was auf Papier oder in eine Datei geht, an einer Stelle:
 - **Thermodruck** – Board-Ausdruck auf den [Thermodrucker](#thermodrucker)
 - **Status drucken (A4)** – Druckvorschau mit Optionen: Einsätze nach Status filtern, Karten-Übersicht (zeigt alle Einsatzorte auf einer Karte), Fahrzeugstatus einblenden
-- **Export** – Einsatztagebuch (PDF), Lageblatt (PDF) und Audit (XLSX) als Datei auf dieses Gerät
+- **Export** – Einsatztagebuch (PDF), Lageblatt (PDF) und Audit (XLSX) als Datei auf dieses Gerät. Das Einsatztagebuch fragt zuerst nach Einsatzleiter, Rückmeldung ELZ, Partner und Kurzbericht des Ereignisses: was du einträgst, steht gedruckt darin und bleibt am Ereignis gespeichert, ein leeres Feld bleibt eine Linie für den Stift.
 
 ---
 

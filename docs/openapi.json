@@ -34474,6 +34474,50 @@
             "title": "Start Panel Closed",
             "default": false
           },
+          "einsatzleiter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzleiter"
+          },
+          "rueckmeldung_elz": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rueckmeldung Elz"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner"
+          },
+          "kurzbericht": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kurzbericht"
+          },
           "active_until": {
             "type": "string",
             "format": "date-time",
@@ -34761,6 +34805,54 @@
           "start_panel_closed": {
             "type": "boolean",
             "title": "Start Panel Closed"
+          },
+          "einsatzleiter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzleiter"
+          },
+          "rueckmeldung_elz": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rueckmeldung Elz"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner"
+          },
+          "kurzbericht": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kurzbericht"
           }
         },
         "type": "object",

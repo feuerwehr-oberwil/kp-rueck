@@ -173,7 +173,7 @@ async def test_paper_prints_the_notizen_newest_first_with_time_and_author(
         for entry in build_journal_entries(data)
         if entry.text.startswith(("Kein Einsatz", "Hund"))
     ]
-    ref = f"#{test_incident.number} {test_incident.title}"
+    ref = f"{test_incident.number} · Hauptstrasse 123, Basel"
     assert lines == [
         ("19:12", ref, "Hund im Haus (übernommen)"),
         ("19:26", ref, "Kein Einsatz nötig (Keller Max)"),

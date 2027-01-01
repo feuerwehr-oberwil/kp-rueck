@@ -41,6 +41,13 @@ async function openExportMenu(page: Page, card: Locator) {
   return menu;
 }
 
+/** «Einsatztagebuch (PDF)» opens the form with the values that print; its button makes the PDF. */
+async function makeReport(page: Page, menu: Locator) {
+  await menu.getByRole('menuitem', { name: 'Einsatztagebuch (PDF)' }).click();
+  const form = page.getByRole('dialog', { name: 'Einsatztagebuch (PDF)' });
+  await form.getByRole('button', { name: /PDF erstellen$/ }).click();
+}
+
 test.describe('Event Export', () => {
   test('active event cards offer both export formats', async ({ authenticatedPage }) => {
     const card = await gotoEventsWith(authenticatedPage, `Export aktiv ${Date.now()}`);
@@ -89,12 +96,34 @@ test.describe('Event Export', () => {
 
     const menu = await openExportMenu(authenticatedPage, card);
     const download = authenticatedPage.waitForEvent('download');
-    await menu.getByRole('menuitem', { name: 'Einsatztagebuch (PDF)' }).click();
+    await makeReport(authenticatedPage, menu);
 
     await expect(await (await download).suggestedFilename()).toMatch(/^einsatztagebuch-.*\.pdf$/);
     expect(request!.method).toBe('GET');
     expect(request!.url).toContain('/api/exports/events/');
     expect(request!.url).toContain('/report');
+  });
+
+  test('what is typed in the form is saved on the Ereignis before the PDF', async ({
+    authenticatedPage,
+  }) => {
+    const card = await gotoEventsWith(authenticatedPage, `Export Angaben ${Date.now()}`);
+    await authenticatedPage.route('**/api/exports/events/*/report', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/pdf', body: PDF_BYTES }),
+    );
+
+    let menu = await openExportMenu(authenticatedPage, card);
+    await menu.getByRole('menuitem', { name: 'Einsatztagebuch (PDF)' }).click();
+    const form = authenticatedPage.getByRole('dialog', { name: 'Einsatztagebuch (PDF)' });
+    await form.getByLabel('Einsatzleiter').fill('Muster Anna');
+    const download = authenticatedPage.waitForEvent('download');
+    await form.getByRole('button', { name: 'Speichern und PDF erstellen' }).click();
+    await download;
+    await expect(form).toBeHidden();
+
+    menu = await openExportMenu(authenticatedPage, card);
+    await menu.getByRole('menuitem', { name: 'Einsatztagebuch (PDF)' }).click();
+    await expect(form.getByLabel('Einsatzleiter')).toHaveValue('Muster Anna');
   });
 
   test('the audit export asks the backend for this event, as a POST', async ({
@@ -136,18 +165,14 @@ test.describe('Event Export', () => {
     );
 
     const menu = await openExportMenu(authenticatedPage, card);
-    await menu.getByRole('menuitem', { name: 'Einsatztagebuch (PDF)' }).click();
+    await makeReport(authenticatedPage, menu);
 
-    // An error toast, and the control released again. Deliberately NOT asserted
-    // against `events.page.reportExportFailed` ("Bericht-Export fehlgeschlagen"):
-    // `handleReportExport` only falls back to that string when the thrown value is
-    // not an Error, and `apiClient.exportEventReport` always throws one — so what
-    // the operator actually reads here is the raw, untranslated
-    // "Report export failed: Internal Server Error". Flagged, not fixed: changing
-    // the copy is an app decision, not this task's.
+    // An error toast; the form stays open for another try.
     const errorToast = authenticatedPage.locator('[data-sonner-toast][data-type="error"]');
     await expect(errorToast).toBeVisible();
-    await expect(card.getByRole('button', { name: 'Aktionen' })).toBeEnabled();
+    await expect(
+      authenticatedPage.getByRole('dialog', { name: 'Einsatztagebuch (PDF)' }).getByRole('button', { name: 'PDF erstellen' }),
+    ).toBeEnabled();
   });
 
   test('the export control is usable again after an export', async ({ authenticatedPage }) => {
@@ -162,7 +187,7 @@ test.describe('Event Export', () => {
     for (let i = 0; i < 2; i += 1) {
       const menu = await openExportMenu(authenticatedPage, card);
       const download = authenticatedPage.waitForEvent('download');
-      await menu.getByRole('menuitem', { name: 'Einsatztagebuch (PDF)' }).click();
+      await makeReport(authenticatedPage, menu);
       await download;
       // The trigger goes disabled while a job runs; it has to come back.
       await expect(card.getByRole('button', { name: 'Aktionen' })).toBeEnabled();

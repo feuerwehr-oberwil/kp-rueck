@@ -57,12 +57,6 @@ async def list_events(
     return schemas.EventListResponse(events=await _event_responses(db, events, current_user), total=total)
 
 
-def _archived_by_for(event: Event, user: User) -> str | None:
-    """Who archived the Ereignis, for an editor or admin; a viewer (the signed-in wall) reads only
-    that it is archived – the share links get the same (`api/viewer.py`)."""
-    return event.archived_by if user.role in ("editor", "admin") else None
-
-
 async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User) -> list[schemas.EventResponse]:
     """The Ereignisse as this login reads them, with the counts of their boards and their last activity (three queries in all)."""
     ids = [event.id for event in events]
@@ -70,14 +64,16 @@ async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User
     alarm_counts = await crud.get_event_alarm_counts_batch(db, ids)
     active_at = await crud.get_event_active_at_batch(db, ids)
     return [
-        schemas.EventResponse.model_validate(event).model_copy(
+        schemas.EventResponse.model_validate(event)
+        .model_copy(
             update={
-                "archived_by": _archived_by_for(event, user),
                 "incident_count": incident_counts.get(event.id, 0),
                 "alarm_count": alarm_counts.get(event.id, 0),
                 "last_activity_at": active_at.get(event.id, event.last_activity_at),
             }
         )
+        # A viewer (the signed-in wall) reads only that it is archived, as a share link does.
+        .for_reader(staff=user.role in ("editor", "admin"))
         for event in events
     ]
 

@@ -82,6 +82,8 @@ export const queryKeys = {
   /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
   kpFrontPreview: scoped("kp-front-preview"),
   eventFigures: scoped("event-figures"),
+  /** The values of an Ereignis typed for its Einsatztagebuch (`components/print/report-form.tsx`). */
+  eventReportValues: scoped("event-report-values"),
   /** The whole roster with who is here: the start panel's «Wer ist da?». */
   eventRoster: scoped("event-roster"),
   /** The address behind the QR of an empty Personal sidebar (a POST that mints or returns it). */

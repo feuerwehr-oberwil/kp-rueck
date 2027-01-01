@@ -8401,6 +8401,14 @@ export interface components {
              * @default false
              */
             start_panel_closed?: boolean;
+            /** Einsatzleiter */
+            einsatzleiter?: string | null;
+            /** Rueckmeldung Elz */
+            rueckmeldung_elz?: string | null;
+            /** Partner */
+            partner?: string | null;
+            /** Kurzbericht */
+            kurzbericht?: string | null;
             /**
              * Active Until
              * Format: date-time
@@ -8548,6 +8556,14 @@ export interface components {
             archived_at?: string | null;
             /** Start Panel Closed */
             start_panel_closed?: boolean;
+            /** Einsatzleiter */
+            einsatzleiter?: string | null;
+            /** Rueckmeldung Elz */
+            rueckmeldung_elz?: string | null;
+            /** Partner */
+            partner?: string | null;
+            /** Kurzbericht */
+            kurzbericht?: string | null;
         };
         /**
          * ExcelImportDeletions

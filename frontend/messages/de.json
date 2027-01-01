@@ -3216,7 +3216,6 @@
       "exportReport": "Einsatztagebuch (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Einsätze (XLSX)",
-      "reportExportFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "auditExportFailed": "Audit-Export fehlgeschlagen",
       "einsaetzeExportFailed": "Einsätze-Export fehlgeschlagen",
       "createFailed": "Ereignis erstellen fehlgeschlagen",
@@ -3627,6 +3626,25 @@
       "exportAudit": "Audit (XLSX)",
       "exporting": "Wird erstellt …",
       "exportFailed": "Export fehlgeschlagen"
+    },
+    "reportForm": {
+      "title": "Einsatztagebuch (PDF)",
+      "description": "{name} – was du hier einträgst, steht gedruckt im Einsatztagebuch. Ein leeres Feld bleibt eine Linie zum Ausfüllen von Hand.",
+      "fields": {
+        "einsatzleiter": "Einsatzleiter",
+        "rueckmeldungElz": "Rückmeldung ELZ",
+        "partner": "Partner",
+        "kurzbericht": "Kurzbericht"
+      },
+      "loading": "Angaben werden geladen …",
+      "notLoaded": "Angaben nicht geladen",
+      "notLoadedDetail": "Das PDF enthält, was gespeichert ist.",
+      "notSaved": "Angaben nicht gespeichert – kein PDF erstellt",
+      "pdfFailed": "Einsatztagebuch-Export fehlgeschlagen",
+      "cancel": "Abbrechen",
+      "create": "PDF erstellen",
+      "saveAndCreate": "Speichern und PDF erstellen",
+      "working": "Wird erstellt …"
     },
     "view": {
       "title": "KP RÜCK STATUSÜBERSICHT",

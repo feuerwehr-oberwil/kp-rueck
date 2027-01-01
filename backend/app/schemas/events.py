@@ -2,16 +2,24 @@
 
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field, field_validator
 
 from .fields import STATES_NOT_NULL, StatedText255, reject_null
 
 #: How long after its last activity an open Ereignis counts as running: it takes new alarms, and the
 #: start screen offers it (`EventResponse.active_until`).
 EVENT_ACTIVE_FOR = timedelta(hours=24)
+
+#: The values of an Ereignis that somebody types for its Einsatztagebuch. They name people,
+#: so only an editor or admin reads them (`EventResponse.for_reader`).
+REPORT_FIELDS = ("einsatzleiter", "rueckmeldung_elz", "partner", "kurzbericht")
+
+ReportName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
+ReportLine = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
+ReportText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
 
 
 class EventBase(BaseModel):
@@ -48,8 +56,18 @@ class EventUpdate(BaseModel):
     archived_at: datetime | None = None
     # «Später» on the board's start panel, for every screen.
     start_panel_closed: bool | None = None
+    # For the Einsatztagebuch (`REPORT_FIELDS`); null or "" empties a value.
+    einsatzleiter: ReportName | None = None
+    rueckmeldung_elz: ReportLine | None = None
+    partner: ReportLine | None = None
+    kurzbericht: ReportText | None = None
 
     _not_null = field_validator("name", "training_flag", "auto_attach_divera", "start_panel_closed")(reject_null)
+
+    @field_validator(*REPORT_FIELDS)
+    @classmethod
+    def _empty_is_null(cls, value: str | None) -> str | None:
+        return value or None
 
 
 class EventResponse(EventBase):
@@ -70,6 +88,19 @@ class EventResponse(EventBase):
     alarm_count: int = 0
     opened_by_alarm: bool = False
     start_panel_closed: bool = False
+    # For the Einsatztagebuch (`REPORT_FIELDS`). Empty for a reader who is not staff.
+    einsatzleiter: str | None = None
+    rueckmeldung_elz: str | None = None
+    partner: str | None = None
+    kurzbericht: str | None = None
+
+    def for_reader(self, *, staff: bool) -> "EventResponse":
+        """The Ereignis as a reader gets it: names of people (who archived it, the values
+        typed for the Einsatztagebuch) only for an editor or admin, not for a viewer login
+        or a share link."""
+        if staff:
+            return self
+        return self.model_copy(update=dict.fromkeys(("archived_by", *REPORT_FIELDS)))
 
     @computed_field  # type: ignore[prop-decorator]
     @property

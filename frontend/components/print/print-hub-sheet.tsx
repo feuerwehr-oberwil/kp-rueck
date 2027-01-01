@@ -17,6 +17,7 @@ import { toast } from "sonner"
 import { useTranslations } from "next-intl"
 import { PrintView, type PrintAuftrag, type PrintOptions } from "./print-view"
 import { downloadEventExport, type EventExportKind } from "./event-export"
+import { useReportExport } from "./report-form"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useMaterials } from "@/lib/contexts/materials-context"
 import { useEvent } from "@/lib/contexts/event-context"
@@ -282,8 +283,11 @@ export function PrintHubSheet({
     setPrintOptions((prev) => ({ ...prev, [key]: value }))
   }
 
+  // «Einsatztagebuch (PDF)»: the form for its four values, then the PDF.
+  const { requestReport, reportForm } = useReportExport()
   const handleExport = async (kind: EventExportKind) => {
     if (!selectedEvent || exporting) return
+    if (kind === "report") return requestReport(selectedEvent)
     setExporting(kind)
     try {
       await downloadEventExport(selectedEvent.id, selectedEvent.name, kind)
@@ -523,6 +527,7 @@ export function PrintHubSheet({
           onMapLoading={handleMapLoading}
         />
       )}
+      {reportForm}
     </>
   )
 }
