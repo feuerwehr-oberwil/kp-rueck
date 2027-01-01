@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..crud import divera as divera_crud
+from ..crud import events as events_crud
 from ..crud import incidents as incidents_crud
 from ..crud.locking import lock_incident, lock_incident_numbering
 from ..database import after_commit, after_rollback
@@ -148,6 +149,38 @@ async def attach(
 
     logger.info("Alarm %s attached to Ereignis %s (card %s)", emergency.id, event_id, card.id)
     return Attached(incident=incident, card=card)
+
+
+async def relink(db: AsyncSession, emergency: models.DiveraEmergency, event_id: uuid.UUID) -> models.Incident | None:
+    """Link the alarm to the card it already has on `event_id` from an earlier attach, if that card
+    still stands: an alarm that went on to another Ereignis and comes back gets no second one.
+    The caller holds the alarm's row lock. Flushes; the caller commits."""
+    if emergency.source_id is None:
+        return None
+    # Read without a lock: a bulk attach may hold the numbering lock by now (crud/locking.py), and a
+    # card deleted in the same instant leaves what a delete after the attach leaves.
+    card: models.Incident | None = await db.scalar(
+        select(models.Incident)
+        .where(
+            models.Incident.event_id == event_id,
+            models.Incident.source == (emergency.source or "divera"),
+            models.Incident.source_ref == emergency.source_id,
+            models.Incident.deleted_at.is_(None),
+        )
+        .order_by(models.Incident.created_at)
+        .limit(1)
+    )
+    if card is None:
+        return None
+    await events_crud.ensure_event_open(db, event_id)
+    previous_event_id = emergency.attached_to_event_id
+    await divera_crud.attach_emergency_to_event(
+        db=db, emergency_id=emergency.id, event_id=event_id, incident_id=card.id
+    )
+    _announce_link_change(db, event_id, card.id)
+    if previous_event_id is not None:
+        _announce_link_change(db, previous_event_id, None)
+    return card
 
 
 async def try_auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> models.Incident | None:

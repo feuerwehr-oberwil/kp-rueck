@@ -5,7 +5,7 @@
  * the one client object). Methods go through the shared transport in `../http`.
  */
 
-import { request as httpRequest, requestVoid } from '../http'
+import { request as httpRequest, requestVoid, requestWithStatus } from '../http'
 import type {
   ApiDiveraResponsesSummary,
   ApiIncident,
@@ -71,19 +71,21 @@ export class DiveraApi {
 
   /** `mergeIntoIncidentId`: the operator answered «Zusammenführen» to the
    *  duplicate hint — the alarm becomes a Nachtrag on that card and the
-   *  response is that card. */
+   *  response is that card. `created` is false when the alarm's card stood there already:
+   *  then there is nothing to undo. */
   async attachEmergencyToEvent(
     emergencyId: string,
     eventId: string,
     mergeIntoIncidentId?: string | null,
-  ): Promise<ApiIncident> {
-    return httpRequest<ApiIncident>(`/api/divera/emergencies/${emergencyId}/attach`, {
+  ): Promise<{ incident: ApiIncident; created: boolean }> {
+    const { status, body } = await requestWithStatus<ApiIncident>(`/api/divera/emergencies/${emergencyId}/attach`, {
       method: 'POST',
       body: JSON.stringify({
         event_id: eventId,
         ...(mergeIntoIncidentId ? { merge_into_incident_id: mergeIntoIncidentId } : {}),
       }),
     })
+    return { incident: body, created: status === 201 }
   }
 
   /** «Rückgängig» of an attach: the alarm goes back into the pool and the card it made

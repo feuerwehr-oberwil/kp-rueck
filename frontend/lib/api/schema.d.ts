@@ -859,7 +859,8 @@ export interface paths {
          *     5. Broadcasts WebSocket update
          *
          *     Idempotent per event: attaching an alarm to the event it is already on answers 200 with
-         *     the incident it already made, instead of making a second one.
+         *     the incident it already made, instead of making a second one – also when it was on another
+         *     event in between. 201 means a new card, the only kind «Rückgängig» may remove.
          *
          *     Editor role required.
          */

@@ -214,7 +214,7 @@ def test_the_newer_alarm_wins_per_person_whatever_the_order():
         assert kinds[101] == "not_coming"
         assert summary["alarm_count"] == 2
         # Unmapped have no identity to merge on: per class the larger alarm's number.
-        assert summary["unmapped"] == 2  # coming 1 (first alarm) + not_coming 1 (Nachalarm)
+        assert summary["unmapped"] == 1  # only who comes: 1 from the first alarm
 
 
 # --- catalogue cache: rare, never per request -----------------------------------------------

@@ -1,27 +1,24 @@
 'use client'
 
 /**
- * «Anrückend» — who answered «kommt» / «kommt nicht» on the Divera alarm and has not arrived.
+ * «Anrückend» — who answered «kommt» on the Divera alarm and has not arrived.
  *
  * Shown in the Appell and at the top of the Personen-Leiste, to editors and admins only (the
  * endpoint answers a viewer 403; the block does not even ask). Self-contained: it reads
  * `GET /api/divera/events/{id}/responses` while it is on screen and renders NOTHING when
  * Divera is not configured or nothing recent on this Ereignis came from Divera.
  *
- * Yes/no only (owner decision): names grouped by «kommt» / «kommt nicht» and the two counts —
- * no answer time, estimate, status name or note. The rules (shared with KP Front):
+ * Only who comes: names and their count — no «kommt nicht», answer time, estimate, status
+ * name or note. The rules (shared with KP Front):
  * - A Divera answer never checks anybody in. Every row offers the ordinary check-in —
  *   one click, the same write the roll-call does — and the person then drops out of here.
- * - «kommt nicht» is its own group, muted but identifiable: ✕ and the words, never colour
- *   only, and not red (red is priority/danger on this board). Check-in is still offered —
- *   most likely they are not there, unless they misclicked.
  */
 
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { ApiError } from '@/lib/api/types'
-import { Check, X } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ShellLoader } from '@/components/ui/shell-loader'
 import { groupIncoming, showsIncoming, type IncomingPerson } from '@/lib/divera-responses'
@@ -77,10 +74,6 @@ export function DiveraIncomingBlock({
   }
 
   const answered = summary.counts.coming + summary.counts.not_coming
-  const countParts = [
-    t('countComing', { count: summary.counts.coming }),
-    t('countNotComing', { count: summary.counts.not_coming }),
-  ]
 
   const row = (person: IncomingPerson) => (
     <DiveraIncomingRow
@@ -105,15 +98,7 @@ export function DiveraIncomingBlock({
         <span className="shrink-0 text-2xs text-muted-foreground">{t('source')}</span>
       </div>
       <p className="px-1 text-xs text-muted-foreground break-words">
-        {answered === 0
-          ? t('noAnswersYet')
-          : // One part never breaks inside itself in the narrow sidebar.
-            countParts.map((part, i) => (
-              <Fragment key={part}>
-                {i > 0 && ' · '}
-                <span className="whitespace-nowrap">{part}</span>
-              </Fragment>
-            ))}
+        {answered === 0 ? t('noAnswersYet') : t('countComing', { count: summary.counts.coming })}
       </p>
 
       {groups.coming.length > 0 ? (
@@ -121,16 +106,6 @@ export function DiveraIncomingBlock({
       ) : summary.counts.coming > 0 ? (
         <p className="mt-1 px-1 text-xs text-muted-foreground">{t('allHere')}</p>
       ) : null}
-
-      {groups.notComing.length > 0 && (
-        <div className="mt-2">
-          <h4 className="flex items-center gap-1 px-1 text-xs font-medium text-muted-foreground">
-            <X className="size-3.5 shrink-0" aria-hidden="true" />
-            {t('notComingGroup', { count: groups.notComing.length })}
-          </h4>
-          <ul className="mt-0.5 space-y-0.5">{groups.notComing.map(row)}</ul>
-        </div>
-      )}
 
       {groups.unmapped > 0 && (
         <p className="mt-2 px-1 text-xs text-muted-foreground break-words">
@@ -154,18 +129,13 @@ function DiveraIncomingRow({
 }) {
   const t = useTranslations('kanban.diveraIncoming')
   const name = person.name.trim() || '–'
-  const notComing = person.kind === 'not_coming'
 
   return (
-    <li
-      className={cn('flex items-center gap-2 rounded-md px-1 py-1', notComing && 'text-muted-foreground')}
-      data-kind={person.kind}
-    >
-      {notComing && <X className="size-3.5 shrink-0" aria-hidden="true" />}
+    <li className="flex items-center gap-2 rounded-md px-1 py-1">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-1.5">
           <span
-            className={cn('min-w-0 truncate text-sm', notComing ? 'font-normal' : 'font-medium text-foreground')}
+            className="min-w-0 truncate text-sm font-medium text-foreground"
             title={name}
           >
             {name}
@@ -181,16 +151,13 @@ function DiveraIncomingRow({
             </span>
           )}
         </div>
-        {/* The word, not only the ✕ and the muted tone: never colour (or a glyph) alone. */}
-        {notComing && <div className="text-xs">{t('notComing')}</div>}
       </div>
       {canCheckIn && (
         <Button
           type="button"
           variant="outline"
           size="xs"
-          // Full strength on a muted «kommt nicht» row too: offered, not disabled.
-          className="shrink-0 text-foreground"
+          className="shrink-0"
           disabled={busy}
           onClick={onCheckIn}
           aria-label={t('checkInLabel', { name })}

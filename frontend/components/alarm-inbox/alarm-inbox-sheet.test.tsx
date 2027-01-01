@@ -32,6 +32,8 @@ const pool = vi.hoisted(() => ({
   /** what the duplicate lookup answers */
   candidates: [] as { id: string }[],
   attached: [] as string[],
+  /** false: the alarm's card stood on that Ereignis already */
+  cardIsNew: true,
   detach: vi.fn(async () => {}),
 }))
 
@@ -64,8 +66,8 @@ vi.mock('@/lib/api-client', async (importOriginal) => ({
     getDuplicateCandidates: async () => ({ candidates: pool.candidates }),
     attachEmergencyToEvent: (id: string) => {
       pool.attached.push(id)
-      return new Promise<{ id: string; number: number }>((resolve) => {
-        pool.finishAttach = () => resolve({ id: 'inc-new', number: 20 })
+      return new Promise<{ incident: { id: string; number: number }; created: boolean }>((resolve) => {
+        pool.finishAttach = () => resolve({ incident: { id: 'inc-new', number: 20 }, created: pool.cardIsNew })
       })
     },
     detachEmergency: pool.detach,
@@ -116,6 +118,7 @@ beforeEach(() => {
   pool.finishAttach = null
   pool.candidates = []
   pool.attached = []
+  pool.cardIsNew = true
   pool.detach.mockClear()
   toastSuccess.mockClear()
   toastBare.mockClear()
@@ -219,6 +222,32 @@ describe('AlarmInboxSheet', () => {
     const attachToast = toastBare.mock.calls.find(([message]) => message === 'Alarm an «Unwetter Oberwil» angehängt')
     await act(async () => attachToast?.[1].action.onClick())
     expect(pool.detach).toHaveBeenCalledWith('a1', 'inc-new')
+  })
+
+  it('offers «Anhängen» for an alarm on another Ereignis, not for one on this', async () => {
+    pool.emergencies = [
+      alarm('here', 'Ziegel auf Gehweg', { attached_to_event_id: 'ev', attached_at: minutesAgo(3) }),
+      alarm('elsewhere', 'Sturmschaden', { attached_to_event_id: 'ev-old', attached_at: minutesAgo(3) }),
+    ]
+    const user = userEvent.setup()
+    renderInbox()
+    act(() => openAlarmInbox())
+    await user.click(await screen.findByRole('button', { name: '«Sturmschaden» anhängen' }))
+    await waitFor(() => expect(pool.attached).toEqual(['elsewhere']))
+    expect(screen.queryByRole('button', { name: '«Ziegel auf Gehweg» anhängen' })).toBeNull()
+  })
+
+  it('offers no «Rückgängig» when the card stood on the Ereignis already', async () => {
+    pool.cardIsNew = false
+    const user = userEvent.setup()
+    renderInbox()
+    act(() => openAlarmInbox())
+    await user.click(await screen.findByRole('button', { name: '«Wasser im Keller» anhängen' }))
+    await waitFor(() => expect(pool.attached).toEqual(['a1']))
+    await act(async () => pool.finishAttach?.())
+    const attachToast = toastBare.mock.calls.find(([message]) => message === 'Alarm an «Unwetter Oberwil» angehängt')
+    expect(attachToast?.[1]).toMatchObject({ description: 'Einsatz 20' })
+    expect(attachToast?.[1]).not.toHaveProperty('action')
   })
 
   it('still asks when the alarm may be the same Schadenplatz as an open card', async () => {

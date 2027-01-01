@@ -123,7 +123,7 @@ is logged and not retried: the demo then keeps the earlier data until the next r
 
 ### Divera Rückmeldungen («Anrückend»)
 
-With Divera configured, the board shows who answered an alarm with «kommt» or «kommt nicht».
+With Divera configured, the board shows who answered an alarm with «kommt».
 That is personal data, so KP Rück keeps as little of it as the board needs:
 
 - **Source:** the same `GET /alarms` answer the Divera poll already fetches. Nothing is sent to

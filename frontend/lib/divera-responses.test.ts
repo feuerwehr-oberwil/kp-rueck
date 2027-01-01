@@ -34,17 +34,15 @@ const summary: ApiDiveraResponsesSummary = {
 const names = (people: ApiDiveraResponsePerson[]) => people.map((p) => p.name)
 
 describe('groupIncoming', () => {
-  it('splits «kommt» and «kommt nicht», each by name, and only counts the unmapped', () => {
+  it('lists who comes, by name, leaves «kommt nicht» out and only counts the unmapped', () => {
     const groups = groupIncoming(summary, new Set())
     expect(names(groups.coming)).toEqual(['Keller Peter', 'Meier Anna', 'Muster Hans'])
-    expect(names(groups.notComing)).toEqual(['Huber Lea', 'Weber Marco'])
     expect(groups.unmapped).toBe(1)
   })
 
-  it('drops whoever is already checked in, «kommt nicht» included', () => {
-    const groups = groupIncoming(summary, new Set(['p-Muster Hans', 'p-Huber Lea']))
+  it('drops whoever is already checked in', () => {
+    const groups = groupIncoming(summary, new Set(['p-Muster Hans']))
     expect(names(groups.coming)).toEqual(['Keller Peter', 'Meier Anna'])
-    expect(names(groups.notComing)).toEqual(['Weber Marco'])
   })
 
   it('drops whoever the backend flags as attended — somebody who checked in and went home again', () => {
@@ -57,7 +55,7 @@ describe('groupIncoming', () => {
 
   it('is empty when the block is absent', () => {
     const absent = { ...summary, available: false, reason: 'no_data' as const }
-    expect(groupIncoming(absent, new Set())).toEqual({ coming: [], notComing: [], unmapped: 0 })
+    expect(groupIncoming(absent, new Set())).toEqual({ coming: [], unmapped: 0 })
     expect(groupIncoming(null, new Set()).coming).toEqual([])
     expect(showsIncoming(absent)).toBe(false)
     expect(showsIncoming(null)).toBe(false)

@@ -28,7 +28,7 @@ from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..services import alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
-from ..services.alarm_attach import attach, try_auto_attach
+from ..services.alarm_attach import attach, relink, try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
 from ..services.audit import log_action
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
@@ -297,7 +297,8 @@ async def attach_emergency_to_event(
     5. Broadcasts WebSocket update
 
     Idempotent per event: attaching an alarm to the event it is already on answers 200 with
-    the incident it already made, instead of making a second one.
+    the incident it already made, instead of making a second one – also when it was on another
+    event in between. 201 means a new card, the only kind «Rückgängig» may remove.
 
     Editor role required.
     """
@@ -362,6 +363,16 @@ async def attach_emergency_to_event(
             raise CodedHTTPException(
                 status.HTTP_404_NOT_FOUND, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND
             )
+
+    # Back on an Ereignis it was on before: its card there, unless the operator merges the alarm
+    # into another one.
+    if merge_target is None or (
+        merge_target.source_ref == emergency.source_id and merge_target.source == (emergency.source or "divera")
+    ):
+        own_card = await relink(db, emergency, request_data.event_id)
+        if own_card is not None:
+            response.status_code = status.HTTP_200_OK
+            return await incident_display.incident_with_display(db, own_card)
 
     # The request's commit releases the row lock, so card and link land together.
     try:
@@ -493,6 +504,11 @@ async def bulk_attach_emergencies(
                 # direction is allowed — see the note on the single-attach route)
                 if emergency.is_training and not event_is_training:
                     errors.append(f"«{title}»: Übungs-Alarm kann nur an eine Übung angehängt werden")
+                    continue
+
+                own_card = await relink(db, emergency, request_data.event_id)
+                if own_card is not None:
+                    created_incidents.append(own_card)
                     continue
 
                 # Nobody answered a duplicate hint for each of up to 100 alarms: flagged

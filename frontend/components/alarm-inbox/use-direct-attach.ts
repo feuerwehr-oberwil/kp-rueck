@@ -5,15 +5,16 @@ import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 import { unmutedToast } from '@/lib/toast-lifetime'
 import { undoToast } from '@/lib/toast-undo'
-import { apiClient, ApiError, type ApiDiveraEmergency } from '@/lib/api-client'
+import { apiClient, ApiError, type ApiDiveraEmergency, type ApiIncident } from '@/lib/api-client'
 import { useEvent } from '@/lib/contexts/event-context'
 
 /**
- * «Anhängen» without a dialog (owner pick UX-02 A, 10.11.2026): a new alarm goes straight
- * onto the Ereignis this window shows, and the toast offers «Rückgängig».
+ * «Anhängen» without a dialog: an alarm goes straight onto the Ereignis this window shows, and
+ * the toast offers «Rückgängig». An alarm on another Ereignis goes on too: that one keeps its
+ * card, and «Rückgängig» puts the alarm into the Alarmeingang, not back.
  *
  * The dialog (`openDialog`) still asks wherever there is something to decide:
- * - no open Ereignis in this window, or the alarm is already on one (a re-attach);
+ * - no open Ereignis in this window;
  * - a real alarm into a training Ereignis, or a training alarm into a real one;
  * - the alarm may be the same Schadenplatz as an open card – or that could not be checked.
  *
@@ -48,11 +49,22 @@ export function useDirectAttach({
     [t, onChanged],
   )
 
+  const announce = useCallback(
+    (alarmId: string, eventName: string, { incident, created }: { incident: ApiIncident; created: boolean }) => {
+      const title = t('attachedTo', { event: eventName })
+      const description = incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined
+      // The undo removes the card: only the one this attach made.
+      if (created) undoToast(title, { description, onUndo: () => undo(alarmId, incident.id) })
+      else unmutedToast(title, { description })
+    },
+    [t, undo],
+  )
+
   const attach = useCallback(
     async (alarm: ApiDiveraEmergency) => {
       const event = selectedEvent
       const plain =
-        !!event && !event.archived_at && !alarm.attached_to_event_id && !!alarm.is_training === event.training_flag
+        !!event && !event.archived_at && !!alarm.is_training === event.training_flag
       if (!plain || busyId) {
         if (!busyId) openDialog([alarm])
         return
@@ -79,11 +91,8 @@ export function useDirectAttach({
 
       setBusyId(alarm.id)
       try {
-        const incident = await apiClient.attachEmergencyToEvent(alarm.id, event.id)
-        undoToast(t('attachedTo', { event: event.name }), {
-          description: incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined,
-          onUndo: () => undo(alarm.id, incident.id),
-        })
+        const result = await apiClient.attachEmergencyToEvent(alarm.id, event.id)
+        announce(alarm.id, event.name, result)
         onChanged()
       } catch (error) {
         console.error('Failed to attach emergency:', error)
@@ -92,8 +101,8 @@ export function useDirectAttach({
         setBusyId(null)
       }
     },
-    [selectedEvent, busyId, openDialog, onChanged, t, undo],
+    [selectedEvent, busyId, openDialog, onChanged, t, announce],
   )
 
-  return { attach, busyId }
+  return { attach, announce, busyId }
 }

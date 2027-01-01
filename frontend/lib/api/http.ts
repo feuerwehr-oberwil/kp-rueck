@@ -317,7 +317,15 @@ type Body = NonNullable<unknown> | null
  * contract `docs/openapi.json` publishes. An answer without a JSON body is a contract
  * error here, not an `undefined` typed as `T`: a bodyless route uses `requestVoid`.
  */
-export function request<T extends Body>(endpoint: string, options?: RequestOptions): Promise<T> {
+export async function request<T extends Body>(endpoint: string, options?: RequestOptions): Promise<T> {
+  return (await requestWithStatus<T>(endpoint, options)).body
+}
+
+/** `request` for a route whose success status says something, such as 201 new / 200 was there. */
+export function requestWithStatus<T extends Body>(
+  endpoint: string,
+  options?: RequestOptions,
+): Promise<{ status: number; body: T }> {
   return send(endpoint, options, async (response) => {
     const contentType = response.headers.get('content-type') ?? ''
     if (response.status === 204 || !contentType.includes('application/json')) {
@@ -325,7 +333,7 @@ export function request<T extends Body>(endpoint: string, options?: RequestOptio
       throw new ApiError(translateOutsideReact('errors.api.unknown'), response.status)
     }
     const body: unknown = await response.json()
-    return body as T
+    return { status: response.status, body: body as T }
   })
 }
 

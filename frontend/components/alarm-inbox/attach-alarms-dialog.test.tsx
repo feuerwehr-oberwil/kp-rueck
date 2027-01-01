@@ -19,7 +19,7 @@ it('says that the Ereignisse did not load, and loads them on the button', async 
     .mockRejectedValueOnce(new Error('offline'))
     .mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
   const user = userEvent.setup()
-  renderWithIntl(<AttachAlarmsDialog alarms={alarms} onClose={vi.fn()} onAttached={vi.fn()} />)
+  renderWithIntl(<AttachAlarmsDialog alarms={alarms} onClose={vi.fn()} onAttached={vi.fn()} announce={vi.fn()} />)
   expect(screen.getByRole('status')).toHaveTextContent('Ereignisse werden geladen')
   expect(await screen.findByRole('alert')).toHaveTextContent('Ereignisse nicht geladen')
   const retry = screen.getByRole('button', { name: 'Erneut versuchen' })
@@ -32,7 +32,7 @@ it('says that the Ereignisse did not load, and loads them on the button', async 
 
 it('asks again on the next opening, and says when that failed', async () => {
   getEvents.mockResolvedValueOnce({ events: [] }).mockRejectedValueOnce(new Error('offline'))
-  const dialog = (open: boolean) => <AttachAlarmsDialog alarms={open ? alarms : null} onClose={vi.fn()} onAttached={vi.fn()} />
+  const dialog = (open: boolean) => <AttachAlarmsDialog alarms={open ? alarms : null} onClose={vi.fn()} onAttached={vi.fn()} announce={vi.fn()} />
   const view = renderWithIntl(dialog(true))
   expect(await screen.findByText(/Kein offenes Ereignis/)).toBeInTheDocument()
   view.rerender(dialog(false))

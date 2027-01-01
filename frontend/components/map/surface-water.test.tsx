@@ -23,6 +23,7 @@ const menu = (
     options={DEFAULT_MAP_VIEW_OPTIONS}
     changeView={() => {}}
     gpsAvailable={false}
+    hasClosures={false}
     weatherAvailable={false}
     isMobile={false}
     statusGroupCounts={{ open: 0, active: 0, completed: 0 }}

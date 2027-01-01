@@ -1323,6 +1323,42 @@ async def _attach(editor_client: AsyncClient, emergency: DiveraEmergency, event:
 
 @pytest.mark.asyncio
 @pytest.mark.api
+@pytest.mark.parametrize("bulk", [False, True])
+async def test_an_alarm_that_comes_back_to_an_ereignis_keeps_its_card_there(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_emergency: DiveraEmergency,
+    test_event: Event,
+    bulk: bool,
+):
+    other = Event(name="Zweites Ereignis", training_flag=False)
+    db_session.add(other)
+    test_emergency.source_id = "12345"
+    await db_session.commit()
+    first = await _attach(editor_client, test_emergency, test_event)
+    assert await _attach(editor_client, test_emergency, other) != first
+
+    if bulk:
+        response = await editor_client.post(
+            "/api/divera/emergencies/bulk-attach",
+            json={"event_id": str(test_event.id), "emergency_ids": [str(test_emergency.id)]},
+        )
+        assert [i["id"] for i in response.json()["created"]] == [first]
+    else:
+        response = await editor_client.post(
+            f"/api/divera/emergencies/{test_emergency.id}/attach", json={"event_id": str(test_event.id)}
+        )
+        assert response.status_code == 200
+        assert response.json()["id"] == first
+
+    board = (await editor_client.get(f"/api/incidents/?event_id={test_event.id}")).json()
+    assert [i["id"] for i in board] == [first]
+    await db_session.refresh(test_emergency)
+    assert str(test_emergency.created_incident_id) == first
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
 async def test_detach_puts_the_alarm_back_and_removes_its_card(
     editor_client: AsyncClient, test_emergency: DiveraEmergency, test_event: Event
 ):

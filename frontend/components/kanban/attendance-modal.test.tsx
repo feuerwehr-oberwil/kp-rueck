@@ -565,7 +565,8 @@ describe('AttendanceModal · Divera «Anrückend»', () => {
     const block = await screen.findByTestId('divera-incoming')
     // Bürgin Anton is checked in, Hofer Silvia went home, Gasser Rita is flagged.
     expect(block).toHaveTextContent('Anrückend (1)')
-    expect(block).toHaveTextContent('5 kommen · 1 kommt nicht')
+    expect(block).toHaveTextContent('5 kommen')
+    expect(block).not.toHaveTextContent(/kommt nicht|Keller Lea/i)
     expect(block).not.toHaveTextContent('Bürgin Anton')
     expect(block).not.toHaveTextContent('Hofer Silvia')
     expect(block).not.toHaveTextContent('Gasser Rita')
@@ -579,20 +580,6 @@ describe('AttendanceModal · Divera «Anrückend»', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Frey Marc als anwesend melden' }))
     await waitFor(() => expect(checkInPersonnelForEvent).toHaveBeenCalledWith('Frey Marc', 'ev-1'))
-  })
-
-  it('shows «kommt nicht» as its own group, in words, with check-in still offered', async () => {
-    renderWithIntl(
-      <AttendanceModal open onOpenChange={() => {}} eventId="ev-1" eventName="Unwetter 08.08." canCheckIn />
-    )
-
-    const block = await screen.findByTestId('divera-incoming')
-    expect(block).toHaveTextContent('Kommt nicht (1)')
-    const row = block.querySelector('li[data-kind="not_coming"]') as HTMLElement
-    expect(row).toHaveTextContent('Keller Lea')
-    expect(row).toHaveTextContent('kommt nicht')
-    expect(row.className).not.toMatch(/red|destructive/)
-    expect(screen.getByRole('button', { name: 'Keller Lea als anwesend melden' })).toBeEnabled()
   })
 
   it('is neither fetched nor rendered for a viewer (the endpoint is editor-only)', async () => {

@@ -288,7 +288,7 @@ async def attach_emergency_to_event(
     """
     Attach a Divera emergency to an Event (and optionally link created Incident).
 
-    Allows re-attachment to different events - each attachment creates a new incident.
+    Allows re-attachment to different events; the card on the earlier one stays.
 
     Args:
         db: Database session
