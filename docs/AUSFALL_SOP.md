@@ -51,7 +51,7 @@ Das Board gilt als ausgefallen, wenn **eine** der Bedingungen zutrifft:
 1. Board auf **zwei** Geräten prüfen (lädt, Anmeldung funktioniert, Daten aktuell)
 2. **Eine** designierte Person überträgt die Papieränderungen chronologisch
    zurück ins System – alle anderen fassen das Board noch nicht an
-3. Ansage: **«Board führt wieder.»**
+3. Ansage: **«Online führt wieder.»**
 4. Papierblätter aufbewahren – sie sind Teil der Einsatzdokumentation
    (Beilage zum Einsatztagebuch im Einsatzbericht)
 

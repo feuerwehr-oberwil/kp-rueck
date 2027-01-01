@@ -54,7 +54,7 @@ Have these in hand. Every one of them is something people go looking for halfway
 
 | You need | Notes |
 | --- | --- |
-| A Docker host | One station's board is not demanding. Disk grows with Reko photos and offline map tiles – the tiles are the big item, budget for them if you use them. |
+| A Docker host | One station's board is not demanding. Disk grows with the Reko photos. Offline map tiles stay small: about 12 MB for a canton. |
 | Four things installed on it | **Docker Engine + Compose v2**, **`git`** (you clone this repository and keep the clone – §1 says why), **`just`** ([casey/just](https://github.com/casey/just), a single binary; every command in this guide that starts `just …` needs it) and **`openssl`**, which is already on any Linux or macOS box and is only used to generate secrets. |
 | A domain (recommended) | An `A`/`AAAA` record pointing at the host. Set `DOMAIN` and Caddy gets a certificate automatically. Without one you run plain HTTP on a trusted LAN – see the gotchas in §7. |
 | Your station's resources | Personnel, vehicles, materials. Bulk-loaded from an Excel template in step 3 – you do not have to type them in. |
@@ -508,7 +508,8 @@ shell it was started from, and nothing on the server remembers what you passed �
 above in a small wrapper script or your shell profile, and a tile refresh in two years
 reproduces the same coverage instead of quietly rendering Basel-Landschaft again.
 
-This is a large download and a large volume. Do it on a quiet afternoon, not during setup of the
+The download is large (about 500 MB, plus about 2 GB of temporary disk), the result is not:
+about 12 MB. Do it on a quiet afternoon, not during setup of the
 first live event. See [`OFFLINE_MAPS.md`](OFFLINE_MAPS.md).
 
 ## 5. Connect what you have (all optional)
@@ -525,7 +526,7 @@ are live, and the UI adapts rather than hard-coding vendors.
   ALARM_WEBHOOK_SECRET=$(openssl rand -hex 24)
   ```
   Leave it blank and one is generated into the database on first boot instead. An **admin** reads
-  it back – or replaces it – at **Einstellungen → Betrieb → Alarm-Eingang → Webhook-Schlüssel
+  it back – or replaces it – at **Einstellungen → Betrieb → Alarmeingang → Webhook-Schlüssel
   für Alarme**: «Schlüssel anzeigen», «Kopieren», «Neu erzeugen», with a badge saying whether it
   comes from the `.env` or the database. Scripted, the same is
   `GET /api/settings/alarm-webhook-secret` and `POST /api/settings/alarm-webhook-secret/rotate`.

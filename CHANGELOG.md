@@ -18,15 +18,64 @@ version – a station runs the set, not a mix. Prod and the demo deploy continuo
 so every published image has already been carrying live operations at Feuerwehr Oberwil before
 it was tagged.
 
-**Why still 0.x?** Because exactly one fire station runs this in production, and a 1.0 claims
-more than that. It becomes **1.0 when a second station is running it in the field** – not when
-the feature list feels complete. Until then, read 0.x as *"not yet proven anywhere but
-Oberwil"*, **not** as *"we may break things without warning"*: the table above holds today and
-will keep holding.
+**Why 1.0.0, with one station in production?** Because of the table above: the update from 0.9.0 needs
+the operator, and that is a MAJOR number. It does not say that a second station has proven it –
+until one runs it in the field, KP Rück is proven at Oberwil only.
 
 `0.1.0` is the initial published release; the running history before it is in the git log.
 
 ## [Unreleased]
+
+## [1.0.0] – 2027-01-01
+
+### Upgrade notes
+
+**Read these before you update: some setups need a change first, or the new version does not start.** The database is
+migrated on the first start; the way back is the backup you took before it. Plan a quiet hour, with no open Einsatz.
+The steps of the update itself are in [`docs/DEPLOYMENT.md` §4](docs/DEPLOYMENT.md#4-updating).
+
+**Before the update**
+
+1. **Let phones and tablets finish sending.** A Reko report or Rapport that is typed but not sent on 0.9.0 is not
+   shown by the new version. Ask the crews to send, and check on the board that it arrived.
+2. **Take a backup of the database and the photos and check it** (`just backup`,
+   [§6](docs/DEPLOYMENT.md#6-backups)), and keep a copy of `.env` and of
+   the 0.9.0 folder. Version 0.9.0 does not start on a migrated database.
+3. **Check the length of three secrets:** `PRINT_AGENT_TOKEN`, `ALARM_WEBHOOK_SECRET` and `STANDBY_SYNC_TOKEN`. If one
+   is set and shorter than 32 characters, the backend does not start. Make a new one with `openssl rand -hex 32` and
+   change it at both ends at the same time (print agent, dispatch system, standby box). An empty one is fine.
+4. **`MASTER_TOKEN` is gone.** Remove it from `.env` (or the Railway variables). A script that used it signs in with an
+   account instead (`POST /api/auth/login`, [`docs/PRINT_AGENT.md`](docs/PRINT_AGENT.md) «Remote Configuration»). The
+   value was as good as a password: do not use it anywhere else.
+5. **Railway ↔ local sync is gone.** If you used it, set up its replacement, the standby box
+   ([`docs/STANDBY.md`](docs/STANDBY.md)). Its history and the stored connection are deleted; your backup still has them.
+6. **Microsoft sign-in with guests:** a guest of your tenant can no longer sign in. If one must, put its object ID into
+   `SSO_GUEST_ALLOWLIST` first.
+7. **Railway:** `LOCAL_AUTOLOGIN_USER` and `LOCAL_AUTOLOGIN_SECRET` stop the start there; remove them. Set
+   `CLIENT_ADDRESS_SECRET` (`openssl rand -hex 32`) to the same value on the backend and the frontend
+   ([`docs/RAILWAY.md` §5](docs/RAILWAY.md)).
+8. **Scripts of your own:** seven API routes that the app did not use are gone; «Removed» below names each and what to
+   call instead.
+
+**After the update**
+
+1. **Load every open page again once:** boards, wall displays, and the phones at `/feld`. An open page of 0.9.0 takes only
+   four of the six digits that a new Feld-Code has.
+2. **Update the print agent to the same version.** If it also prints for KP Front, it needs its `kp-front` entry in the
+   config file (or the `KP_*` variables) and, outside the container, a working CUPS queue (`lp`, `lpstat`). An agent of
+   0.8.0 or 0.9.0 skipped that entry with a log line; it prints again now, without a config change.
+3. **Microsoft sign-in:** have every admin and editor sign in once soon. That ties the account to its Microsoft identity.
+   New people see «Konto noch nicht freigegeben» until an administrator gives them a role (Einstellungen › Benutzer).
+   Then add the optional claim `acct` to the ID token of your Entra app registration ([`docs/SETUP.md`](docs/SETUP.md))
+   and, once a member has signed in with it, set `SSO_REQUIRE_ACCT_CLAIM=true`. Without it, a guest account that was
+   created inside your own tenant counts as a member.
+4. **Tell people who only watch:** a Betrachter login no longer sees archived Ereignisse, and crew phones and Reko links
+   end 48 hours after an Ereignis is archived.
+5. **Tidy `.env`:** `FELD_CODE_MAX_FAILED_ATTEMPTS` and `FELD_CODE_FAILED_WINDOW_SECONDS` are no longer read.
+   `FELD_CODE_EVENT_FAILURES_PER_HOUR` takes their place; its default is fine.
+
+**If you must go back:** put back the 0.9.0 files and images and restore the backup from step 2
+([§4.1](docs/DEPLOYMENT.md#41-recovering-the-previous-release)). What was written after the backup is then lost.
 
 ### Added
 
@@ -766,8 +815,8 @@ will keep holding.
   one-time link, an e-mail that belongs to an account of another Microsoft identity is refused.
   A new member whose e-mail prefix is already a username gets a numbered username instead of a
   refusal. A guest or external account gets a 403 unless its
-  object ID is in the new `SSO_GUEST_ALLOWLIST`. Members of the tenant sign in as before and
-  still get a viewer account automatically. Automatic migration (`users.microsoft_tid`,
+  object ID is in the new `SSO_GUEST_ALLOWLIST`. Members of the tenant sign in as before; a
+  new one waits for an administrator (see «Changed»). Automatic migration (`users.microsoft_tid`,
   `users.microsoft_oid`).
 - **Short machine secrets stop a production boot.** `STANDBY_SYNC_TOKEN`, `PRINT_AGENT_TOKEN` and
   `ALARM_WEBHOOK_SECRET` must be at least 32 characters when they are set (`openssl rand -hex 32`),
@@ -821,38 +870,6 @@ will keep holding.
   its history table `sync_log` and its four settings (`railway_database_url`, `sync_*`,
   `auto_sync_on_create`); a configured connection string is deleted with them. `DEPLOYMENT_ROLE=staging`
   now blocks outbound alerting only.
-
-### Upgrade notes
-
-- **Microsoft sign-in:** add the optional claim `acct` to the ID token of your Entra app
-  registration (Token configuration › Add optional claim › ID › `acct`, `docs/SETUP.md`). Without
-  it KP Rück still refuses guests that sign in through another tenant or a personal account,
-  but not a guest account created inside your own tenant; once the claim arrives, set
-  `SSO_REQUIRE_ACCT_CLAIM=true` to refuse every token without it (unless allow-listed). If a guest must keep its login, put
-  its object ID into `SSO_GUEST_ALLOWLIST` before you update. An existing account is tied to
-  its Entra identity at its next Microsoft login, by its e-mail address, once: have every admin
-  and editor sign in with Microsoft soon after the update.
-- **Check three secrets before you update:** if `STANDBY_SYNC_TOKEN`, `PRINT_AGENT_TOKEN` or
-  `ALARM_WEBHOOK_SECRET` is set and shorter than 32 characters, the backend no longer starts in
-  production. Replace a short one with `openssl rand -hex 32` at both ends (standby box, print
-  agent, dispatch system) first.
-- **If you set `MASTER_TOKEN`:** remove it from `.env` (or the Railway variables) and change
-  scripts that sent it to sign in with an account. The value was a password equivalent: do not
-  reuse it anywhere.
-- **Stations using Railway ↔ local sync on 0.9.0** should back up before upgrading. Follow
-  `docs/STANDBY.md` to configure the replacement. Downgrading recreates an empty sync history
-  and default settings. The pre-upgrade backup holds the old history and connection setting.
-- **Railway:** set `CLIENT_ADDRESS_SECRET` (`openssl rand -hex 32`) to the same value on the
-  backend and the frontend service and restart both (docs/RAILWAY.md §5).
-- **Rolling back:** older code cannot open a Rapport that was saved with a material that left the
-  station. See [`docs/RAILWAY.md` §8](docs/RAILWAY.md).
-- `FELD_CODE_MAX_FAILED_ATTEMPTS` and `FELD_CODE_FAILED_WINDOW_SECONDS` are no longer read;
-  remove them from `.env` if you set them. The migration drops the two counter columns on
-  `events` and adds `feld_code_attempts`; it has a downgrade.
-- **A box that prints for KP Front** needs its `kp-front` entry in the config file (or the
-  `KP_*` variables) and, outside the container, a working CUPS queue (`lp`, `lpstat`). An agent
-  updated to 0.8.0 or 0.9.0 skipped that entry with a log line; it prints again after this
-  update, without a config change.
 
 ## [0.9.0] – 2026-10-30
 
@@ -3877,7 +3894,8 @@ something another station can pin.
 
 _For the full running history before the first release, see the git log._
 
-[Unreleased]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.9.0...v1.0.0
 [0.9.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/feuerwehr-oberwil/kp-rueck/compare/v0.6.0...v0.7.0
