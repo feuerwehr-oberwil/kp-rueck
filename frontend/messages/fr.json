@@ -2733,7 +2733,19 @@
       "checkOutAllDescription": "{count, plural, one {# personne présente sera passée} other {# personnes présentes seront passées}} sur « partie ». Les attributions sont conservées.",
       "quickAddHint": "Sera présent tout de suite",
       "writeFailed": "La présence n’a pas pu être enregistrée",
-      "openButton": "Appel"
+      "openButton": "Appel",
+      "times": {
+        "edit": "Corriger les heures",
+        "title": "Présence · {name}",
+        "hint": "Corrige l’heure d’arrivée et de départ.",
+        "hintHere": "Corrige l’heure d’arrivée. L’heure de départ vient à l’annonce du départ.",
+        "from": "De",
+        "to": "À",
+        "missing": "Indique la date et l’heure.",
+        "order": "Les heures se chevauchent ou sont inversées.",
+        "future": "Cette heure est dans le futur.",
+        "conflict": "La présence a changé entre-temps – rien n’a été enregistré."
+      }
     },
     "diveraIncoming": {
       "title": "En route ({count})",
@@ -4500,6 +4512,7 @@
           "check_out": "Départ saisi",
           "check_out_undone": "Départ annulé",
           "attendance_plan": "Heures prévues modifiées",
+          "attendance_times": "Heures de présence corrigées",
           "divera_alarm": "Alarme Divera envoyée",
           "divera_message": "Message Divera envoyé",
           "divera_test_alarm": "Alarme test Divera envoyée",

@@ -520,6 +520,10 @@ l’événement et, sur le téléphone, en haut de la feuille « Personnel ».
 - « Parti » veut dire : était là et s’est annoncé partant. Celui qui est rentré à
   20h40 n’est pas la même chose que quelqu’un qui n’est jamais venu. Le rapport
   d’événement ne liste que ceux qui étaient là – avec début et fin.
+- **Corriger les heures :** le crayon sur la ligne ouvre « De » et « À » avec date et heure,
+  aussi pour les présences précédentes au même événement. Les heures du rapport
+  d’événement suivent. Celui qui est encore là n’a qu’un « De » : annonce d’abord son
+  départ, puis corrige le « À ».
 - En-tête : `{présents} présents · {partis} partis · {total} effectif`.
 - **« Annoncer tous partants »** met, à la fin de l’événement, tous les présents sur
   « parti ». Les affectations subsistent, les autres événements ne sont pas touchés.

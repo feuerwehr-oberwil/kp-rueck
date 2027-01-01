@@ -80,6 +80,8 @@ FIELD_SURFACES: dict[str, dict[str, str]] = {
         # phone can say it arrived and that it left; "I was never here" corrects
         # the record, which belongs to whoever keeps it.
         "DELETE /{personnel_id}": "session",
+        # The Appell's pencil: corrects the recorded times, so the same rule as the delete.
+        "PUT /{personnel_id}/times": "session",
     },
     "reko": {
         "POST /": "both",
