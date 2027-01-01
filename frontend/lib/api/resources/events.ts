@@ -9,6 +9,8 @@ import { request as httpRequest, requestVoid } from '../http'
 import type {
   ApiEvent,
   ApiEventCreate,
+  ApiEventUpdate,
+  ApiTakeableAlarms,
   ApiEventListResponse,
   ApiEventSpecialFunctionCreate,
   ApiEventSpecialFunctionDelete,
@@ -52,6 +54,15 @@ export class EventsApi {
       method: 'POST',
       body: JSON.stringify(data),
     })
+  }
+
+  async updateEvent(eventId: string, data: ApiEventUpdate): Promise<ApiEvent> {
+    return httpRequest<ApiEvent>(`/api/events/${eventId}`, { method: 'PUT', body: JSON.stringify(data) })
+  }
+
+  /** The fresh alarms a new Ereignis may take along (`take_alarm_ids` of the create). */
+  async getTakeableAlarms(): Promise<ApiTakeableAlarms[]> {
+    return httpRequest<ApiTakeableAlarms[]>('/api/events/takeable-alarms', { skipToast: true })
   }
 
   async archiveEvent(eventId: string, options?: { checkoutAttendees?: boolean; revision?: string }): Promise<ApiEvent> {

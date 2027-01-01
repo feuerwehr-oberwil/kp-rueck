@@ -1,12 +1,14 @@
 'use client'
 
 import React, { createContext, useContext, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
+import { usePathname } from 'next/navigation'
 import { toast } from 'sonner'
-import { ApiError, apiClient, isRefused, type ApiEvent } from '@/lib/api-client'
+import { ApiError, apiClient, isRefused, type ApiEvent, type ApiEventUpdate } from '@/lib/api-client'
 import type { Event } from '@/lib/types/incidents'
 import { isValidUUID } from '@/lib/utils/validation'
 import { useAuth } from './auth-context'
 import { wsClient } from '@/lib/websocket-client'
+import { isRunning, runningCall } from '@/lib/recent-events'
 import { usePolling } from '@/lib/hooks/use-polling'
 import { onAppEvent } from '@/lib/app-events'
 import { translateOutsideReact } from '@/lib/i18n-messages'
@@ -31,7 +33,10 @@ interface EventContextType {
    *  «nicht geladen» (`EventsNotLoaded`), never «kein Ereignis». The read repeats by itself. */
   error: string | null
   refreshEvents: () => Promise<void>
-  createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean) => Promise<Event>
+  /** `takeAlarmIds`: alarms on other Ereignisse that come along (`getTakeableAlarms`). */
+  createEvent: (name: string, trainingFlag: boolean, autoAttachDivera?: boolean, takeAlarmIds?: string[]) => Promise<Event>
+  /** A new name, or «Später» on the start panel. */
+  updateEvent: (eventId: string, changes: Pick<ApiEventUpdate, 'name' | 'start_panel_closed'>) => Promise<void>
   archiveEvent: (eventId: string, options?: ArchiveOptions) => Promise<void>
   unarchiveEvent: (eventId: string) => Promise<void>
   deleteEvent: (eventId: string) => Promise<void>
@@ -72,7 +77,11 @@ export const apiEventToEvent = (apiEvent: ApiEvent): Event => ({
   archived_at: apiEvent.archived_at ? new Date(apiEvent.archived_at) : null,
   archived_by: apiEvent.archived_by ?? null,
   last_activity_at: new Date(apiEvent.last_activity_at),
+  active_until: new Date(apiEvent.active_until),
   incident_count: apiEvent.incident_count,
+  alarm_count: apiEvent.alarm_count,
+  opened_by_alarm: apiEvent.opened_by_alarm,
+  start_panel_closed: apiEvent.start_panel_closed,
 })
 
 /** The server's reason why a reading login lost its Ereignis. */
@@ -83,12 +92,16 @@ const sayArchived = (error: ApiError) =>
   })
 
 export function EventProvider({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, loading: authLoading, sessionUnknown } = useAuth()
+  const { isAuthenticated, loading: authLoading, sessionUnknown, isViewer } = useAuth()
+  const pathname = usePathname()
   const [selectedEvent, setSelectedEventState] = useState<Event | null>(null)
   const [events, setEvents] = useState<Event[]>([])
   const [eventsTotal, setEventsTotal] = useState(0)
   const [isLoading, setIsLoading] = useState(true)
+  const [listWasRead, setListWasRead] = useState(false)
   const [isEventLoaded, setIsEventLoaded] = useState(false)
+  /** The Ereignis this page load starts on is decided. */
+  const [started, setStarted] = useState(false)
   const [restoringEvent, setRestoringEvent] = useState<RestoringEvent | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The remembered Ereignis was not read (no answer, a server fault): it stays remembered.
@@ -208,6 +221,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       const response = await read
       setEvents(response.events.map(apiEventToEvent))
       setEventsTotal(response.total)
+      setListWasRead(true)
       setError(null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load events')
@@ -230,8 +244,8 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     pauseWhenHidden: false,
   })
 
-  const createEvent = useCallback(async (name: string, trainingFlag: boolean, autoAttachDivera: boolean = false): Promise<Event> => {
-    const apiEvent = await apiClient.createEvent({ name, training_flag: trainingFlag, auto_attach_divera: autoAttachDivera })
+  const createEvent = useCallback(async (name: string, trainingFlag: boolean, autoAttachDivera: boolean = false, takeAlarmIds: string[] = []): Promise<Event> => {
+    const apiEvent = await apiClient.createEvent({ name, training_flag: trainingFlag, auto_attach_divera: autoAttachDivera, take_alarm_ids: takeAlarmIds })
     const event = apiEventToEvent(apiEvent)
     await refreshEvents()
     return event
@@ -306,6 +320,11 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     [applyOwnAnswer],
   )
 
+  const updateEvent = useCallback<EventContextType['updateEvent']>(
+    (eventId, changes) => applyOwnAnswer(apiClient.updateEvent(eventId, changes)),
+    [applyOwnAnswer],
+  )
+
   const deleteEvent = useCallback(async (eventId: string) => {
     await apiClient.deleteEvent(eventId)
     if (selectedEvent?.id === eventId) {
@@ -314,11 +333,11 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     await refreshEvents()
   }, [selectedEvent, setSelectedEvent, refreshEvents])
 
-  const selectedEventId = selectedEvent?.id
   useEffect(() => {
-    if (!selectedEventId) return
+    if (authLoading || !isAuthenticated) return
+    // Without an open Ereignis too: an alarm may open the one this screen has to show.
     const offEvent = wsClient.on('event_update', ({ event_id }) => {
-      if (event_id === null || event_id === selectedEventId) void rereadSelectedEvent()
+      if (event_id === null || event_id === selectedIdRef.current) void rereadSelectedEvent()
       void refreshEvents()
     })
     let last = wsClient.getStatus()
@@ -333,7 +352,7 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
       offEvent()
       offStatus()
     }
-  }, [selectedEventId, refreshEvents, rereadSelectedEvent])
+  }, [authLoading, isAuthenticated, refreshEvents, rereadSelectedEvent])
 
   // Load events on mount (only when authenticated). While the session itself is still read, the
   // list counts as loading: «read, and empty» here made pages draw and remember an empty list.
@@ -347,6 +366,23 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
     void refreshEvents()
   }, [authLoading, isAuthenticated, refreshEvents])
 
+  // Opening KP Rück leads to the board of the running call. A screen without an Ereignis takes it at
+  // any time. One that remembers an archived or quiet Ereignis takes it while it starts; later the
+  // operator's own choice stands, and the board names the call instead (`CallElsewhereStrip`). A
+  // wall or a reading phone has nobody to choose, so it follows at any time.
+  const now = new Date()
+  const follows = isViewer || !!pathname?.startsWith('/display')
+  const mayLeave = selectedEvent === null || ((follows || !started) && !isRunning(selectedEvent, now))
+  const ready = isAuthenticated && isEventLoaded && !restoreFailed
+  const call = ready && mayLeave ? runningCall(events, now) : null
+  // Until the list is in, «loaded, no Ereignis» would show the start screen for a frame.
+  const choosing = ready && !started && mayLeave && !listWasRead && error === null
+  useLayoutEffect(() => {
+    if (call) setSelectedEvent(call)
+    else if (isEventLoaded && !choosing) setStarted(true)
+  }, [call, isEventLoaded, choosing, setSelectedEvent])
+  const shownLoaded = isEventLoaded && !choosing && !call
+
   return (
     <EventContext.Provider
       value={{
@@ -355,11 +391,12 @@ export function EventProvider({ children }: { children: React.ReactNode }) {
         events,
         eventsTotal,
         isLoading,
-        isEventLoaded,
-        restoringEvent: isEventLoaded ? null : restoringEvent,
+        isEventLoaded: shownLoaded,
+        restoringEvent: shownLoaded ? null : restoringEvent,
         error,
         refreshEvents,
         createEvent,
+        updateEvent,
         archiveEvent,
         unarchiveEvent,
         deleteEvent,

@@ -75,6 +75,7 @@ vi.mock('@/lib/api-client', () => ({
     // The row chips ask every active row the same question; empty answer here —
     // the chips are not what this test is about.
     getEventRestliste: vi.fn().mockResolvedValue(EMPTY_RESTLISTE),
+    getTakeableAlarms: vi.fn().mockResolvedValue([]),
   },
 }))
 
@@ -109,7 +110,11 @@ function event(overrides: Partial<Event> = {}): Event {
     archived_at: null,
     archived_by: null,
     last_activity_at: new Date('2026-08-01T09:00:00Z'),
+    active_until: new Date('2026-08-02T09:00:00Z'),
     incident_count: 7,
+    alarm_count: 0,
+    opened_by_alarm: false,
+    start_panel_closed: false,
     ...overrides,
   }
 }
@@ -375,13 +380,33 @@ describe('Ereignisse — Fehlschläge sind sichtbar', () => {
       await user.type(within(dialog).getByRole('textbox'), 'Übung Dez')
       await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
       await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/training'))
-      expect(createEvent).toHaveBeenCalledWith('Übung Dez', true, false)
+      expect(createEvent).toHaveBeenCalledWith('Übung Dez', true, false, [])
       // Selected before /training opens: else it asks «Welche Übung?» for the old Ereignis.
       expect(nav.select).toHaveBeenCalledWith(expect.objectContaining({ id: 'evt-new' }))
       expect(nav.select.mock.invocationCallOrder[0]).toBeLessThan(nav.push.mock.invocationCallOrder.at(-1)!)
     } finally {
       nav.query = ''
     }
+  })
+
+  it('takes the fresh alarms of another Ereignis along, except an unticked one', async () => {
+    const offer = (id: string, event_name: string, address: string) => ({
+      event_id: id, event_name, alarms: [{ alarm_id: `alarm-${id}`, title: 'Elementarereignis', address }],
+    })
+    vi.mocked(apiClient.getTakeableAlarms).mockResolvedValueOnce([offer('a', 'Alte Lage', 'Musterweg 3'), offer('b', 'Zweite Lage', 'Testgasse 1')])
+    createEvent.mockResolvedValue(event({ id: 'evt-new', alarm_count: 0 }))
+    const user = userEvent.setup()
+    renderWithIntl(<EventsPage />)
+    await user.click(screen.getAllByRole('button', { name: 'Neues Ereignis' })[0])
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByRole('checkbox', { name: /1 Einsatz von «Alte Lage» übernehmen.*Musterweg 3/ })).toBeChecked()
+    await user.click(within(dialog).getByRole('checkbox', { name: /Zweite Lage/ }))
+    await user.type(within(dialog).getByRole('textbox'), 'Sturm West')
+    await user.click(within(dialog).getByRole('button', { name: 'Erstellen' }))
+
+    await waitFor(() => expect(createEvent).toHaveBeenCalledWith('Sturm West', false, true, ['alarm-a']))
+    // Somebody started on it meanwhile: the new board is empty, and the page says why.
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('dort geblieben')))
   })
 
   it('zeigt «Löschen fehlgeschlagen» und lässt den Dialog offen', async () => {

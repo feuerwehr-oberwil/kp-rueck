@@ -260,7 +260,7 @@ async def test_one_that_somebody_touched_stays(db_session: AsyncSession, test_us
     if touch == "status":
         await db_session.execute(update(Incident).where(Incident.event_id == event.id).values(status="active"))
     elif touch == "person":
-        person = Personnel(id=uuid4(), name="Muster Eva")
+        person = Personnel(id=uuid4(), name="Muster Eva", status="available")
         db_session.add(person)
         await db_session.flush()
         db_session.add(EventAttendance(event_id=event.id, personnel_id=person.id, checked_in=True))

@@ -34,8 +34,8 @@ const ROUTES: readonly Route[] = [
   refetch("divera_responses_update", [queryKeys.eventDiveraResponses.all], (message) =>
     message.event_ids.map(queryKeys.eventDiveraResponses.byId),
   ),
-  // A check-in or check-out changes who is still «anrückend».
-  refetch("personnel_update", [queryKeys.eventDiveraResponses.all]),
+  // A check-in or check-out changes who is here and who is still «anrückend».
+  refetch("personnel_update", [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all]),
   refetch("gps_sim_status", [queryKeys.gpsSimulations.all]),
   // A manual line, a correction or an «Erledigt»: the only writes that open or close a Pendenz.
   refetch("journal_update", [queryKeys.eventPendenzen.all], (message) => [

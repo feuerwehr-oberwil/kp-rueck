@@ -13,7 +13,7 @@
 import type { ComponentProps, Dispatch, SetStateAction } from "react"
 import Link from "next/link"
 import { useTranslations } from "next-intl"
-import { FileText, Plus, Printer, QrCode, Sparkles, Truck, Waypoints } from "lucide-react"
+import { FileText, ListChecks, Plus, Printer, QrCode, Sparkles, Truck, Waypoints } from "lucide-react"
 import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import type { LucideIcon } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -131,7 +131,9 @@ export interface BoardFooterProps {
   cardView: CardViewMenuProps["view"]
   cardViewPreset: CardViewMenuProps["preset"]
   checklistPopoverOpen: boolean
-  checklistProgress: { completed: number; total: number }
+  checklistProgress: { completed: number; total: number; open: string[] }
+  /** A calm call: the button says what is still open instead of counting what is done. */
+  checklistReminds: boolean
   cmdHint: string
   filedRapports: ReturnType<typeof selectFiledRapports>
   handleChecklistOpenChange: (open: boolean) => void
@@ -141,6 +143,8 @@ export interface BoardFooterProps {
   printSheetOpen: boolean
   rapportBacklogSheetOpen: boolean
   selectedEvent: ReturnType<typeof useEvent>["selectedEvent"]
+  /** The start panel of a call (`useStartPanel`); null = this Ereignis has none. */
+  startPanel: { open: boolean; toggle: () => void } | null
   /** The checklist and the Rapporte of `selectedEvent` are in (or there is no Ereignis). */
   answered: boolean
   setActiveFooterSheet: Dispatch<SetStateAction<FooterSheet | null>>
@@ -161,6 +165,7 @@ export function BoardFooter({
   cardViewPreset,
   checklistPopoverOpen,
   checklistProgress,
+  checklistReminds,
   cmdHint,
   filedRapports,
   handleChecklistOpenChange,
@@ -170,6 +175,7 @@ export function BoardFooter({
   printSheetOpen,
   rapportBacklogSheetOpen,
   selectedEvent,
+  startPanel,
   answered,
   setActiveFooterSheet,
   setAttendanceOpen,
@@ -203,6 +209,11 @@ export function BoardFooter({
   const pendenzen = openPendenzen ?? lastKnown?.openPendenzen ?? 0
   const checklist = counts.checklist
   const checklistShown = checklist.total > 0 && checklist.completed < checklist.total
+  const checklistCount = checklistReminds
+    ? tDash('readinessOpen', { count: checklist.total - checklist.completed })
+    : `${checklist.completed}/${checklist.total}`
+  const checklistName = `${tDash('readiness')} ${checklistCount}`
+  const stillOpen = checklistReminds && checklistProgress.open.length > 0 ? `: ${checklistProgress.open.join(', ')}` : ''
   return (
     <>
     {/* Desktop Footer.
@@ -280,16 +291,22 @@ export function BoardFooter({
               }}
               aria-expanded={checklistPopoverOpen}
               // Icon-only from xl to 2xl, so the tooltip has to carry the name.
-              title={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
-              aria-label={`${tDash('readiness')} ${checklist.completed}/${checklist.total}`}
+              title={checklistName + stillOpen}
+              aria-label={checklistName}
             >
               {/* The word goes between xl and 2xl; the badge never does — `n/m`
                   is the informative half, and the clipboard icon alone does not
                   carry a count. */}
               <span {...TOOLBAR_MARK}>
                 <SURFACE_ICONS.checkliste {...TOOLBAR_ICON} />
-                <Badge variant="secondary" className="h-5 max-xl:h-4 px-1.5 text-xs font-medium tabular-nums">
-                  {checklist.completed}/{checklist.total}
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "h-5 max-xl:h-4 px-1.5 text-xs font-medium tabular-nums",
+                    checklistReminds && "bg-foreground text-background",
+                  )}
+                >
+                  {checklistCount}
                 </Badge>
               </span>
               <span className="text-2xs xl:hidden 2xl:inline 2xl:text-sm">{tDash('readiness')}</span>
@@ -314,6 +331,21 @@ export function BoardFooter({
           moreLabel={tDash('more')}
           moreTitle={(count) => tDash('moreTitle', { count })}
           items={[
+            // The steps of the start panel, after «Später» too.
+            ...(startPanel
+              ? [{
+                  key: 'start',
+                  node: (
+                    <ToolbarToggle
+                      icon={ListChecks}
+                      label={tDash('start')}
+                      title={tDash('startTitle')}
+                      active={startPanel.open}
+                      onActivate={startPanel.toggle}
+                    />
+                  ),
+                }]
+              : []),
             {
               // Every link the board hands out, in ONE sheet (decision 29).
               // Was five pills — Check-In, Reko, Feld, Anzeige, Alarm —

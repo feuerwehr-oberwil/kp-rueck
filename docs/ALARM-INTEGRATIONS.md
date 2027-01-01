@@ -5,9 +5,9 @@ KP Rück nimmt Alarme aus **jedem** Dispositions- oder Alarmierungssystem entgeg
 SDK, keinen Anbieter-Account und keine Anpassung im Quellcode.
 
 Eingehende Alarme landen im **Eingangspool** (in der App: der **Alarmeingang**, ein Fenster
-über dem Board, geöffnet über das Eingangs-Symbol neben der Glocke), werden – falls für
-das aktive Ereignis aktiviert – automatisch als Einsatz angehängt und erscheinen
-in Echtzeit auf allen verbundenen Geräten. Einsatzart und Priorität werden aus
+über dem Board, geöffnet über das Eingangs-Symbol neben der Glocke), werden automatisch als
+Einsatz an das laufende Ereignis angehängt ([welches das ist](#welches-ereignis-nimmt-den-alarm))
+und erscheinen in Echtzeit auf allen verbundenen Geräten. Einsatzart und Priorität werden aus
 Titel/Text abgeleitet (gleiche Logik wie bei DIVERA-Alarmen), sofern der Sender sie
 nicht selbst mitliefert (`type`, `priority`).
 
@@ -138,10 +138,25 @@ setzt den Pin – bei jedem Absender (Divera, FireHub, `POST /api/alarms`), auch
   `(source, source_id)`-Kombination – der bestehende Pool-Eintrag wurde bestätigt,
   nichts wurde doppelt angelegt.
 - `auto_attached_incident_id` ist gesetzt, wenn der Alarm automatisch als
-  Einsatz an das aktive Ereignis angehängt wurde (Auto-Anhängen im Ereignis
-  aktiviert; Übungs-Ereignisse erhalten nie automatische Alarme). Ein Alarm,
+  Einsatz an ein Ereignis angehängt wurde
+  ([welches](#welches-ereignis-nimmt-den-alarm)). Ein Alarm,
   dessen `started_at` (Divera: `ts_create`) mehr als 24 Stunden zurückliegt,
   wird nie automatisch angehängt; er bleibt im Pool für das Anhängen von Hand.
+
+## Welches Ereignis nimmt den Alarm?
+
+- Das **neueste laufende**: offen, keine Übung, Auto-Anhängen aktiviert, und in den letzten
+  24 Stunden hat sich darin etwas getan. Ein vergessenes Ereignis fängt also nichts mehr auf.
+- Gibt es keines, **eröffnet der Alarm selbst eines** – auch während einer Übung. Es heisst nach
+  Einsatzart und Tag («Elementarereignis, 1. Januar»), und jeder Bildschirm ohne laufendes
+  Ereignis zeigt es sofort. Zwei Alarme in derselben Sekunde landen im selben Ereignis.
+- Rührt es 24 Stunden lang niemand an, wandert es von selbst ins Archiv. Sobald jemand etwas
+  darin getan hat, bleibt es offen, bis es jemand archiviert.
+- Übungsalarme, archivierte und über 24 Stunden alte Alarme eröffnen nichts. Ein
+  Ausfall-Notebook und die öffentliche Demo auch nicht.
+
+Wer trotzdem ein neues Ereignis erstellt, kann die frischen Alarme mitnehmen: Der Dialog bietet
+jeden Einsatz an, an dem noch niemand gearbeitet hat.
 
 ## Stabilität der Schnittstelle
 

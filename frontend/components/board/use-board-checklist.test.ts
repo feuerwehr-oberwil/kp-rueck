@@ -10,9 +10,11 @@ import { useBoardChecklist } from "./use-board-checklist"
 const board = vi.hoisted(() => ({ operations: [] as Operation[], paintedEventId: null as string | null }))
 vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => board }))
 vi.mock("@/lib/hooks/use-checklist-facts", () => ({ useChecklistFacts: () => ({}) }))
-vi.mock("@/lib/checklist-tasks", () => ({ summarizeChecklist: () => ({ completed: 2, total: 10 }) }))
+vi.mock("@/lib/checklist-tasks", () => ({ summarizeChecklist: () => ({ completed: 2, total: 10, open: [] }) }))
 vi.mock("@/lib/api-client", () => ({ apiClient: { getDemoStatus: async () => ({ demo: false }) } }))
 vi.mock("@/components/alarm-inbox/alarm-inbox-store", () => ({ useAlarmInboxOpen: () => false }))
+
+vi.mock("next-intl", () => ({ useNow: () => new Date() }))
 
 const event = { id: "ev-1", name: "Sturm" } as Pick<Event, "id" | "name"> as Event
 
@@ -31,7 +33,7 @@ describe("useBoardChecklist auto-open", () => {
   // Sol review: «Im Verlauf zeigen» opens the board with the Verlauf – no Checkliste over it.
   it("does not open over a footer sheet that is already open", async () => {
     const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: true }))
-    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await waitFor(() => expect(result.current.checklistProgress).toMatchObject({ completed: 2, total: 10 }))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(result.current.checklistPopoverOpen).toBe(false)
   })
@@ -41,7 +43,7 @@ describe("useBoardChecklist auto-open", () => {
   it("stays on the footer button once the Ereignis has an Einsatz", async () => {
     board.operations = [makeOperation()]
     const { result } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: false }))
-    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await waitFor(() => expect(result.current.checklistProgress).toMatchObject({ completed: 2, total: 10 }))
     expect(result.current.checklistPopoverOpen).toBe(false)
   })
 
@@ -50,7 +52,7 @@ describe("useBoardChecklist auto-open", () => {
   it("decides on the first load that got through, not on a failed one", async () => {
     board.paintedEventId = null
     const { result, rerender } = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: false }))
-    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await waitFor(() => expect(result.current.checklistProgress).toMatchObject({ completed: 2, total: 10 }))
     expect(result.current.checklistPopoverOpen).toBe(false)
 
     board.paintedEventId = "ev-1"
@@ -67,7 +69,7 @@ describe("useBoardChecklist auto-open", () => {
     const { result, rerender } = renderHook(({ selected }) => useBoardChecklist({ selectedEvent: selected, isMounted: true, footerSheetOpen: false }), {
       initialProps: { selected: busy },
     })
-    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await waitFor(() => expect(result.current.checklistProgress).toMatchObject({ completed: 2, total: 10 }))
     expect(result.current.checklistPopoverOpen).toBe(false)
 
     board.paintedEventId = "ev-2"
@@ -77,11 +79,35 @@ describe("useBoardChecklist auto-open", () => {
     expect(result.current.checklistPopoverOpen).toBe(false)
   })
 
+  it("does not open by itself over a call, and closes when the first Einsatz lands on it", async () => {
+    const call = { ...event, opened_by_alarm: true }
+    const inCall = renderHook(() => useBoardChecklist({ selectedEvent: call, isMounted: true, footerSheetOpen: false }))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(inCall.result.current.checklistPopoverOpen).toBe(false)
+
+    const planned = renderHook(() => useBoardChecklist({ selectedEvent: event, isMounted: true, footerSheetOpen: false }))
+    await waitFor(() => expect(planned.result.current.checklistPopoverOpen).toBe(true))
+    board.operations = [makeOperation()]
+    planned.rerender()
+    await waitFor(() => expect(planned.result.current.checklistPopoverOpen).toBe(false))
+  })
+
+  it("reminds of what is open once a call has had no new card for 15 minutes", () => {
+    const call = { ...event, alarm_count: 1 }
+    const reminds = (minutes: number) => {
+      board.operations = [makeOperation({ dispatchTime: new Date(Date.now() - minutes * 60_000) })]
+      return renderHook(() => useBoardChecklist({ selectedEvent: call, isMounted: true, footerSheetOpen: false })).result
+        .current.checklistReminds
+    }
+    expect(reminds(14)).toBe(false)
+    expect(reminds(16)).toBe(true)
+  })
+
   // Fable hunt kp-rueck-4: an Übung opened under the real-callout checklist.
   it("does not open by itself in an Übung", async () => {
     const training = { ...event, training_flag: true }
     const { result } = renderHook(() => useBoardChecklist({ selectedEvent: training, isMounted: true, footerSheetOpen: false }))
-    await waitFor(() => expect(result.current.checklistProgress).toEqual({ completed: 2, total: 10 }))
+    await waitFor(() => expect(result.current.checklistProgress).toMatchObject({ completed: 2, total: 10 }))
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(result.current.checklistPopoverOpen).toBe(false)
   })

@@ -1,6 +1,7 @@
 "use client"
 
 import { ArchivedEventStrip } from "@/components/archived-event-strip"
+import { CallElsewhereStrip } from "@/components/call-elsewhere-strip"
 import { useState, useEffect, useRef, useCallback } from "react"
 import { useTranslations } from "next-intl"
 import { useIntlLocale } from "@/lib/date-locale"
@@ -410,6 +411,7 @@ function DisplayChrome({
           firstLineOnly={!!token}
         />
       )}
+      {!token && <CallElsewhereStrip canOpen={false} />}
 
       {(isSearchable || onTheWay) && (
         <div className={cn("shrink-0 border-b border-border bg-header px-3 py-2", onTheWay ? "md:hidden" : "xl:hidden", idleChromeClass)}>

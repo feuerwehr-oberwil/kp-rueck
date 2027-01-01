@@ -505,12 +505,12 @@ export function checklistCounts(facts: ChecklistFacts) {
 /**
  * Summarise checklist completion using the SAME rules as generateChecklistTasks
  * (single source of truth). Used by the persistent "Bereitschaft" badge so it
- * stays live even when the popover is closed.
+ * stays live even when the popover is closed. `open`: the titles of what is left.
  */
 export function summarizeChecklist(
   eventId: string,
   facts: ChecklistFacts
-): { completed: number; total: number; allComplete: boolean } {
+): { completed: number; total: number; open: string[] } {
   const noop = () => {}
   const tasks = generateChecklistTasks({
     eventId,
@@ -536,10 +536,6 @@ export function summarizeChecklist(
   // of the wrong shape can't crash one caller while the other shrugs it off.
   const overrides = readJson(checklistOverridesKey(eventId), isBooleanRecord, {})
 
-  const completedCount = visible.filter((t) => isTaskComplete(t, overrides)).length
-  return {
-    completed: completedCount,
-    total: visible.length,
-    allComplete: visible.length > 0 && completedCount === visible.length,
-  }
+  const open = visible.filter((t) => !isTaskComplete(t, overrides)).map((t) => t.title)
+  return { completed: visible.length - open.length, total: visible.length, open }
 }

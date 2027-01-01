@@ -34,7 +34,7 @@ from ..crud import events as events_crud
 from ..crud import incidents as incidents_crud
 from ..crud.locking import lock_incident, lock_incident_numbering
 from ..database import after_commit, after_rollback
-from ..websocket_manager import broadcast_divera_responses_update, broadcast_incident_update
+from ..websocket_manager import broadcast_divera_responses_update, broadcast_event_update, broadcast_incident_update
 from . import alarm_event, duplicates, incident_display
 from .board_cards import board_response, broadcast_repointed
 from .divera_intake import incident_create_from_emergency, pin
@@ -230,7 +230,10 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
     if event_id is None:
         return None
     # The caller's commit stores card and link together – it is also what releases the row lock.
-    return (await attach(db, emergency, event_id, actor=None)).incident
+    incident = (await attach(db, emergency, event_id, actor=None)).incident
+    # A screen on another Ereignis, or on none, learns from it that a call runs.
+    after_commit(db, broadcast_event_update, event_id)
+    return incident
 
 
 async def fill_pin(

@@ -362,23 +362,6 @@ async def purge_events(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> No
     await db.execute(delete(Event).where(Event.id.in_(event_ids)))
 
 
-async def get_event_incident_count(db: AsyncSession, event_id: uuid.UUID) -> int:
-    """
-    Get count of incidents for an event – the board's Einsätze: deleted and merged ones
-    (soft-deleted) do not count.
-
-    Args:
-        db: Database session
-        event_id: Event ID
-
-    Returns:
-        Number of incidents in the event
-    """
-    query = select(func.count(Incident.id)).where(Incident.event_id == event_id, Incident.deleted_at.is_(None))
-    result = await db.execute(query)
-    return result.scalar() or 0
-
-
 async def get_event_incident_counts_batch(db: AsyncSession, event_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
     """
     Get incident counts for multiple events in a single query, without deleted and merged
