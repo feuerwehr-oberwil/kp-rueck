@@ -25986,6 +25986,47 @@
         }
       }
     },
+    "/api/stats/incidents": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Export Incidents",
+        "description": "Closed Einsätze of the last 90 days, oldest first. Without Übungen, deleted and merged cards.",
+        "operationId": "export_incidents_api_stats_incidents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportedIncident"
+                  },
+                  "type": "array",
+                  "title": "Response Export Incidents Api Stats Incidents Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is wrong or missing, or none is configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "IncidentExportHeader": []
+          }
+        ]
+      }
+    },
     "/api/traccar/status": {
       "get": {
         "tags": [
@@ -34217,6 +34258,7 @@
           "kp_front_rejected",
           "print_agent_disabled",
           "print_agent_token_invalid",
+          "incident_export_refused",
           "printing_off",
           "printer_address_missing",
           "print_job_not_found",
@@ -34880,6 +34922,85 @@
         ],
         "title": "ExcelImportResult",
         "description": "Result of Excel import operation."
+      },
+      "ExportedIncident": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "location_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Address"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "alarm_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "location_address",
+          "source",
+          "source_ref",
+          "alarm_number",
+          "created_at",
+          "completed_at"
+        ],
+        "title": "ExportedIncident"
       },
       "FeldAccessState": {
         "properties": {
@@ -50608,6 +50729,12 @@
         "description": "The token of a Reko form link, for a photo.",
         "in": "query",
         "name": "reko_token"
+      },
+      "IncidentExportHeader": {
+        "type": "apiKey",
+        "description": "The token of the system that reads the closed Einsätze (INCIDENT_EXPORT_TOKEN).",
+        "in": "header",
+        "name": "X-Stats-Token"
       }
     }
   }
