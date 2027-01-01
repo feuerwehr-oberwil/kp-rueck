@@ -403,8 +403,9 @@ async def test_a_leader_picked_here_between_two_from_kp_front_comes_back(
     assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
 
 
-async def test_the_einsatz_left_on_the_card_brings_its_leader_with_its_next_sign_of_life(
-    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+@pytest.mark.parametrize("version", [1, 2], ids=["sign of life", "newer state"])
+async def test_the_einsatz_left_on_the_card_brings_its_leader_when_it_is_heard_again(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, version: int
 ):
     await _people(db_session, "Muster Anna", "Beispiel Beat")
     other, alarms = uuid4(), [{"source": "kp-rueck", "id": str(card.id)}]
@@ -414,7 +415,7 @@ async def test_the_einsatz_left_on_the_card_brings_its_leader_with_its_next_sign
     question = await shown(editor_client, card)
     assert question["kp_front_link"]["address"] == question["kp_front_question"]["address"] == "Hauptstrasse 123, Basel"
     await tap(editor_client, card, "release")
-    await say(editor_client, second)
+    await say(editor_client, envelope(other, version=version, state=state(leader={"name": "Beispiel Beat"})))
     assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
 
 

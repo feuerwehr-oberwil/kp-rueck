@@ -276,7 +276,8 @@ async def _take(db: AsyncSession, link: KpFrontLink, envelope: Envelope, now: da
     changed = False
     if envelope.state is not None:
         if live_link.news(envelope.version, link.in_version):
-            before = state_of(link)
+            # A state that waited is not on the card yet, so nothing of it counts as applied.
+            before = None if answers_of(link).waiting else state_of(link)
             link.in_state, link.in_version = envelope.state.model_dump(mode="json"), envelope.version
             await _apply(db, link, card, before, envelope.state)
             changed = True
