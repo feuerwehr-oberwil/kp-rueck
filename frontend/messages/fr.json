@@ -5500,6 +5500,8 @@
         "title": "Titre",
         "status": "Statut",
         "location_address": "Lieu d’intervention",
+        "location_lat": "Latitude",
+        "location_lng": "Longitude",
         "contact": "Contact / annonceur",
         "contact_phone": "Numéro de téléphone",
         "internal_notes": "Notes",

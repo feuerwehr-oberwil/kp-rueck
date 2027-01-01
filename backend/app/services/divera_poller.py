@@ -29,7 +29,7 @@ from .address_display import same_place
 from .alarm_attach import try_auto_attach
 from .alarm_pin import look_up_after_commit
 from .divera_intake import broadcast_emergency_received, pin
-from .new_address import take_repeat
+from .new_address import store_or_take_repeat, take_repeat
 from .settings import HOME_CITY, read
 
 logger = logging.getLogger(__name__)
@@ -349,9 +349,10 @@ async def _take_in_polled_alarm(payload: schemas.DiveraWebhookPayload) -> bool:
     """One polled alarm into the pool, auto-attached like a webhook's. True if it was new."""
     async with async_session_maker() as db:
         try:
-            if await divera_crud.get_divera_emergency_by_divera_id(db, payload.id):
-                return False  # already in the pool (webhook or an earlier poll)
-            emergency = await divera_crud.create_divera_emergency(db, payload)
+            emergency = await store_or_take_repeat(db, payload)
+            if emergency is None:  # the webhook was first
+                await db.commit()  # this loop owns the transaction
+                return False
             logger.info(
                 "Divera poll: new emergency ID %s, Divera ID %s, Title: %s",
                 emergency.id,
@@ -386,15 +387,17 @@ async def _take_polled_repeats(alarms: list[schemas.DiveraWebhookPayload]) -> No
     query for the list; then a transaction per alarm that has something, because each one locks an
     alarm and then its card."""
     async with async_session_maker() as db:
-        places = await divera_crud.divera_places(db, [alarm.id for alarm in alarms])
+        pool = await divera_crud.pool_versions(db, [alarm.id for alarm in alarms])
         home_city = await read(db, HOME_CITY)
     for alarm in alarms:
-        address, has_pin = places.get(alarm.id, (None, False))
-        moved = bool((alarm.address or "").strip()) and not same_place(address, alarm.address, home_city)
-        if moved or (pin(alarm.lat, alarm.lng) and not has_pin):
+        known = pool.get(alarm.id)
+        if known is None:
+            continue
+        newer = alarm.version is not None and (known.ts_update is None or alarm.version > known.ts_update)
+        moved = bool((alarm.address or "").strip()) and not same_place(known.address, alarm.address, home_city)
+        if newer or moved or (pin(alarm.lat, alarm.lng) and not known.has_pin):
             async with async_session_maker() as db:
-                if emergency := await take_repeat(db, alarm):
-                    look_up_after_commit(db, emergency)
+                await take_repeat(db, alarm)
                 await db.commit()  # this loop owns the transaction
 
 

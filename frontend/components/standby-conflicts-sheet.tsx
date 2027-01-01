@@ -23,8 +23,9 @@ import { cn } from '@/lib/utils'
 type Choice = 'kept' | 'other' | 'both'
 type Side = ApiStandbyConflict['kept_on']
 
-// Columns the sync stamps on every write; they follow whatever is chosen and are never shown.
-const BOOKKEEPING = new Set(['updated_at', 'last_activity_at'])
+// Columns that follow whatever is chosen and are never shown: the sync's stamps, and the record
+// behind «Neue Adresse» (its address and map point are columns of their own).
+const BOOKKEEPING = new Set(['updated_at', 'last_activity_at', 'address_offer'])
 
 function time(iso: string | null): string {
   return formatTime(iso)

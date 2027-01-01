@@ -5500,6 +5500,8 @@
         "title": "Titel",
         "status": "Status",
         "location_address": "Einsatzort",
+        "location_lat": "Breitengrad",
+        "location_lng": "Längengrad",
         "contact": "Kontakt / Melder",
         "contact_phone": "Telefonnummer",
         "internal_notes": "Notizen",

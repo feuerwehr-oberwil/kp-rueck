@@ -63,6 +63,11 @@ _CANTON_BARE_RE = re.compile(r"^(.+?)\s+([A-Za-z]{2})$")
 # order it arrived instead of being reordered on a guess.
 _STREET_WITH_NUMBER_RE = re.compile(r"^.*[^\s\d]\s+\d{1,3}[A-Za-z]?(?:\s*[-/]\s*\d{1,3}[A-Za-z]?)?$")
 
+# A house number on its own, as Nominatim writes it in front of the street, and the space some
+# writings put before its letter («12 a»).
+_HOUSE_NUMBER_RE = re.compile(r"\d{1,3}\s*[A-Za-z]?")
+_NUMBER_LETTER_RE = re.compile(r"(\d)\s+([a-z])$")
+
 # «Langegasse 105 4104 Oberwil BL» – a swisstopo search hit as the rows hold it that were
 # picked before the search wrote the comma: street, postcode and town in ONE component. Read
 # as two only when what stands before the postcode is a street with its house number – or a
@@ -191,25 +196,67 @@ def _render_street_first(kept: list[str], street_idx: int) -> str:
     return ", ".join([kept[street_idx], *(p for i, p in enumerate(kept) if i != street_idx)])
 
 
+class _Place(NamedTuple):
+    """An address as ``same_place`` compares it."""
+
+    parts: frozenset[str]
+    # Postcode and canton of the own town, which may be left out. Elsewhere they are in ``parts``.
+    postcodes: frozenset[str]
+    cantons: frozenset[str]
+
+
 def same_place(a: str | None, b: str | None, home_city: str) -> bool:
-    """Whether two writings name one place: case, spaces, the order of street and town, postcode,
-    canton and the station's own town do not count. Another town does. Two blanks are the same."""
-    return _place_key(a, home_city) == _place_key(b, home_city)
+    """Whether two writings surely name one place. In doubt they do not: «Neue Adresse» asks then.
 
-
-def _place_key(address: str | None, home_city: str) -> frozenset[str] | None:
-    """What is left of an address to compare; empty for the own town alone, None for a blank."""
-    parts = _components(address or "")
-    home = _parse_home_city(home_city)
+    Case, spaces, country, district, the order of the parts and of street and house number do not
+    count. The station's own town may be left out, and its postcode and canton too, but two
+    different ones are two towns. For any other town every difference counts: «Buchs» can be Buchs
+    SG or Buchs ZH. Two blanks are the same.
+    """
+    one, other = _place(a, home_city), _place(b, home_city)
+    if one is None or other is None:
+        return one is other
     return (
-        frozenset(
-            re.sub(r"\s", "", _parse_city_part(part).name)
-            for part in parts
-            if not _is_address_noise(part) and not _is_home_part(part, *home)
-        )
-        if parts
-        else None
+        one.parts == other.parts
+        and not (one.postcodes and other.postcodes and one.postcodes != other.postcodes)
+        and not (one.cantons and other.cantons and one.cantons != other.cantons)
     )
+
+
+def _place(address: str | None, home_city: str) -> _Place | None:
+    """None for a blank; no ``parts`` for the own town alone."""
+    components = _components(address or "")
+    if not components:
+        return None
+    home_names, home_canton = _parse_home_city(home_city)
+    names: list[str] = []
+    postcodes: set[str] = set()
+    cantons: set[str] = set()
+    number: str | None = None
+    for component in components:
+        if _POSTCODE_RE.fullmatch(component):
+            postcodes.add(component)
+        elif _is_canton_abbrev(component):
+            cantons.add(component.lower())
+        elif component.lower() in _STATE_NAMES:
+            cantons.add("bl" if component.lower() == "basel-landschaft" else "bs")
+        elif _HOUSE_NUMBER_RE.fullmatch(component):
+            number = component  # «12, Bahnhofstrasse»: the number of the component after it
+        elif not (_is_country_part(component) or _DISTRICT_RE.match(component)):
+            if postcode := _POSTCODE_PREFIX_RE.match(component):
+                postcodes.add(postcode.group().strip())
+            name, canton = _parse_city_part(component)
+            if canton:
+                cantons.add(canton)
+            names.append(_NUMBER_LETTER_RE.sub(r"\1\2", f"{name} {number.lower()}" if number else name))
+            number = None
+    if number:
+        names.append(number)
+    own_town = any(name in home_names for name in names) and not (home_canton and cantons - {home_canton})
+    if own_town:
+        parts = frozenset(name for name in names if name not in home_names)
+        return _Place(parts, frozenset(postcodes), frozenset(cantons))
+    return _Place(frozenset([*names, *postcodes, *cantons]), frozenset(), frozenset())
 
 
 def own_town_address(full_address: str, home_city: str) -> str | None:

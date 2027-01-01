@@ -1,9 +1,9 @@
 """The pin of a new alarm that came with an address and without a usable position.
 
 Every door of an alarm (Divera webhook and poll, ``POST /api/alarms``, FireHub) calls
-``look_up_after_commit`` once for a NEW alarm. The alarm never waits for it: the lookup starts
+``look_up_after_commit`` once for a NEW alarm, and a repeat with another address once more. The alarm never waits for it: the lookup starts
 after the commit, in a task of its own, holds no transaction while it asks the address service,
-and writes like a late position (``alarm_attach.fill_pin``). Only the one ``exact`` hit of the
+and writes like a late position (``alarm_attach.fill_pin``), for the address it asked about only. Only the one ``exact`` hit of the
 address search counts. Anything else – no hit, a busy or failed service, a restart – leaves the
 card without a pin; nothing is repeated later.
 
@@ -90,7 +90,8 @@ async def _set_pin(emergency_id: uuid.UUID) -> None:
     # Nobody looks at this hit before it is pinned, so it needs more than `exact`: an address
     # that says street and own town only, and the box around the Magazin, which rules out a town
     # of the same name elsewhere.
-    address = own_town_address(emergency.address or "", home_city) if has_box else None
+    asked_for = emergency.address
+    address = own_town_address(asked_for or "", home_city) if has_box else None
     if address is None:
         logger.info("Alarm %s: no lookup, its address is not a plain one in the station's town", emergency_id)
         return
@@ -99,7 +100,7 @@ async def _set_pin(emergency_id: uuid.UUID) -> None:
         logger.info("Alarm %s: its address names no single place in the station's area", emergency_id)
         return
     async with async_session_maker() as db:
-        await fill_pin(db, emergency_id, hit.lat, hit.lon)
+        await fill_pin(db, emergency_id, asked_for, hit.lat, hit.lon)
         await db.commit()  # this task owns the transaction
 
 

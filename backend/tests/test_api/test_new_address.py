@@ -14,7 +14,6 @@ from app.models import DiveraEmergency, Event, Incident, Setting, User
 from app.schemas import DiveraWebhookPayload
 from app.services.address_display import same_place
 from app.services.divera_poller import _take_polled_repeats
-from app.standby_sync import _merge_row
 
 SECRET = "test_secret"
 OLD, NEW, THIRD = (f"Oberwil (BL), Teststrasse {n}" for n in (28, 82, 90))
@@ -45,8 +44,9 @@ async def board(db_session: AsyncSession, test_user: User) -> Event:
     return event
 
 
-async def _deliver(client: AsyncClient, address: str | None, via: str = "webhook", **place: float) -> None:
-    payload = {"id": 4711, "title": "FEUER Dachstock", "address": address} | place
+async def _deliver(client: AsyncClient, address: str | None, via: str = "webhook", **more: float) -> None:
+    """One delivery of the alarm; `more`: its place, and `ts_update`, Divera's time of the version."""
+    payload = {"id": 4711, "title": "FEUER Dachstock", "address": address} | more
     if via == "poll":
         await _take_polled_repeats([DiveraWebhookPayload(**payload)])
         return
@@ -65,6 +65,11 @@ async def _alarm(db: AsyncSession) -> DiveraEmergency:
 
 async def _shown(client: AsyncClient, card: Incident) -> str | None:
     return (await client.get(f"/api/incidents/{card.id}")).json()["new_address"]
+
+
+async def _place(db: AsyncSession) -> tuple[str | None, float | None]:
+    card = await _card(db)
+    return card.location_address, None if card.location_lat is None else float(card.location_lat)
 
 
 async def _answer(client: AsyncClient, card: Incident, address: str, *, take: bool) -> int:
@@ -109,8 +114,8 @@ async def test_a_refused_address_does_not_ask_again_and_a_third_one_does(editor_
 
 
 async def test_back_to_the_address_of_the_card_takes_the_offer_away(editor_client, db_session, board):
-    for address in (OLD, NEW, OLD):
-        await _deliver(editor_client, address)
+    for version, address in enumerate((OLD, NEW, OLD), start=100):
+        await _deliver(editor_client, address, ts_update=version)
     assert await _shown(editor_client, await _card(db_session)) is None
 
 
@@ -153,7 +158,7 @@ async def test_a_closed_deleted_or_merged_card_asks_nothing(editor_client, db_se
     assert (await _alarm(db_session)).address == NEW
 
 
-async def test_two_boards_answer_at_once(editor_client, db_session, board):
+async def test_a_second_answer_is_the_same_or_refused(editor_client, db_session, board):
     await _deliver(editor_client, OLD)
     await _deliver(editor_client, NEW)
     card = await _card(db_session)
@@ -191,6 +196,79 @@ async def test_the_chronik_says_who_answered(editor_client, db_session, board):
     assert all(e["actor_name"] for e in answers.values())
 
 
+@pytest.mark.parametrize("via", ["webhook", "poll"])
+async def test_an_older_version_that_arrives_late_changes_nothing(editor_client, db_session, board, via):
+    await _deliver(editor_client, OLD, ts_update=100)
+    await _deliver(editor_client, THIRD, ts_update=103)
+    card = await _card(db_session)
+    await _deliver(editor_client, NEW, via, ts_update=101, **NEW_PLACE)
+    await _deliver(editor_client, OLD, via, ts_update=100)
+    assert await _shown(editor_client, card) == THIRD
+    alarm = await _alarm(db_session)
+    assert (alarm.address, alarm.latitude) == (THIRD, None)
+
+
+async def test_a_version_that_changed_only_the_text_counts_as_the_newest(editor_client, db_session, board):
+    await _deliver(editor_client, OLD, ts_update=100)
+    await _deliver(editor_client, OLD, "poll", ts_update=105)
+    await _deliver(editor_client, NEW, ts_update=103)
+    assert await _shown(editor_client, await _card(db_session)) is None
+
+
+async def test_without_a_stamp_the_offer_is_not_taken_back(editor_client, db_session, board):
+    """Nobody can tell a late copy of the first version from a correction back to it: the band stays."""
+    await _deliver(editor_client, OLD)
+    await _deliver(editor_client, NEW)
+    await _deliver(editor_client, OLD)
+    assert await _shown(editor_client, await _card(db_session)) == NEW
+
+
+async def test_a_refused_address_asks_again_only_after_a_newer_step_back(editor_client, db_session, board):
+    await _deliver(editor_client, OLD)
+    await _deliver(editor_client, NEW)
+    card = await _card(db_session)
+    assert await _answer(editor_client, card, NEW, take=False) == 200
+    await _deliver(editor_client, OLD)  # a late copy, for all we know
+    await _deliver(editor_client, NEW)
+    assert await _shown(editor_client, card) is None
+    await _deliver(editor_client, OLD, ts_update=200)
+    await _deliver(editor_client, NEW, ts_update=201)
+    assert await _shown(editor_client, card) == NEW
+
+
+async def test_a_card_without_an_address_gets_nothing_before_the_answer(editor_client, db_session, board):
+    await _deliver(editor_client, None)
+    await _deliver(editor_client, NEW, **NEW_PLACE)
+    assert await _place(db_session) == (None, None)
+    card = await _card(db_session)
+    assert await _shown(editor_client, card) == NEW
+    assert await _answer(editor_client, card, NEW, take=False) == 200
+    assert await _place(db_session) == (None, None)
+
+
+async def test_a_correction_by_hand_settles_the_offer_and_a_stale_board_cannot_move_its_pin(
+    editor_client, db_session, board
+):
+    await _deliver(editor_client, OLD, **OLD_PLACE)
+    await _deliver(editor_client, NEW)  # without a place
+    card = await _card(db_session)
+    by_hand = {"location_address": "Teststrasse 82", "location_lat": "47.53", "location_lng": "7.57"}
+    assert (await editor_client.patch(f"/api/incidents/{card.id}", json=by_hand)).status_code == 200
+    assert (await _card(db_session)).new_address is None  # in the database, not only on the screen
+    assert await _answer(editor_client, card, NEW, take=True) == 200
+    assert await _place(db_session) == ("Teststrasse 82", 47.53)
+    # Moved on by hand after that: the settled offer does not come back.
+    await editor_client.patch(f"/api/incidents/{card.id}", json={"location_address": "Teststrasse 30"})
+    assert await _shown(editor_client, card) is None
+
+
+async def test_a_viewer_link_names_the_own_town_when_the_new_address_is_only_that(editor_client, db_session, board):
+    await _deliver(editor_client, OLD)
+    await _deliver(editor_client, "Oberwil (BL)")
+    card = (await editor_client.get(f"/api/incidents/{(await _card(db_session)).id}")).json()
+    assert card["new_address_display"] == "Oberwil (BL)"
+
+
 async def test_an_alarm_without_a_card_takes_it_at_once(editor_client, db_session):
     await _deliver(editor_client, OLD, **OLD_PLACE)
     await _deliver(editor_client, NEW, **NEW_PLACE)
@@ -214,19 +292,19 @@ async def test_a_repeat_without_an_address_changes_nothing(editor_client, db_ses
         ("Teststrasse 28", "Teststrasse 82", False),
         ("Teststrasse 28, Oberwil", "Teststrasse 28, Therwil", False),
         ("Oberwil", "Oberwil, Teststrasse 28", False),
+        ("Teststrasse 28", "Teststrasse 28, Oberwil, BE", False),
+        ("Teststrasse 28, 4104 Oberwil", "Teststrasse 28, 3298 Oberwil", False),
+        ("Dorfstrasse 1, Buchs SG", "Dorfstrasse 1, Buchs ZH", False),
+        ("Dorfstrasse 1, Buchs, SG", "Dorfstrasse 1, Buchs (ZH)", False),
+        ("Dorfstrasse 1, Buchs", "Dorfstrasse 1, Buchs ZH", False),
+        ("Dorfstrasse 1, 9470 Buchs", "Dorfstrasse 1, 8107 Buchs", False),
+        ("Dorfstrasse 1, Buchs SG", "Buchs (SG), Dorfstrasse 1", True),
+        ("12, Bahnhofstrasse, Pratteln", "Bahnhofstrasse 12, Pratteln", True),
+        ("12a, Bahnhofstrasse, Pratteln", "Pratteln, Bahnhofstrasse 12 A", True),
+        ("Teststrasse 1 1", "Teststrasse 11", False),
         (None, " ", True),
         (None, "Oberwil", False),
     ],
 )
 async def test_what_counts_as_the_same_place(a, b, same):
     assert same_place(a, b, "Oberwil, BL") is same
-
-
-async def test_the_notebook_sync_keeps_an_answer_and_an_offer_whole():
-    offered = {"offered_address": NEW, "offered_lat": "47.52", "offered_lng": "7.56"}
-    nothing = dict.fromkeys(offered)
-    third = {"offered_address": THIRD, "offered_lat": None, "offered_lng": None}
-    # Answered on the notebook while the hosted board still asks: the answer stands.
-    assert _merge_row(offered, nothing, offered) == (nothing, {})
-    # A third address reached the hosted board: its missing point comes along, not the second one's.
-    assert _merge_row(offered, offered, third) == (third, {})

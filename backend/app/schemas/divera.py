@@ -30,6 +30,11 @@ class DiveraWebhookPayload(AlarmPayload):
     ts_create: int | None = None
     ts_update: int | None = None
 
+    @property
+    def version(self) -> int | None:
+        """``ts_update`` when it can put versions in order: Divera may send 0, and the column is a BIGINT."""
+        return self.ts_update if self.ts_update is not None and 0 < self.ts_update < 2**63 else None
+
 
 class DiveraEmergencyResponse(BaseModel):
     """Pool alarm response schema (Divera or generic-webhook alarms)."""

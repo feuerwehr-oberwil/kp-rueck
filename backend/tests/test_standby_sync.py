@@ -437,6 +437,122 @@ def test_bookkeeping_takes_the_later_value_and_never_clashes():
     assert plan.conflicts == 0
 
 
+OLD_PLACE = {"location_address": "Teststrasse 28", "location_lat": 47.51, "location_lng": 7.55}
+NEW_PLACE = {"location_address": "Teststrasse 82", "location_lat": 47.52, "location_lng": 7.56}
+
+
+def _offer(answer: str | None = None, address: str = "Teststrasse 82", lat: float | None = None, revision: int = 101):
+    lng = None if lat is None else 7.56
+    return {"address_offer": {"address": address, "lat": lat, "lng": lng, "revision": revision, "answer": answer}}
+
+
+NO_POINT = {"location_lat": None, "location_lng": None}
+
+
+@pytest.mark.parametrize("leader_takes", [True, False])
+def test_opposite_answers_to_a_new_address_are_one_conflict_with_the_point(leader_takes: bool):
+    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
+    taken = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
+    refused = _incident(**OLD_PLACE, **_offer("refused", lat=47.52))
+    lead, other = (taken, refused) if leader_takes else (refused, taken)
+
+    plan = _merge([base], [lead], [other])
+
+    assert plan.merged[_key(base)] == lead
+    [conflict] = _conflicts(plan)
+    # «Take the other side» writes the other address, its point and its answer.
+    assert {**lead, **{col: value["lost"] for col, value in conflict["columns"].items()}} == other
+
+
+@pytest.mark.parametrize("leader_takes", [True, False])
+def test_an_address_taken_on_one_side_gets_the_point_the_other_side_found(leader_takes: bool):
+    base = _incident(**OLD_PLACE, **_offer())
+    taken = _incident(**{**NEW_PLACE, **NO_POINT}, **_offer("taken"))
+    found = _incident(**OLD_PLACE, **_offer(lat=47.52))
+
+    plan = _merge([base], *([taken], [found]) if leader_takes else ([found], [taken]))
+
+    assert plan.merged[_key(base)] == _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
+    assert plan.conflicts == 0
+
+
+def test_the_same_answer_on_both_sides_keeps_the_point_one_of_them_had():
+    base = _incident(**OLD_PLACE, **_offer())
+    without = _incident(**{**NEW_PLACE, **NO_POINT}, **_offer("taken"))
+    with_point = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
+
+    plan = _merge([base], [without], [with_point])
+
+    assert plan.merged[_key(base)] == with_point
+    assert plan.conflicts == 0
+
+
+@pytest.mark.parametrize("answer", ["taken", "refused"])
+def test_a_third_address_still_asks_after_the_second_was_answered_on_the_other_side(answer: str):
+    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
+    place = NEW_PLACE if answer == "taken" else OLD_PLACE
+    answered = _incident(**place, **_offer(answer, lat=47.52))
+    third = _offer(address="Teststrasse 90", revision=103)
+
+    plan = _merge([base], [answered], [_incident(**OLD_PLACE, **third)])
+
+    assert plan.merged[_key(base)] == _incident(**place, **third)
+    assert plan.conflicts == 0
+
+
+def test_an_offer_that_one_side_alone_has_is_taken_over():
+    base = _incident(**OLD_PLACE, address_offer=None)
+    offered = _incident(**OLD_PLACE, **_offer())
+
+    assert _merge([base], [base], [offered]).merged[_key(base)] == offered
+
+
+@pytest.mark.parametrize("leader_has_it", [True, False])
+def test_an_offer_the_alarm_took_back_on_one_side_does_not_come_back(leader_has_it: bool):
+    base = _incident(**OLD_PLACE, **_offer())
+    gone = _incident(**OLD_PLACE, address_offer=None)
+
+    plan = _merge([base], [base if leader_has_it else gone], [gone if leader_has_it else base])
+
+    assert plan.merged[_key(base)] == gone
+
+
+def test_an_address_typed_on_one_side_and_taken_on_the_other_is_one_conflict():
+    base = _incident(**OLD_PLACE, **_offer(lat=47.52))
+    typed = _incident(**{**OLD_PLACE, "location_address": "Teststrasse 30"}, **_offer(lat=47.52))
+    taken = _incident(**NEW_PLACE, **_offer("taken", lat=47.52))
+
+    plan = _merge([base], [typed], [taken])
+
+    assert plan.merged[_key(base)] == typed  # not the typed address at the point of the other one
+    assert plan.conflicts == 1
+
+
+def test_the_newer_version_of_an_alarm_stands_with_its_own_place():
+    key = ("divera_emergencies", "33333333-3333-3333-3333-333333333333")
+    row = lambda address, ts, lat: {
+        "id": key[1],
+        "address": address,
+        "latitude": lat,
+        "longitude": lat,
+        "ts_update": ts,
+    }
+    newer = row("Teststrasse 90", 103, None)
+
+    plan = merge(
+        {key: row("Teststrasse 28", 100, 47.51)},
+        {key: row("Teststrasse 82", 101, 47.52)},
+        {key: newer},
+        event_id=EVENT,
+        leader=STANDBY,
+        takeover=TAKEOVER,
+        now=NOW,
+    )
+
+    assert plan.merged[key] == newer
+    assert plan.conflicts == 0
+
+
 def test_who_archived_comes_from_the_side_whose_archive_time_stands():
     """Both sides restored and archived again: the leader's time stands, and so does its name –
     even where the leader's name equals the base and the other side's alone changed."""
@@ -679,6 +795,34 @@ async def test_both_changing_the_meldung_keeps_the_box_version_and_lists_the_oth
         assert await conn.fetchval("SELECT status FROM incidents WHERE id = $1", incident_id) == "enroute"
         lost = await conn.fetchval("SELECT columns->'description'->>'lost' FROM event_conflicts")
         assert lost == "Polizei sperrt."
+
+
+@pytest.mark.asyncio
+async def test_opposite_answers_to_a_new_address_end_alike_on_both_and_are_listed(mirrored):
+    box, hosted, event_id, incident_id = mirrored
+    answer = (
+        "UPDATE incidents SET address_offer = $2::jsonb, location_address = $3, location_lat = $4, location_lng = $5 "
+        "WHERE id = $1"
+    )
+    await box.execute(
+        answer, incident_id, json.dumps(_offer("refused")["address_offer"]), "Bahnhofstrasse 22", None, None
+    )
+    await hosted.execute(
+        answer, incident_id, json.dumps(_offer("taken")["address_offer"]), "Teststrasse 82", 47.52, 7.56
+    )
+
+    result = await sync_event(box, hosted, _push(hosted), event_id)
+
+    assert (result.conflicts, result.pending) == (1, 0)
+    for conn in (box, hosted):
+        row = await conn.fetchrow(
+            "SELECT location_address, location_lat, address_offer->>'answer' AS answer FROM incidents WHERE id = $1",
+            incident_id,
+        )
+        assert tuple(row) == ("Bahnhofstrasse 22", None, "refused")
+        assert await conn.fetchval("SELECT count(*) FROM event_conflicts") == 1
+    again = await sync_event(box, hosted, _push(hosted), event_id)
+    assert (again.written_here, again.written_there, again.conflicts) == (0, 0, 0)
 
 
 @pytest.mark.asyncio

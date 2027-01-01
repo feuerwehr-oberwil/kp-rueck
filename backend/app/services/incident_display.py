@@ -39,10 +39,11 @@ def with_location_display(incident: Any, home_city: str) -> schemas.IncidentResp
         else schemas.IncidentResponse.model_validate(incident)
     )
     response.location_display = location_display(response.location_address, home_city)
-    # A card that somebody already corrected to the offered address asks nothing.
+    # A card that stands at the offered address already asks nothing.
     if same_place(response.new_address, response.location_address, home_city):
         response.new_address = None
-    response.new_address_display = location_display(response.new_address, home_city)
+    # «Oberwil» alone has an empty label in Oberwil; the band still has to name it.
+    response.new_address_display = location_display(response.new_address, home_city) or response.new_address
     return response
 
 

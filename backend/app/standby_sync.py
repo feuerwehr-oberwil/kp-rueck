@@ -66,8 +66,11 @@ LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 # A column that belongs to another: it comes from the side whose value of that column the merge
 # took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
 # archive time and the other side's name would name somebody who did not archive at that time.
-# The point of an offered address goes with that address.
-PAIRED = {"archived_by": "archived_at", "offered_lat": "offered_address", "offered_lng": "offered_address"}
+PAIRED = {"archived_by": "archived_at"}
+# «Neue Adresse»: the offer and its answer, the address and the map point are one decision
+# (`_merge_place`).
+OFFER = "address_offer"
+PLACE = ("location_address", "location_lat", "location_lng")
 
 
 def merge_link_generations(a: int, b: int) -> int:
@@ -326,7 +329,82 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
             # takes both.
             if owner in clashes:
                 clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
+    if all(row.get(OFFER, _MISSING) is not _MISSING for row in (lead, other)):
+        _merge_place(base, lead, other, merged, clashes)
+    _merge_alarm_version(lead, other, merged, clashes)
     return merged, clashes
+
+
+def _merge_place(base: Row, lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
+    """Where an Einsatz is, when its offered address (`services/new_address.py`) differs on the two sides.
+
+    Column by column, × on one side and «Ändern» on the other ended as the new address without a
+    word, and an «Ändern» lost the point the other side had found for that address. So:
+
+    - opposite answers to one address, or two different addresses: the leader's address, point and
+      answer stand together, and the other side's are ONE conflict;
+    - else the address one side changed brings its own point;
+    - the offer that stands is the newer one; of one address, the answered one, with the point
+      either side has for it. Taken without a point, the card gets that point.
+    """
+    ours, theirs = lead[OFFER], other[OFFER]
+    if ours == theirs:
+        return
+    clashes.pop(OFFER, None)
+    one_address = bool(ours and theirs and ours["address"] == theirs["address"])
+    moved_apart = lead.get(PLACE[0]) != other.get(PLACE[0])
+    opposite = one_address and moved_apart and {ours["answer"], theirs["answer"]} == {"taken", "refused"}
+    if opposite or PLACE[0] in clashes:
+        for col in (*PLACE, OFFER):
+            merged[col] = lead.get(col)
+            clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
+        return
+    if moved_apart:
+        side = lead if merged[PLACE[0]] == lead.get(PLACE[0]) else other
+        for col in PLACE[1:]:
+            merged[col] = side.get(col)
+            clashes.pop(col, None)
+    offer = _standing_offer(base.get(OFFER), ours, theirs)
+    if one_address and offer and offer["lat"] is None:
+        found = theirs if ours["lat"] is None else ours
+        offer = {**offer, "lat": found["lat"], "lng": found["lng"]}
+    merged[OFFER] = offer
+    if offer and offer["answer"] == "taken" and merged[PLACE[0]] == offer["address"] and merged.get(PLACE[1]) is None:
+        there = [row for row in (lead, other) if row.get(PLACE[0]) == offer["address"]]
+        points = [*((row.get(PLACE[1]), row.get(PLACE[2])) for row in there), (offer["lat"], offer["lng"])]
+        for point in points:
+            if point[0] is not None:
+                merged.update(zip(PLACE[1:], point, strict=True))
+                for col in PLACE[1:]:
+                    clashes.pop(col, None)
+                break
+
+
+def _standing_offer(base: Row | None, ours: Row | None, theirs: Row | None) -> Row | None:
+    """Of two different versions of `address_offer`, the one that holds (`_merge_place`)."""
+    if ours == base:
+        return theirs
+    if theirs == base:
+        return ours
+    if ours is None or theirs is None:
+        return ours or theirs
+    if ours["address"] == theirs["address"]:
+        return ours if ours["answer"] else theirs
+    if ours["revision"] and theirs["revision"] and ours["revision"] != theirs["revision"]:
+        return max(ours, theirs, key=lambda offer: offer["revision"])
+    return theirs if ours["answer"] and not theirs["answer"] else ours
+
+
+def _merge_alarm_version(lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
+    """A pool alarm both systems heard again: Divera's newer version stands, its address with its place."""
+    ours, theirs = lead.get("ts_update"), other.get("ts_update")
+    if ours is None or theirs is None or ours == theirs:
+        return
+    newer = lead if ours > theirs else other
+    moved = lead.get("address") != other.get("address")
+    for col in ("ts_update", *(("address", "latitude", "longitude") if moved else ())):
+        merged[col] = newer[col]
+        clashes.pop(col, None)
 
 
 # A bell row's dismissal, and what the time-on-duty warning names

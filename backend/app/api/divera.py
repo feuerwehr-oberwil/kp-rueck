@@ -39,7 +39,7 @@ from ..services.divera_members import (
     fetch_divera_members,
 )
 from ..services.divera_poller import divera_poller
-from ..services.new_address import take_repeat
+from ..services.new_address import store_or_take_repeat
 from ..services.rapport_rows import TYPE_LABELS
 from ..utils.answers import DEMO_OFF, EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
@@ -154,16 +154,10 @@ async def receive_divera_webhook(
     await check_webhook_secret(db, request, label="Divera webhook")
 
     try:
-        # Check if emergency already exists (deduplication)
-        existing = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id)
-        if existing:
-            logger.info(f"Duplicate Divera webhook ignored: ID {payload.id}")
-            if moved := await take_repeat(db, payload):
-                look_up_after_commit(db, moved)
+        emergency = await store_or_take_repeat(db, payload)
+        if emergency is None:
+            logger.info("Repeated Divera webhook: ID %s", payload.id)
             return schemas.DiveraWebhookDuplicate(status="ok", message="Duplicate emergency ignored")
-
-        # Create new emergency
-        emergency = await divera_crud.create_divera_emergency(db, payload)
 
         logger.info(
             f"New Divera emergency received: ID {emergency.id}, "
@@ -190,14 +184,7 @@ async def receive_divera_webhook(
         )
 
     except IntegrityError:
-        # A concurrent delivery of the same alarm raced past the dedupe check above and won
-        # the unique `divera_id`. That is a duplicate, not a conflict: ack the winner exactly
-        # like the lookup would have, as FireHub and POST /api/alarms do. A 409 here made
-        # Divera log a failed delivery (and retry) for an alarm that is on the board.
         await db.rollback()
-        if await divera_crud.get_divera_emergency_by_divera_id(db, payload.id):
-            logger.info("Concurrent Divera webhook ignored: ID %s", payload.id)
-            return schemas.DiveraWebhookDuplicate(status="ok", message="Duplicate emergency ignored")
         logger.exception("Divera webhook hit an integrity error with no winner to ack: ID %s", payload.id)
         raise CodedHTTPException(status.HTTP_409_CONFLICT, ErrorCode.ALARM_EXISTS, ErrorMessages.ALARM_EXISTS) from None
     except Exception as e:

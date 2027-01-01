@@ -546,13 +546,19 @@ Reaktionszeiten count the place from its first report – the merge is not a dis
 
 ### A Divera alarm that repeats with another address
 
-The pool alarm always holds the address Divera sent last (webhook and poller,
-`services/new_address.take_repeat`). Its card keeps its own address and carries the other one as an
-offer (`incidents.offered_address`, `offered_lat`, `offered_lng`), which the board shows as the band
-«Neue Adresse». `POST /api/incidents/{id}/new-address` answers it: «Ändern» moves the card and its
-map point, × drops the offer; both are Chronik entries. An answer to an address that a newer repeat
-has replaced gets 409. A refused address is not offered again, a third one is. An alarm in the pool
-without a card takes the new address at once.
+The pool alarm holds the newest version Divera sent (webhook and poller,
+`services/new_address.take_repeat`): one with an older `ts_update` changes nothing. One without a
+`ts_update` can add a band, never take one back. Its card keeps its own address and map point and
+carries one record, `incidents.address_offer`: the address, its own map point if one is known, its
+version and the answer. The board shows an open one as the band «Neue Adresse».
+`POST /api/incidents/{id}/new-address` answers it: «Ändern» moves the card and its map point, × keeps
+them; both are Chronik entries. Typing the offered address by hand is «Ändern» too, with the point
+somebody set. An answer to an address that a newer version has replaced gets 409. An answered address
+is not offered again, a third one is. An alarm in the pool without a card takes the new address at once.
+
+Two addresses count as one place only when that is sure (`services/address_display.same_place`); in
+doubt the band asks. Where the notebook and the hosted board answered differently, the address, its
+point and the answer stay together and go to the conflict list as one (`standby_sync._merge_place`).
 
 ---
 

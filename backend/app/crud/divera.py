@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from typing import NamedTuple
 from uuid import UUID
 
 from sqlalchemy import func, select, update
@@ -38,6 +39,7 @@ async def create_divera_emergency(
         address=payload.address,
         latitude=payload.lat,
         longitude=payload.lng,
+        ts_update=payload.version,
         # Note: priority is inferred from title/text when creating incidents
         raw_payload_json=payload.model_dump(),
     )
@@ -164,20 +166,29 @@ async def known_divera_ids(db: AsyncSession, divera_ids: Iterable[int]) -> set[i
     return known
 
 
-async def divera_places(db: AsyncSession, divera_ids: Iterable[int]) -> dict[int, tuple[str | None, bool]]:
-    """Per alarm in the pool: its address, and whether it has a place on the map (``divera_intake.pin``)."""
+class PoolVersion(NamedTuple):
+    """What the pool holds of an alarm, to tell whether a repeat brings anything."""
+
+    address: str | None
+    has_pin: bool  # a place on the map (``divera_intake.pin``)
+    ts_update: int | None
+
+
+async def pool_versions(db: AsyncSession, divera_ids: Iterable[int]) -> dict[int, PoolVersion]:
+    """Per Divera id in the pool, its version there – one query per 5000 ids of a poll."""
     alarm = models.DiveraEmergency
     ids = list(divera_ids)
-    places: dict[int, tuple[str | None, bool]] = {}
+    versions: dict[int, PoolVersion] = {}
     for start in range(0, len(ids), _KNOWN_IDS_CHUNK):
         rows = await db.execute(
-            select(alarm.divera_id, alarm.address, alarm.latitude, alarm.longitude).where(
+            select(alarm.divera_id, alarm.address, alarm.latitude, alarm.longitude, alarm.ts_update).where(
                 alarm.divera_id.in_(ids[start : start + _KNOWN_IDS_CHUNK])
             )
         )
-        for divera_id, address, lat, lng in rows:
-            places[divera_id] = (address, lat is not None and lng is not None and not (lat == 0 and lng == 0))
-    return places
+        for divera_id, address, lat, lng, ts_update in rows:
+            has_pin = lat is not None and lng is not None and not (lat == 0 and lng == 0)
+            versions[divera_id] = PoolVersion(address, has_pin, ts_update)
+    return versions
 
 
 async def get_divera_emergency_by_divera_id(
