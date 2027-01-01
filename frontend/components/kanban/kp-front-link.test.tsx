@@ -21,10 +21,10 @@ const LINK: Link = {
   title: null,
   address: null,
   started_at: null,
-  as_of: "2026-12-01T18:29:00Z",
+  as_of: "2026-12-01T19:29:00",
   silent: false,
   leader_name: "Muster Anna",
-  on_site_since: "2026-12-01T17:59:00Z",
+  on_site_since: "2026-12-01T18:59:00",
   summary: "Löschangriff über die Fassade.",
   rapport_in_front: true,
   rapport_open: 2,
@@ -73,7 +73,7 @@ describe("KpFrontLinkBlock", () => {
   })
 
   it("asks about the end: the board's own way to close, or stay open for this end", async () => {
-    const closed_at = "2026-12-01T18:28:00Z"
+    const closed_at = "2026-12-01T19:28:00"
     const { onRequestComplete } = show(card({ kpFrontLink: { ...LINK, closed_at, ask_end: true } }))
     expect(screen.getByText("Mannschaft und TLF sind hier noch gebunden.")).toBeInTheDocument()
     expect(screen.getByTestId("kp-front-link-band")).toHaveTextContent("KP Front hat den Einsatz um 19:28 abgeschlossen")
