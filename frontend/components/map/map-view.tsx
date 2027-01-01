@@ -193,6 +193,8 @@ interface MapViewProps {
   cameraKey?: string
   /** The Einsatz that arrived selected with the header link «Karte» or `G M`: selected, no flight. */
   quietSelectionId?: string | null
+  /** The flight to the selected Einsatz has ended (the page then spends its «auf Karte» link). */
+  onSelectionFlown?: (incidentId: string) => void
 }
 
 const NO_SETTINGS: Record<string, string> = {}
@@ -247,6 +249,7 @@ export default function MapView({
   viewerToken,
   cameraKey,
   quietSelectionId = null,
+  onSelectionFlown,
 }: MapViewProps) {
   const t = useTranslations('map')
   const tokenMode = incidentsOverride !== undefined
@@ -512,9 +515,11 @@ export default function MapView({
       foot: box(root.querySelector("[data-map-foot]")),
     })
   }, [])
-  const openingViewSettled = useFitBoundsOnce(map, mappableIncidents, fitPadding, !!rememberedCamera)
+  // The listener first: it has to hear the fit's own `moveend`.
+  const openingViewSettled = useRef(!!rememberedCamera)
   useRememberCamera(map, cameraKey, openingViewSettled)
-  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, quietSelectionId)
+  useFitBoundsOnce(map, mappableIncidents, fitPadding, openingViewSettled)
+  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, quietSelectionId, onSelectionFlown)
   usePanToVehicle(map, focusVehicleName, focusVehicleTrigger, mappedVehiclePositions)
   useResetZoom(map, resetZoomTrigger, mappableIncidents, fitPadding)
   // A Sperrung picked in the side list that lies off screen comes into view; one on screen stays put.

@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { COLOR_BY_STORAGE_KEY, type ColorByDimension } from "@/lib/kanban-utils"
 import type { StatusGroup } from "@/lib/types/incidents"
-import { useWriteOnceRead } from "@/lib/hooks/use-persisted-state"
-import { isRecord, readJson } from "@/lib/utils/safe-storage"
+import { isRecord, readJson, writeJson } from "@/lib/utils/safe-storage"
 import { readWeatherLayerPref, writeWeatherLayerPref } from "@/lib/weather"
 
 /** Everything «Ansicht» on the Lagekarte decides: which Einsätze, which layers, which colours. */
@@ -91,16 +90,23 @@ function readSavedSwitches(): Partial<SavedSwitches> {
   return switches
 }
 
-const savedSwitchesOf = (options: MapViewOptions): SavedSwitches => ({
-  showLabels: options.showLabels,
-  showAssignmentLines: options.showAssignmentLines,
-  showDistances: options.showDistances,
-  showVehicleTrails: options.showVehicleTrails,
-  showVehicles: options.showVehicles,
-  showClosures: options.showClosures,
-  showGroupRoutes: options.showGroupRoutes,
-  statusFilters: options.statusFilters,
-})
+/**
+ * Stores the switches a change moved, merged into what is stored: another window's switches that
+ * this change did not touch stay as that window left them. Idempotent.
+ */
+function rememberChangedSwitches(before: MapViewOptions, after: MapViewOptions) {
+  const toggles = SAVED_TOGGLES.filter((option) => before[option] !== after[option])
+  const groups = STATUS_GROUPS.filter((group) => before.statusFilters[group] !== after.statusFilters[group])
+  if (toggles.length === 0 && groups.length === 0) return
+  const stored = readSavedSwitches()
+  for (const option of toggles) stored[option] = after[option]
+  if (groups.length > 0) {
+    const statusFilters = stored.statusFilters ?? { ...DEFAULT_MAP_VIEW_OPTIONS.statusFilters }
+    for (const group of groups) statusFilters[group] = after.statusFilters[group]
+    stored.statusFilters = statusFilters
+  }
+  writeJson(MAP_SWITCHES_STORAGE_KEY, stored)
+}
 
 /**
  * The one way the Lagekarte's view options change (pure – `useMapViewOptions` stores and persists).
@@ -169,9 +175,6 @@ function isColorByDimension(value: string | null): value is ColorByDimension {
  */
 export function useMapViewOptions() {
   const [options, setOptions] = useState(DEFAULT_MAP_VIEW_OPTIONS)
-  // State, not a ref: the first write must follow the render that carries the restored switches,
-  // or the defaults would overwrite them (`usePersistedState` has the long form).
-  const [restored, setRestored] = useState(false)
   // Once, also under StrictMode: a second restore would undo a colouring an editor took meanwhile.
   const read = useRef(false)
   useEffect(() => {
@@ -185,12 +188,16 @@ export function useMapViewOptions() {
       switches: readSavedSwitches(),
     }
     setOptions((current) => changeMapView(current, restore))
-    setRestored(true)
   }, [])
-  useWriteOnceRead(restored, MAP_SWITCHES_STORAGE_KEY, useMemo(() => savedSwitchesOf(options), [options]))
   // Stable: the page's keydown handler and the command palette close over it.
   const changeView = useCallback((change: MapViewChange) => {
-    setOptions((current) => changeMapView(current, change))
+    setOptions((current) => {
+      const next = changeMapView(current, change)
+      // In the updater because only it knows the state the change met; safe there, as the write
+      // is idempotent.
+      rememberChangedSwitches(current, next)
+      return next
+    })
     if (change.type === 'colorBy') localStorage.setItem(COLOR_BY_STORAGE_KEY, change.colorBy)
     if (change.type === 'weather') writeWeatherLayerPref(change.on)
   }, [])

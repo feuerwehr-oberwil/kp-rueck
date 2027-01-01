@@ -122,7 +122,9 @@ export default function MapPage() {
   // picking it again later flies, as every pick does.
   const [quietSelectionId, setQuietSelectionId] = useState(() => (keepsMapView(searchParams) ? highlightParam : null))
   if (quietSelectionId && selectedIncidentId !== quietSelectionId) setQuietSelectionId(null)
-  useSpentMapLink(highlightParam, keepsMapView(searchParams))
+  // The Einsatz the map has flown to: its «auf Karte» link is then spent (`useSpentMapLink`).
+  const [flownId, setFlownId] = useState<string | null>(null)
+  useSpentMapLink(highlightParam && flownId === highlightParam && !keepsMapView(searchParams) ? highlightParam : null)
   const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
   // Sperrungen (block 31 B): the list, the one picked (panel row or map mark), «Sperrung
   // hinzufügen»'s step, and the Sperrungen editor – the rail's third mode. The marks show in
@@ -209,6 +211,16 @@ export default function MapPage() {
     setFocusVehicleName(vehicleName)
     setFocusVehicleTrigger((prev) => prev + 1)
   }, [])
+  // Another Ereignis mounts a new map (`key`): a fit or a vehicle focus asked for on the map
+  // before must not run again over the view remembered for this one.
+  const [cameraEventId, setCameraEventId] = useState(selectedEvent?.id)
+  if (cameraEventId !== selectedEvent?.id) {
+    setCameraEventId(selectedEvent?.id)
+    setResetZoomTrigger(0)
+    setPanTrigger(0)
+    setFocusVehicleTrigger(0)
+    setFocusVehicleName(null)
+  }
   const resetZoom = useCallback(() => {
     setResetZoomTrigger((prev) => prev + 1)
     setSelectedIncidentId(null)
@@ -347,26 +359,35 @@ export default function MapPage() {
   }, [searchParams])
 
   // The open rail editor and the search text come back for this browser session, per Ereignis
-  // (`lib/map-memory.ts`): board → map returns into the editor the operator left. Two links win
-  // over it: «auf Karte» on one Einsatz (an editor would drop the selection it asks for) and
-  // `?mode=reko`.
+  // (`lib/map-memory.ts`): board → map returns into the editor the operator left. Read once the
+  // board has loaded, so the rights and the editor's Auftrag or Reko person can be checked. Two
+  // links win over it: «auf Karte» on one Einsatz and `?mode=reko`.
   const eventId = selectedEvent?.id
   const railEditor = useMemo<MapRailEditor | null>(() => {
     if (planningActive) return { kind: 'planning', groupId: editor.groupId }
     if (rekoModeActive) return { kind: 'reko', personId: rekoPersonId }
     return closureModeActive ? { kind: 'closures' } : null
   }, [planningActive, editor.groupId, rekoModeActive, rekoPersonId, closureModeActive])
-  useMapSession(eventId, railEditor, searchQuery, (session) => {
+  useMapSession(operationsLoaded ? eventId : undefined, railEditor, searchQuery, (session) => {
     setSearchQuery(session.searchQuery)
     const asksForOneIncident = !!highlightParam && !keepsMapView(searchParams)
-    if (!session.editor || asksForOneIncident || searchParams.get('mode') === 'reko') return
-    if (session.editor.kind === 'planning') {
-      if (session.editor.groupId) changeEditor({ type: 'pickGroup', groupId: session.editor.groupId })
+    if (asksForOneIncident || searchParams.get('mode') === 'reko') return
+    // What another Ereignis had open goes; the rail's tools are an editor's (`MapIncidentRail`).
+    exitPlanning()
+    if (rekoModeActive) exitRekoMode()
+    exitClosureMode()
+    const remembered = isEditor ? session.editor : null
+    if (remembered?.kind === 'planning') {
+      // An Auftrag or a Reko person that is gone is not opened: marker taps would edit nothing.
+      const group = groups.find((candidate) => candidate.id === remembered.groupId)
+      if (group) changeEditor({ type: 'pickGroup', groupId: group.id })
       enterPlanning()
-    } else if (session.editor.kind === 'reko') {
+    } else if (remembered?.kind === 'reko') {
       enterRekoMode()
-      setRekoPersonId(session.editor.personId)
-    } else enterClosureMode()
+      setRekoPersonId(personnel.find((person) => person.isReko && person.id === remembered.personId)?.id ?? null)
+    } else if (remembered?.kind === 'closures') enterClosureMode()
+    // Entering an editor drops the selection; the Einsatz that «Karte» or `G M` brought stays.
+    setSelectedIncidentId(selectedIncidentId)
   })
 
   // The phone has no Routenplanung, no Reko-Modus and no Sperrungen editor (owner, 24.11.2026):
@@ -635,6 +656,7 @@ export default function MapPage() {
               key={eventId}
               cameraKey={eventId}
               quietSelectionId={quietSelectionId}
+              onSelectionFlown={setFlownId}
               onFirstIdle={() => setMapIdle(true)}
               selectedIncidentId={selectedIncidentId}
               panTrigger={panTrigger}

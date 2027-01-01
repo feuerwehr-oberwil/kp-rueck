@@ -44,19 +44,10 @@ export function usePersistedState<T>(
     setHydrated(true)
   }, [storageKey, isValid])
 
-  useWriteOnceRead(hydrated, storageKey, value)
+  useEffect(() => {
+    if (!hydrated) return
+    writeJson(storageKey, value)
+  }, [hydrated, storageKey, value])
 
   return [value, setValue]
-}
-
-/**
- * The write half of `usePersistedState`, for state that is read in a shape of its own (the
- * Lagekarte's switches): stores `value` on every change, but not before `read` is true. `read`
- * must be state that turns true in the render that carries the restored value.
- */
-export function useWriteOnceRead(read: boolean, storageKey: string, value: unknown) {
-  useEffect(() => {
-    if (!read) return
-    writeJson(storageKey, value)
-  }, [read, storageKey, value])
 }

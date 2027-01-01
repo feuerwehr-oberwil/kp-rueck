@@ -1,6 +1,6 @@
 /** The Lagekarte's camera: MapView's fits, flights and live zoom, and the padding they share. */
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { ApiVehiclePosition } from "@/lib/api-client"
 import { isLocatedIncident, type MapIncident } from "@/lib/map-incident"
@@ -42,20 +42,19 @@ export function useMapZoom(map: MlMap | null, fallback: number): number {
  * but keeps watching until then: on a cold cache the incidents arrive well after the map mounts,
  * and a mount-only effect would leave the operator at the default zoom forever.
  *
- * `restored`: the map opened on a remembered view (`useRememberCamera`), so there is no fit at all.
- * Returns whether the opening view is decided – from then on the view is the operator's.
+ * `settled`: whether the opening view is decided. It starts true when the map opened on a
+ * remembered view (no fit at all) and turns true with the fit; `useRememberCamera` reads it, and
+ * must be called BEFORE this hook so its listener hears the fit's own `moveend`.
  */
-export function useFitBoundsOnce(map: MlMap | null, incidents: MapIncident[], padding: FitPadding, restored = false) {
-  const done = useRef(restored)
+export function useFitBoundsOnce(map: MlMap | null, incidents: MapIncident[], padding: FitPadding, settled: RefObject<boolean>) {
   useEffect(() => {
     if (!map) return
     const points = locatedPoints(incidents)
-    if (done.current || points.length === 0) return
+    if (settled.current || points.length === 0) return
     // Before the fit: its own `moveend` is the first view to remember.
-    done.current = true
+    settled.current = true
     fitTo(map, points, { padding: padding(50), maxZoom: 15, duration: 0 })
-  }, [map, incidents, padding])
-  return done
+  }, [map, incidents, padding, settled])
 }
 
 /**
@@ -98,6 +97,9 @@ function selectedLabelBox(map: MlMap, lngLat: [number, number]) {
  *
  * `quietId`: the Einsatz that came selected with the header link «Karte» or `G M`. It is selected
  * without a flight – the map keeps the view the operator left – until `trigger` asks for one.
+ *
+ * One flight per selection (and per `trigger`), started when the Einsatz is on the map: a link
+ * can select it before the Einsätze have loaded. `onFlown` reports the end of that flight.
  */
 export function usePanToSelected(
   map: MlMap | null,
@@ -107,6 +109,7 @@ export function usePanToSelected(
   compact: boolean,
   padding: FitPadding,
   quietId: string | null = null,
+  onFlown?: (incidentId: string) => void,
 ) {
   // The incidents are read, not depended on: a poll tick must not re-fly the map.
   const incidentsRef = useRef(incidents)
@@ -129,10 +132,22 @@ export function usePanToSelected(
   // alone must not fly the map.
   const staysQuiet = useEffectEvent(() => selectedIncidentId === quietId && trigger === 0)
 
+  const reportFlown = useEffectEvent((incidentId: string) => onFlown?.(incidentId))
+  // Waited for, then not flown to again: the same Einsatz coming back under a status filter, or
+  // a map rebuilt after a graphics failure, keeps the view.
+  const targetOnMap = incidents.some((inc) => inc.id === selectedIncidentId && isLocatedIncident(inc))
+  const flownFor = useRef<string | null>(null)
+
   useEffect(() => {
-    if (!map || !selectedIncidentId || staysQuiet()) return
+    if (!selectedIncidentId) {
+      flownFor.current = null
+      return
+    }
+    const flight = `${selectedIncidentId}:${trigger}`
+    if (!map || flownFor.current === flight || staysQuiet()) return
     const incident = incidentsRef.current.find((inc) => inc.id === selectedIncidentId)
     if (!incident || !incident.location_lat || !incident.location_lng) return
+    flownFor.current = flight
 
     // This used to fly to 16 every time, so clicking down a list of incidents zoomed in, out, in
     // again — the operator set a working scale and every click threw it away. The zoom is only
@@ -145,8 +160,9 @@ export function usePanToSelected(
     // and `Point.convert(undefined)` throws – the «Kartenfehler» on every desktop hop from a
     // selected card to the map (19.11.2026).
     const offset = focusOffsetFor(center)
+    map.once("moveend", () => reportFlown(selectedIncidentId))
     map.flyTo({ center, zoom: clamped, ...(offset ? { offset } : {}), duration: 800 })
-  }, [map, selectedIncidentId, trigger])
+  }, [map, selectedIncidentId, trigger, targetOnMap])
 }
 
 /** Zoom in on a specific vehicle by name (keyboard shortcuts 1-5). */

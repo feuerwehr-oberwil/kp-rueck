@@ -80,6 +80,14 @@ describe("useMapViewOptions", () => {
     expect(result.current[0].colorBy).toBe('vehicle')
   })
 
+  it("stores only the switch that changed, so another window's switches stay", () => {
+    const { result } = renderHook(() => useMapViewOptions())
+    // Another window switched the vehicles off after this one had read the store.
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: false }))
+    act(() => result.current[1]({ type: 'toggle', option: 'showLabels' }))
+    expect(JSON.parse(localStorage.getItem(MAP_SWITCHES_STORAGE_KEY) ?? '{}')).toEqual({ showVehicles: false, showLabels: false })
+  })
+
   it("ignores a stored switch that is not a boolean", () => {
     localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: 'no', showDistances: true }))
     const { result } = renderHook(() => useMapViewOptions())

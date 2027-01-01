@@ -1,29 +1,50 @@
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { act, renderHook } from "@testing-library/react"
-import { readMapSession, writeMapSession, type MapRailEditor } from "@/lib/map-memory"
+import { EMPTY_MAP_SESSION, readMapSession, writeMapSession, type MapRailEditor, type MapSession } from "@/lib/map-memory"
 import { LEGEND_OPEN_STORAGE_KEY, useLegendOpen, useMapSession, useSpentMapLink } from "./use-map-memory"
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+})
 
 describe("useMapSession", () => {
   const reko: MapRailEditor = { kind: "reko", personId: "p1" }
+  const session = (restore: (session: MapSession) => void, ready = true) =>
+    renderHook(({ id, editor, query }) => useMapSession(id, editor, query, restore), {
+      initialProps: { id: ready ? "sturm" : undefined, editor: null as MapRailEditor | null, query: "" },
+    })
 
   it("hands back the editor and the search the tab left, before it writes its own", () => {
-    writeMapSession({ eventId: "sturm", editor: reko, searchQuery: "Haupt" })
+    writeMapSession("sturm", { editor: reko, searchQuery: "Haupt" })
     const restore = vi.fn()
-    const { rerender } = renderHook(({ editor, query }) => useMapSession("sturm", editor, query, restore), {
-      initialProps: { editor: null as MapRailEditor | null, query: "" },
-    })
-    expect(restore).toHaveBeenCalledExactlyOnceWith({ eventId: "sturm", editor: reko, searchQuery: "Haupt" })
+    const { rerender } = session(restore)
+    expect(restore).toHaveBeenCalledExactlyOnceWith({ editor: reko, searchQuery: "Haupt" })
 
-    rerender({ editor: { kind: "closures" }, query: "Bach" })
-    expect(readMapSession("sturm")).toMatchObject({ editor: { kind: "closures" }, searchQuery: "Bach" })
+    rerender({ id: "sturm", editor: { kind: "closures" }, query: "Bach" })
+    expect(readMapSession("sturm")).toEqual({ editor: { kind: "closures" }, searchQuery: "Bach" })
     expect(restore).toHaveBeenCalledTimes(1)
   })
 
-  it("restores nothing for another Ereignis", () => {
-    writeMapSession({ eventId: "sturm", editor: reko, searchQuery: "Haupt" })
+  it("clears the rail for another Ereignis without a session, and leaves the first one's stored", () => {
+    writeMapSession("sturm", { editor: reko, searchQuery: "Haupt" })
     const restore = vi.fn()
-    renderHook(() => useMapSession("uebung", null, "", restore))
+    const { rerender } = session(restore)
+    // The page has applied what it got back.
+    rerender({ id: "sturm", editor: reko, query: "Haupt" })
+    rerender({ id: "uebung", editor: reko, query: "Haupt" })
+    expect(restore).toHaveBeenLastCalledWith(EMPTY_MAP_SESSION)
+    expect(readMapSession("sturm")).toEqual({ editor: reko, searchQuery: "Haupt" })
+  })
+
+  it("reads and writes nothing until it is ready", () => {
+    writeMapSession("sturm", { editor: reko, searchQuery: "Haupt" })
+    const restore = vi.fn()
+    const { rerender } = session(restore, false)
     expect(restore).not.toHaveBeenCalled()
+    expect(readMapSession("sturm")).toEqual({ editor: reko, searchQuery: "Haupt" })
+    rerender({ id: "sturm", editor: null, query: "" })
+    expect(restore).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -46,9 +67,11 @@ describe("useLegendOpen", () => {
 })
 
 describe("useSpentMapLink", () => {
-  it("turns a read «auf Karte» link into the keeping one", () => {
+  it("turns an «auf Karte» link into the keeping one, but only once the map has flown", () => {
     window.history.replaceState(null, "", "/map?highlight=inc-7")
-    renderHook(() => useSpentMapLink("inc-7", false))
+    const { rerender } = renderHook(({ spent }) => useSpentMapLink(spent), { initialProps: { spent: null as string | null } })
+    expect(window.location.search).toBe("?highlight=inc-7")
+    rerender({ spent: "inc-7" })
     expect(window.location.search).toBe("?highlight=inc-7&view=keep")
     window.history.replaceState(null, "", "/")
   })

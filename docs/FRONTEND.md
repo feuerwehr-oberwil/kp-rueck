@@ -473,8 +473,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   session and Ereignis: the open rail editor and the search text. Not remembered: the
   surface-water layer and the automatic colourings. The header link «Karte» and `G M` go to
   `mapHrefKeepingView()` (`?highlight=<id>&view=keep`): the Einsatz is selected, the map does not
-  move. A plain `/map?highlight=<id>` is «auf Karte» on one Einsatz and flies to it – use that
-  for a link that means «show me this one». `/display/map` remembers nothing.
+  move, and a remembered editor opens around that selection. A plain `/map?highlight=<id>` is
+  «auf Karte» on one Einsatz and flies to it, once the Einsatz is on the map – use that for a
+  link that means «show me this one». After the flight the address becomes the keeping one.
+  `/display/map` remembers nothing.
 - **Search fields**: every «type to narrow this list» is `components/ui/search-input.tsx`. Its
   ✕ is «Suche leeren» and keeps focus. It is ≥44px with 16px text on a phone or coarse pointer,
   whatever `className` says. Focus is the `Input` ring (no own ring). `count` is the optional
