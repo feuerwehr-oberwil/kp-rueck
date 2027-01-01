@@ -25,7 +25,7 @@ it("a pin under the map's chrome is not in view", () => {
   expect(inView(map, [-3, 9], [legend])).toBe(false)
   expect(inView(map, [-1, 9], [legend])).toBe(true)
   expect(inView(map, [-1, 11], [])).toBe(false)
-  expect(inView(map, [-1, 9.95], [], 12)).toBe(false)
+  expect(inView(map, [-1, 9.95], [])).toBe(false)
 })
 
 const noCovers = () => []

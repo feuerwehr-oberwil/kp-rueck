@@ -109,6 +109,8 @@ export interface RasterBasemap {
   dark: boolean;
   /** What the provider covers, where a tile outside it is an error. */
   bounds?: [number, number, number, number];
+  /** The widest zoom the source has tiles for. */
+  minzoom?: number;
 }
 
 /** `https://{s}.host/{z}/{x}/{y}.png` + `['a','b']` → one URL per subdomain. */

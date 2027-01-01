@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { ApiVehiclePosition } from "@/lib/api-client"
 import { isLocatedIncident, type MapIncident } from "@/lib/map-incident"
-import { boxInside, fitTo, inView, type ClientBox, type LatLngPoint } from "@/lib/map-view"
+import { boxInside, fitTo, inView, VIEW_MARGIN, type ClientBox, type LatLngPoint } from "@/lib/map-view"
 import { focusOffset } from "@/lib/map-labels"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { SELECTED_LABEL_ATTR } from "./incident-label"
@@ -63,9 +63,6 @@ export function useFitBoundsOnce(map: MlMap | null, incidents: MapIncident[], pa
 const MIN_FOCUS_ZOOM = 13
 export const MAX_FOCUS_ZOOM = 17
 
-/** The phone camera's margin around pin + card, inside the map's own chrome. */
-const FOCUS_MARGIN = 12
-
 /**
  * Pin + the selected label (its card on the board) as a box around the pin's anchor, px – read
  * from the rendered bubble, so the card's real width, side and height count, not a guess. Just
@@ -112,13 +109,13 @@ export function usePanToSelected(
       ? focusOffset({
           width: map.getContainer().clientWidth,
           height: map.getContainer().clientHeight,
-          padding: padding(FOCUS_MARGIN),
+          padding: padding(VIEW_MARGIN),
           box: selectedLabelBox(map, center),
         })
       : undefined,
   )
 
-  const isInView = useEffectEvent((point: LatLngPoint) => map !== null && inView(map, point, covers(), FOCUS_MARGIN))
+  const isInView = useEffectEvent((point: LatLngPoint) => map !== null && inView(map, point, covers()))
 
   useEffect(() => {
     if (!map || !selectedIncidentId) return

@@ -10,8 +10,8 @@ import type { components } from './schema'
 type Schemas = components['schemas']
 
 /** A value as the server sends it. pydantic serialises every field, defaults included, so a
- *  field the schema marks optional (it has a default) is always present – deep. */
-export type Served<T> = T extends readonly (infer U)[] ? Served<U>[]
+ *  field the schema marks optional (it has a default) is always present – deep. A tuple keeps its length. */
+export type Served<T> = T extends readonly (infer U)[] ? (number extends T['length'] ? Served<U>[] : { [K in keyof T]: Served<T[K]> })
   : T extends object ? { [K in keyof T]-?: Served<T[K]> }
   : T
 

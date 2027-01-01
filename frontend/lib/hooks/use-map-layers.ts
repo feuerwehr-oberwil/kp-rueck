@@ -3,17 +3,26 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
-import type { ApiMapLayer } from '@/lib/api/types'
-import { isLayerOn, pickLayers, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
+import type { ApiMapLayer, ApiMapLayerData } from '@/lib/api/types'
+import { allLayersOff, isLayerOn, pickLayer, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
 import { SURFACE_WATER_ID, type LayerStatus } from '@/lib/map-layers/layers'
-import { useHostedConfirmed } from '@/lib/hooks/use-deployment'
-import type { FeatureCollectionData } from '@/lib/map-view'
+import { useHosted } from '@/lib/hooks/use-deployment'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
 import { STATUS_TO_GROUP } from '@/lib/types/incidents'
 import type { MapIncident } from '@/lib/map-incident'
 
 const NO_LAYERS: ApiMapLayer[] = []
+/** How soon something that is missing or outdated is asked for again. */
+const RETRY_MS = 60_000
+
+/** A hazard map of a storm that this board cannot show at all. */
+export type MissingHazard = 'flood' | 'surfaceWater'
+
+const isLayerData = (value: unknown): value is ApiMapLayerData => typeof value === 'object' && value !== null && 'version' in value
+/** The map reads the same object as long as it is the same version. */
+const keepSameVersion = (before: unknown, next: unknown) =>
+  isLayerData(before) && isLayerData(next) && before.version === next.version ? before : next
 
 /** What of an Einsatz says «storm». */
 interface StormSign {
@@ -27,13 +36,17 @@ export function isStorm(incidents: readonly StormSign[]): boolean {
 }
 
 export interface MapLayers {
-  /** KP Front's layers this board may show; empty without KP Front. */
+  /** KP Front's layers this board may show; empty without KP Front. Dated by the data on the map, once it is loaded. */
   layers: ApiMapLayer[]
+  /** The list is not there yet, so nobody knows what a storm would show. */
+  pending: boolean
+  /** In a storm: the hazard maps that belong on the map and cannot be had. None after «Alle Ebenen aus». */
+  unavailable: readonly MissingHazard[]
   /** KP Front did not answer: the layers are the last copy. */
   fromCopy: boolean
   on: ReadonlySet<string>
   /** The GeoJSON of the line and point layers that are on and loaded. */
-  data: ReadonlyMap<string, FeatureCollectionData>
+  data: ReadonlyMap<string, ApiMapLayerData>
   status: ReadonlyMap<string, LayerStatus>
   photo: boolean
   /** The federal surface-water map: offered, and on. */
@@ -53,6 +66,8 @@ export function useLayerList() {
     queryKey: queryKeys.mapLayers.for(reader),
     queryFn: () => apiClient.getMapLayers(),
     staleTime: 5 * 60_000,
+    refetchInterval: ({ state: { data, status } }) =>
+      status === 'error' || (data?.configured && !data.known) ? RETRY_MS : false,
   })
 }
 
@@ -63,20 +78,20 @@ export function useLayerList() {
 export function useMapLayers(eventId: string | null, incidents: readonly StormSign[]): MapLayers {
   const reader = useReader()
   // KP Rück Offline runs without internet: the flood maps of Bund and Kanton come from there only.
-  const hosted = useHostedConfirmed()
+  const hosted = useHosted()
   const selection = useLayerSelection(eventId)
   const storm = isStorm(incidents)
-  const { data: answer } = useLayerList()
+  const { data: answer, isPending, isError } = useLayerList()
 
-  const layers = useMemo(
+  const listed = useMemo(
     () => answer?.layers.filter((layer) => hosted || layer.kind !== 'raster') ?? NO_LAYERS,
     [answer, hosted],
   )
   const on = useMemo(
-    () => new Set(layers.filter((layer) => isLayerOn(selection, layer, storm)).map((layer) => layer.id)),
-    [layers, selection, storm],
+    () => new Set(listed.filter((layer) => isLayerOn(selection, layer, storm)).map((layer) => layer.id)),
+    [listed, selection, storm],
   )
-  const surfaceWater = hosted && selection.picked[SURFACE_WATER_ID] === true
+  const surfaceWater = hosted === true && selection.picked[SURFACE_WATER_ID] === true
 
   const [failedTiles, setFailedTiles] = useState<ReadonlySet<string>>(new Set())
   const reportFailed = useCallback((id: string, failed: boolean) => {
@@ -89,19 +104,21 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
     })
   }, [])
 
-  const wanted = useMemo(() => layers.filter((layer) => layer.kind !== 'raster' && on.has(layer.id)), [layers, on])
+  const wanted = useMemo(() => listed.filter((layer) => layer.kind !== 'raster' && on.has(layer.id)), [listed, on])
   const { data, status } = useQueries({
     queries: wanted.map((layer) => ({
       queryKey: queryKeys.mapLayerData.of(reader, `${layer.id}@${layer.version}`),
       queryFn: () => apiClient.getMapLayerData(layer.id),
       staleTime: Infinity,
       retry: 1,
-      // The map reads the same object as long as it is the same version.
-      structuralSharing: false as const,
+      // An older copy stood in while KP Front was away: ask until the listed one is there.
+      refetchInterval: ({ state }: { state: { data?: ApiMapLayerData; status: string } }) =>
+        state.status === 'error' || (state.data && layer.version !== null && state.data.version < layer.version) ? RETRY_MS : (false as const),
+      structuralSharing: keepSameVersion,
     })),
     combine: useCallback(
-      (results: Array<{ data?: FeatureCollectionData; isError: boolean }>) => {
-        const loaded = new Map<string, FeatureCollectionData>()
+      (results: Array<{ data?: ApiMapLayerData; isError: boolean }>) => {
+        const loaded = new Map<string, ApiMapLayerData>()
         const states = new Map<string, LayerStatus>()
         results.forEach((result, index) => {
           const id = wanted[index].id
@@ -115,23 +132,39 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
   })
   const allStatus = useMemo(() => {
     const states = new Map(status)
-    for (const layer of layers) if (layer.kind === 'raster' && on.has(layer.id)) states.set(layer.id, failedTiles.has(layer.id) ? 'failed' : 'ready')
+    for (const layer of listed) if (layer.kind === 'raster' && on.has(layer.id)) states.set(layer.id, failedTiles.has(layer.id) ? 'failed' : 'ready')
     if (surfaceWater) states.set(SURFACE_WATER_ID, failedTiles.has(SURFACE_WATER_ID) ? 'failed' : 'ready')
     return states
-  }, [status, layers, on, surfaceWater, failedTiles])
+  }, [status, listed, on, surfaceWater, failedTiles])
+  const layers = useMemo(
+    () => listed.map((layer) => ({ ...layer, updated_at: data.get(layer.id)?.updated_at ?? layer.updated_at })),
+    [listed, data],
+  )
+
+  // A station whose KP Front has no flood map, or that has no KP Front, misses none.
+  const floodMissing = answer
+    ? answer.configured && (!answer.known || (hosted === false && answer.layers.some((layer) => layer.kind === 'raster')))
+    : isError
+  const stormShows = storm && !selection.quiet
+  const unavailable = useMemo<MissingHazard[]>(
+    () => (stormShows ? [...(floodMissing ? ['flood' as const] : []), ...(hosted === false ? ['surfaceWater' as const] : [])] : []),
+    [stormShows, floodMissing, hosted],
+  )
 
   return {
     layers,
+    pending: isPending || hosted === undefined,
+    unavailable,
     fromCopy: answer?.configured === true && !answer.reachable,
     on,
     data,
     status: allStatus,
     photo: selection.photo,
-    surfaceWaterOffered: hosted,
+    surfaceWaterOffered: hosted === true,
     surfaceWater,
     setPhoto: (photo) => pickPhoto(eventId, photo),
-    toggle: (id) => pickLayers(eventId, [id], !(id === SURFACE_WATER_ID ? surfaceWater : on.has(id))),
-    allOff: () => pickLayers(eventId, [...layers.map((layer) => layer.id), SURFACE_WATER_ID], false),
+    toggle: (id) => pickLayer(eventId, id, !(id === SURFACE_WATER_ID ? surfaceWater : on.has(id))),
+    allOff: () => allLayersOff(eventId),
     reportFailed,
   }
 }

@@ -36,6 +36,20 @@ export function useDataDate(layers: readonly ApiMapLayer[]): string | null {
   return date && new Date(date).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
 }
 
+/** The names of what the map should show and does not: layers that are on and failed, and the
+ *  hazard maps a storm cannot have. `hazard`: one of them is a hazard map. */
+export function useMissingLayers(layers: Pick<MapLayers, "layers" | "status" | "unavailable">): { failed: string[]; unavailable: string[]; hazard: boolean } {
+  const t = useTranslations("map.layers")
+  const tWater = useTranslations("map.surfaceWater")
+  const failedIds = [...layers.status].flatMap(([id, status]) => (status === "failed" ? [id] : []))
+  const layerOf = (id: string) => layers.layers.find((layer) => layer.id === id)
+  return {
+    failed: failedIds.map((id) => (id === SURFACE_WATER_ID ? tWater("layer") : (layerOf(id)?.label ?? id))),
+    unavailable: layers.unavailable.map((one) => (one === "flood" ? t("flood") : tWater("layer"))),
+    hazard: layers.unavailable.length > 0 || failedIds.some((id) => id === SURFACE_WATER_ID || layerOf(id)?.kind === "raster"),
+  }
+}
+
 export function LayerPanel({
   layers,
   situation,
@@ -130,22 +144,25 @@ export function LayerPanel({
           </Section>
         ))}
 
-        {situation.length > 0 && (
-          <Section heading={t("situation")}>
-            {situation.map(({ key, label, on, toggle }) => (
-              <LayerRow key={key} label={label} on={on} onToggle={toggle} />
-            ))}
-          </Section>
-        )}
-
         {(date || layers.fromCopy) && (
           <p className="text-xs text-muted-foreground">
             {[date && t("dataDate", { date }), layers.fromCopy && t("fromCopy")].filter(Boolean).join(" ")}
           </p>
         )}
-        <Button variant="outline" size="xs" className="w-full" disabled={onCount === 0} onClick={layers.allOff}>
+        <Button variant="outline" size="xs" className="w-full" disabled={onCount === 0 && layers.unavailable.length === 0} onClick={layers.allOff}>
           {t("allOff")}
         </Button>
+
+        {/* Below the button, apart from the layers: it does not switch these off. */}
+        {situation.length > 0 && (
+          <div className="border-t border-border pt-3">
+            <Section heading={t("situation")}>
+              {situation.map(({ key, label, on, toggle }) => (
+                <LayerRow key={key} label={label} on={on} onToggle={toggle} />
+              ))}
+            </Section>
+          </div>
+        )}
       </PopoverContent>
     </Popover>
   )

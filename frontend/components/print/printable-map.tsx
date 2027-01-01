@@ -4,14 +4,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { useTranslations } from "next-intl"
 import type { Map as MlMap } from "maplibre-gl"
 import { Marker } from "react-map-gl/maplibre"
-import { BaseMap } from "@/components/map/base-map"
+import { BaseMap, isGroundLoaded } from "@/components/map/base-map"
 import { LayerAnchor, MapLayers } from "@/components/map/map-layers"
 import { SurfaceWaterLayer } from "@/components/map/surface-water"
-import { useDataDate } from "@/components/map/layer-panel"
+import { useDataDate, useMissingLayers } from "@/components/map/layer-panel"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useMapLayers } from "@/lib/hooks/use-map-layers"
-import { layerColor, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
-import { SURFACE_WATER_CLASSES } from "@/lib/surface-water"
+import { layerColor, LAYER_SOURCE_PREFIX, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import { SURFACE_WATER_CLASSES, SURFACE_WATER_SOURCE_ID } from "@/lib/surface-water"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { PRIORITY_MARKER_COLORS } from "@/lib/map-colors"
 import { getIncidentLocationLabel } from "@/lib/incident-types"
@@ -101,8 +101,13 @@ function markerStyle(priority: string): CSSProperties {
   }
 }
 
+/** How long the sheet waits for its map, and for the layers on it. */
+const DEADLINE_MS = 20_000
+
 interface PrintableMapProps {
   operations: Operation[]
+  /** Every Einsatz of the board, also those the sheet leaves out: they say whether there is a storm. */
+  board: Operation[]
   /** incident id → the number it carries in the printed incident list, so a pin
    *  can be looked up in the list and vice versa. */
   numbering: Map<string, number>
@@ -133,23 +138,25 @@ interface PrintableMapProps {
  * setting — this used to hardcode online OSM tiles and printed an empty frame on
  * an offline station.
  */
-export default function PrintableMap({ operations, numbering, onReady, onError, onLoading }: PrintableMapProps) {
+export default function PrintableMap({ operations, board, numbering, onReady, onError, onLoading }: PrintableMapProps) {
   const t = useTranslations("print.map")
   const tWater = useTranslations("map.surfaceWater")
   // The layers that are on in this tab's Lagekarte print along, by its own rules (storm included).
   const { selectedEvent } = useEvent()
   const layers = useMapLayers(
     selectedEvent?.id ?? null,
-    useMemo(() => operations.map((one) => ({ type: one.incidentType, status: one.status })), [operations]),
+    useMemo(() => board.map((one) => ({ type: one.incidentType, status: one.status })), [board]),
   )
   const { reportFailed } = layers
   const reportSurfaceWater = useCallback((failed: boolean) => reportFailed(SURFACE_WATER_ID, failed), [reportFailed])
   const shownLayers = layers.layers.filter((layer) => layers.on.has(layer.id))
   const dataDate = useDataDate(shownLayers)
   const shownNames = [...shownLayers.map((layer) => layer.label), ...(layers.surfaceWater ? [tWater("layer")] : [])]
-  const nameOf = (id: string) => (id === SURFACE_WATER_ID ? tWater("layer") : (layers.layers.find((layer) => layer.id === id)?.label ?? id))
-  const failedNames = [...layers.status].flatMap(([id, status]) => (status === "failed" ? [nameOf(id)] : []))
-  const layersLoading = [...layers.status.values()].includes("loading")
+  const missing = useMissingLayers(layers)
+  const layersLoading = layers.pending || [...layers.status.values()].includes("loading")
+  // What the sheet no longer waits for, by name; `list`: not even the list of layers was there.
+  const [late, setLate] = useState<{ names: string[]; list: boolean } | null>(null)
+  const failedNames = [...new Set([...missing.failed, ...(late?.names ?? [])])]
   const [ready, setReady] = useState(false)
   const mapRef = useRef<MlMap | null>(null)
   const deadlineRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -173,7 +180,7 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
   const geometryKey = points.map((point) => point.join(",")).sort().join(";")
   const lastGeometryRef = useRef(geometryKey)
   // A layer that goes on, or arrives, is drawn before the sheet is ready again.
-  const layerKey = [...layers.status].map(([id, status]) => `${id}:${status === "loading"}`).join(";")
+  const layerKey = `${layers.pending};` + [...layers.status].map(([id, status]) => `${id}:${status === "loading"}`).join(";")
   const lastLayerRef = useRef(layerKey)
 
   const fit = useCallback(
@@ -200,12 +207,42 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
   // A layer still on its way is missing on paper: the map counts as ready only without one.
   const loadingRef = useRef(layersLoading)
   loadingRef.current = layersLoading
-  const awaitIdle = useCallback(() => {
+  // At the deadline: with its base map there the sheet prints and names the layers it lacks. Without
+  // the base map there is nothing to print.
+  const giveUp = () => {
+    const map = mapRef.current
+    if (!map || !isGroundLoaded(map)) {
+      onErrorRef.current?.()
+      return
+    }
+    const isLate = (id: string, source: string) =>
+      layers.status.get(id) === "loading" || (map.getSource(source) !== undefined && !map.isSourceLoaded(source))
+    setLate({
+      names: [
+        ...shownLayers.filter((layer) => isLate(layer.id, LAYER_SOURCE_PREFIX + layer.id)).map((layer) => layer.label),
+        ...(layers.surfaceWater && isLate(SURFACE_WATER_ID, SURFACE_WATER_SOURCE_ID) ? [tWater("layer")] : []),
+      ],
+      list: layers.pending,
+    })
+    setReady(true)
+    onReadyRef.current?.()
+  }
+  const giveUpRef = useRef(giveUp)
+  giveUpRef.current = giveUp
+  const stopDeadline = useCallback(() => {
     if (deadlineRef.current !== null) clearTimeout(deadlineRef.current)
-    setReady(false)
-    onLoadingRef.current?.()
-    deadlineRef.current = setTimeout(() => onErrorRef.current?.(), 20_000)
+    deadlineRef.current = null
   }, [])
+  const awaitIdle = useCallback(() => {
+    stopDeadline()
+    setReady(false)
+    setLate(null)
+    onLoadingRef.current?.()
+    deadlineRef.current = setTimeout(() => {
+      deadlineRef.current = null
+      giveUpRef.current()
+    }, DEADLINE_MS)
+  }, [stopDeadline])
 
   useEffect(() => {
     fitRef.current = fit
@@ -214,7 +251,8 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
     const layersChanged = lastLayerRef.current !== layerKey
     lastLayerRef.current = layerKey
     if (!mapRef.current || (!geometryChanged && !layersChanged)) return
-    awaitIdle()
+    // One deadline for all layers: one that arrives does not give the next a new one.
+    if (geometryChanged || deadlineRef.current === null) awaitIdle()
     if (geometryChanged) fit(mapRef.current)
     else mapRef.current.triggerRepaint()
   }, [fit, geometryKey, layerKey, awaitIdle])
@@ -231,11 +269,11 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
     // Start before onLoad: a stalled style or tile request may prevent load itself.
     awaitIdle()
     return () => {
-      if (deadlineRef.current !== null) clearTimeout(deadlineRef.current)
+      stopDeadline()
       detachRef.current?.()
       mapRef.current = null
     }
-  }, [hasMap, awaitIdle])
+  }, [hasMap, awaitIdle, stopDeadline])
 
   const handleLoad = useCallback((map: MlMap) => {
     detachRef.current?.()
@@ -251,7 +289,8 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
     }
     const idle = () => {
       if (loadingRef.current) return
-      if (deadlineRef.current !== null) clearTimeout(deadlineRef.current)
+      stopDeadline()
+      setLate(null)
       setReady(true)
       onReadyRef.current?.()
     }
@@ -261,7 +300,7 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
       map.off("resize", resize)
       map.off("idle", idle)
     }
-  }, [awaitIdle])
+  }, [awaitIdle, stopDeadline])
 
   if (!hasMap) {
     return (
@@ -335,7 +374,7 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
         </div>
       </div>
 
-      {(shownNames.length > 0 || failedNames.length > 0) && (
+      {(shownNames.length > 0 || failedNames.length > 0 || missing.unavailable.length > 0 || late?.list) && (
         <div className="mt-1 text-[9px] leading-tight" style={{ width: MAP_WIDTH }} data-testid="print-map-layers">
           <div className="flex flex-wrap gap-x-3">
             {shownLayers.map((layer) => (
@@ -354,7 +393,16 @@ export default function PrintableMap({ operations, numbering, onReady, onError, 
             )}
             {dataDate && <span>{t("dataDate", { date: dataDate })}</span>}
           </div>
-          {failedNames.length > 0 && <p className="font-semibold">{t("failed", { names: failedNames.join(", ") })}</p>}
+          {(failedNames.length > 0 || missing.unavailable.length > 0 || late?.list) && (
+            <p className="font-semibold">
+              {[
+                failedNames.length > 0 && t("failed", { names: failedNames.join(", ") }),
+                missing.unavailable.length > 0 && t("unavailable", { names: missing.unavailable.join(", ") }),
+                late?.list && t("listMissing"),
+                t("emptyMeansNothing"),
+              ].filter(Boolean).join(" ")}
+            </p>
+          )}
         </div>
       )}
 

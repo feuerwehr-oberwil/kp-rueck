@@ -4,9 +4,8 @@
  * One slice of `apiClient` (`lib/api-client.ts`). Methods go through the shared transport in `../http`.
  */
 
-import type { FeatureCollectionData } from '@/lib/map-view'
 import { request as httpRequest } from '../http'
-import type { ApiMapLayers } from '../types'
+import type { ApiMapLayerData, ApiMapLayers } from '../types'
 
 /** KP Front or the network missing is this map's news (the panel says «nicht geladen»), not the board's. */
 const QUIET = { skipToast: true, reportsOutage: false, maxRetries: 0 } as const
@@ -19,8 +18,8 @@ export class MapLayersApi {
     return httpRequest<ApiMapLayers>('/api/map-layers/', QUIET)
   }
 
-  async getMapLayerData(layerId: string): Promise<FeatureCollectionData> {
-    return httpRequest<FeatureCollectionData>(`/api/map-layers/${encodeURIComponent(layerId)}/data`, {
+  async getMapLayerData(layerId: string): Promise<ApiMapLayerData> {
+    return httpRequest<ApiMapLayerData>(`/api/map-layers/${encodeURIComponent(layerId)}/data`, {
       ...QUIET,
       signal: AbortSignal.timeout(FIRST_COPY_TIMEOUT_MS),
     })

@@ -148,7 +148,7 @@ both are set; one without the other stops the boot. Steps, the data agreement an
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `KP_FRONT_LAYERS_URL` | empty | KP Front's list in full, e.g. `https://front.example.org/api/integrations/map-layers`. |
-| `KP_FRONT_LAYERS_KEY` | empty | **Secret.** KP Front's «Objektbesuche» integration key. |
+| `KP_FRONT_LAYERS_KEY` | empty | **Secret.** KP Front's read key for its map layers (`/admin` → Verbindungen › Kartenebenen für KP Rück, or its `MAP_LAYERS_READ_KEY`). |
 
 The copies are in the volume `map_layers` and need no backup.
 

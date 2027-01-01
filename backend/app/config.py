@@ -426,8 +426,8 @@ class Settings(BaseSettings):
         return self
 
     # Map layers and the offline map from KP Front (services/map_layers.py): the full address of its
-    # `/api/integrations/map-layers` and its integration key (credential
-    # `object_visits_integration_key` there). Both empty = the map has no such layers.
+    # `/api/integrations/map-layers` and its read key for them (credential
+    # `map_layers_read_key` there). Both empty = the map has no such layers.
     kp_front_layers_url: str = ""
     kp_front_layers_key: str = ""
     # Where the copies lie. Not in PHOTOS_DIR: they are no part of the backup and come again by themselves.

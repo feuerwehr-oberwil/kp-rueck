@@ -2,15 +2,15 @@
 
 /** What the Lagekarte says about itself, in its top-right row: Einsätze out of view, layers that did not load. */
 
-import { useMemo } from "react"
+import { useMemo, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import { AlertTriangle, LocateFixed } from "lucide-react"
 import { useTranslations } from "next-intl"
 import type { MapLayers } from "@/lib/hooks/use-map-layers"
 import { useOutsideCount } from "@/lib/hooks/use-outside-count"
-import { SURFACE_WATER_ID } from "@/lib/map-layers/layers"
 import type { MapIncident } from "@/lib/map-incident"
 import { fitTo, type ClientBox } from "@/lib/map-view"
+import { useMissingLayers } from "./layer-panel"
 import { locatedPoints, type FitPadding } from "./use-map-camera"
 
 const CHIP =
@@ -18,27 +18,31 @@ const CHIP =
 
 /**
  * «1 Einsatz ausserhalb»: the located Einsätze outside the visible map (chrome over the map does
- * not count as visible), counted again when the map rests. A click shows all Einsätze.
+ * not count as visible). `root` holds the map and its chrome, `covers` measures the chrome without
+ * this chip, which would else count itself. A click shows all Einsätze.
  */
 export function OutsideChip({
   map,
   incidents,
   padding,
+  root,
   covers,
 }: {
   map: MlMap | null
   incidents: MapIncident[]
   padding: FitPadding
+  root: RefObject<HTMLElement | null>
   covers: () => ClientBox[]
 }) {
   const t = useTranslations("map.outside")
   const points = useMemo(() => locatedPoints(incidents), [incidents])
-  const count = useOutsideCount(map, points, covers)
+  const count = useOutsideCount(map, points, root, covers)
   if (!map || count === 0) return null
   return (
     <button
       type="button"
       data-testid="outside-chip"
+      data-outside-chip
       title={t("show")}
       onClick={() => fitTo(map, points, { padding: padding(60), maxZoom: 16, duration: 600 })}
       className={`${CHIP} whitespace-nowrap hover:bg-card`}
@@ -49,19 +53,18 @@ export function OutsideChip({
   )
 }
 
-/** Names the layers that are on and did not (wholly) load: an empty map then says nothing. */
+/** Names what the map should show and does not – a layer that is on and did not (wholly) load, a
+ *  hazard map a storm cannot have: an empty map then says nothing. */
 export function LayersFailedChip({ layers }: { layers: MapLayers }) {
   const t = useTranslations("map.layers")
-  const tWater = useTranslations("map.surfaceWater")
-  const failed = [...layers.status].flatMap(([id, status]) => (status === "failed" ? [id] : []))
-  if (failed.length === 0) return null
-  const hazard = failed.some((id) => id === SURFACE_WATER_ID || layers.layers.find((layer) => layer.id === id)?.kind === "raster")
-  const names = failed.map((id) => (id === SURFACE_WATER_ID ? tWater("layer") : (layers.layers.find((layer) => layer.id === id)?.label ?? id)))
+  const { failed, unavailable, hazard } = useMissingLayers(layers)
+  if (failed.length + unavailable.length === 0) return null
   return (
     <p role="status" data-testid="layers-failed" className={`${CHIP} max-w-80 rounded-md`}>
       <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden />
       <span>
-        {t("failed", { names: names.join(", ") })}
+        {failed.length > 0 && <span className="block">{t("failed", { names: failed.join(", ") })}</span>}
+        {unavailable.length > 0 && <span className="block">{t("unavailable", { names: unavailable.join(", ") })}</span>}
         {hazard && <span className="block font-normal">{t("failedHazard")}</span>}
       </span>
     </p>

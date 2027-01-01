@@ -27,8 +27,11 @@ import Map, {
 import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT, NIGHT_PHOTO_PAINT, PHOTO_PAINT } from '@/lib/map-view'
 import { LAYER_SOURCE_PREFIX } from '@/lib/map-layers/layers'
 import { getApiUrl } from '@/lib/env'
+import { offlineGround } from '@/lib/map-layers/ground'
 import { offlineBasemapFor, useMapMode, type RasterBasemap } from '@/lib/hooks/use-map-mode'
 import { useOwnMap } from '@/lib/hooks/use-own-map'
+import { useTilesFailed } from '@/lib/hooks/use-tiles-failed'
+import { useViewBounds } from '@/lib/hooks/use-view-bounds'
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability'
 import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
@@ -94,11 +97,12 @@ const transformRequest: RequestTransformFunction = (url) => {
 }
 
 /** The aerial photo as a raster basemap: swisstopo's, or this server's own copy. */
-const aerialPhoto = (own: boolean): RasterBasemap => ({
+const aerialPhoto = (own: { bounds: [number, number, number, number] } | null): RasterBasemap => ({
   tiles: own ? [`${getApiUrl()}/api/map-layers/own-map/photo/{z}/{x}/{y}`] : AERIAL_PHOTO.tiles,
   tileSize: 256,
   maxzoom: own ? AERIAL_PHOTO.ownMaxzoom : AERIAL_PHOTO.maxzoom,
-  bounds: AERIAL_PHOTO.bounds,
+  ...(own && { minzoom: AERIAL_PHOTO.ownMinzoom }),
+  bounds: own ? own.bounds : AERIAL_PHOTO.bounds,
   attribution: SWISSTOPO_ATTRIBUTION,
   dark: false,
 })
@@ -331,10 +335,17 @@ function orderedLayers(map: MlMap): OrderedLayer[] {
   const sources = style.sources ?? {}
   return (style.layers ?? []).map((layer) => {
     const id = 'source' in layer && typeof layer.source === 'string' ? layer.source : null
-    const source = id ? sources[id] : undefined
-    const overlay = source?.type === 'geojson' || source?.type === 'image' || id === SURFACE_WATER_SOURCE_ID || !!id?.startsWith(LAYER_SOURCE_PREFIX)
-    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !overlay }
+    return { id: layer.id, isBase: layer.id === BASE_LAYER_ID || !isOverlaySource(id, id ? sources[id] : undefined) }
   })
+}
+
+const isOverlaySource = (id: string | null, source: { type: string } | undefined): boolean =>
+  source?.type === 'geojson' || source?.type === 'image' || id === SURFACE_WATER_SOURCE_ID || !!id?.startsWith(LAYER_SOURCE_PREFIX)
+
+/** Whether the base map of the view is there, whatever its overlays still wait for. */
+export function isGroundLoaded(map: MlMap): boolean {
+  const ground = Object.entries(map.getStyle()?.sources ?? {}).filter(([id, source]) => !isOverlaySource(id, source))
+  return ground.length > 0 && ground.every(([id]) => map.isSourceLoaded(id))
 }
 
 export function BaseMap({
@@ -372,7 +383,8 @@ export function BaseMap({
   const night = useNightTheme() && !forceDayPaint
 
   const mapRef = useRef<MlMap | null>(null)
-  const [ready, setReady] = useState(false)
+  const [liveMap, setLiveMap] = useState<MlMap | null>(null)
+  const ready = liveMap !== null
   // The map never came up (no WebGL). Tracked separately from `gl.lost`, which watches a canvas
   // that in this case was never created – but it ends in the same panel, because from the
   // operator's side it is the same situation: chrome, no map, and something to click.
@@ -388,7 +400,7 @@ export function BaseMap({
     ready,
     useCallback(() => {
       mapRef.current = null
-      setReady(false)
+      setLiveMap(null)
     }, []),
   )
 
@@ -406,18 +418,35 @@ export function BaseMap({
   // is what happens if it becomes effective anyway.
   const onlineRaster = useMemo(() => getOnlineRasterBasemap(), [getOnlineRasterBasemap])
   // The aerial photo and swisstopo's map, online or from this server's own copy. Offline without
-  // such a copy, the tileserver's map stands in for both; until the server has said which copies it
-  // holds, the map in view stays.
+  // such a copy, or outside it, the tileserver's map stands in for both; until the server has said
+  // which copies it holds, the map in view stays.
+  const view = useViewBounds(isOnline ? null : liveMap)
+  const ownPhoto = (photo && swiss && ownMap?.photo) || null
+  const ownBase = (station === 'swisstopo' && swiss && ownMap?.base) || null
+  const ground = offlineGround(
+    (ownPhoto ?? ownBase)?.bounds ?? null,
+    offline && { bounds: availability.status === 'installed' ? availability.bounds : null },
+    view,
+  )
+  const live = isOnline || !ownMap
+  const fromOwn = ground.from === 'own'
   const photoRaster = useMemo(
-    () => (photo && swiss && (isOnline || !ownMap || ownMap.photo) ? aerialPhoto(!isOnline && ownMap !== null) : null),
-    [photo, swiss, isOnline, ownMap],
+    () => (photo && swiss && (live || (ownPhoto && fromOwn)) ? aerialPhoto(live ? null : ownPhoto) : null),
+    [photo, swiss, live, ownPhoto, fromOwn],
   )
   const swissStyle = useMemo(() => {
-    if (photoRaster || station !== 'swisstopo' || !swiss || !(isOnline || !ownMap || ownMap.base)) return null
-    return swisstopoStyle(SWISS_SOURCE_ID, night, isOnline || !ownMap ? undefined : `${getApiUrl()}/api/map-layers/own-map/base/{z}/{x}/{y}`)
-  }, [photoRaster, station, swiss, isOnline, ownMap, night])
+    if (photoRaster || station !== 'swisstopo' || !swiss) return null
+    if (live) return swisstopoStyle(SWISS_SOURCE_ID, night)
+    if (!ownBase || !fromOwn) return null
+    return swisstopoStyle(SWISS_SOURCE_ID, night, { tiles: `${getApiUrl()}/api/map-layers/own-map/base/{z}/{x}/{y}`, bounds: ownBase.bounds })
+  }, [photoRaster, station, swiss, live, night, ownBase, fromOwn])
   const tileserver = photoRaster || swissStyle ? null : offline
   const raster = photoRaster ?? (swissStyle ? null : tileserver?.kind === 'raster' ? tileserver.source : tileserver ? null : onlineRaster)
+
+  // Without internet an empty ground can look like a quiet area: say where the map is missing.
+  const [groundFailed, setGroundFailed] = useState(false)
+  useTilesFailed(liveMap, swissStyle ? SWISS_SOURCE_ID : BASE_SOURCE_ID, !live, setGroundFailed)
+  const groundMissing = !live && availability.status !== 'checking' && (groundFailed || (ground.from !== null && !ground.covered))
 
   const fallbackScheduled = useRef(false)
   const fallbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -487,7 +516,7 @@ export function BaseMap({
   const handleLoad = useCallback(
     (event: MapEvent) => {
       mapRef.current = event.target
-      setReady(true)
+      setLiveMap(event.target)
       onLoad?.(event.target)
     },
     [onLoad],
@@ -561,6 +590,7 @@ export function BaseMap({
             tiles={raster.tiles}
             tileSize={raster.tileSize / enlarged}
             maxzoom={raster.maxzoom}
+            {...(raster.minzoom !== undefined && { minzoom: raster.minzoom })}
             {...(raster.bounds && { bounds: raster.bounds })}
             attribution={raster.attribution}
           >
@@ -588,6 +618,16 @@ export function BaseMap({
           className="pointer-events-none absolute right-10 bottom-2 rounded-sm bg-card/80 px-1 text-2xs text-card-foreground"
         >
           {[sourceNote, (photoRaster || swissStyle) && SWISSTOPO_ATTRIBUTION_TEXT].filter(Boolean).join(' · ')}
+        </p>
+      )}
+
+      {groundMissing && (
+        <p
+          role="status"
+          data-testid="ground-missing"
+          className="pointer-events-none absolute inset-x-2 bottom-9 mx-auto w-fit max-w-80 rounded-md border border-border bg-card/95 px-2.5 py-1 text-center text-xs font-medium text-card-foreground"
+        >
+          {t('view.groundMissing')}
         </p>
       )}
 

@@ -3182,7 +3182,8 @@
       "spotAria": "{count} interventions : {numbers} – {address}",
       "spotAriaNoNumbers": "{count} interventions – {address}",
       "spotHint": "Clic : choisir l’intervention · double-clic : ouvrir",
-      "spotClose": "Fermer la liste"
+      "spotClose": "Fermer la liste",
+      "groundMissing": "Sans Internet : le fond de carte manque en tout ou en partie dans cette vue."
     },
     "legend": {
       "show": "Afficher la légende",
@@ -3443,7 +3444,9 @@
         "failed": "non chargé"
       },
       "failed": "Non chargé : {names}",
-      "failedHazard": "Une carte vide ne veut pas dire «aucun danger»."
+      "failedHazard": "Une carte vide ne veut pas dire «aucun danger».",
+      "flood": "Crues",
+      "unavailable": "Non disponible : {names}"
     },
     "measure": {
       "start": "Mesurer",
@@ -3976,7 +3979,10 @@
       "legendMedium": "Moyenne",
       "legendLow": "Basse",
       "dataDate": "Données des conduites du {date}",
-      "failed": "Non chargé : {names}. Une carte vide ne veut pas dire «aucun danger»."
+      "failed": "Non chargé : {names}.",
+      "unavailable": "Non disponible : {names}.",
+      "emptyMeansNothing": "Une carte vide ne veut pas dire «aucun danger».",
+      "listMissing": "Les couches de KP Front n'étaient pas encore là à l'impression."
     }
   },
   "reko": {

@@ -24,10 +24,11 @@ const TILES_MAX_ZOOM = 14
 const GLYPHS = '/fonts/{fontstack}/{range}.pbf'
 export const SWISSTOPO_ATTRIBUTION = '© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
 
-/** swisstopo's aerial photo. Its own copy on this server ends at zoom 17, a metre per pixel. */
+/** swisstopo's aerial photo. Its own copy on this server has zooms 8 to 17, a metre per pixel. */
 export const AERIAL_PHOTO = {
   tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'],
   maxzoom: 20,
+  ownMinzoom: 8,
   ownMaxzoom: 17,
   /** What the service covers; outside it every tile is an error. */
   bounds: [5.140242, 45.398181, 11.47757, 48.230651] as [number, number, number, number],
@@ -142,14 +143,18 @@ function rules(c: typeof DAY) {
   ] satisfies Drawn<FillLayerSpecification | LineLayerSpecification | SymbolLayerSpecification>[]
 }
 
-/** The whole style on the source `source`, in the day or the dark colours. `tiles` are this server's own
- *  copy when the map runs without internet. */
-export function swisstopoStyle(source: string, night: boolean, tiles: string = TILES): StyleSpecification {
+/** The whole style on the source `source`, in the day or the dark colours. `own` is this server's
+ *  own copy when the map runs without internet; no tile outside its bounds is asked for. */
+export function swisstopoStyle(
+  source: string,
+  night: boolean,
+  own?: { tiles: string; bounds: [number, number, number, number] },
+): StyleSpecification {
   const c = night ? NIGHT : DAY
   return {
     version: 8,
     glyphs: GLYPHS,
-    sources: { [source]: { type: 'vector', tiles: [tiles], maxzoom: TILES_MAX_ZOOM, attribution: SWISSTOPO_ATTRIBUTION } },
+    sources: { [source]: { type: 'vector', tiles: [own?.tiles ?? TILES], ...(own && { bounds: own.bounds }), maxzoom: TILES_MAX_ZOOM, attribution: SWISSTOPO_ATTRIBUTION } },
     layers: [
       { id: 'swisstopo-abroad', type: 'background', paint: { 'background-color': c.abroad } },
       ...rules(c).map(

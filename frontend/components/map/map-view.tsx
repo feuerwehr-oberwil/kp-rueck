@@ -527,10 +527,16 @@ export default function MapView({
     const root = rootRef.current
     return root ? chromeFitPadding(base, boxInside(root, root), chrome(root)) : pad(base)
   }, [chrome])
-  const covers = useCallback(
-    () => (rootRef.current ? Object.values(chrome(rootRef.current)).filter((box) => box !== null) : []),
-    [chrome],
-  )
+  // What really hides a pin: the single boxes of the chip row, not the strip they stand in.
+  const covers = useCallback(() => {
+    const root = rootRef.current
+    if (!root) return []
+    const { legend, foot } = chrome(root)
+    const boxes = [...(topRowRef.current?.children ?? []), ...root.querySelectorAll("[data-map-float-top]")]
+      .filter((element) => !element.hasAttribute("data-outside-chip"))
+      .map((element) => boxInside(root, element))
+    return [legend, foot, ...boxes].filter((box) => box !== null)
+  }, [chrome])
   useFitBoundsOnce(map, mappableIncidents, fitPadding)
   usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, covers)
   usePanToVehicle(map, focusVehicleName, focusVehicleTrigger, mappedVehiclePositions)
@@ -814,7 +820,7 @@ export default function MapView({
       >
         {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}
         {topRightControls}
-        {tools && <OutsideChip map={map} incidents={mappableIncidents} padding={fitPadding} covers={covers} />}
+        {tools && <OutsideChip map={map} incidents={mappableIncidents} padding={fitPadding} root={rootRef} covers={covers} />}
         {layers && <LayersFailedChip layers={layers} />}
         {weather && <WeatherWarningChip weather={weather} warnings={warnings} now={now} />}
         <MissingLocationsWarning

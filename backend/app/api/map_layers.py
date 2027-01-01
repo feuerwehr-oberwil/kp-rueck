@@ -233,7 +233,7 @@ async def get_own_map_tile(kind: MapKind, z: Zoom, x: TileNumber, y: TileNumber)
 @router.get(
     "/{layer_id}/tiles/{z}/{x}/{y}",
     response_class=Response,
-    responses=refusals({404: NO_LAYER, 502: "The Kanton's map service does not answer."})
+    responses=refusals({404: "No such tile.", 502: "The Kanton's map service does not answer, or the layer is not known."})
     | {200: {"content": {"image/png": {}}}},
 )
 async def get_map_layer_tile(
@@ -246,9 +246,12 @@ async def get_map_layer_tile(
 ) -> Response:
     """One picture tile of a flood layer, handed through from the Kanton's map service."""
     await _release(db)
-    layer = await _listed(layer_id)
-    if not layer.hazard or x >= 2**z or y >= 2**z:
-        raise HTTPException(status_code=404, detail="Kartenebene nicht gefunden")
+    if x >= 2**z or y >= 2**z:
+        raise HTTPException(status_code=404, detail="Kachel nicht vorhanden")
+    layer = await map_layers.find_layer(layer_id) if settings.kp_front_layers_configured else None
+    if layer is None or not layer.hazard:
+        # Not a 404: the map draws that as an empty tile, which reads as «no danger».
+        raise HTTPException(status_code=502, detail="Diese Gefahrenkarte ist zurzeit nicht bekannt.")
     try:
         body, media_type = await map_layers.hazard_tile(layer, z, x, y)
     except LayerUnavailableError as exc:

@@ -1869,7 +1869,8 @@
       "spotAria": "{count} Einsätze: {numbers} – {address}",
       "spotAriaNoNumbers": "{count} Einsätze – {address}",
       "spotHint": "Klick: Einsatz wählen · Doppelklick: öffnen",
-      "spotClose": "Liste schliessen"
+      "spotClose": "Liste schliessen",
+      "groundMissing": "Ohne Internet: In diesem Ausschnitt fehlt die Grundkarte ganz oder teilweise."
     },
     "legend": {
       "show": "Legende anzeigen",
@@ -2130,7 +2131,9 @@
         "failed": "nicht geladen"
       },
       "failed": "Nicht geladen: {names}",
-      "failedHazard": "Eine leere Karte heisst nicht «keine Gefahr»."
+      "failedHazard": "Eine leere Karte heisst nicht «keine Gefahr».",
+      "flood": "Hochwasser",
+      "unavailable": "Nicht verfügbar: {names}"
     },
     "measure": {
       "start": "Messen",
@@ -3750,7 +3753,10 @@
       "legendMedium": "Mittel",
       "legendLow": "Niedrig",
       "dataDate": "Leitungsdaten vom {date}",
-      "failed": "Nicht geladen: {names}. Eine leere Karte heisst nicht «keine Gefahr»."
+      "failed": "Nicht geladen: {names}.",
+      "unavailable": "Nicht verfügbar: {names}.",
+      "emptyMeansNothing": "Eine leere Karte heisst nicht «keine Gefahr».",
+      "listMissing": "Die Ebenen von KP Front waren beim Drucken noch nicht da."
     }
   },
   "divera": {

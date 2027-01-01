@@ -15,19 +15,23 @@ rest is absent.
 
 ## Set it up
 
-1. In KP Front: `/admin` → Anbindungen → the «Objektbesuche» integration key. The same key reads
-   the map layers. It can also write KP Front's visit lists, so treat it as a secret.
+1. In KP Front: `/admin` → Verbindungen → «Kartenebenen für KP Rück» (or `MAP_LAYERS_READ_KEY` in its
+   environment): a key of at least 24 characters, e.g. `openssl rand -hex 32`. It reads the map layers
+   and the offline map and opens nothing else. Until it is set, KP Front answers nobody.
 2. Here, in the environment (both or neither, one alone stops the boot):
 
    | Variable | Meaning |
    | --- | --- |
    | `KP_FRONT_LAYERS_URL` | KP Front's list in full, e.g. `https://front.example.org/api/integrations/map-layers` |
-   | `KP_FRONT_LAYERS_KEY` | **Secret.** The integration key, sent as a bearer token |
+   | `KP_FRONT_LAYERS_KEY` | **Secret.** That read key, sent as a bearer token |
    | `MAP_LAYERS_DIR` | Where the copies lie. Set in the images and the compose file |
 
 3. **Read the data agreement with the utilities first.** Then an admin switches on
    Einstellungen → Allgemein → «Leitungen und Hydranten». It is off by default. Switched off again,
    the copies on this server are deleted.
+
+KP Rück Offline needs the same two variables: it has its own copies, so the pipes and the base map
+stay there without internet.
 
 The demo never reads KP Front.
 
@@ -44,22 +48,30 @@ The demo never reads KP Front.
 - A layer loads when somebody switches it on. This server fetches a file from KP Front once per
   version and keeps it; while KP Front is away the last copy serves, and «Ebenen» says so.
 - While an Elementarereignis is open, sewers, manholes and flood areas are on by themselves. A
-  switch the operator touched stays as they left it. «Alle Ebenen aus» switches everything off.
+  switch the operator touched stays as they left it. «Alle Ebenen aus» switches every layer off, and the
+  storm switches none on again in that Ereignis. Sperrungen and vehicles are not layers and stay.
 - The choice is kept per browser tab and Ereignis. The A4 print takes the same layers along.
 - A layer that is on and did not load is named on the map and on paper: an empty map does not mean
-  «keine Gefahr».
-- The date of the pipe data (the oldest file shown) stands beside the map's source.
+  «keine Gefahr». The same while a storm is on and a hazard map cannot be had at all: on KP Rück
+  Offline, or when KP Front is set up here but has never given its list. Without KP Front set up,
+  the flood areas are never named.
+- The date of the pipe data (the oldest file shown) stands beside the map's source. It is the date of
+  the data on the map: where an older copy stands in, its own. The newer one is asked for every minute.
+- The A4 print waits up to 20 seconds for its map and the layers. After that it prints with the base
+  map alone and names the layers that are missing.
 
 ## The base map without internet
 
 The backend copies KP Front's own slices of the swisstopo map (KP Front: `/admin` → Karten,
 about 20 MB per municipality) at the start and every 6 hours. When the browser cannot reach
 swisstopo, or the map mode is «Nur Offline», the Lagekarte reads that copy from this server – also
-on Railway, as long as the backend itself is reachable. Without a copy, the offline tiles of the
-tile server take over, as described in [`OFFLINE_MAPS.md`](OFFLINE_MAPS.md).
+on Railway, as long as the backend itself is reachable. The copy covers the
+municipality and 350 m around it. For a view that reaches further, and without a copy, the offline
+tiles of the tile server take over where they cover it ([`OFFLINE_MAPS.md`](OFFLINE_MAPS.md)). Where
+neither does, the map says that its ground is missing.
 
 The copied aerial photo ends at zoom 17 (about one metre per pixel). Flood areas and
-«Oberflächenabfluss» have no copy; KP Rück Offline does not offer them.
+«Oberflächenabfluss» have no copy; KP Rück Offline does not offer them, and says so in a storm.
 
 ## In the code
 

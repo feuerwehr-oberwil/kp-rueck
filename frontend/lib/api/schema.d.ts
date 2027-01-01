@@ -25190,7 +25190,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The layer does not exist. */
+            /** @description No such tile. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -25208,7 +25208,7 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Kanton's map service does not answer. */
+            /** @description The Kanton's map service does not answer, or the layer is not known. */
             502: {
                 headers: {
                     [name: string]: unknown;

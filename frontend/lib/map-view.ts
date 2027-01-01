@@ -216,16 +216,19 @@ export function boxInside(container: HTMLElement, element: Element): ClientBox {
   }
 }
 
-/** Whether `point` is on the visible map: `margin` px inside its edges and clear of `covers`, the
+/** So near to an edge or to the chrome a pin counts as out of view – for the camera and the count alike. */
+export const VIEW_MARGIN = 12
+
+/** Whether `point` is on the visible map: `VIEW_MARGIN` inside its edges and clear of `covers`, the
  *  boxes that lie over it (the map's chrome, in the px of `boxInside`). */
-export function inView(map: MlMap, [lat, lng]: LatLngPoint, covers: readonly ClientBox[], margin = 0): boolean {
+export function inView(map: MlMap, [lat, lng]: LatLngPoint, covers: readonly ClientBox[]): boolean {
   const { clientWidth, clientHeight } = map.getContainer()
   const { x, y } = map.project([lng, lat])
   const within = (box: Pick<ClientBox, 'top' | 'right' | 'bottom' | 'left'>, grow: number) =>
     x >= box.left - grow && x <= box.right + grow && y >= box.top - grow && y <= box.bottom + grow
   return (
-    within({ top: 0, left: 0, right: clientWidth, bottom: clientHeight }, -margin) &&
-    !covers.some((cover) => cover.width > 0 && cover.height > 0 && within(cover, margin))
+    within({ top: 0, left: 0, right: clientWidth, bottom: clientHeight }, -VIEW_MARGIN) &&
+    !covers.some((cover) => cover.width > 0 && cover.height > 0 && within(cover, VIEW_MARGIN))
   )
 }
 

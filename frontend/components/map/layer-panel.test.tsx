@@ -16,7 +16,7 @@ const PIPES = layer({ id: "pipes", group: "Wasser", label: "Wasserleitungen" })
 const SEWER = layer({ id: "sewer", group: "Abwasser", label: "Schmutzwasser", storm: true })
 const FLOOD = layer({ id: "flood", group: "Gefahren", label: "Hochwasser", kind: "raster", storm: true, version: null, updated_at: null })
 
-const line = { type: "FeatureCollection" as const, features: [{ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: [[7, 47], [7.1, 47]] } }] }
+const line = { version: 1, updated_at: "2026-11-12T08:00:00Z", type: "FeatureCollection" as const, features: [{ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: [[7, 47], [7.1, 47]] } }] }
 
 function Harness({ eventId, storm = false }: { eventId: string; storm?: boolean }) {
   const layers = useMapLayers(eventId, storm ? [{ type: "elementarereignis", status: "incoming" }] : [])
@@ -29,8 +29,8 @@ function Harness({ eventId, storm = false }: { eventId: string; storm?: boolean 
   )
 }
 
-const offer = (layers: ApiMapLayer[], reachable = true) =>
-  vi.spyOn(apiClient, "getMapLayers").mockResolvedValue({ configured: layers.length > 0, reachable, utility_enabled: true, layers })
+const offer = (layers: ApiMapLayer[], reachable = true, known = layers.length > 0, configured = known) =>
+  vi.spyOn(apiClient, "getMapLayers").mockResolvedValue({ configured, reachable, known, utility_enabled: true, layers })
 const open = () => userEvent.click(screen.getByTestId("map-layers-button"))
 
 beforeEach(() => {
@@ -65,6 +65,31 @@ describe("«Ebenen»", () => {
     await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
     view.rerender(<Harness eventId="storm" storm />)
     for (const one of screen.getAllByRole("switch")) expect(one).not.toBeChecked()
+    expect(screen.getByRole("button", { name: "Alle Ebenen aus" })).toBeDisabled()
+  })
+
+  it("keeps a storm layer off that arrives after «Alle Ebenen aus»", async () => {
+    offer([FLOOD])
+    vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
+    const first = renderWithIntl(<Harness eventId="later" storm />)
+    await open()
+    await waitFor(() => expect(screen.getByRole("switch", { name: /Hochwasser/ })).toBeChecked())
+    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
+    first.unmount()
+    offer([SEWER, FLOOD])
+    renderWithIntl(<Harness eventId="later" storm />)
+    await open()
+    expect(await screen.findByRole("switch", { name: /Schmutzwasser/ })).not.toBeChecked()
+  })
+
+  it("shows the date of the data on the map, not the one in the list", async () => {
+    offer([{ ...PIPES, version: 2, updated_at: "2026-12-20T08:00:00Z" }], false)
+    vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
+    renderWithIntl(<Harness eventId="older" />)
+    await open()
+    expect(await screen.findByText(/20\.12\.2026/)).toBeVisible()
+    await userEvent.click(screen.getByRole("switch", { name: "Wasserleitungen" }))
+    expect(await screen.findByText(/12\.11\.2026/)).toBeVisible()
   })
 
   it("says it when a layer is missing, so that an empty map does not read as «no danger»", async () => {
@@ -94,5 +119,28 @@ describe("«Ebenen»", () => {
     expect(await screen.findByRole("switch", { name: "Wasserleitungen" })).toBeVisible()
     expect(screen.getAllByRole("switch")).toHaveLength(1)
     expect(screen.getByText(/letzte Kopie/)).toBeVisible()
+  })
+
+  it("says in a storm which hazard maps KP Rück Offline lacks, until «Alle Ebenen aus»", async () => {
+    vi.spyOn(apiClient, "getDeployment").mockResolvedValue({ role: "standby", label: "Offline", blocked_domains: [] })
+    offer([FLOOD], false)
+    renderWithIntl(<Harness eventId="standby-storm" storm />)
+    await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent("Nicht verfügbar: Hochwasser, Oberflächenabfluss"))
+    expect(screen.getByTestId("layers-failed")).toHaveTextContent("Eine leere Karte heisst nicht «keine Gefahr».")
+    await open()
+    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
+    expect(screen.queryByTestId("layers-failed")).toBeNull()
+  })
+
+  it("says in a storm that the flood areas are missing while KP Front gives no list – not where there is no KP Front", async () => {
+    offer([], false, false, true)
+    const view = renderWithIntl(<Harness eventId="no-list" storm />)
+    await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent(/^Nicht verfügbar: Hochwasser\s*Eine/))
+    view.unmount()
+    offer([])
+    renderWithIntl(<Harness eventId="no-front" storm />)
+    await open()
+    expect(await screen.findByRole("switch", { name: /Oberflächenabfluss/ })).toBeVisible()
+    expect(screen.queryByTestId("layers-failed")).toBeNull()
   })
 })

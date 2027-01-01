@@ -14196,7 +14196,7 @@
             }
           },
           "404": {
-            "description": "The layer does not exist.",
+            "description": "No such tile.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14223,7 +14223,7 @@
             }
           },
           "502": {
-            "description": "The Kanton's map service does not answer.",
+            "description": "The Kanton's map service does not answer, or the layer is not known.",
             "content": {
               "application/json": {
                 "schema": {

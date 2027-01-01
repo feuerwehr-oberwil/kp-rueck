@@ -3,8 +3,10 @@ import { getApiUrl } from '@/lib/env'
 import type { ApiOwnMap } from '@/lib/api/types'
 
 const NONE: ApiOwnMap = { base: null, photo: null }
+const isCopy = (value: unknown) =>
+  value === null || (typeof value === 'object' && 'bounds' in value && Array.isArray(value.bounds) && value.bounds.length === 4)
 const isOwnMap = (value: unknown): value is ApiOwnMap =>
-  typeof value === 'object' && value !== null && 'base' in value && 'photo' in value
+  typeof value === 'object' && value !== null && 'base' in value && isCopy(value.base) && 'photo' in value && isCopy(value.photo)
 
 /**
  * This server's own copy of the swisstopo map, asked for only while a map runs without internet

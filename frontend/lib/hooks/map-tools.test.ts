@@ -72,15 +72,27 @@ describe("«Messen»", () => {
 it("counts the Einsätze outside the map, and the ones under its chrome, whenever the map rests", () => {
   const { map, view, fire } = fakeMap()
   const points: LatLngPoint[] = [[-1, 1], [-1, 9], [-1, 20]]
-  const covers = () => [{ left: 810, right: 1000, top: 0, bottom: 500, width: 190, height: 500 }]
-  const { result } = renderHook(() => useOutsideCount(map, points, covers))
+  const covers = () => [{ left: 840, right: 1000, top: 0, bottom: 500, width: 160, height: 500 }]
+  const root = { current: document.createElement("div") }
+  const { result } = renderHook(() => useOutsideCount(map, points, root, covers))
   expect(result.current).toBe(2)
   view.shift = 500
   fire("moveend")
   expect(result.current).toBe(2)
-  view.shift = 100
+  view.shift = 80
   fire("moveend")
   expect(result.current).toBe(1)
+})
+
+it("counts again when a list opens over the map, without the map moving", async () => {
+  const { map } = fakeMap()
+  const points: LatLngPoint[] = [[-4, 5]]
+  const root = { current: document.createElement("div") }
+  const covers = () => (root.current.childElementCount > 0 ? [{ left: 0, right: 1000, top: 300, bottom: 500, width: 1000, height: 200 }] : [])
+  const { result } = renderHook(() => useOutsideCount(map, points, root, covers))
+  expect(result.current).toBe(0)
+  act(() => void root.current.append(document.createElement("section")))
+  await waitFor(() => expect(result.current).toBe(1))
 })
 
 it("adds a sign again when a new style has lost it", () => {
@@ -103,10 +115,11 @@ it("goes to a picked address, near enough to read its houses", () => {
 const place = { lat: 47.5, lon: 7.5 }
 
 it("knows of no own map until the server has answered, so that the map in view stays", async () => {
-  const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({ base: "2026-09-01", photo: null }))
+  const copy = { base: { version: "2026-09-01", bounds: [7.4, 47.4, 7.6, 47.6] }, photo: null }
+  const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(copy))
   const { result } = renderHook(() => useOwnMap(true))
   expect(result.current).toBeNull()
-  await waitFor(() => expect(result.current).toEqual({ base: "2026-09-01", photo: null }))
+  await waitFor(() => expect(result.current).toEqual(copy))
   fetched.mockRejectedValueOnce(new Error("offline"))
   const failed = renderHook(() => useOwnMap(true))
   await waitFor(() => expect(failed.result.current).toEqual({ base: null, photo: null }))
