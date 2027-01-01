@@ -44,6 +44,7 @@ from .api.incidents import router as incidents_router
 from .api.intake import router as intake_router
 from .api.integrations import router as integrations_router
 from .api.journal import router as journal_router
+from .api.map_layers import router as map_layers_router
 from .api.materials import groups_router as material_groups_router
 from .api.materials import router as materials_router
 from .api.notifications import router as notifications_router
@@ -331,6 +332,7 @@ app.include_router(assignments_router, prefix=settings.api_v1_prefix)
 app.include_router(assignments_bulk_router, prefix=settings.api_v1_prefix)  # Bulk assignments endpoint
 app.include_router(planned_assignments_router, prefix=settings.api_v1_prefix)
 app.include_router(closures_router, prefix=settings.api_v1_prefix)
+app.include_router(map_layers_router, prefix=settings.api_v1_prefix)
 app.include_router(personnel_router, prefix=settings.api_v1_prefix, dependencies=STATION_DATA)
 app.include_router(personnel_checkin_router, prefix=settings.api_v1_prefix)
 app.include_router(checkin_poster_router, prefix=settings.api_v1_prefix)

@@ -20,6 +20,35 @@ logger = logging.getLogger(__name__)
 REFUSED_WHEN_SHORT = frozenset({"STANDBY_SYNC_TOKEN", "PRINT_AGENT_TOKEN", "ALARM_WEBHOOK_SECRET"})
 
 
+def _check_kp_front_pair(url_var: tuple[str, str], secret_var: tuple[str, str], *, switches: str, example: str) -> None:
+    """Refuse one half of an address + secret pair, or an address the secret must not travel to.
+
+    https, or plain http to this machine (a test stub). The two stacks share no compose
+    network (docs/RUNNING-BOTH.md), so KP Front is reached at its https address; plain http
+    anywhere else would send the secret and the data readable across the network. The URL
+    is parsed as the sender will (httpx), so a bad port stops the boot, not the first request.
+    """
+    (url_name, url), (secret_name, secret) = url_var, secret_var
+    if bool(url) != bool(secret):
+        missing = secret_name if url else url_name
+        raise ValueError(
+            f"{url_name} and {secret_name} belong together – {missing} is empty. "
+            f"Set both to switch {switches} on, or clear both to switch it off."
+        )
+    if not url:
+        return
+    try:
+        parsed = httpx.URL(url)
+    except httpx.InvalidURL as exc:
+        raise ValueError(f"{url_name} is no valid address ({exc}): {url!r}") from exc
+    if parsed.port is not None and not 0 < parsed.port < 65536:
+        raise ValueError(f"{url_name} has no valid port ({parsed.port}): {url!r}")
+    if parsed.scheme not in ("http", "https") or not parsed.host:
+        raise ValueError(f"{url_name} must be an http(s) address, e.g. {example} (got {url!r})")
+    if parsed.scheme == "http" and parsed.host not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError(f"{url_name} must be https for {parsed.host} – plain http is for this machine only")
+
+
 class Settings(BaseSettings):
     """Application settings."""
 
@@ -387,37 +416,37 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_kp_front_handoff(self) -> "Settings":
-        """Refuse one half of the KP Front pair, or a URL the secret must not travel to.
+        """Refuse one half of the KP Front pair, or a URL the secret must not travel to."""
+        _check_kp_front_pair(
+            ("KP_FRONT_ALARM_URL", self.kp_front_alarm_url.strip()),
+            ("KP_FRONT_ALARM_SECRET", self.kp_front_alarm_secret.strip()),
+            switches="«An KP Front übergeben»",
+            example="https://front.example.org/api/alarms",
+        )
+        return self
 
-        https, or plain http to this machine (a test stub). The two stacks share no compose
-        network (docs/RUNNING-BOTH.md), so KP Front is reached at its https address; plain http
-        anywhere else would send the secret and the Einsatz readable across the network. The URL
-        is parsed as the sender will (httpx), so a bad port stops the boot, not the first send.
-        """
-        url = self.kp_front_alarm_url.strip()
-        secret = self.kp_front_alarm_secret.strip()
-        if bool(url) != bool(secret):
-            missing = "KP_FRONT_ALARM_SECRET" if url else "KP_FRONT_ALARM_URL"
-            raise ValueError(
-                f"KP_FRONT_ALARM_URL and KP_FRONT_ALARM_SECRET belong together – {missing} is empty. "
-                "Set both to switch «An KP Front übergeben» on, or clear both to switch it off."
-            )
-        if not url:
-            return self
-        try:
-            parsed = httpx.URL(url)
-        except httpx.InvalidURL as exc:
-            raise ValueError(f"KP_FRONT_ALARM_URL is no valid address ({exc}): {url!r}") from exc
-        if parsed.port is not None and not 0 < parsed.port < 65536:
-            raise ValueError(f"KP_FRONT_ALARM_URL has no valid port ({parsed.port}): {url!r}")
-        if parsed.scheme not in ("http", "https") or not parsed.host:
-            raise ValueError(
-                f"KP_FRONT_ALARM_URL must be an http(s) address, e.g. https://front.example.org/api/alarms (got {url!r})"
-            )
-        if parsed.scheme == "http" and parsed.host not in ("localhost", "127.0.0.1", "::1"):
-            raise ValueError(
-                f"KP_FRONT_ALARM_URL must be https for {parsed.host} – plain http is for this machine only"
-            )
+    # Map layers and the offline map from KP Front (services/map_layers.py): the full address of its
+    # `/api/integrations/map-layers` and its integration key (credential
+    # `object_visits_integration_key` there). Both empty = the map has no such layers.
+    kp_front_layers_url: str = ""
+    kp_front_layers_key: str = ""
+    # Where the copies lie. Not in PHOTOS_DIR: they are no part of the backup and come again by themselves.
+    map_layers_dir: str = "data/map-layers"
+
+    @property
+    def kp_front_layers_configured(self) -> bool:
+        """Both halves are set. Never in the demo: its visitors have no station's layers."""
+        return bool(self.kp_front_layers_url.strip() and self.kp_front_layers_key.strip()) and not self.demo_mode
+
+    @model_validator(mode="after")
+    def validate_kp_front_layers(self) -> "Settings":
+        """Refuse one half of the pair, or an address the key must not travel to."""
+        _check_kp_front_pair(
+            ("KP_FRONT_LAYERS_URL", self.kp_front_layers_url.strip()),
+            ("KP_FRONT_LAYERS_KEY", self.kp_front_layers_key.strip()),
+            switches="the map layers from KP Front",
+            example="https://front.example.org/api/integrations/map-layers",
+        )
         return self
 
     # Traccar GPS Integration
@@ -482,8 +511,9 @@ class Settings(BaseSettings):
             ("STANDBY_SYNC_TOKEN", self.standby_sync_token),
             ("PRINT_AGENT_TOKEN", self.print_agent_token),
             ("ALARM_WEBHOOK_SECRET", self.alarm_webhook_secret),
-            # KP Front's value, not ours to lengthen – a warning only.
+            # KP Front's values, not ours to lengthen – a warning only.
             ("KP_FRONT_ALARM_SECRET", self.kp_front_alarm_secret),
+            ("KP_FRONT_LAYERS_KEY", self.kp_front_layers_key),
         ):
             # The value counts as it is stored, like SECRET_KEY. Set it without spaces around it.
             if value and len(value) < 32 and name in REFUSED_WHEN_SHORT and is_production_environment():

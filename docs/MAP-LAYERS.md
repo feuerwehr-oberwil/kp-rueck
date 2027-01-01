@@ -1,0 +1,73 @@
+# Map layers on the Lagekarte
+
+The Lagekarte shows the map that KP Front shows: swisstopo's base map (day and dark), the aerial
+photo, and the layers that the station keeps in KP Front. They stay two separate map screens.
+
+| What | Comes from | Needs |
+| --- | --- | --- |
+| Base map, aerial photo | swisstopo, straight to the browser | internet, or the own copy below |
+| «Oberflächenabfluss» | the federal map, straight to the browser | internet |
+| Flood areas («Gefahren») | the Kanton's map service, handed through by this backend | KP Front configured, internet |
+| Hydrants, water pipes, valves, sewers, manholes, gas | KP Front's files, copied to this server | KP Front configured **and** the station's switch |
+
+Without KP Front configured there is the base map, the aerial photo and «Oberflächenabfluss»; the
+rest is absent.
+
+## Set it up
+
+1. In KP Front: `/admin` → Anbindungen → the «Objektbesuche» integration key. The same key reads
+   the map layers. It can also write KP Front's visit lists, so treat it as a secret.
+2. Here, in the environment (both or neither, one alone stops the boot):
+
+   | Variable | Meaning |
+   | --- | --- |
+   | `KP_FRONT_LAYERS_URL` | KP Front's list in full, e.g. `https://front.example.org/api/integrations/map-layers` |
+   | `KP_FRONT_LAYERS_KEY` | **Secret.** The integration key, sent as a bearer token |
+   | `MAP_LAYERS_DIR` | Where the copies lie. Set in the images and the compose file |
+
+3. **Read the data agreement with the utilities first.** Then an admin switches on
+   Einstellungen → Allgemein → «Leitungen und Hydranten». It is off by default. Switched off again,
+   the copies on this server are deleted.
+
+The demo never reads KP Front.
+
+## Who sees what
+
+- The layers need a signed-in user (`GET /api/map-layers/…`). A link page – wall display, `/feld`,
+  Reko, `/alarm` – gets none of them.
+- Only the geometry is copied. The cadastre's attributes stay in KP Front.
+- Electricity and solar do not come along (`UTILITY_GROUPS`, `HAZARD_GROUPS` in
+  `backend/app/services/map_layers.py`).
+
+## What the map does
+
+- A layer loads when somebody switches it on. This server fetches a file from KP Front once per
+  version and keeps it; while KP Front is away the last copy serves, and «Ebenen» says so.
+- While an Elementarereignis is open, sewers, manholes and flood areas are on by themselves. A
+  switch the operator touched stays as they left it. «Alle Ebenen aus» switches everything off.
+- The choice is kept per browser tab and Ereignis. The A4 print takes the same layers along.
+- A layer that is on and did not load is named on the map and on paper: an empty map does not mean
+  «keine Gefahr».
+- The date of the pipe data (the oldest file shown) stands beside the map's source.
+
+## The base map without internet
+
+The backend copies KP Front's own slices of the swisstopo map (KP Front: `/admin` → Karten,
+about 20 MB per municipality) at the start and every 6 hours. When the browser cannot reach
+swisstopo, or the map mode is «Nur Offline», the Lagekarte reads that copy from this server – also
+on Railway, as long as the backend itself is reachable. Without a copy, the offline tiles of the
+tile server take over, as described in [`OFFLINE_MAPS.md`](OFFLINE_MAPS.md).
+
+The copied aerial photo ends at zoom 17 (about one metre per pixel). Flood areas and
+«Oberflächenabfluss» have no copy; KP Rück Offline does not offer them.
+
+## In the code
+
+| Where | What |
+| --- | --- |
+| `backend/app/services/map_layers.py` | list, copies, flood tiles, own map |
+| `frontend/lib/swisstopo-style.ts` | KP Front's drawing rules for the swisstopo tiles |
+| `frontend/lib/hooks/use-map-layers.ts` | what is on, its data, its state – the board's map and the print share it |
+| `frontend/components/map/layer-panel.tsx`, `map-layers.tsx`, `map-measure.tsx`, `map-place.tsx`, `map-notices.tsx` | the panel, the layers, measuring, the address search, the notices |
+
+`MapView` shows all of it through one prop, `tools`; a map without `tools` has none of it.

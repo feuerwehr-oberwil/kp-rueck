@@ -1,0 +1,207 @@
+"""The Lagekarte's layers from KP Front (services/map_layers.py).
+
+`GET /map-layers/` and the layers need a signed-in user: no link of a wall display, a Reko form or
+a phone opens them. The utility layers also need the station's switch `map.utility_layers`.
+
+`GET /map-layers/own-map/…` is open, like the radar: public swisstopo tiles, read from this
+server's disk – an anonymous caller cannot make the backend fetch anything.
+"""
+
+import asyncio
+import gzip
+from datetime import datetime
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Response, status
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..auth.dependencies import CurrentUser
+from ..config import settings
+from ..database import get_db
+from ..services import map_layers
+from ..services.map_layers import FrontLayer, LayerUnavailableError, MapKind
+from ..services.settings import MAP_UTILITY_LAYERS, read
+from ..utils.answers import refusals
+
+router = APIRouter(prefix="/map-layers", tags=["map"])
+
+NO_LAYER = "The layer does not exist."
+UNAVAILABLE = "The source does not answer and there is no copy."
+
+
+class MapLayerOut(BaseModel):
+    id: str
+    group: str
+    label: str
+    kind: Literal["point", "line", "raster"]
+    #: The cadastre's own sign (KP Front's symbol name) for points.
+    symbol: str | None
+    color: str | None
+    night_color: str | None
+    opacity: float | None
+    max_zoom: float | None
+    attribution: str | None
+    #: Switches itself on while an Elementarereignis is open.
+    storm: bool
+    #: The copy's version and its date, for the utility layers.
+    version: int | None
+    updated_at: datetime | None
+
+
+class MapLayersOut(BaseModel):
+    #: KP Front is configured. False: no layer of it exists.
+    configured: bool
+    #: KP Front answered the last time. False: the layers come from the copy.
+    reachable: bool
+    #: The station's switch for pipes and hydrants.
+    utility_enabled: bool
+    layers: list[MapLayerOut]
+
+
+class OwnMapOut(BaseModel):
+    """The versions of this server's own copy of the swisstopo map; None without one."""
+
+    base: str | None
+    photo: str | None
+
+
+def _out(layer: FrontLayer) -> MapLayerOut:
+    file = layer.file if layer.utility else None
+    storm = layer.hazard or any(kind.lower() == "elementarereignis" for kind in layer.auto_activate or [])
+    return MapLayerOut(
+        id=layer.id,
+        group=layer.group or "",
+        label=layer.label or layer.id,
+        kind="raster" if layer.hazard else "line" if layer.vector_kind == "line" else "point",
+        symbol=layer.symbol,
+        color=layer.color,
+        night_color=layer.night_color,
+        opacity=layer.opacity,
+        max_zoom=layer.maxzoom,
+        attribution=layer.attribution,
+        storm=storm,
+        version=file.version if file else None,
+        updated_at=file.updated_at if file else None,
+    )
+
+
+@router.get("/", response_model=MapLayersOut)
+async def list_map_layers(current_user: CurrentUser, db: Annotated[AsyncSession, Depends(get_db)]) -> MapLayersOut:
+    """The layers this board may show, in KP Front's order. Pipes and hydrants are missing while the station's
+    switch is off."""
+    if not settings.kp_front_layers_configured:
+        return MapLayersOut(configured=False, reachable=False, utility_enabled=False, layers=[])
+    utility = await read(db, MAP_UTILITY_LAYERS)
+    listed = await map_layers.front_list()
+    return MapLayersOut(
+        configured=True,
+        reachable=map_layers.state.reachable,
+        utility_enabled=utility,
+        layers=[_out(layer) for layer in listed.layers if layer.hazard or (utility and layer.utility)],
+    )
+
+
+async def _listed(layer_id: str) -> FrontLayer:
+    layer = await map_layers.find_layer(layer_id) if settings.kp_front_layers_configured else None
+    if layer is None:
+        raise HTTPException(status_code=404, detail="Kartenebene nicht gefunden")
+    return layer
+
+
+#: The stored file goes out as it is, so the contract is written here, not read from a model.
+_GEOJSON = {
+    "type": "object",
+    "required": ["type", "features"],
+    "properties": {
+        "type": {"type": "string", "enum": ["FeatureCollection"]},
+        "features": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
+    },
+}
+
+
+@router.get(
+    "/{layer_id}/data",
+    response_class=Response,
+    responses=refusals({403: "The station's switch is off.", 404: NO_LAYER, 502: UNAVAILABLE})
+    | {
+        200: {"content": {"application/json": {"schema": _GEOJSON}}},
+        304: {"description": "The browser's copy is current."},
+    },
+)
+async def get_map_layer_data(
+    layer_id: str,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    if_none_match: Annotated[str | None, Header()] = None,
+    accept_encoding: Annotated[str, Header()] = "",
+) -> Response:
+    """One utility layer as GeoJSON, geometry only. The first reader of a version waits for KP Front."""
+    if not await read(db, MAP_UTILITY_LAYERS):
+        raise HTTPException(status_code=403, detail="Leitungen und Hydranten sind ausgeschaltet.")
+    layer = await _listed(layer_id)
+    if not layer.utility or layer.file is None:
+        raise HTTPException(status_code=404, detail="Kartenebene nicht gefunden")
+    try:
+        path = await map_layers.copy_of(layer.file)
+    except LayerUnavailableError as exc:
+        raise HTTPException(status_code=502, detail="Die Ebene ist nicht geladen: KP Front antwortet nicht.") from exc
+    # Asked again each time: the browser's copy is no use once the switch is off.
+    headers = {"ETag": f'"{path.name}"', "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"}
+    if if_none_match and headers["ETag"] in if_none_match:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    body = await asyncio.to_thread(path.read_bytes)
+    if "gzip" in accept_encoding:
+        headers["Content-Encoding"] = "gzip"
+    else:
+        body = await asyncio.to_thread(gzip.decompress, body)
+    # Not `geo+json`: the board's transport reads `application/json` only.
+    return Response(content=body, media_type="application/json", headers=headers)
+
+
+type TileNumber = Annotated[int, Path(ge=0)]
+type Zoom = Annotated[int, Path(ge=0, le=22)]
+
+
+@router.get(
+    "/own-map/",
+    response_model=OwnMapOut,
+)
+async def get_own_map() -> OwnMapOut:
+    """Whether this server holds its own copy of the swisstopo base map and aerial photo (open)."""
+    return OwnMapOut(base=map_layers.own_map_version("base"), photo=map_layers.own_map_version("photo"))
+
+
+@router.get(
+    "/own-map/{kind}/{z}/{x}/{y}",
+    response_class=Response,
+    responses=refusals({404: "The copy does not hold this tile."}) | {200: {"content": {"image/jpeg": {}}}},
+)
+async def get_own_map_tile(kind: MapKind, z: Zoom, x: TileNumber, y: TileNumber) -> Response:
+    """One tile of the own copy: a vector tile (`base`) or a JPEG (`photo`). Open."""
+    own = map_layers.own_map(kind)
+    tile = await asyncio.to_thread(own.tile, z, x, y) if own else None
+    if tile is None:
+        raise HTTPException(status_code=404, detail="Kachel nicht vorhanden")
+    media_type = "application/x-protobuf" if kind == "base" else "image/jpeg"
+    return Response(content=tile, media_type=media_type, headers={"Cache-Control": "public, max-age=86400"})
+
+
+@router.get(
+    "/{layer_id}/tiles/{z}/{x}/{y}",
+    response_class=Response,
+    responses=refusals({404: NO_LAYER, 502: "The Kanton's map service does not answer."})
+    | {200: {"content": {"image/png": {}}}},
+)
+async def get_map_layer_tile(
+    layer_id: str, z: Zoom, x: TileNumber, y: TileNumber, current_user: CurrentUser
+) -> Response:
+    """One picture tile of a flood layer, handed through from the Kanton's map service."""
+    layer = await _listed(layer_id)
+    if not layer.hazard or x >= 2**z or y >= 2**z:
+        raise HTTPException(status_code=404, detail="Kartenebene nicht gefunden")
+    try:
+        body, media_type = await map_layers.hazard_tile(layer, z, x, y)
+    except LayerUnavailableError as exc:
+        raise HTTPException(status_code=502, detail="Der Kartendienst des Kantons antwortet nicht.") from exc
+    return Response(content=body, media_type=media_type, headers={"Cache-Control": "private, max-age=3600"})

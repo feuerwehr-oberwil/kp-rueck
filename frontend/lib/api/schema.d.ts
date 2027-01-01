@@ -3113,6 +3113,107 @@ export interface paths {
         patch: operations["update_closure_api_closures__closure_id__patch"];
         trace?: never;
     };
+    "/api/map-layers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Map Layers
+         * @description The layers this board may show, in KP Front's order. Pipes and hydrants are missing while the station's
+         *     switch is off.
+         */
+        get: operations["list_map_layers_api_map_layers__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/{layer_id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Map Layer Data
+         * @description One utility layer as GeoJSON, geometry only. The first reader of a version waits for KP Front.
+         */
+        get: operations["get_map_layer_data_api_map_layers__layer_id__data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/own-map/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Own Map
+         * @description Whether this server holds its own copy of the swisstopo base map and aerial photo (open).
+         */
+        get: operations["get_own_map_api_map_layers_own_map__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/own-map/{kind}/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Own Map Tile
+         * @description One tile of the own copy: a vector tile (`base`) or a JPEG (`photo`). Open.
+         */
+        get: operations["get_own_map_tile_api_map_layers_own_map__kind___z___x___y__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/{layer_id}/tiles/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Map Layer Tile
+         * @description One picture tile of a flood layer, handed through from the Kanton's map service.
+         */
+        get: operations["get_map_layer_tile_api_map_layers__layer_id__tiles__z___x___y__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personnel/": {
         parameters: {
             query?: never;
@@ -11143,6 +11244,49 @@ export interface components {
             /** Address */
             address?: string | null;
         };
+        /** MapLayerOut */
+        MapLayerOut: {
+            /** Id */
+            id: string;
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "point" | "line" | "raster";
+            /** Symbol */
+            symbol: string | null;
+            /** Color */
+            color: string | null;
+            /** Night Color */
+            night_color: string | null;
+            /** Opacity */
+            opacity: number | null;
+            /** Max Zoom */
+            max_zoom: number | null;
+            /** Attribution */
+            attribution: string | null;
+            /** Storm */
+            storm: boolean;
+            /** Version */
+            version: number | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** MapLayersOut */
+        MapLayersOut: {
+            /** Configured */
+            configured: boolean;
+            /** Reachable */
+            reachable: boolean;
+            /** Utility Enabled */
+            utility_enabled: boolean;
+            /** Layers */
+            layers: components["schemas"]["MapLayerOut"][];
+        };
         /**
          * Material
          * @description Full material schema with database fields.
@@ -11808,6 +11952,16 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * OwnMapOut
+         * @description The versions of this server's own copy of the swisstopo map; None without one.
+         */
+        OwnMapOut: {
+            /** Base */
+            base: string | null;
+            /** Photo */
+            photo: string | null;
         };
         /**
          * Personnel
@@ -24795,6 +24949,260 @@ export interface operations {
             };
         };
     };
+    list_map_layers_api_map_layers__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapLayersOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_map_layer_data_api_map_layers__layer_id__data_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-none-match"?: string | null;
+                "accept-encoding"?: string;
+            };
+            path: {
+                layer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "FeatureCollection";
+                        features: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description The browser's copy is current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The station's switch is off. No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The layer does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The source does not answer and there is no copy. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_own_map_api_map_layers_own_map__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnMapOut"];
+                };
+            };
+        };
+    };
+    get_own_map_tile_api_map_layers_own_map__kind___z___x___y__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "base" | "photo";
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description The copy does not hold this tile. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_map_layer_tile_api_map_layers__layer_id__tiles__z___x___y__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: string;
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The layer does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Kanton's map service does not answer. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     list_personnel_api_personnel__get: {
         parameters: {
             query?: {
@@ -32000,7 +32408,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The setting has a route of its own. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description The setting has a route of its own, or only an admin changes it. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;
