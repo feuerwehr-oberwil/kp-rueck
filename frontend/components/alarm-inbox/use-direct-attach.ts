@@ -50,11 +50,13 @@ export function useDirectAttach({
   )
 
   const announce = useCallback(
-    (alarmId: string, eventName: string, incident: ApiIncident) =>
-      undoToast(t('attachedTo', { event: eventName }), {
-        description: incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined,
-        onUndo: () => undo(alarmId, incident.id),
-      }),
+    (alarmId: string, eventName: string, { incident, created }: { incident: ApiIncident; created: boolean }) => {
+      const title = t('attachedTo', { event: eventName })
+      const description = incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined
+      // The undo removes the card: only the one this attach made.
+      if (created) undoToast(title, { description, onUndo: () => undo(alarmId, incident.id) })
+      else unmutedToast(title, { description })
+    },
     [t, undo],
   )
 
@@ -89,8 +91,8 @@ export function useDirectAttach({
 
       setBusyId(alarm.id)
       try {
-        const incident = await apiClient.attachEmergencyToEvent(alarm.id, event.id)
-        announce(alarm.id, event.name, incident)
+        const result = await apiClient.attachEmergencyToEvent(alarm.id, event.id)
+        announce(alarm.id, event.name, result)
         onChanged()
       } catch (error) {
         console.error('Failed to attach emergency:', error)

@@ -38,7 +38,7 @@ interface AttachAlarmsDialogProps {
   /** After a write that went through (the pool is reloaded by the caller). */
   onAttached: () => void
   /** One alarm made a card of its own: say so, with «Rückgängig» (`useDirectAttach`). */
-  announce: (alarmId: string, eventName: string, incident: ApiIncident) => void
+  announce: (alarmId: string, eventName: string, result: { incident: ApiIncident; created: boolean }) => void
 }
 
 export function AttachAlarmsDialog({ alarms, onClose, onAttached, announce }: AttachAlarmsDialogProps) {
@@ -159,8 +159,8 @@ export function AttachAlarmsDialog({ alarms, onClose, onAttached, announce }: At
     try {
       const ids = selected.map((e) => e.id)
       if (ids.length === 1) {
-        const incident = await apiClient.attachEmergencyToEvent(ids[0], selectedEventId)
-        announce(ids[0], selectedAttachEvent?.name ?? '', incident)
+        const result = await apiClient.attachEmergencyToEvent(ids[0], selectedEventId)
+        announce(ids[0], selectedAttachEvent?.name ?? '', result)
       } else {
         const { created, errors } = await apiClient.bulkAttachEmergencies(ids, selectedEventId)
         if (errors.length > 0) {
