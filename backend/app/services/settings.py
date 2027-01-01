@@ -310,7 +310,7 @@ FELD_DRIVER_MESSAGE_CHIPS = LinesSetting(
 # «Notizen»: the one-tap texts of the small list at a card (keys 1–8, in this order). Station
 # config like the chips above. A line that ends in « *» is a text that ends a short call:
 # after it the board offers «Einsatz abschliessen». The default must match
-# `DEFAULT_NOTE_TEXTS` in frontend/lib/notes.ts.
+# `DEFAULT_NOTE_TEXTS` in frontend/lib/note-texts.ts.
 NOTE_QUICK_TEXTS = LinesSetting(
     "notes.quick_texts",
     (

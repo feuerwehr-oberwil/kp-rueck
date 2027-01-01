@@ -485,7 +485,8 @@ def _detail_block(
         [Paragraph(escape(label), _DETAIL_LABEL), Paragraph(escape(value).replace("\n", "<br/>"), _DETAIL_VALUE)]
         for label, value in _detail_rows(data, inc, home_city)
     )
-    card = LongTable(rows, colWidths=[usable * 0.16, usable * 0.84], repeatRows=1)
+    # `splitInRow`: many Notizen make one row taller than a page, and it must run on overleaf.
+    card = LongTable(rows, colWidths=[usable * 0.16, usable * 0.84], repeatRows=1, splitInRow=1)
     card.setStyle(
         TableStyle(
             [

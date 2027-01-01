@@ -2,20 +2,22 @@
 written from the card, corrected like a Verlauf line, and read by the card, the Chronik, the
 Feld link, the slip, the Lageblatt and the Einsatztagebuch."""
 
+import io
 from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
+from pypdf import PdfReader
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.crud.print_jobs import build_assignment_payload
 from app.models import Event, Incident, IncidentAssignment, JournalEntry, Personnel, User
 from app.services.audit_export_service import collect_event_report_data
-from app.services.lageblatt_service import _detail_rows
-from app.services.pdf_report_service import build_journal_entries
+from app.services.lageblatt_service import _detail_rows, build_lageblatt_pdf
+from app.services.pdf_report_service import build_event_report_pdf, build_journal_entries
 from app.services.rapport_rows import LOCAL_TZ
 from app.services.settings import NOTE_QUICK_TEXTS, read
 from tests.conftest import feld_device_token
-from tests.notes import operator_note
+from tests.notes import note_lines, operator_note
 
 
 async def _write(client: AsyncClient, event: Event, incident: Incident, text: str, client_id: str) -> dict:
@@ -176,6 +178,84 @@ async def test_paper_prints_the_notizen_newest_first_with_time_and_author(
         ("19:12", ref, "Hund im Haus (übernommen)"),
         ("19:26", ref, "Kein Einsatz nötig (Keller Max)"),
     ]
+
+
+async def test_a_deleted_einsatz_takes_no_new_notiz_and_a_retry_gets_its_row(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    written = await _write(editor_client, test_event, test_incident, "Rückruf folgt", "n1")
+    assert (await editor_client.delete(f"/api/incidents/{test_incident.id}")).status_code in (200, 204)
+
+    # A board that still shows the card sends a Notiz: refused, in words, and nothing is written.
+    late = await editor_client.post(
+        f"/api/events/{test_event.id}/journal",
+        json={"client_id": "n2", "text": "Fehlalarm", "incident_id": str(test_incident.id)},
+    )
+    assert (late.status_code, late.json()["detail"]) == (
+        409,
+        "Dieser Einsatz wurde gelöscht. Der Eintrag wurde nicht gespeichert.",
+    )
+    # The retry of the Notiz that was written before the delete is answered with that row.
+    again = await _write(editor_client, test_event, test_incident, "Rückruf folgt", "n1")
+    assert again["id"] == written["id"]
+    assert [text for text, _, _ in await note_lines(db_session, test_incident.id)] == ["Rückruf folgt"]
+
+
+async def test_the_polling_version_moves_with_a_notiz_and_with_its_correction(
+    editor_client: AsyncClient, test_event: Event, test_incident: Incident
+):
+    async def version() -> str:
+        return (await editor_client.get(f"/api/incidents/sync-version?event_id={test_event.id}")).json()["version"]
+
+    before = await version()
+    note = await _write(editor_client, test_event, test_incident, "Rückruf folgt", "n1")
+    written = await version()
+    assert written != before
+
+    corrected = await editor_client.post(
+        f"/api/events/{test_event.id}/journal/{note['id']}/corrections",
+        json={"client_id": "c1", "text": "Rückruf erfolgt"},
+    )
+    assert corrected.status_code == 201, corrected.text
+    assert await version() != written
+
+
+async def test_the_lageblatt_runs_many_notizen_of_one_einsatz_across_pages(
+    db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    for n in range(100):
+        await operator_note(db_session, test_incident, f"Notiz {n:03d}")
+    await db_session.commit()
+
+    data = await collect_event_report_data(db_session, test_event.id)
+    pages = PdfReader(io.BytesIO(build_lageblatt_pdf(data))).pages
+    text = "\n".join(page.extract_text() for page in pages)
+    assert len(pages) > 1
+    assert "Notiz 000" in text
+    assert "Notiz 099" in text
+
+
+async def test_the_einsatztagebuch_runs_one_long_notiz_across_pages(
+    db_session: AsyncSession, test_event: Event, test_incident: Incident
+):
+    # As long as the old free-text field could be: one cell taller than a page.
+    words = " ".join(f"Wort{n:04d}" for n in range(1250))
+    db_session.add(
+        JournalEntry(
+            event_id=test_event.id,
+            incident_id=test_incident.id,
+            kind="manual",
+            text=words,
+            data={"origin": "taken_over"},
+        )
+    )
+    await db_session.commit()
+
+    data = await collect_event_report_data(db_session, test_event.id)
+    pages = PdfReader(io.BytesIO(build_event_report_pdf(data, generated_by="tester"))).pages
+    text = "\n".join(page.extract_text() for page in pages)
+    assert "Wort0000" in text
+    assert "Wort1249" in text
 
 
 async def test_the_one_tap_texts_are_a_station_setting_with_the_eight_as_default(db_session: AsyncSession):

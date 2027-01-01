@@ -111,3 +111,7 @@ export const loadMapView = () => import('@/components/map/map-view')
 export const prefetchMapView = () => {
   loadMapView().catch(() => { /* the page asks again */ })
 }
+
+/** The small list that writes a Notiz (board card, detail «+»). Mounted only while it is open;
+ *  `CardNote` asks for the chunk once the first screen stands, so key `E` finds it there. */
+export const NoteComposer = lazySurface(() => import('@/components/notes/note-composer').then((m) => m.NoteComposer))

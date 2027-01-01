@@ -108,6 +108,26 @@ def _origin(entry: JournalEntry) -> NoteOrigin | None:
     return value if value in _ORIGINS else None
 
 
+async def merge_note_texts(db: AsyncSession, incident_id: uuid.UUID) -> dict[str, list[str]]:
+    """The Nachträge that merges wrote on this Einsatz, per merged report id, oldest first, each
+    in its newest wording. For the Chronik's merge lines; a merge from before Notizen were
+    entries has none."""
+    rows = (
+        await db.scalars(
+            select(JournalEntry)
+            .where(JournalEntry.incident_id == incident_id, JournalEntry.kind == "manual")
+            .order_by(JournalEntry.seq)
+        )
+    ).all()
+    wording = {row.corrects_id: row.text for row in rows if row.corrects_id is not None}
+    out: dict[str, list[str]] = {}
+    for row in rows:
+        report_id = (row.data or {}).get("merged_report_id")
+        if report_id and row.corrects_id is None:
+            out.setdefault(str(report_id), []).append(wording.get(row.id, row.text) or "")
+    return out
+
+
 async def notes_for_incidents(
     db: AsyncSession, incident_ids: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, list[IncidentNote]]:

@@ -1039,7 +1039,8 @@ def _journal_table(entries: list[JournalEntry], styles: dict[str, ParagraphStyle
         )
 
     col_widths = _widths(20 * mm, 44 * mm)
-    table = LongTable(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT")
+    # `splitInRow`: one long Notiz makes a row taller than a page, and it must run on overleaf.
+    table = LongTable(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT", splitInRow=1)
     table.setStyle(
         TableStyle(
             [

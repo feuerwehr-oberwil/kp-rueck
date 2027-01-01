@@ -19088,7 +19088,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Ereignis is archived, or the client id belongs to another entry. */
+            /** @description The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry. */
             409: {
                 headers: {
                     [name: string]: unknown;

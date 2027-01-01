@@ -2,8 +2,13 @@
 
 A Notiz is a manual line of the Verlauf that is linked to its Einsatz
 (`app/services/incident_notes.py`). The text that stands in `incidents.internal_notes` becomes
-ONE such line per Einsatz – its whole text, at the time the Einsatz was made, without an author,
-marked `data.origin = 'taken_over'` – and the column goes.
+ONE such line per Einsatz – its text as it stands, at the time the Einsatz was made, without an
+author, marked `data.origin = 'taken_over'` – and the column goes. A text of blanks only is no
+Notiz.
+
+The table is locked first: a backend of the version before may still write the column, and a
+text it commits between the copy and the drop would go with the column. With the lock, that
+write either is in the copy or fails on the column that is gone.
 
 The line's id is derived from the Einsatz's id, and a line that is there already is left alone.
 That is for a standby box (docs/STANDBY.md): the hosted board's new lines reach it through the
@@ -40,6 +45,7 @@ _BLANK = r" E' \n\r\t'"
 
 def upgrade() -> None:
     """One line per Einsatz with a text, then drop the column."""
+    op.execute("LOCK TABLE incidents IN ACCESS EXCLUSIVE MODE")
     op.execute(
         f"""
         INSERT INTO journal_entries
@@ -48,7 +54,7 @@ def upgrade() -> None:
                i.event_id,
                i.id,
                'manual',
-               btrim(i.internal_notes,{_BLANK}),
+               i.internal_notes,
                '{{"origin": "taken_over"}}'::jsonb,
                i.created_at,
                now(),

@@ -43,6 +43,7 @@ from ..websocket_manager import (
 router = APIRouter(prefix="/events", tags=["journal"], route_class=StorableRoute)
 
 EVENT_NOT_FOUND = "Ereignis nicht gefunden"
+INCIDENT_GONE = "Dieser Einsatz wurde gelöscht. Der Eintrag wurde nicht gespeichert."
 CLIENT_ID_REUSED = "Diese Eintrags-ID ist bereits mit einem anderen Text vergeben"
 
 
@@ -178,7 +179,7 @@ async def read_journal(
     responses=refusals(
         {
             404: NO_EVENT,
-            409: "The Ereignis is archived, or the client id belongs to another entry.",
+            409: "The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry.",
             422: "The text is empty, «due» has no time zone or is not in the next 24 hours, or the Einsatz is not in this Ereignis.",
         }
     ),
@@ -198,13 +199,14 @@ async def append_journal_line(
     if not text:
         raise HTTPException(status_code=422, detail="Leerer Eintrag")
     await _event_or_404(db, event_id)
+    if payload.incident_id is not None:
+        # The insert's key-share of the card, taken first: before the numbering lock
+        # (`crud/locking.py`: an Abholung or reopen holds the card while it waits for that lock),
+        # and so that a delete of the card is either committed and seen below, or waits.
+        await db.execute(
+            select(Incident.id).where(Incident.id == payload.incident_id).with_for_update(read=True, key_share=True)
+        )
     if payload.due_at is not None:
-        if payload.incident_id is not None:
-            # The insert's key-share of the card before the numbering lock (`crud/locking.py`): an
-            # Abholung or reopen holds the card while it waits for that lock.
-            await db.execute(
-                select(Incident.id).where(Incident.id == payload.incident_id).with_for_update(read=True, key_share=True)
-            )
         try:
             await events_crud.ensure_event_open(db, event_id)
         except DomainError:
@@ -212,9 +214,13 @@ async def append_journal_line(
             if await _by_client_id(db, event_id, payload.client_id) is None:
                 raise
     if payload.incident_id is not None:
-        incident = await db.get(Incident, payload.incident_id)
+        incident = await db.get(Incident, payload.incident_id, populate_existing=True)
         if incident is None or incident.event_id != event_id:
             raise HTTPException(status_code=422, detail=ErrorMessages.INCIDENT_NOT_IN_EVENT)
+        # A card that is gone takes no new line (a stale board can still show it). The retry of a
+        # line written before the delete gets its row.
+        if incident.deleted_at is not None and await _by_client_id(db, event_id, payload.client_id) is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=INCIDENT_GONE)
     entry = await _write_once(
         db,
         event_id,

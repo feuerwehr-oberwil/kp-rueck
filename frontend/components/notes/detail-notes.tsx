@@ -4,11 +4,13 @@ import { useState } from "react"
 import { Plus } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-import { NoteComposer } from "@/components/notes/note-composer"
+import { NoteComposer } from "@/components/lazy-surfaces"
 import { NoteList } from "@/components/notes/note-lines"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import type { Operation } from "@/lib/contexts/operations-context"
+import { prefetchOn } from "@/lib/lazy-surface"
+import { keepsNoteListOpen } from "@/lib/note-compose"
 
 /**
  * «Notizen» in the Einsatz detail: the entries to read, newest first, and for an editor a «+»
@@ -43,12 +45,13 @@ export function DetailNotes({ operation, canEdit, onRequestComplete }: {
               title={t("write")}
               aria-label={t("write")}
               data-testid="detail-note-add"
+              {...prefetchOn(NoteComposer.prefetch)}
             >
               <Plus className="size-3.5" />
             </Button>
           </PopoverTrigger>
           {open && (
-            <PopoverContent side="bottom" align="end" className="w-72 p-3">
+            <PopoverContent side="bottom" align="end" className="w-72 p-3" onEscapeKeyDown={keepsNoteListOpen}>
               <NoteComposer
                 target={{
                   id: operation.id,

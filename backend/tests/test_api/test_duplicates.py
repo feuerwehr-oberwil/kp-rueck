@@ -315,6 +315,10 @@ class TestMergeAFlaggedCardAndUndo:
         )
         assert corrected.status_code == 201, corrected.text
 
+        # The Chronik's merge line says the Nachtrag as it stands now, not as the report had it.
+        timeline = (await editor_client.get(f"/api/incidents/{target.id}/timeline")).json()["events"]
+        assert [e["message"] for e in timeline if e["event_type"] == "merge"] == [nachtrag["text"] + " – erledigt"]
+
         undone = (await editor_client.post(f"/api/incidents/{body['merged_incident_id']}/unmerge")).json()
         assert undone["note_removed"] is True
         assert undone["target"]["notes"] == []

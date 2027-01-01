@@ -5325,7 +5325,7 @@
             }
           },
           "409": {
-            "description": "The Ereignis is archived, or the client id belongs to another entry.",
+            "description": "The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry.",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,6 +1,7 @@
 """`d3a7c5e9b1f4` moves the free text of «Notizen» into the Verlauf, and its downgrade puts it back."""
 
 import asyncio
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -79,7 +80,8 @@ def test_each_text_becomes_one_entry_and_comes_back_on_downgrade(monkeypatch):
         entries = {row.incident_id: row for row in asyncio.run(_all(url, NOTES_SQL))}
         # One entry per Einsatz that had a text; a text of several Nachträge stays one entry, whole.
         assert set(entries) == {filled, long}
-        assert entries[filled].text == "Strom aus"
+        # As it stood, blanks and all: only the question «is there a text» trims.
+        assert entries[filled].text == "  Strom aus "
         assert entries[long].text == LONG
         for row in entries.values():
             assert row.data == {"origin": "taken_over"}
@@ -138,6 +140,45 @@ def test_each_text_becomes_one_entry_and_comes_back_on_downgrade(monkeypatch):
         left = asyncio.run(_all(url, NOTES_SQL))
         assert [(row.incident_id, row.text) for row in left] == [(empty, "Kein Einsatz nötig")]
     finally:
+        asyncio.run(drop_scratch_database(url))
+
+
+def test_a_text_saved_while_the_migration_starts_is_in_the_entry(monkeypatch):
+    """A backend of the version before writes the column until it is replaced: the migration waits
+    for that write instead of copying the text from before it and dropping the column over it."""
+    url = worker_database_url(suffix="_notizen_lock")
+    asyncio.run(create_scratch_database(url))
+    monkeypatch.setattr(settings, "database_url", url)
+    cfg = _config()
+    event, incident = uuid4(), uuid4()
+    in_flight, migrated = threading.Event(), threading.Event()
+
+    async def late_write() -> None:
+        engine = create_async_engine(url)
+        try:
+            async with engine.begin() as conn:
+                await conn.execute(
+                    text("UPDATE incidents SET internal_notes = 'Strom wieder da' WHERE id = :id"), {"id": incident}
+                )
+                in_flight.set()
+                # Long enough for the migration to reach its first statement.
+                await asyncio.to_thread(migrated.wait, 2)
+        finally:
+            await engine.dispose()
+
+    try:
+        command.upgrade(cfg, BEFORE)
+        asyncio.run(_run(url, _seed(event, {incident: "Strom aus"}, datetime.now(UTC))))
+        writer = threading.Thread(target=lambda: asyncio.run(late_write()))
+        writer.start()
+        assert in_flight.wait(10)
+
+        command.upgrade(cfg, ENTRIES)
+        migrated.set()
+        writer.join()
+        assert [row.text for row in asyncio.run(_all(url, NOTES_SQL))] == ["Strom wieder da"]
+    finally:
+        migrated.set()
         asyncio.run(drop_scratch_database(url))
 
 

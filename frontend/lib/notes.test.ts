@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_NOTE_TEXTS, notesText, parseNoteTexts, type NoteEntry } from '@/lib/notes'
+import { DEFAULT_NOTE_TEXTS, parseNoteTexts } from '@/lib/note-texts'
+import { notesText, type NoteEntry } from '@/lib/notes'
 
 const note = (over: Partial<NoteEntry>): NoteEntry => ({
   id: 'n', text: 'Strom aus', at: new Date(2027, 0, 1, 19, 26), author: 'Keller Max', corrected: false, origin: null, ...over,

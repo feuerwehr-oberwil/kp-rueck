@@ -38,9 +38,14 @@ const COPY = {
  * there. Mounted inside the card's `<Popover>`; its content – and with it the board
  * subscription – exists only while it is open.
  */
-export function CardPopoverContent({ children }: { children: ReactNode }) {
+export function CardPopoverContent({ children, onEscapeKeyDown }: {
+  children: ReactNode
+  /** For content where Esc has a first meaning before it closes the popover. */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
+}) {
   return (
     <PopoverContent
+      onEscapeKeyDown={onEscapeKeyDown}
       side="right"
       align="start"
       sideOffset={CARD_PADDING_X + 8}

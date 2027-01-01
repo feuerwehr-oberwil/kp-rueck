@@ -43,7 +43,7 @@ import {
   FELD_DRIVER_MESSAGE_CHIPS_KEY,
   DEFAULT_FELD_DRIVER_MESSAGE_CHIPS,
 } from '@/lib/pickup';
-import { DEFAULT_NOTE_TEXTS, NOTE_TEXTS_KEY } from '@/lib/notes';
+import { DEFAULT_NOTE_TEXTS, NOTE_TEXTS_KEY } from '@/lib/note-texts';
 import { Badge } from '@/components/ui/badge';
 import {
   Select,
