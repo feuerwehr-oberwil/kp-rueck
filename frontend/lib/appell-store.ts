@@ -1,94 +1,89 @@
 /**
- * The Appell's roll-call on this device: every tick and every time shows at once and is saved in
- * the background (KP Front's way – an edit is a local change, the server follows).
+ * The Appell's roll-call on this device, for ONE visit of the page by ONE signed-in user.
  *
- * - `confirmed` is each person as the server last answered; `shown` is that with the writes
- *   still on their way applied on top. A row never waits for a round trip.
- * - Writes go out one at a time per person, in the order they were made; different people save
- *   side by side. An answer replaces `confirmed`, and what is still queued is applied again.
- * - A write the server REFUSES (409 somebody else changed it, 400 an impossible time) is dropped
- *   with everything queued behind it for that person, and `onRefused` says so. A write that got
- *   NO answer (offline, 5xx) stays: the row is in `unsynced`, and `retry()` sends it again –
- *   «Synchronisiert» means the server confirmed it (`lib/field-save.ts`).
- * - Every step can be taken back (`undo`) and redone (`redo`). An undo is a new write of the
- *   stints before the step; the server takes it only while the record is still the one this
- *   device shows (`expected`), so it never restores a snapshot blindly.
+ * - One action is one write, sent at once. The row shows the change at the tap; the request
+ *   carries the record the operator saw (`expected`), and the server takes it only while the
+ *   record is still that one. Nothing is queued, replayed or sent again by the store.
+ * - While a person's write is on its way, another action on that person is not taken
+ *   (`act` answers false).
+ * - A «no» from the server puts the row back to the server's record and `hooks.onRefused` says
+ *   why: `'changed'` when somebody else changed the record meanwhile (the list is read again).
+ * - NO answer means not saved: the row goes back, is in `unsaved`, and `retry` – the operator's
+ *   tap – makes the action again as a new guarded write. A list that shows the action landed
+ *   after all clears the mark.
+ * - `undo` is one new guarded write that puts back what the step changed: the stints, or the plan
+ *   – never the other. A step is recorded only from an answer that changed something, with the
+ *   server's own times. An undo the server refuses leaves the history. `redo` exists only
+ *   directly after an undo. Both wait while any write is on its way.
+ * - «Alle auschecken» is one request; its step is built from the rows the server answers, and
+ *   its undo writes those rows back in one request, each guarded. A person who changed since is
+ *   left alone and named (`onRefused`).
  *
  * Framework-free; `useAppell` binds it to React (`lib/hooks/use-appell.ts`).
  */
 
-import type {
-  ApiAttendancePlan,
-  ApiAttendanceTimes,
-  ApiCheckInResponse,
-  ApiPersonnelListItem,
-} from '@/lib/api-client'
+import type { ApiAttendancePlan, ApiAttendanceTimes, ApiCheckInResponse, ApiPersonnelListItem, apiClient } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { attendanceTimes, sameStints, withStints } from '@/lib/attendance-times'
 import { sortByName } from '@/lib/roster-order'
 
 export type AppellRow = ApiPersonnelListItem
 
-/** One change to one person. `at` is this device's clock, shown until the server's own time comes. */
+/** One change to one person. `at` is this device's clock, shown until the server's own time comes.
+ *  `in` with `fromStart: false` is an arrival at the clock (a guest added now). */
 export type AppellOp =
-  | { kind: 'in'; at: string }
+  | { kind: 'in'; at: string; fromStart: boolean }
   | { kind: 'out'; at: string; onlyIfFree: boolean }
   | { kind: 'stints'; stints: ApiAttendanceTimes[] }
   | { kind: 'plan'; plan: ApiAttendancePlan }
 
+type Plan = Required<ApiAttendancePlan>
+
 /** The server calls the store makes – `apiClient` in the app, a fake in a test. */
-export interface AppellApi {
-  checkInPersonnelForEvent(personnelId: string, eventId: string, options: { fromStart: boolean; origin: string }): Promise<ApiCheckInResponse>
-  checkOutPersonnelForEvent(personnelId: string, eventId: string, options: { onlyIfFree: boolean; origin: string }): Promise<ApiCheckInResponse>
-  correctAttendanceTimes(
-    personnelId: string,
-    eventId: string,
-    times: { expected: ApiAttendanceTimes[]; stints: ApiAttendanceTimes[] },
-    options: { origin: string },
-  ): Promise<ApiCheckInResponse>
-  setAttendancePlan(personnelId: string, door: { eventId: string; origin: string }, plan: ApiAttendancePlan): Promise<ApiPersonnelListItem>
-  checkOutAllPersonnel(eventId: string, options: { origin: string }): Promise<ApiCheckInResponse[]>
+export type AppellApi = Pick<
+  typeof apiClient,
+  | 'checkInPersonnelForEvent'
+  | 'checkOutPersonnelForEvent'
+  | 'correctAttendanceTimes'
+  | 'correctAttendanceTimesOfMany'
+  | 'setAttendancePlan'
+  | 'checkOutAllPersonnel'
+>
+
+export interface AppellHooks {
+  /** The server said no and the rows show its record again. `people` is empty when the refusal
+   *  is about the whole step. `'changed'`: somebody else changed the record meanwhile. */
+  onRefused(people: AppellRow[], why: 'changed' | ApiError): void
+  /** No answer: nothing is saved. `people` is empty for «Alle auschecken», an undo or a redo –
+   *  the operator does the step again; a single row waits in `unsaved`. */
+  onUnsaved(people: AppellRow[]): void
+  /** Read the list again: a row showed something the server may not have. */
+  reload(): void
 }
 
 export interface AppellSnapshot {
   /** Everybody the roll-call lists, by name. A row's object changes only when that person does. */
   rows: readonly AppellRow[]
-  /** People with a write that got no answer: it waits for `retry()`. */
-  unsynced: ReadonlySet<string>
-  /** People with a write on its way or waiting. */
+  /** People whose last action got no answer: `retry` does it again. */
+  unsaved: ReadonlySet<string>
+  /** People with a write on its way. */
   saving: number
   canUndo: boolean
   canRedo: boolean
 }
 
-/** What a step changed for one person: the record and the plan, before and after. */
-interface Facts {
-  stints: ApiAttendanceTimes[]
-  planned_from: string | null
-  planned_until: string | null
-}
-interface StepPart {
-  personId: string
-  before: Facts
-  after: Facts
-  /** The write whose answer is the true `after`, and the one whose answer is the true `before`. */
-  token: number
-  beforeToken: number
-}
-type Step = StepPart[]
+/** What a step changed: the stints of one or several people, or the plan of one. */
+type Step =
+  | { field: 'stints'; parts: { personId: string; before: ApiAttendanceTimes[]; after: ApiAttendanceTimes[] }[] }
+  | { field: 'plan'; personId: string; before: Plan; after: Plan }
 
-interface Pending {
-  token: number
-  op: AppellOp
-}
+const EMPTY: AppellSnapshot = { rows: [], unsaved: new Set(), saving: 0, canUndo: false, canRedo: false }
 
-const EMPTY: AppellSnapshot = { rows: [], unsynced: new Set(), saving: 0, canUndo: false, canRedo: false }
-
-const factsOf = (row: AppellRow): Facts => ({
-  stints: attendanceTimes(row),
+const planOf = (row: Pick<AppellRow, 'planned_from' | 'planned_until'>): Plan => ({
   planned_from: row.planned_from ?? null,
   planned_until: row.planned_until ?? null,
 })
+const samePlan = (a: Plan, b: Plan) => a.planned_from === b.planned_from && a.planned_until === b.planned_until
 
 /** `row` after `op`, as the server will answer it – or `row` itself when the op changes nothing. */
 export function applyOp(row: AppellRow, op: AppellOp, eventStart: string | null): AppellRow {
@@ -96,10 +91,11 @@ export function applyOp(row: AppellRow, op: AppellOp, eventStart: string | null)
     case 'in': {
       if (row.checked_in) return row
       const stints = attendanceTimes(row)
-      // A first arrival starts at the Ereignisbeginn; somebody who comes back starts at the clock
-      // and leaves the old plan behind (backend `check_in_personnel`).
+      // The operator's FIRST tick of a person starts at the Ereignisbeginn. A RETURN (the person
+      // has a stint here already) starts at the clock and leaves the old plan behind (backend
+      // `check_in_personnel`).
       const first = stints.length === 0
-      const at = first && eventStart && eventStart < op.at ? eventStart : op.at
+      const at = op.fromStart && first && eventStart && eventStart < op.at ? eventStart : op.at
       const plan = first ? {} : { planned_from: null, planned_until: null }
       return withStints({ ...row, ...plan }, [...stints, { checked_in_at: at, checked_out_at: null }])
     }
@@ -114,44 +110,35 @@ export function applyOp(row: AppellRow, op: AppellOp, eventStart: string | null)
       return sameStints(attendanceTimes(row), op.stints) ? row : withStints(row, op.stints)
     case 'plan': {
       const next = { ...row, ...op.plan }
-      return (next.planned_from ?? null) === (row.planned_from ?? null) && (next.planned_until ?? null) === (row.planned_until ?? null) ? row : next
+      return samePlan(planOf(next), planOf(row)) ? row : next
     }
   }
 }
 
-/** A refusal: the server answered, and the answer is no. Sending it again changes nothing. */
-function isRefusal(error: unknown): error is ApiError {
-  return error instanceof ApiError && [400, 403, 404, 409, 422].includes(error.status)
-}
+/** The answer of a guarded write whose record was not the one it expected. */
+const isChanged = (error: unknown) => error instanceof ApiError && error.code === 'attendance_changed'
+/** The server answered, and the answer is no. */
+const isRefusal = (error: unknown): error is ApiError => error instanceof ApiError && [400, 403, 404, 409, 422].includes(error.status)
 
 export class AppellStore {
+  /** Each person as the server last answered. */
   private confirmed = new Map<string, AppellRow>()
-  private shown = new Map<string, AppellRow>()
+  /** The rows of the people with a write on its way, as they will be when it lands. */
+  private pending = new Map<string, AppellRow>()
+  private unsaved = new Map<string, AppellOp>()
   private order: string[] = []
-  private queues = new Map<string, Pending[]>()
-  private sending = new Set<string>()
-  private failed = new Set<string>()
-  private sweeping = false
   private undoStack: Step[] = []
   private redoStack: Step[] = []
   private listeners = new Set<() => void>()
   private snapshot = EMPTY
-  private tokens = 0
   /** Moves on with every answered write: a list that was asked for before it is out of date. */
   writes = 0
-
-  /** What the surface does with a «no». The Appell page sets it; the last one stays while the
-   *  page is closed, so a write that is refused late still says so. */
-  hooks: {
-    /** The server said no: the write is gone, the row shows the record again. */
-    onRefused: (row: AppellRow, op: AppellOp, error: ApiError) => void
-    /** «Alle auschecken» did not go through; nothing changed. */
-    onSweepFailed: (error: unknown) => void
-  } = { onRefused: () => {}, onSweepFailed: () => {} }
+  /** What the page does with a «no», a missing answer and a stale list. The page sets it. */
+  hooks: AppellHooks = { onRefused: () => {}, onUnsaved: () => {}, reload: () => {} }
 
   constructor(
     readonly eventId: string,
-    /** The Ereignisbeginn (ISO): where a first arrival starts. */
+    /** The Ereignisbeginn (ISO): where the first tick of a person starts. */
     private readonly eventStart: string | null,
     private readonly api: AppellApi,
     private readonly origin: string,
@@ -165,170 +152,176 @@ export class AppellStore {
   getSnapshot = (): AppellSnapshot => this.snapshot
 
   row(personId: string): AppellRow | undefined {
-    return this.shown.get(personId)
+    return this.pending.get(personId) ?? this.confirmed.get(personId)
   }
 
-  /** The list as the server answered it. Writes still on their way stay on top. */
+  /** The list as the server answered it. */
   setList(rows: AppellRow[]): void {
     this.confirmed = new Map(rows.map((row) => [row.id, row]))
     this.order = sortByName(rows).map((row) => row.id)
-    for (const personId of [...this.queues.keys()]) {
-      if (!this.confirmed.has(personId)) this.drop(personId)
+    // An action without an answer that the list shows as done is saved after all.
+    for (const [personId, op] of this.unsaved) {
+      const row = this.confirmed.get(personId)
+      if (!row || applyOp(row, op, this.eventStart) === row) this.unsaved.delete(personId)
     }
-    this.shown = new Map()
-    for (const personId of this.order) this.rebase(personId)
     this.emit()
   }
 
-  /** One change, shown at once and saved in the background. `record: false` is an undo or redo. */
-  act(personId: string, op: AppellOp, record = true): void {
-    const before = this.shown.get(personId)
-    if (!before) return
-    const after = applyOp(before, op, this.eventStart)
-    if (after === before) return
-    const queue = this.queues.get(personId) ?? []
-    const beforeToken = queue.at(-1)?.token ?? 0
-    const token = ++this.tokens
-    this.queues.set(personId, [...queue, { token, op }])
-    this.shown.set(personId, after)
-    if (record) {
-      this.undoStack.push([{ personId, before: factsOf(before), after: factsOf(after), token, beforeToken }])
-      this.redoStack = []
-    }
+  /** One change: shown at once, sent at once. False when it is not taken – the person has a
+   *  write on its way, or the change is none. */
+  act(personId: string, op: AppellOp): boolean {
+    const before = this.confirmed.get(personId)
+    if (!before || this.pending.has(personId)) return false
+    const shown = applyOp(before, op, this.eventStart)
+    if (shown === before) return false
+    this.unsaved.delete(personId)
+    this.pending.set(personId, shown)
     this.emit()
-    void this.pump(personId)
-  }
-
-  /** Everybody present goes home, in one request. The writes on their way land first, and no
-   *  other write goes out beside it. */
-  async checkOutAll(now: string): Promise<void> {
-    if (this.sweeping) return
-    this.sweeping = true
-    this.emit()
-    await this.when(() => this.sending.size === 0)
-    const present = this.order.flatMap((id) => this.shown.get(id) ?? []).filter((row) => row.checked_in)
-    const step: Step = present.map((row) => {
-      const after = applyOp(row, { kind: 'out', at: now, onlyIfFree: false }, this.eventStart)
-      this.shown.set(row.id, after)
-      return { personId: row.id, before: factsOf(row), after: factsOf(after), token: 0, beforeToken: 0 }
-    })
-    this.emit()
-    try {
-      if (present.length > 0) {
-        const answers = await this.api.checkOutAllPersonnel(this.eventId, { origin: this.origin })
-        this.writes++
-        for (const answer of answers) this.confirm(answer.id, answer)
-        // The server's clock, not this device's: what an undo and a redo write.
-        for (const part of step) {
-          const row = this.confirmed.get(part.personId)
-          if (row) part.after = factsOf(row)
-        }
-        this.undoStack.push(step)
-        this.redoStack = []
+    void this.settle([personId], async () => {
+      try {
+        const answer = await this.send(before, op)
+        const after = this.confirm(answer)
+        // No step for an answer that found its state already there: it is not this operator's.
+        if (after && !('changed' in answer && answer.changed === false)) this.record(before, after, op.kind === 'plan')
+      } catch (error) {
+        if (!isRefusal(error)) this.unsaved.set(personId, op)
+        this.failed([before], error)
       }
-    } catch (error) {
-      this.hooks.onSweepFailed(error)
-    } finally {
-      this.sweeping = false
-      for (const personId of this.order) this.rebase(personId)
+    })
+    return true
+  }
+
+  /** The operator does an action again that got no answer: a new write, guarded by the record as
+   *  it is shown now. */
+  retry(personId: string): void {
+    const op = this.unsaved.get(personId)
+    if (op && !this.act(personId, op) && !this.pending.has(personId)) {
+      this.unsaved.delete(personId)
       this.emit()
-      for (const personId of this.queues.keys()) void this.pump(personId)
     }
+  }
+
+  /** Everybody present goes home, in one request. Not while another write is on its way. */
+  checkOutAll(now: string): void {
+    if (this.pending.size > 0) return
+    const present = [...this.confirmed.values()].filter((row) => row.checked_in)
+    if (present.length === 0) return
+    for (const row of present) this.pending.set(row.id, applyOp(row, { kind: 'out', at: now, onlyIfFree: false }, this.eventStart))
+    this.emit()
+    void this.settle(present.map((row) => row.id), async () => {
+      try {
+        const answers = await this.api.checkOutAllPersonnel(this.eventId, { origin: this.origin })
+        // The step is what the server did: its rows now, and before it the same with the last
+        // stint still open.
+        const parts = answers.flatMap((answer) => {
+          const after = this.confirm(answer)
+          if (!after) return []
+          const stints = attendanceTimes(after)
+          const last = stints.at(-1)
+          return last ? [{ personId: after.id, before: [...stints.slice(0, -1), { ...last, checked_out_at: null }], after: stints }] : []
+        })
+        if (parts.length > 0) this.push({ field: 'stints', parts })
+        // Somebody the list showed present and the server did not check out: the list is old.
+        if (answers.length !== present.length) this.hooks.reload()
+      } catch (error) {
+        this.failed([], error)
+      }
+    })
   }
 
   undo(): void {
-    const step = this.undoStack.pop()
-    if (!step) return
-    this.redoStack.push(step)
-    for (const part of step) this.restore(part.personId, part.before)
-    this.emit()
+    const step = this.snapshot.canUndo ? this.undoStack.pop() : undefined
+    if (step) this.restore(step, 'before', this.redoStack)
   }
 
   redo(): void {
-    const step = this.redoStack.pop()
-    if (!step) return
-    this.undoStack.push(step)
-    for (const part of step) this.restore(part.personId, part.after)
-    this.emit()
+    const step = this.snapshot.canRedo ? this.redoStack.pop() : undefined
+    if (step) this.restore(step, 'after', this.undoStack)
   }
 
-  /** Sends every write again that got no answer. */
-  retry(): void {
-    const waiting = [...this.failed]
-    this.failed.clear()
-    this.emit()
-    for (const personId of waiting) void this.pump(personId)
-  }
-
-  /** Resolves once no write is on its way (failed ones keep waiting for `retry`). */
+  /** Resolves once no write is on its way. */
   settled(): Promise<void> {
-    return this.when(() => this.sending.size === 0 && !this.sweeping)
-  }
-
-  private when(holds: () => boolean): Promise<void> {
-    if (holds()) return Promise.resolve()
+    if (this.pending.size === 0) return Promise.resolve()
     return new Promise((resolve) => {
       const off = this.subscribe(() => {
-        if (!holds()) return
+        if (this.pending.size > 0) return
         off()
         resolve()
       })
     })
   }
 
-  private restore(personId: string, facts: Facts): void {
-    const row = this.shown.get(personId)
-    if (!row) return
-    this.act(personId, { kind: 'stints', stints: facts.stints }, false)
-    this.act(personId, { kind: 'plan', plan: { planned_from: facts.planned_from, planned_until: facts.planned_until } }, false)
-  }
-
-  private async pump(personId: string): Promise<void> {
-    if (this.sending.has(personId) || this.failed.has(personId) || this.sweeping) return
-    const head = this.queues.get(personId)?.[0]
-    const confirmed = this.confirmed.get(personId)
-    if (!head || !confirmed) return
-    this.sending.add(personId)
-    try {
-      const answer = await this.send(confirmed, head.op)
-      this.writes++
-      this.confirm(personId, answer)
-      this.queues.set(personId, (this.queues.get(personId) ?? []).filter((pending) => pending !== head))
-      this.answered(personId, head.token)
-    } catch (error) {
-      if (isRefusal(error)) {
-        this.drop(personId)
-        this.hooks.onRefused(confirmed, head.op, error)
-      } else {
-        this.failed.add(personId)
-      }
-    } finally {
-      this.sending.delete(personId)
+  /** Writes one side of `step` back, guarded by its other side. What was written goes onto
+   *  `onto`; what the server refused leaves the history. */
+  private restore(step: Step, side: 'before' | 'after', onto: Step[]): void {
+    const from = side === 'before' ? 'after' : 'before'
+    const ids = step.field === 'plan' ? [step.personId] : step.parts.map((part) => part.personId)
+    for (const personId of ids) {
+      const row = this.confirmed.get(personId)
+      if (!row) continue
+      const part = step.field === 'stints' ? step.parts.find((one) => one.personId === personId) : undefined
+      this.pending.set(personId, part ? withStints(row, part[side]) : { ...row, ...(step.field === 'plan' ? step[side] : {}) })
     }
-    this.rebase(personId)
     this.emit()
-    void this.pump(personId)
+    void this.settle(ids, async () => {
+      try {
+        if (step.field === 'plan') {
+          this.confirm(await this.api.setAttendancePlan(step.personId, { eventId: this.eventId, origin: this.origin }, { ...step[side], expected: step[from] }))
+          onto.push(step)
+          return
+        }
+        const people = step.parts.map((part) => ({ personnel_id: part.personId, expected: part[from], stints: part[side] }))
+        const { written, skipped } = await this.api.correctAttendanceTimesOfMany(this.eventId, people, { origin: this.origin })
+        const done = new Set(written.map((answer) => this.confirm(answer)?.id))
+        const parts = step.parts.filter((part) => done.has(part.personId))
+        if (parts.length > 0) onto.push({ field: 'stints', parts })
+        if (skipped.length > 0) {
+          this.hooks.onRefused(skipped.flatMap((id) => this.confirmed.get(id) ?? []), 'changed')
+          this.hooks.reload()
+        }
+      } catch (error) {
+        // Without an answer the step stays where it was: the operator takes it again.
+        if (!isRefusal(error)) (side === 'before' ? this.undoStack : this.redoStack).push(step)
+        this.failed(step.field === 'plan' ? ids.flatMap((id) => this.confirmed.get(id) ?? []) : [], error)
+      }
+    })
   }
 
-  private send(confirmed: AppellRow, op: AppellOp): Promise<ApiCheckInResponse | ApiPersonnelListItem> {
+  /** Runs one request for `ids`; after it their rows show the server's record again. */
+  private async settle(ids: string[], request: () => Promise<void>): Promise<void> {
+    await request()
+    for (const personId of ids) this.pending.delete(personId)
+    this.emit()
+  }
+
+  private failed(people: AppellRow[], error: unknown): void {
+    if (!isRefusal(error)) this.hooks.onUnsaved(people)
+    else this.hooks.onRefused(people, isChanged(error) ? 'changed' : error)
+    // Also without an answer: the write may have landed.
+    if (!isRefusal(error) || isChanged(error)) this.hooks.reload()
+  }
+
+  private send(row: AppellRow, op: AppellOp): Promise<ApiCheckInResponse | ApiPersonnelListItem> {
     const { api, eventId, origin } = this
+    const expected = attendanceTimes(row)
     switch (op.kind) {
       case 'in':
-        return api.checkInPersonnelForEvent(confirmed.id, eventId, { fromStart: true, origin })
+        return api.checkInPersonnelForEvent(row.id, eventId, { fromStart: op.fromStart, expected, origin })
       case 'out':
-        return api.checkOutPersonnelForEvent(confirmed.id, eventId, { onlyIfFree: op.onlyIfFree, origin })
+        return api.checkOutPersonnelForEvent(row.id, eventId, { onlyIfFree: op.onlyIfFree, expected, origin })
       case 'stints':
-        return api.correctAttendanceTimes(confirmed.id, eventId, { expected: attendanceTimes(confirmed), stints: op.stints }, { origin })
+        return api.correctAttendanceTimes(row.id, eventId, { expected, stints: op.stints }, { origin })
       case 'plan':
-        return api.setAttendancePlan(confirmed.id, { eventId, origin }, op.plan)
+        return api.setAttendancePlan(row.id, { eventId, origin }, { ...op.plan, expected: planOf(row) })
     }
   }
 
   /** The person as the server answered a write. */
-  private confirm(personId: string, answer: ApiCheckInResponse | ApiPersonnelListItem): void {
-    const row = this.confirmed.get(personId)
-    if (!row) return
-    this.confirmed.set(personId, {
+  private confirm(answer: ApiCheckInResponse | ApiPersonnelListItem): AppellRow | undefined {
+    const row = this.confirmed.get(answer.id)
+    if (!row) return undefined
+    this.writes++
+    const next: AppellRow = {
       ...row,
       checked_in: answer.checked_in,
       checked_in_at: answer.checked_in_at ?? null,
@@ -337,51 +330,36 @@ export class AppellStore {
       planned_from: answer.planned_from ?? null,
       planned_until: answer.planned_until ?? null,
       is_assigned: answer.is_assigned,
-    })
-  }
-
-  /** The answer to write `token` is the record after it: the steps that guessed it take the truth. */
-  private answered(personId: string, token: number): void {
-    const row = this.confirmed.get(personId)
-    if (!row) return
-    const facts = factsOf(row)
-    for (const step of [...this.undoStack, ...this.redoStack]) {
-      for (const part of step) {
-        if (part.personId !== personId) continue
-        if (part.token === token) part.after = facts
-        if (part.beforeToken === token) part.before = facts
-      }
     }
+    this.confirmed.set(answer.id, next)
+    return next
   }
 
-  /** Forgets what is queued for a person, and the steps that were built on it. */
-  private drop(personId: string): void {
-    this.queues.delete(personId)
-    this.failed.delete(personId)
-    const without = (steps: Step[]) => steps.map((step) => step.filter((part) => part.personId !== personId)).filter((step) => step.length > 0)
-    this.undoStack = without(this.undoStack)
-    this.redoStack = without(this.redoStack)
+  /** The step an answered action made: its plan, or its stints – a return's cleared plan is not
+   *  part of it, because that plan was about the stint that had ended. */
+  private record(before: AppellRow, after: AppellRow, plan: boolean): void {
+    if (plan) {
+      if (!samePlan(planOf(before), planOf(after))) this.push({ field: 'plan', personId: after.id, before: planOf(before), after: planOf(after) })
+      return
+    }
+    const was = attendanceTimes(before)
+    const now = attendanceTimes(after)
+    if (!sameStints(was, now)) this.push({ field: 'stints', parts: [{ personId: after.id, before: was, after: now }] })
   }
 
-  /** `shown` = the server's row with the queued writes applied again. */
-  private rebase(personId: string): void {
-    const confirmed = this.confirmed.get(personId)
-    if (!confirmed) return
-    const queue = this.queues.get(personId) ?? []
-    const next = queue.reduce((row, pending) => applyOp(row, pending.op, this.eventStart), confirmed)
-    this.shown.set(personId, next)
+  private push(step: Step): void {
+    this.undoStack.push(step)
+    this.redoStack = []
   }
 
   private emit(): void {
-    const rows = this.order.map((id) => this.shown.get(id)).filter((row) => row !== undefined)
-    let saving = 0
-    for (const queue of this.queues.values()) if (queue.length > 0) saving++
+    const idle = this.pending.size === 0
     this.snapshot = {
-      rows,
-      unsynced: new Set(this.failed),
-      saving: saving + (this.sweeping ? 1 : 0),
-      canUndo: this.undoStack.length > 0,
-      canRedo: this.redoStack.length > 0,
+      rows: this.order.flatMap((id) => this.row(id) ?? []),
+      unsaved: new Set(this.unsaved.keys()),
+      saving: this.pending.size,
+      canUndo: idle && this.undoStack.length > 0,
+      canRedo: idle && this.redoStack.length > 0,
     }
     for (const listener of [...this.listeners]) listener()
   }

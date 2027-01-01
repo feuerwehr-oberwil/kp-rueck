@@ -23,7 +23,7 @@ import { useEvent } from "@/lib/contexts/event-context"
 export default function AppellPage() {
   const t = useTranslations("kanban.attendance")
   const { selectedEvent, isEventLoaded } = useEvent()
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, user } = useAuth()
   const router = useRouter()
 
   // No Ereignis selected: pick one on /events first. An ended session goes to the login instead.
@@ -31,16 +31,14 @@ export default function AppellPage() {
     if (isAuthenticated && isEventLoaded && !selectedEvent) router.push("/events")
   }, [isAuthenticated, isEventLoaded, selectedEvent, router])
 
-  if (!selectedEvent) {
-    return (
-      <div className="flex h-full items-center justify-center bg-background text-foreground">
-        <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
-      </div>
-    )
-  }
-
   return (
     <ProtectedRoute>
+      {/* Inside the guard: a visitor without a session goes to the login, not to this wait. */}
+      {!selectedEvent || !user ? (
+        <div className="flex h-full items-center justify-center bg-background text-foreground">
+          <LoadingStatus size="surface" className="text-sm">{t("loading")}</LoadingStatus>
+        </div>
+      ) : (
       <div className="flex h-full flex-col bg-background text-foreground">
         <PhoneEventHead className="bg-header" />
         <header data-page-head="md" className="flex items-center justify-between gap-2 border-b border-border/50 bg-header px-4 sm:px-6 md:demo:pl-16 py-1 min-h-12 md:py-2 md:min-h-14">
@@ -51,16 +49,17 @@ export default function AppellPage() {
           <ConnectionNotice className="max-md:hidden" />
           <PageNavigation currentPage="appell" hasSelectedEvent />
         </header>
-        {/* One roll-call per Ereignis: a list, a question or an open sheet of the last one never
-            stands under the next one's name. */}
+        {/* One roll-call per Ereignis and per signed-in user: a list, a question, an open sheet
+            or a step to take back of the last one never stands under the next one's name. */}
         <AppellView
-          key={selectedEvent.id}
+          key={`${user.id}:${selectedEvent.id}`}
           eventId={selectedEvent.id}
           eventStart={selectedEvent.created_at.toISOString()}
           eventEnd={selectedEvent.archived_at?.toISOString() ?? null}
         />
         <MobileBottomNavigation currentPage="appell" />
       </div>
+      )}
     </ProtectedRoute>
   )
 }

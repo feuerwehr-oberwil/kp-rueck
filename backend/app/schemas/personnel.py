@@ -142,6 +142,13 @@ class PersonnelCheckInResponse(BaseModel):
     changed: bool = True
 
 
+class AttendancePlan(BaseModel):
+    """«kommt um» / «geht um» as a surface showed them, both stated (null for none)."""
+
+    planned_from: AwareDatetime | None
+    planned_until: AwareDatetime | None
+
+
 class AttendancePlanUpdate(BaseModel):
     """«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).
     With both sent, `planned_until` is after `planned_from`.
@@ -153,6 +160,10 @@ class AttendancePlanUpdate(BaseModel):
 
     planned_from: AwareDatetime | None = None
     planned_until: AwareDatetime | None = None
+    expected: AttendancePlan | None = Field(
+        default=None,
+        description="The Appell: the plan it showed. The write lands only while the plan is still that one (409).",
+    )
 
     @model_validator(mode="after")
     def _from_before_until(self) -> "AttendancePlanUpdate":
@@ -179,6 +190,39 @@ class AttendanceTimesUpdate(BaseModel):
 
     expected: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
     stints: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
+
+
+class AttendanceGuard(BaseModel):
+    """The stints the Appell showed when the operator ticked a person. The check-in or check-out
+    lands only while the record is still that one (409): a tick never acts on a row somebody
+    else changed meanwhile."""
+
+    expected: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
+
+
+# Far above a station's roster; it only bounds one request.
+MAX_BULK_PEOPLE = 500
+
+
+class AttendanceTimesOfPerson(AttendanceTimesUpdate):
+    """One person's part of a write for several people (`AttendanceTimesBulk`)."""
+
+    personnel_id: UUID
+
+
+class AttendanceTimesBulk(BaseModel):
+    """The stints of several people in one step, each guarded by its own `expected`
+    (`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it."""
+
+    people: list[AttendanceTimesOfPerson] = Field(min_length=1, max_length=MAX_BULK_PEOPLE)
+
+
+class AttendanceTimesBulkResult(BaseModel):
+    """`written`: the people whose record was written, as it is now. `skipped`: the people left
+    alone, because their record was not the expected one any more or the write is not allowed."""
+
+    written: list[PersonnelCheckInResponse]
+    skipped: list[UUID]
 
 
 # ZWNJ and ZWJ are format characters too, but some scripts need them inside a name.

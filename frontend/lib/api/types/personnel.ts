@@ -25,6 +25,8 @@ export type ApiAttendancePlan = { planned_from?: string | null; planned_until?: 
 
 /** One «von – bis» of the Appell's pencil; no departure while the person is here. */
 export type ApiAttendanceTimes = { checked_in_at: string; checked_out_at: string | null }
+/** One person's part of `correctAttendanceTimesOfMany`. */
+export type ApiAttendanceTimesOfPerson = { personnel_id: string; expected: ApiAttendanceTimes[]; stints: ApiAttendanceTimes[] }
 
 /** The roll-call header's numbers (`GET /api/personnel/check-in/stats`). */
 export type ApiCheckInStats = Out<'CheckInStats'>

@@ -3,12 +3,15 @@
 /**
  * The Appell (`/appell`): who is here, as one list to read off – KP Front's way of working.
  *
- * - A tap on a row ticks the person: shown at once, saved in the background (`lib/appell-store.ts`).
- *   A first arrival starts at the Ereignisbeginn, a return at the clock.
+ * - A tap on a row ticks the person: shown at once, and sent at once as one write that the server
+ *   takes only while the record is still the one shown (`lib/appell-store.ts`). The first tick
+ *   of a person starts at the Ereignisbeginn, a return at the clock.
  * - The clock at the end of a row opens every stretch of the person (`StintsSheet`).
  * - ↶ and ↷ take every step back and redo it, ⌘Z / Ctrl+Z too.
- * - A change the server did not answer stays on the row («nicht gespeichert») with one
- *   «Erneut synchronisieren» above the list; one it refused is put back and said in a toast.
+ * - A change the server did not answer is NOT saved: the row shows the server's record again
+ *   and «nicht gespeichert», and «Nochmals speichern» above the list makes the change again.
+ *   One the server refused is put back and said in a toast – also when somebody else changed
+ *   the person meanwhile.
  * - After a tap on a search hit the search clears and takes the keys again: name, tap, next name.
  *
  * ONE column, alphabetical, on every width: a roll-call is read from top to bottom, and a list
@@ -32,9 +35,9 @@ import { RetryNotice } from '@/components/ui/retry-notice'
 import { SearchInput } from '@/components/ui/search-input'
 import { LoadingStatus } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
-import { apiClient, type ApiAttendanceTimes, type ApiPersonnelListItem } from '@/lib/api-client'
+import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
-import type { AppellStore } from '@/lib/appell-store'
+import type { AppellHooks } from '@/lib/appell-store'
 import { attendanceState, summarizeAttendance } from '@/lib/attendance'
 import { useOperations } from '@/lib/contexts/operations-context'
 import { useAppell } from '@/lib/hooks/use-appell'
@@ -56,27 +59,21 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   const t = useTranslations('kanban.attendance')
   const tCommon = useTranslations('kanban.common')
   const tDash = useTranslations('kanban.dashboard')
-  const tSave = useTranslations('kanban.fieldSave')
   const isMobile = useIsMobile()
   const [confirmOut, setConfirmOut] = useState<PendingOut | null>(null)
-  const refusals = useMemo<AppellStore['hooks']>(
-    () => ({
-      onRefused: (person, op, error) => {
-        const archived = ApiError.archivedReason(error)
+  const says = useMemo<Omit<AppellHooks, 'reload'>>(() => {
+    const names = (people: ApiPersonnelListItem[]) => people.map((person) => person.name).join(', ')
+    return {
+      onRefused: (people, why) => {
+        if (why === 'changed') toast.error(people.length > 0 ? t('changed', { names: names(people) }) : t('changedStep'))
         // Shown free, bound after all: the server refused, the Appell asks.
-        if (op.kind === 'out' && op.onlyIfFree && ApiError.isConflictError(error) && !archived) {
-          setConfirmOut({ person, where: '' })
-        } else if (op.kind === 'stints' && ApiError.isConflictError(error) && !archived) {
-          toast.error(t('times.conflict'))
-        } else {
-          toast.error(t('writeFailed'), { description: archived })
-        }
+        else if (why.code === 'person_still_assigned' && people.length === 1) setConfirmOut({ person: people[0], where: '' })
+        else toast.error(t('writeFailed'), { description: ApiError.archivedReason(why) ?? why.message })
       },
-      onSweepFailed: (error) => toast.error(t('writeFailed'), { description: ApiError.archivedReason(error) }),
-    }),
-    [t],
-  )
-  const { store, rows, unsynced, canUndo, canRedo, loading, failed, reload } = useAppell(eventId, eventStart, refusals)
+      onUnsaved: (people) => toast.error(people.length > 0 ? t('notSaved', { names: names(people) }) : t('notSavedStep')),
+    }
+  }, [t])
+  const { store, rows, unsaved, saving, canUndo, canRedo, loading, failed, reload } = useAppell(eventId, eventStart, says)
   const held = usePersonHeldLabels()
   const [search, setSearch] = useState('')
   const [onlyPresent, setOnlyPresent] = useState(false)
@@ -110,7 +107,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
       lastTap.current.set(personId, tapped)
       const at = new Date().toISOString()
       if (attendanceState(person) !== 'present') {
-        store.act(personId, { kind: 'in', at })
+        store.act(personId, { kind: 'in', at, fromStart: true })
       } else {
         const where = held.get(personId)
         // Warn, then proceed – and never release the assignment behind their back.
@@ -135,11 +132,11 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
     else store.act(person.id, { kind: 'stints', stints })
   }
 
-  /** «Anrückend» → present: the roll-call's own tick, so the row below ticks too. */
-  const checkInFromDivera = async (personnelId: string) => {
-    if (store.row(personnelId)) return store.act(personnelId, { kind: 'in', at: new Date().toISOString() })
-    await apiClient.checkInPersonnelForEvent(personnelId, eventId, { fromStart: true })
-    await reload()
+  /** The tick of somebody the list may not have yet – a guest just added, a name from Divera: the
+   *  list is read first, then it is the same guarded write as a tap on the row. */
+  const checkIn = async (personId: string, fromStart: boolean) => {
+    if (!store.row(personId)) await reload()
+    store.act(personId, { kind: 'in', at: new Date().toISOString(), fromStart })
   }
 
   const isNameTaken = (name: string) => rows.some((person) => person.name.trim().toLowerCase() === name.trim().toLowerCase())
@@ -148,10 +145,10 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   const quickAdd = (
     <div>
       <QuickAddPersonnel
-        onPersonAdded={async () => {
-          await reload()
+        // A guest comes now, not at the Ereignisbeginn.
+        onPersonAdded={async (added) => {
+          if (added) await checkIn(added.id, false)
         }}
-        checkInEventId={eventId}
         guestEventId={eventId}
         isNameTaken={isNameTaken}
       />
@@ -191,7 +188,13 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
               <Redo2 className="size-4" aria-hidden />
             </Button>
             {/* Desk only: sending everybody home is the end of the Ereignis, done at the board's desk. */}
-            <Button variant="outline" size="sm" className="ml-1 max-md:hidden" onClick={() => setConfirmOutAll(true)} disabled={stats.present === 0}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-1 max-md:hidden"
+              onClick={() => setConfirmOutAll(true)}
+              disabled={stats.present === 0 || saving > 0}
+            >
               <LogOut className="size-3.5" />
               {t('checkOutAll')}
             </Button>
@@ -207,13 +210,14 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
               {t('onlyPresent')}
             </Button>
           </div>
-          {unsynced.size > 0 && (
+          {unsaved.size > 0 && (
             <RetryNotice
               tone="warning"
-              title={t('unsynced', { count: unsynced.size })}
-              label={tSave('retry')}
+              title={t('unsynced', { count: unsaved.size })}
+              label={t('retryUnsaved')}
+              // The operator's own step: each is a new write, guarded by the record shown now.
               onRetry={() => {
-                store.retry()
+                for (const personId of unsaved) store.retry(personId)
                 return store.settled()
               }}
             />
@@ -223,7 +227,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
         {/* Who Divera says is coming, above the roll-call. Out of the way while a search narrows
             the list: that is a different question, and the name is below anyway. */}
         {!loading && !search.trim() && (
-          <DiveraIncomingBlock eventId={eventId} attendedIds={attendedIds} canCheckIn onCheckIn={checkInFromDivera} className="mb-3" />
+          <DiveraIncomingBlock eventId={eventId} attendedIds={attendedIds} canCheckIn onCheckIn={(personId) => checkIn(personId, true)} className="mb-3" />
         )}
         {loading ? (
           <div className="flex justify-center py-6">
@@ -246,7 +250,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
                 person={person}
                 assignedAt={held.get(person.id) ?? null}
                 twoLines={isMobile}
-                unsynced={unsynced.has(person.id)}
+                unsynced={unsaved.has(person.id)}
                 onCycle={cycle}
                 onTimes={openTimes}
               />
@@ -263,7 +267,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
         onOpenChange={(open) => !open && setTimesOf(null)}
         onStints={setStints}
         onPlan={(person, plan) => store.act(person.id, { kind: 'plan', plan })}
-        onCheckIn={(person) => store.act(person.id, { kind: 'in', at: new Date().toISOString() })}
+        onCheckIn={(person) => store.act(person.id, { kind: 'in', at: new Date().toISOString(), fromStart: true })}
       />
 
       <CheckOutAssignedDialog
@@ -287,7 +291,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
         confirmText={t('checkOutAll')}
         // One Enter would check out the whole crew.
         initialFocus="cancel"
-        onConfirm={() => void store.checkOutAll(new Date().toISOString())}
+        onConfirm={() => store.checkOutAll(new Date().toISOString())}
       />
     </main>
   )

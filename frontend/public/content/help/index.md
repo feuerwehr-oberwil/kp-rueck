@@ -528,15 +528,23 @@ Zurück zum Board geht es über die Navigation.
   wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:
   *nicht anwesend → anwesend → gegangen* → wieder *anwesend* (ein neuer Aufenthalt).
 - **Jeder Klick gilt sofort.** Die Zeile ändert sich, bevor der Server geantwortet hat;
-  gespeichert wird im Hintergrund. Kam keine Antwort, steht «nicht gespeichert» in der
-  Zeile und über der Liste «Erneut synchronisieren». Lehnt der Server eine Änderung ab,
-  springt die Zeile zurück und eine Meldung sagt es.
-- **Ab Ereignisbeginn.** Hakst du im Appell jemanden zum ersten Mal ab, gilt die Person
-  ab dem Beginn des Ereignisses als anwesend – du holst den Appell ja meist nach. Wer
-  nach einem «gegangen» wiederkommt, zählt ab jetzt. Wer sich selbst eincheckt (Link,
-  QR, Plakat, `/feld`) oder über eine Zuweisung dazukommt, behält die echte Uhrzeit.
-- **Rückgängig:** ↶ und ↷ über der Liste nehmen jeden Schritt zurück und stellen ihn
-  wieder her, auch mit ⌘Z / Ctrl+Z.
+  jede Änderung geht sofort als eine Anfrage an den Server. Kam keine Antwort, ist die
+  Änderung **nicht gespeichert**: die Zeile springt zurück und zeigt «nicht gespeichert»,
+  über der Liste steht «Nochmals speichern». Von selbst wird nichts nachgeschickt. Lehnt
+  der Server eine Änderung ab, springt die Zeile zurück und eine Meldung sagt es.
+- **Zwei am selben Appell.** Hat inzwischen jemand anders dieselbe Person geändert (ein
+  zweites Gerät, der Check-in-Link), wird deine Änderung nicht gespeichert: die Zeile
+  zeigt den Stand des anderen, und eine Meldung nennt die Person. Nichts wird
+  stillschweigend überschrieben.
+- **Ab Ereignisbeginn.** Hakst du im Appell jemanden ab, der an diesem Ereignis noch
+  nie anwesend war, gilt die Person ab dem Beginn des Ereignisses als anwesend – du holst
+  den Appell ja meist nach. Wer schon einmal da war und wiederkommt, zählt ab jetzt. Wer
+  sich selbst eincheckt (Link, QR, Plakat, `/feld`), über eine Zuweisung dazukommt oder
+  als neue Person erfasst wird, behält die echte Uhrzeit.
+- **Rückgängig:** ↶ über der Liste nimmt den letzten Schritt zurück, ↷ stellt ihn direkt
+  danach wieder her, auch mit ⌘Z / Ctrl+Z. Zurückgenommen wird genau, was der Schritt
+  geändert hat. Hat inzwischen jemand anders die Person geändert, bleibt ihr Stand, und
+  eine Meldung sagt es. Die Schritte gelten, solange du im Appell bleibst.
 - Nach einem Klick auf einen Suchtreffer ist die Suche wieder leer und bereit für den
   nächsten Namen. «Nur Anwesende» blendet alle anderen aus.
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
@@ -550,11 +558,14 @@ Zurück zum Board geht es über die Navigation.
 - **«Bis» geht auch, solange die Person da ist:** setzt du es, ist sie ab dieser Zeit
   «gegangen». Ein offenes «Bis» heisst «noch da»; ist das Ereignis beendet, steht dort
   das Ereignisende. «noch da» im Zeitrad öffnet den letzten Aufenthalt wieder.
+- **Nach dem Ereignisende zählt keine Zeit.** Eine Zeit danach nimmt das Zeitrad nicht
+  an, und wer beim Ereignisende noch da war, steht im Ereignisbericht bis zum
+  Ereignisende – in der Liste und in den Stunden.
 - Der Papierkorb löscht einen Aufenthalt, «Wieder da» beginnt einen neuen.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
 - **«Alle auschecken»** (am Computer) setzt am Ende des Ereignisses alle Anwesenden auf
   «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt. Ein
-  ↶ holt alle zurück.
+  ↶ holt alle zurück – ausser wer inzwischen geändert wurde; diese nennt eine Meldung.
 - Ist eine Person noch einem Einsatz zugewiesen, fragt der Appell beim Auschecken
   nach. Du kannst trotzdem auschecken; die Zuweisung bleibt, und du entfernst sie
   danach auf dem Board. Ein hartes Verbot würde zwingen, zum Auschecken die Ansicht

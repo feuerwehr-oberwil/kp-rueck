@@ -15,11 +15,6 @@ interface QuickAddPersonnelProps {
   onPersonAdded: (newPerson?: { id: string; name: string; checked_in: boolean }) => Promise<void>
   /** Optional token for auto-check-in after creation */
   checkInToken?: string
-  /** Optional Ereignis for auto-check-in on the board, where there is no token.
-   *  Somebody is being added because they are standing in front of the operator —
-   *  adding them and leaving them absent is the wrong default in exactly that moment.
-   *  Also the documented route for Nachbarhilfe and Zivilschutz. */
-  checkInEventId?: string
   /** The Ereignis the person is added to. They become its GUEST, not a roster member:
    *  listed there only, never in Settings ≫ Personal or another Ereignis (#5, 19.11.2026). */
   guestEventId: string
@@ -37,7 +32,6 @@ interface QuickAddPersonnelProps {
 export function QuickAddPersonnel({
   onPersonAdded,
   checkInToken,
-  checkInEventId,
   guestEventId,
   isNameTaken,
   submissionDisabled = false,
@@ -84,16 +78,11 @@ export function QuickAddPersonnel({
       }
       const createdPerson = await apiClient.createPersonnel(newPerson)
 
-      // Auto-check-in the new person, through whichever door this mount has.
-      const willCheckIn = !!(checkInToken || checkInEventId)
+      // Auto-check-in the new person through the link. The Appell ticks its guest itself.
       let checkedIn = false
-      if (willCheckIn && createdPerson.id) {
+      if (checkInToken && createdPerson.id) {
         try {
-          if (checkInToken) {
-            await apiClient.checkInPersonnel(createdPerson.id, checkInToken)
-          } else if (checkInEventId) {
-            await apiClient.checkInPersonnelForEvent(createdPerson.id, checkInEventId)
-          }
+          await apiClient.checkInPersonnel(createdPerson.id, checkInToken)
           checkedIn = true
         } catch (checkInError) {
           console.error('Failed to auto-check-in new person:', checkInError)

@@ -42,7 +42,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import Incident, IncidentGroupAssignment, SchadenplatzReport
+from ..models import EventAttendance, Incident, IncidentGroupAssignment, SchadenplatzReport
 from ..schemas.journal import JournalEntryOut
 from . import paper_palette as paper
 from .address_display import format_location_for_display
@@ -659,6 +659,22 @@ def _rounded_minutes(minutes: int) -> int:
     return _HOURS_STEP_MIN * math.ceil((minutes - _HOURS_GRACE_MIN) / _HOURS_STEP_MIN)
 
 
+def counted_stints(record: EventAttendance, event_end: datetime | None) -> list[tuple[datetime, datetime | None]]:
+    """A person's stints as the report counts them – the one rule for the end of an Ereignis.
+
+    While the Ereignis runs (``event_end`` None) they are the record's own. Once it has ended,
+    no stint runs past the Ereignisende: an open one ends at it, and a later departure is cut
+    to it. The totals line and the table's rows both read this, so they cannot disagree.
+    """
+    if event_end is None:
+        return record.stints()
+    end = _as_utc(event_end)
+    return [
+        (arrived, max(_as_utc(arrived), min(_as_utc(left), end) if left is not None else end))
+        for arrived, left in record.stints()
+    ]
+
+
 def _attendance_totals_line(data: EventReportData) -> str:
     """«19 Anwesende · Einsatzstunden 74:26 · gerundet 72:30» — or, on a RUNNING
     event, the headcount alone: an open attendance has no honest duration until
@@ -674,8 +690,9 @@ def _attendance_totals_line(data: EventReportData) -> str:
         # one person with one total (kp-rueck-7), not two rounded halves. Seconds are summed
         # before the minutes are cut, so two stints of 3½ min make 6, not 5.
         seconds = sum(
-            max(0.0, (_as_utc(left or data.event.archived_at) - _as_utc(arrived)).total_seconds())
-            for arrived, left in record.stints()
+            (_as_utc(left) - _as_utc(arrived)).total_seconds()
+            for arrived, left in counted_stints(record, data.event.archived_at)
+            if left is not None
         )
         minutes = int(seconds // 60)
         raw += minutes
@@ -694,8 +711,10 @@ def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) 
 
     Two honest gaps, neither of them invented:
 
-    * somebody who is still here has no departure – the Bis cell says «noch anwesend»
-      and the Dauer cell stays empty rather than being closed against the print time,
+    * somebody who is still here at a running Ereignis has no departure – the Bis cell says
+      «noch anwesend» and the Dauer cell stays empty rather than being closed against the
+      print time. At an Ereignis that has ended, the row ends at the Ereignisende
+      (``counted_stints``), as the totals line counts it,
     * somebody who never arrived is not in ``data.attendance`` at all (the collector
       drops rows without ``checked_in_at``), so the list never lengthens itself with
       people who were not there.
@@ -710,7 +729,7 @@ def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) 
     rows = [header]
     for record in data.attendance:
         person = data.personnel_map.get(record.personnel_id)
-        for arrived, left in record.stints():
+        for arrived, left in counted_stints(record, data.event.archived_at):
             duration = _fmt_duration((_as_utc(left) - _as_utc(arrived)).total_seconds()) if left is not None else ""
             rows.append(
                 [

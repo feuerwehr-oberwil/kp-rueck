@@ -70,20 +70,21 @@ export function StintsSheet({
   const name = person.name.trim() || tCommon('unknownResource')
   const stints = attendanceTimes(person)
   const present = person.checked_in
-  const total = stints.reduce(
-    (sum, stint) => sum + Math.max(0, new Date(stint.checked_out_at ?? eventEnd ?? now).getTime() - new Date(stint.checked_in_at).getTime()),
-    0,
-  )
+  // The hours as the report counts them: at an Ereignis that has ended, none after its end.
+  const limit = eventEnd ? new Date(eventEnd).getTime() : Infinity
+  const spanOf = (stint: ApiAttendanceTimes) =>
+    Math.max(0, Math.min(new Date(stint.checked_out_at ?? eventEnd ?? now).getTime(), limit) - new Date(stint.checked_in_at).getTime())
+  const total = stints.reduce((sum, stint) => sum + spanOf(stint), 0)
 
   const withTime = (index: number, end: 'checked_in_at' | 'checked_out_at', iso: string | null) =>
     alignMinutes(stints.map((stint, i) => (i === index ? { ...stint, [end]: iso } : stint)))
   /** What the wheel says about a time before it takes it. */
   const problemOf = (candidate: ApiAttendanceTimes[]) => {
-    const problem = timesProblem(candidate, Date.now())
+    const problem = timesProblem(candidate, Date.now(), eventEnd)
     return problem ? t(`times.${problem}`) : null
   }
   const commit = (candidate: ApiAttendanceTimes[]) => {
-    if (!timesProblem(candidate, Date.now())) onStints(person, candidate)
+    if (!timesProblem(candidate, Date.now(), eventEnd)) onStints(person, candidate)
   }
 
   const planKind = present ? 'until' : stints.length === 0 ? 'from' : null
@@ -106,7 +107,6 @@ export function StintsSheet({
           const last = index === stints.length - 1
           const open = stint.checked_out_at === null
           const fromStart = first && sameInstant(stint.checked_in_at, eventStart)
-          const span = new Date(stint.checked_out_at ?? eventEnd ?? now).getTime() - new Date(stint.checked_in_at).getTime()
           const removeLabel = t('sheet.remove', { from: formatTime(stint.checked_in_at) || '–', to: formatTime(stint.checked_out_at) || t('sheet.stillHere') })
           const subject = `${name}, ${t('sheet.stint', { number: index + 1 })}`
           return (
@@ -114,7 +114,7 @@ export function StintsSheet({
             <section key={index} data-stint={index} className="rounded-md border p-3">
               <div className="flex items-center gap-2">
                 <h3 className="min-w-0 flex-1 truncate text-sm font-medium">{t('sheet.stint', { number: index + 1 })}</h3>
-                <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatDuration(Math.max(0, span))}</span>
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatDuration(spanOf(stint))}</span>
                 <button
                   type="button"
                   onClick={() => onStints(person, stints.filter((_, i) => i !== index))}

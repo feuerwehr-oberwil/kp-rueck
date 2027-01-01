@@ -786,6 +786,7 @@
       "driver_moved": "La personne ne conduit plus l’autre véhicule. Choisis à nouveau.",
       "person_unavailable": "Cette personne est annoncée non disponible.",
       "person_still_assigned": "La personne est encore attribuée.",
+      "attendance_changed": "Quelqu’un a modifié cette présence entre-temps – rien n’a été enregistré.",
       "incident_not_on_board": "Cette intervention n’est plus sur le tableau (supprimée ou fusionnée).",
       "event_not_archived": "L’événement doit être archivé avant d’être supprimé.",
       "notification_changed": "L’annonce a changé entre-temps. Veuillez la relire.",
@@ -2784,7 +2785,7 @@
       "pageTitle": "Appel",
       "timesOf": "Heures de {name}",
       "unsyncedRow": "non enregistré",
-      "unsynced": "{count, plural, one {# personne} other {# personnes}} pas encore enregistrées",
+      "unsynced": "{count, plural, one {# personne non enregistrée} other {# personnes non enregistrées}}",
       "undo": "Annuler",
       "redo": "Rétablir",
       "onlyPresent": "Présents seulement",
@@ -2808,8 +2809,13 @@
         "to": "À",
         "order": "Les heures se chevauchent ou sont inversées.",
         "future": "Cette heure est dans le futur.",
-        "conflict": "La présence a changé entre-temps – rien n’a été enregistré."
-      }
+        "afterEnd": "Cette heure est après la fin de l’événement."
+      },
+      "changed": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré : {names}",
+      "changedStep": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré.",
+      "notSaved": "Non enregistré : {names}",
+      "notSavedStep": "Non enregistré. Veuillez réessayer.",
+      "retryUnsaved": "Enregistrer à nouveau"
     },
     "diveraIncoming": {
       "title": "En route ({count})",

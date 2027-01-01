@@ -526,16 +526,24 @@ depuis la liste de contrôle de l’événement et, sur le téléphone, en haut 
   réordonne pas quand on coche. Un clic sur la ligne fait avancer :
   *absent → présent → parti* → de nouveau *présent* (une nouvelle présence).
 - **Chaque clic compte tout de suite.** La ligne change avant la réponse du serveur ;
-  l’enregistrement se fait en arrière-plan. Sans réponse, la ligne indique « non
-  enregistré » et « Synchroniser à nouveau » apparaît au-dessus de la liste. Si le
-  serveur refuse un changement, la ligne revient en arrière et un message le dit.
-- **Dès le début de l’événement.** La première fois qu’une personne est cochée dans
-  l’appel, elle compte comme présente dès le début de l’événement – l’appel se fait en
-  général après coup. Qui revient après un « parti » compte dès maintenant. Qui
-  s’annonce lui-même (lien, QR, affiche, `/feld`) ou arrive par une affectation garde
-  l’heure réelle.
-- **Annuler :** ↶ et ↷ au-dessus de la liste annulent et rétablissent chaque étape,
-  aussi avec ⌘Z / Ctrl+Z.
+  chaque changement part tout de suite, comme une seule demande. Sans réponse, le
+  changement n’est **pas enregistré** : la ligne revient en arrière et indique « non
+  enregistré », et « Enregistrer à nouveau » apparaît au-dessus de la liste. Rien n’est
+  renvoyé tout seul. Si le serveur refuse un changement, la ligne revient en arrière et
+  un message le dit.
+- **À deux sur le même appel.** Si quelqu’un d’autre a modifié la même personne
+  entre-temps (un deuxième appareil, le lien de check-in), ton changement n’est pas
+  enregistré : la ligne montre l’état de l’autre, et un message nomme la personne. Rien
+  n’est écrasé en silence.
+- **Dès le début de l’événement.** Qui est coché dans l’appel sans avoir encore été
+  présent à cet événement compte comme présent dès le début de l’événement – l’appel se
+  fait en général après coup. Qui a déjà été là et revient compte dès maintenant. Qui
+  s’annonce lui-même (lien, QR, affiche, `/feld`), arrive par une affectation ou est
+  saisi comme nouvelle personne garde l’heure réelle.
+- **Annuler :** ↶ au-dessus de la liste annule la dernière étape, ↷ la rétablit juste
+  après, aussi avec ⌘Z / Ctrl+Z. Seul ce que l’étape a changé est remis. Si quelqu’un
+  d’autre a modifié la personne entre-temps, son état reste, et un message le dit. Les
+  étapes valent tant que tu restes dans l’appel.
 - Après un clic sur un résultat de recherche, la recherche est de nouveau vide et prête
   pour le nom suivant. « Présents seulement » masque tous les autres.
 - « Parti » veut dire : était là et s’est annoncé partant. Celui qui est rentré à
@@ -549,11 +557,15 @@ depuis la liste de contrôle de l’événement et, sur le téléphone, en haut 
 - **« À » se règle aussi tant que la personne est là :** dès cette heure, elle est
   « partie ». Un « À » ouvert se lit « encore là » ; une fois l’événement terminé, on y
   lit la fin de l’événement. « encore là » dans la roue rouvre la dernière présence.
+- **Après la fin de l’événement, aucune heure ne compte.** La roue n’accepte pas une
+  heure plus tardive, et qui était encore là à la fin de l’événement figure dans le
+  rapport d’événement jusqu’à la fin de l’événement – dans la liste et dans les heures.
 - La corbeille supprime une présence, « De retour » en commence une nouvelle.
 - En-tête : `{présents} présents · {partis} partis · {total} effectif`.
 - **« Annoncer tous partants »** (à l’ordinateur) met, à la fin de l’événement, tous les
   présents sur « parti ». Les affectations subsistent, les autres événements ne sont pas
-  touchés. Un ↶ ramène tout le monde.
+  touchés. Un ↶ ramène tout le monde – sauf ceux qui ont été modifiés entre-temps ; un
+  message les nomme.
 - Celui qui est encore affecté à une intervention reçoit une question à l’annonce de
   départ – ensuite il est annoncé partant, l’affectation reste. Le tableau est
   l’endroit qui peut la dissoudre ; une interdiction stricte obligerait à changer de

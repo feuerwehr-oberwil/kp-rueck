@@ -63,12 +63,14 @@ export function alignMinutes(stints: ApiAttendanceTimes[]): ApiAttendanceTimes[]
 }
 
 /** What is wrong with the times (a key of `kanban.attendance.times`), or null. The server's rules: in
- *  order, only the last stint open, nothing in the future. */
-export function timesProblem(stints: ApiAttendanceTimes[], now: number): 'order' | 'future' | null {
+ *  order, only the last stint open, nothing in the future and – at an Ereignis that has ended
+ *  (`eventEnd`) – nothing after its end: the hours stop there. */
+export function timesProblem(stints: ApiAttendanceTimes[], now: number, eventEnd: string | null = null): 'order' | 'future' | 'afterEnd' | null {
   if (stints.slice(0, -1).some((stint) => stint.checked_out_at === null)) return 'order'
   const instants = stints
     .flatMap(({ checked_in_at, checked_out_at }) => (checked_out_at == null ? [checked_in_at] : [checked_in_at, checked_out_at]))
     .map((iso) => new Date(iso).getTime())
   if (instants.some((at, i) => i > 0 && at < instants[i - 1])) return 'order'
-  return instants.some((at) => at > now) ? 'future' : null
+  if (instants.some((at) => at > now)) return 'future'
+  return eventEnd !== null && instants.some((at) => at > new Date(eventEnd).getTime()) ? 'afterEnd' : null
 }

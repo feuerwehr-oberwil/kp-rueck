@@ -3287,6 +3287,8 @@ export interface paths {
          *     `resume` (editor session only) takes back exactly that check-out instead of starting a
          *     new stint, or answers 409 when the person was checked in or out again meanwhile.
          *     `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
+         *     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
+         *     stints are not those any more.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_in_api_personnel_check_in__personnel_id__in_post"];
@@ -3315,6 +3317,8 @@ export interface paths {
          *     assignment standing.
          *     `only_if_free` is the board's check-out without a question: 409 when the person is
          *     bound after all (its view was stale), so it can ask first.
+         *     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
+         *     stints are not those any more.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_out_api_personnel_check_in__personnel_id__out_post"];
@@ -3338,7 +3342,8 @@ export interface paths {
          *
          *     Two doors like check-in: the link's token (somebody giving their own «bis 22:00» at the
          *     door) or an editor session with `event_id` (the KP, from a radio message). Only the
-         *     fields sent change; null clears one. Broadcasts the same `personnel_update` as a tick,
+         *     fields sent change; null clears one. `expected` is the Appell's guard: 409 when the plan is
+         *     not that one any more. Broadcasts the same `personnel_update` as a tick,
          *     so the Appell and the pickers show the new time without a reload.
          */
         put: operations["set_plan_api_personnel_check_in__personnel_id__plan_put"];
@@ -3374,7 +3379,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/personnel/check-in/{personnel_id}": {
+    "/api/personnel/check-in/event/{event_id}/times": {
         parameters: {
             query?: never;
             header?: never;
@@ -3382,18 +3387,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post?: never;
         /**
-         * Clear Attendance
-         * @description Back to "nicht anwesend" — the third step of the board's roll-call cycle.
+         * Correct Times Of Many
+         * @description The stints of several people in one step – the Appell takes «Alle auschecken» back with it.
          *
-         *     Deliberately editor-only and board-only. A crew member's phone can say they
-         *     arrived and that they left; "I was never here" is a correction of the record,
-         *     which belongs to whoever keeps it. Idempotent: clearing a person who has no
-         *     attendance row simply reports them absent.
+         *     Each person's write lands only while their record is still their `expected`; the others are
+         *     left alone and come back in `skipped`. One broadcast for the whole step.
          */
-        delete: operations["clear_attendance_api_personnel_check_in__personnel_id__delete"];
+        put: operations["correct_times_of_many_api_personnel_check_in_event__event_id__times_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3419,6 +3422,10 @@ export interface paths {
          *
          *     Already-departed rows keep their own departure time, nobody gains a row they never
          *     had, and no assignment is released.
+         *
+         *     Answers exactly the people it checked out, as they are now. Before the sweep each had the
+         *     same stints with the last one still open – the Appell builds its undo from this answer,
+         *     not from the list it shows.
          */
         post: operations["check_out_all_api_personnel_check_in_event__event_id__out_all_post"];
         delete?: never;
@@ -6852,6 +6859,26 @@ export interface components {
             merge_into_incident_id?: string | null;
         };
         /**
+         * AttendanceGuard
+         * @description The stints the Appell showed when the operator ticked a person. The check-in or check-out
+         *     lands only while the record is still that one (409): a tick never acts on a row somebody
+         *     else changed meanwhile.
+         */
+        AttendanceGuard: {
+            /** Expected */
+            expected: components["schemas"]["AttendanceTimes"][];
+        };
+        /**
+         * AttendancePlan
+         * @description «kommt um» / «geht um» as a surface showed them, both stated (null for none).
+         */
+        AttendancePlan: {
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
+        };
+        /**
          * AttendancePlanUpdate
          * @description «kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).
          *     With both sent, `planned_until` is after `planned_from`.
@@ -6865,6 +6892,8 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+            /** @description The Appell: the plan it showed. The write lands only while the plan is still that one (409). */
+            expected?: components["schemas"]["AttendancePlan"] | null;
         };
         /**
          * AttendanceStint
@@ -6894,6 +6923,41 @@ export interface components {
             checked_in_at: string;
             /** Checked Out At */
             checked_out_at?: string | null;
+        };
+        /**
+         * AttendanceTimesBulk
+         * @description The stints of several people in one step, each guarded by its own `expected`
+         *     (`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it.
+         */
+        AttendanceTimesBulk: {
+            /** People */
+            people: components["schemas"]["AttendanceTimesOfPerson"][];
+        };
+        /**
+         * AttendanceTimesBulkResult
+         * @description `written`: the people whose record was written, as it is now. `skipped`: the people left
+         *     alone, because their record was not the expected one any more or the write is not allowed.
+         */
+        AttendanceTimesBulkResult: {
+            /** Written */
+            written: components["schemas"]["PersonnelCheckInResponse"][];
+            /** Skipped */
+            skipped: string[];
+        };
+        /**
+         * AttendanceTimesOfPerson
+         * @description One person's part of a write for several people (`AttendanceTimesBulk`).
+         */
+        AttendanceTimesOfPerson: {
+            /** Expected */
+            expected: components["schemas"]["AttendanceTimes"][];
+            /** Stints */
+            stints: components["schemas"]["AttendanceTimes"][];
+            /**
+             * Personnel Id
+             * Format: uuid
+             */
+            personnel_id: string;
         };
         /**
          * AttendanceTimesUpdate
@@ -8262,7 +8326,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -25458,7 +25522,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AttendanceGuard"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -25467,6 +25535,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description The link is not valid any more, or nobody is signed in. */
@@ -25505,6 +25582,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description Send `token` or `event_id`, not both. A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -25532,7 +25618,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AttendanceGuard"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -25541,6 +25631,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description The link is not valid any more, or nobody is signed in. */
@@ -25570,8 +25669,17 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person is still assigned. */
+            /** @description The person is still assigned, or the attendance changed meanwhile. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25655,7 +25763,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person is not available. */
+            /** @description The person is not available, or the plan changed meanwhile. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25711,7 +25819,7 @@ export interface operations {
                     "application/json": components["schemas"]["PersonnelCheckInResponse"];
                 };
             };
-            /** @description The times overlap, run backwards or lie in the future. The body cannot be read. */
+            /** @description The times overlap, run backwards, lie in the future or after the Ereignisende. The body cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -25776,21 +25884,20 @@ export interface operations {
             };
         };
     };
-    clear_attendance_api_personnel_check_in__personnel_id__delete: {
+    correct_times_of_many_api_personnel_check_in_event__event_id__times_put: {
         parameters: {
-            query: {
-                /** @description Event whose attendance row is removed */
-                event_id: string;
-                /** @description The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again). */
-                departure?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
-                personnel_id: string;
+                event_id: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceTimesBulk"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -25798,7 +25905,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                    "application/json": components["schemas"]["AttendanceTimesBulkResult"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description Not signed in, or the session has ended. */
@@ -25819,8 +25935,8 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person does not exist. */
-            404: {
+            /** @description The Ereignis is archived and a stint would be opened. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25828,8 +25944,8 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The attendance changed meanwhile. */
-            409: {
+            /** @description The body is too large. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };

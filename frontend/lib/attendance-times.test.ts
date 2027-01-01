@@ -34,5 +34,9 @@ describe('the times the Appell corrects', () => {
     expect(timesProblem([stint('2027-01-01T12:00', '2027-01-01T06:30')], now)).toBe('order')
     expect(timesProblem([stint('2027-01-01T06:30', '2027-01-01T13:30'), stint('2027-01-01T13:00', null)], now)).toBe('order')
     expect(timesProblem([stint('2027-01-01T20:00', null)], now)).toBe('future')
+    // Ended at 18:00: a «Bis» of 18:30 would count half an hour nobody was on duty.
+    const ended = iso('2027-01-01T18:00')
+    expect(timesProblem([stint('2027-01-01T06:30', '2027-01-01T18:30')], now, ended)).toBe('afterEnd')
+    expect(timesProblem([stint('2027-01-01T06:30', '2027-01-01T18:00')], now, ended)).toBeNull()
   })
 })

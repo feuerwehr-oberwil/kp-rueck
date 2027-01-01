@@ -20,6 +20,7 @@ import type {
   ApiPersonnelUpdate,
   ApiAttendancePlan,
   ApiAttendanceTimes,
+  ApiAttendanceTimesOfPerson,
   ApiShareLink,
 } from '../types'
 
@@ -158,15 +159,17 @@ export class PersonnelApi {
    *  answered. The same stint continues («anwesend seit» and the plan kept); a 409 when that
    *  departure is gone (somebody checked the person in or out since).
    *  `fromStart`: the Appell's tick – a first arrival starts at the Ereignisbeginn.
+   *  `expected` (here and on the check-out): the stints the Appell showed – a 409
+   *  `attendance_changed` when the record is another by now.
    *  `origin` (on every write here): the tab's name for its own push, see `lib/own-push.ts`. */
   async checkInPersonnelForEvent(
     personnelId: string,
     eventId: string,
-    { resume, fromStart = false, origin }: { resume?: string; fromStart?: boolean; origin?: string } = {},
+    { resume, fromStart = false, expected, origin }: { resume?: string; fromStart?: boolean; expected?: ApiAttendanceTimes[]; origin?: string } = {},
   ): Promise<ApiCheckInResponse> {
     return httpRequest<ApiCheckInResponse>(
       `/api/personnel/check-in/${personnelId}/in?event_id=${encodeURIComponent(eventId)}${resume ? `&resume=${encodeURIComponent(resume)}` : ''}${fromStart ? '&from_start=true' : ''}`,
-      { method: 'POST', headers: originHeader(origin) }
+      { method: 'POST', headers: originHeader(origin), ...(expected && { body: JSON.stringify({ expected }) }) }
     )
   }
 
@@ -175,19 +178,20 @@ export class PersonnelApi {
   async checkOutPersonnelForEvent(
     personnelId: string,
     eventId: string,
-    { onlyIfFree = false, origin }: { onlyIfFree?: boolean; origin?: string } = {},
+    { onlyIfFree = false, expected, origin }: { onlyIfFree?: boolean; expected?: ApiAttendanceTimes[]; origin?: string } = {},
   ): Promise<ApiCheckInResponse> {
     return httpRequest<ApiCheckInResponse>(
       `/api/personnel/check-in/${personnelId}/out?event_id=${encodeURIComponent(eventId)}${onlyIfFree ? '&only_if_free=true' : ''}`,
-      { method: 'POST', headers: originHeader(origin) }
+      { method: 'POST', headers: originHeader(origin), ...(expected && { body: JSON.stringify({ expected }) }) }
     )
   }
 
-  /** «kommt um» / «geht um»: the Appell (editor session + `eventId`) or the check-in link (`token`). */
+  /** «kommt um» / «geht um»: the Appell (editor session + `eventId`) or the check-in link (`token`).
+   *  `plan.expected`: the plan the Appell showed – a 409 `attendance_changed` when it is another. */
   async setAttendancePlan(
     personnelId: string,
     door: { eventId: string; origin?: string } | { token: string },
-    plan: ApiAttendancePlan,
+    plan: ApiAttendancePlan & { expected?: Required<ApiAttendancePlan> },
   ): Promise<ApiPersonnelListItem> {
     const path = `/api/personnel/check-in/${personnelId}/plan`
     const body = { method: 'PUT', body: JSON.stringify(plan), headers: originHeader('origin' in door ? door.origin : undefined) }
@@ -211,8 +215,22 @@ export class PersonnelApi {
     )
   }
 
+  /** `correctAttendanceTimes` for several people in one step, each with its own `expected`: the
+   *  Appell takes «Alle auschecken» back with it. `skipped` names the people it left alone. */
+  async correctAttendanceTimesOfMany(
+    eventId: string,
+    people: ApiAttendanceTimesOfPerson[],
+    { origin }: { origin?: string } = {},
+  ): Promise<{ written: ApiCheckInResponse[]; skipped: string[] }> {
+    return httpRequest(`/api/personnel/check-in/event/${encodeURIComponent(eventId)}/times`, {
+      method: 'PUT',
+      body: JSON.stringify({ people }),
+      headers: originHeader(origin),
+    })
+  }
+
   /** "Alle auschecken" – everyone still present goes to `gegangen`, in one step. Board only.
-   *  Answers the people it checked out. */
+   *  Answers exactly the people it checked out, as they are now. */
   async checkOutAllPersonnel(eventId: string, { origin }: { origin?: string } = {}): Promise<ApiCheckInResponse[]> {
     return httpRequest<ApiCheckInResponse[]>(
       `/api/personnel/check-in/event/${encodeURIComponent(eventId)}/out-all`,

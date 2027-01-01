@@ -155,6 +155,8 @@ class ErrorCode(StrEnum):
     # Check-in, check-out and the attendance plan (409).
     PERSON_UNAVAILABLE = "person_unavailable"
     PERSON_STILL_ASSIGNED = "person_still_assigned"
+    # A guarded attendance write whose record is not the one its surface showed (409).
+    ATTENDANCE_CHANGED = "attendance_changed"
     # An assign onto an Einsatz that was deleted or merged meanwhile (409).
     INCIDENT_NOT_ON_BOARD = "incident_not_on_board"
     # Delete before archive (409).

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ApiCheckInResponse, ApiPersonnelListItem } from '@/lib/api-client'
+import { ApiError } from '@/lib/api/types'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const START = '2027-01-01T17:26:00.000Z'
@@ -12,6 +13,7 @@ const api = vi.hoisted(() => ({
   checkInPersonnelForEvent: vi.fn(),
   checkOutPersonnelForEvent: vi.fn(),
   correctAttendanceTimes: vi.fn(),
+  correctAttendanceTimesOfMany: vi.fn(),
   setAttendancePlan: vi.fn(),
   checkOutAllPersonnel: vi.fn(),
   getEventDiveraResponses: vi.fn(),
@@ -20,7 +22,8 @@ vi.mock('@/lib/api-client', async () => ({ ApiError: (await import('@/lib/api/ty
 vi.mock('@/lib/websocket-client', () => ({
   wsClient: { on: () => () => {}, getStatus: () => 'connected', onStatusChange: () => () => {} },
 }))
-vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+vi.mock('sonner', () => ({ toast }))
 // The board: person 3 is crew of Einsatz 12.
 vi.mock('@/lib/contexts/operations-context', () => ({
   useOperations: () => board,
@@ -70,7 +73,7 @@ function person(index: number, overrides: Partial<ApiPersonnelListItem> = {}): A
 const here = { checked_in: true, checked_in_at: START }
 const answer = (row: ApiPersonnelListItem, patch: Partial<ApiPersonnelListItem>): ApiCheckInResponse => ({ ...row, ...patch, changed: true })
 
-/** Each test is its own Ereignis: the tab keeps one store per Ereignis. */
+/** Each test is its own Ereignis, with its own roster read. */
 let events = 0
 async function openAppell(people: ApiPersonnelListItem[]) {
   api.getEventCheckInList.mockResolvedValue({ personnel: people })
@@ -87,6 +90,7 @@ const tick = (id: string) => fireEvent.click(within(rowOf(id)).getAllByRole('but
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) })
   Object.values(api).forEach((call) => call.mockReset())
+  toast.error.mockReset()
   api.getEventDiveraResponses.mockResolvedValue({ available: false, reason: 'not_configured', counts: { coming: 0, not_coming: 0 } })
   renders.clear()
 })
@@ -104,7 +108,7 @@ describe('the Appell page', () => {
     // No answer yet: the row is ticked, and the header counts it.
     expect(rowOf('p-07').dataset.state).toBe('present')
     expect(screen.getByText(/21 anwesend/)).toBeInTheDocument()
-    expect(api.checkInPersonnelForEvent).toHaveBeenCalledWith('p-07', 'ev-1', { fromStart: true, origin: expect.any(String) })
+    expect(api.checkInPersonnelForEvent).toHaveBeenCalledWith('p-07', 'ev-1', { fromStart: true, expected: [], origin: expect.any(String) })
     expect([...renders.keys()]).toEqual(['p-07'])
 
     land(answer(people[6], here))
@@ -137,13 +141,20 @@ describe('the Appell page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Trotzdem auschecken' }))
     await waitFor(() => expect(rowOf('p-03').dataset.state).toBe('left'))
-    expect(api.checkOutPersonnelForEvent).toHaveBeenCalledWith('p-03', expect.any(String), { onlyIfFree: false, origin: expect.any(String) })
+    expect(api.checkOutPersonnelForEvent).toHaveBeenCalledWith('p-03', expect.any(String), {
+      onlyIfFree: false,
+      expected: [{ checked_in_at: START, checked_out_at: null }],
+      origin: expect.any(String),
+    })
   })
 
   it('the clock opens the stretches; «Bis» on the running one ends it at once, with no save button', async () => {
     const user = userEvent.setup()
-    await openAppell([person(1, here)])
-    api.correctAttendanceTimes.mockReturnValue(new Promise(() => {}))
+    const people = [person(1, here)]
+    await openAppell(people)
+    let land: (value: ApiCheckInResponse) => void = () => {}
+    api.correctAttendanceTimes.mockReturnValue(new Promise<ApiCheckInResponse>((resolve) => (land = resolve)))
+    api.correctAttendanceTimesOfMany.mockReturnValue(new Promise(() => {}))
 
     await user.click(screen.getByRole('button', { name: 'Zeiten von Person 01' }))
     const sheet = await screen.findByRole('dialog')
@@ -168,11 +179,56 @@ describe('the Appell page', () => {
       { origin: expect.any(String) },
     )
 
-    // ↶ puts the person back in, at once.
-    api.correctAttendanceTimes.mockClear()
+    // Nothing to take back before the server has answered; then ↶ puts the person back in, at
+    // once, as one write guarded by the record the server answered.
     await user.keyboard('{Escape}')
+    expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeDisabled()
+    const left = { checked_in: false, checked_in_at: START, checked_out_at: clock.toISOString() }
+    land(answer(people[0], left))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(rowOf('p-01').dataset.state).toBe('present')
+    expect(api.correctAttendanceTimesOfMany).toHaveBeenCalledWith(
+      expect.any(String),
+      [
+        {
+          personnel_id: 'p-01',
+          expected: [{ checked_in_at: START, checked_out_at: clock.toISOString() }],
+          stints: [{ checked_in_at: START, checked_out_at: null }],
+        },
+      ],
+      { origin: expect.any(String) },
+    )
+  })
+
+  it('no answer: the row goes back and says «nicht gespeichert», and only the operator sends it again', async () => {
+    await openAppell([person(1), person(2)])
+    api.checkInPersonnelForEvent.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockReturnValue(new Promise(() => {}))
+
+    tick('p-01')
+    expect(rowOf('p-01').dataset.state).toBe('present')
+    await waitFor(() => expect(rowOf('p-01').dataset.state).not.toBe('present'))
+    expect(within(rowOf('p-01')).getByText('nicht gespeichert')).toBeInTheDocument()
+    expect(screen.getByText('1 Person nicht gespeichert')).toBeInTheDocument()
+    expect(toast.error).toHaveBeenCalledWith('Nicht gespeichert: Person 01')
+    expect(api.checkInPersonnelForEvent).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Nochmals speichern' }))
+    expect(api.checkInPersonnelForEvent).toHaveBeenCalledTimes(2)
+    expect(rowOf('p-01').dataset.state).toBe('present')
+  })
+
+  it('somebody else changed the person meanwhile: nothing is written, the row shows their record and says so', async () => {
+    await openAppell([person(1, here)])
+    api.checkOutPersonnelForEvent.mockRejectedValue(new ApiError('changed', 409, true, 'attendance_changed'))
+    const theirs = person(1, { checked_in: false, checked_in_at: START, checked_out_at: '2027-01-01T19:30:00.000Z' })
+    api.getEventCheckInList.mockResolvedValue({ personnel: [theirs] })
+
+    tick('p-01')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Inzwischen von jemand anderem geändert – nichts gespeichert: Person 01'))
+    await waitFor(() => expect(api.getEventCheckInList).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(rowOf('p-01').dataset.state).toBe('left'))
+    expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeDisabled()
   })
 
   it('a time in the future is said in the wheel and never sent', async () => {

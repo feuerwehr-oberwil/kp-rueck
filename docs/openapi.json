@@ -14771,7 +14771,7 @@
           "personnel-checkin"
         ],
         "summary": "Check In",
-        "description": "Check in a person (mark as present for the event).\n\nEither a valid check-in token or an editor session with `event_id`.\n`resume` (editor session only) takes back exactly that check-out instead of starting a\nnew stint, or answers 409 when the person was checked in or out again meanwhile.\n`from_start` (editor session only) is the Appell's tick; every other door keeps its clock.\nBroadcasts real-time update via WebSocket.",
+        "description": "Check in a person (mark as present for the event).\n\nEither a valid check-in token or an editor session with `event_id`.\n`resume` (editor session only) takes back exactly that check-out instead of starting a\nnew stint, or answers 409 when the person was checked in or out again meanwhile.\n`from_start` (editor session only) is the Appell's tick; every other door keeps its clock.\nA body with `expected` (editor session only) is the Appell's guard: 409 when the person's\nstints are not those any more.\nBroadcasts real-time update via WebSocket.",
         "operationId": "check_in_api_personnel_check_in__personnel_id__in_post",
         "security": [
           {
@@ -14861,6 +14861,23 @@
             "description": "Board only, the Appell's tick: a first arrival starts at the Ereignisbeginn, not at the clock. A return starts at the clock."
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AttendanceGuard"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Guard"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -14868,6 +14885,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonnelCheckInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -14912,6 +14939,16 @@
               }
             }
           },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Send `token` or `event_id`, not both. A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
@@ -14938,7 +14975,7 @@
           "personnel-checkin"
         ],
         "summary": "Check Out",
-        "description": "Check out a person from the event (mark as left).\n\nEither a valid check-in token or an editor session with `event_id`.\nAn assigned person is refused through the phone (it has no way to release the\nassignment) and allowed through the board, which warns first and leaves the\nassignment standing.\n`only_if_free` is the board's check-out without a question: 409 when the person is\nbound after all (its view was stale), so it can ask first.\nBroadcasts real-time update via WebSocket.",
+        "description": "Check out a person from the event (mark as left).\n\nEither a valid check-in token or an editor session with `event_id`.\nAn assigned person is refused through the phone (it has no way to release the\nassignment) and allowed through the board, which warns first and leaves the\nassignment standing.\n`only_if_free` is the board's check-out without a question: 409 when the person is\nbound after all (its view was stale), so it can ask first.\nA body with `expected` (editor session only) is the Appell's guard: 409 when the person's\nstints are not those any more.\nBroadcasts real-time update via WebSocket.",
         "operationId": "check_out_api_personnel_check_in__personnel_id__out_post",
         "security": [
           {
@@ -15009,6 +15046,23 @@
             "description": "Board: refuse (409) when an assignment or a function still binds the person"
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AttendanceGuard"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Guard"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -15016,6 +15070,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PersonnelCheckInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -15051,7 +15115,17 @@
             }
           },
           "409": {
-            "description": "The person is still assigned.",
+            "description": "The person is still assigned, or the attendance changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15086,7 +15160,7 @@
           "personnel-checkin"
         ],
         "summary": "Set Plan",
-        "description": "«kommt um» / «geht um» – the Appell's time chip, or the person on the check-in link.\n\nTwo doors like check-in: the link's token (somebody giving their own «bis 22:00» at the\ndoor) or an editor session with `event_id` (the KP, from a radio message). Only the\nfields sent change; null clears one. Broadcasts the same `personnel_update` as a tick,\nso the Appell and the pickers show the new time without a reload.",
+        "description": "«kommt um» / «geht um» – the Appell's time chip, or the person on the check-in link.\n\nTwo doors like check-in: the link's token (somebody giving their own «bis 22:00» at the\ndoor) or an editor session with `event_id` (the KP, from a radio message). Only the\nfields sent change; null clears one. `expected` is the Appell's guard: 409 when the plan is\nnot that one any more. Broadcasts the same `personnel_update` as a tick,\nso the Appell and the pickers show the new time without a reload.",
         "operationId": "set_plan_api_personnel_check_in__personnel_id__plan_put",
         "security": [
           {
@@ -15207,7 +15281,7 @@
             }
           },
           "409": {
-            "description": "The person is not available.",
+            "description": "The person is not available, or the plan changed meanwhile.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15305,7 +15379,7 @@
             }
           },
           "400": {
-            "description": "The times overlap, run backwards or lie in the future. The body cannot be read.",
+            "description": "The times overlap, run backwards, lie in the future or after the Ereignisende. The body cannot be read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15384,14 +15458,14 @@
         }
       }
     },
-    "/api/personnel/check-in/{personnel_id}": {
-      "delete": {
+    "/api/personnel/check-in/event/{event_id}/times": {
+      "put": {
         "tags": [
           "personnel-checkin"
         ],
-        "summary": "Clear Attendance",
-        "description": "Back to \"nicht anwesend\" — the third step of the board's roll-call cycle.\n\nDeliberately editor-only and board-only. A crew member's phone can say they\narrived and that they left; \"I was never here\" is a correction of the record,\nwhich belongs to whoever keeps it. Idempotent: clearing a person who has no\nattendance row simply reports them absent.",
-        "operationId": "clear_attendance_api_personnel_check_in__personnel_id__delete",
+        "summary": "Correct Times Of Many",
+        "description": "The stints of several people in one step – the Appell takes «Alle auschecken» back with it.\n\nEach person's write lands only while their record is still their `expected`; the others are\nleft alone and come back in `skipped`. One broadcast for the whole step.",
+        "operationId": "correct_times_of_many_api_personnel_check_in_event__event_id__times_put",
         "security": [
           {
             "SessionCookie": []
@@ -15399,54 +15473,43 @@
         ],
         "parameters": [
           {
-            "name": "personnel_id",
+            "name": "event_id",
             "in": "path",
             "required": true,
             "schema": {
               "type": "string",
               "format": "uuid",
-              "title": "Personnel Id"
-            }
-          },
-          {
-            "name": "event_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "Event whose attendance row is removed",
               "title": "Event Id"
-            },
-            "description": "Event whose attendance row is removed"
-          },
-          {
-            "name": "departure",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date-time"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again).",
-              "title": "Departure"
-            },
-            "description": "The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again)."
+            }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceTimesBulk"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PersonnelCheckInResponse"
+                  "$ref": "#/components/schemas/AttendanceTimesBulkResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -15471,8 +15534,8 @@
               }
             }
           },
-          "404": {
-            "description": "The person does not exist.",
+          "409": {
+            "description": "The Ereignis is archived and a stint would be opened.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15481,8 +15544,8 @@
               }
             }
           },
-          "409": {
-            "description": "The attendance changed meanwhile.",
+          "413": {
+            "description": "The body is too large.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15517,7 +15580,7 @@
           "personnel-checkin"
         ],
         "summary": "Check Out All",
-        "description": "Send everyone still present at this Ereignis home (\"Alle abmelden\").\n\nBoard only, deliberately: the phone is a self-report and nobody checks thirty-four\nother people out from it. That asymmetry is the direction the parity rule does not\npolice — a route with no field twin is fine, a *field* route with no board twin is\nthe hole this plan closes.\n\nAlready-departed rows keep their own departure time, nobody gains a row they never\nhad, and no assignment is released.",
+        "description": "Send everyone still present at this Ereignis home (\"Alle abmelden\").\n\nBoard only, deliberately: the phone is a self-report and nobody checks thirty-four\nother people out from it. That asymmetry is the direction the parity rule does not\npolice — a route with no field twin is fine, a *field* route with no board twin is\nthe hole this plan closes.\n\nAlready-departed rows keep their own departure time, nobody gains a row they never\nhad, and no assignment is released.\n\nAnswers exactly the people it checked out, as they are now. Before the sweep each had the\nsame stints with the last one still open – the Appell builds its undo from this answer,\nnot from the list it shows.",
         "operationId": "check_out_all_api_personnel_check_in_event__event_id__out_all_post",
         "security": [
           {
@@ -30993,6 +31056,59 @@
         "title": "AttachEmergencyRequest",
         "description": "Request to attach a Divera emergency to an Event.\n\n``merge_into_incident_id``: the operator answered «Zusammenführen» to the\nduplicate hint — the alarm becomes a Nachtrag on that open card instead of\na card of its own (services/duplicates.py; undoable with «Trennen»)."
       },
+      "AttendanceGuard": {
+        "properties": {
+          "expected": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Expected"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected"
+        ],
+        "title": "AttendanceGuard",
+        "description": "The stints the Appell showed when the operator ticked a person. The check-in or check-out\nlands only while the record is still that one (409): a tick never acts on a row somebody\nelse changed meanwhile."
+      },
+      "AttendancePlan": {
+        "properties": {
+          "planned_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned From"
+          },
+          "planned_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planned Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "planned_from",
+          "planned_until"
+        ],
+        "title": "AttendancePlan",
+        "description": "«kommt um» / «geht um» as a surface showed them, both stated (null for none)."
+      },
       "AttendancePlanUpdate": {
         "properties": {
           "planned_from": {
@@ -31018,6 +31134,17 @@
               }
             ],
             "title": "Planned Until"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttendancePlan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Appell: the plan it showed. The write lands only while the plan is still that one (409)."
           }
         },
         "type": "object",
@@ -31071,6 +31198,84 @@
         ],
         "title": "AttendanceTimes",
         "description": "One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."
+      },
+      "AttendanceTimesBulk": {
+        "properties": {
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimesOfPerson"
+            },
+            "type": "array",
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "People"
+          }
+        },
+        "type": "object",
+        "required": [
+          "people"
+        ],
+        "title": "AttendanceTimesBulk",
+        "description": "The stints of several people in one step, each guarded by its own `expected`\n(`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it."
+      },
+      "AttendanceTimesBulkResult": {
+        "properties": {
+          "written": {
+            "items": {
+              "$ref": "#/components/schemas/PersonnelCheckInResponse"
+            },
+            "type": "array",
+            "title": "Written"
+          },
+          "skipped": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "written",
+          "skipped"
+        ],
+        "title": "AttendanceTimesBulkResult",
+        "description": "`written`: the people whose record was written, as it is now. `skipped`: the people left\nalone, because their record was not the expected one any more or the write is not allowed."
+      },
+      "AttendanceTimesOfPerson": {
+        "properties": {
+          "expected": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Expected"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Stints"
+          },
+          "personnel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Personnel Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected",
+          "stints",
+          "personnel_id"
+        ],
+        "title": "AttendanceTimesOfPerson",
+        "description": "One person's part of a write for several people (`AttendanceTimesBulk`)."
       },
       "AttendanceTimesUpdate": {
         "properties": {
@@ -34183,6 +34388,7 @@
           "driver_moved",
           "person_unavailable",
           "person_still_assigned",
+          "attendance_changed",
           "incident_not_on_board",
           "event_not_archived",
           "notification_changed",

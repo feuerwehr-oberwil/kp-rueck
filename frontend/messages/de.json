@@ -1260,7 +1260,7 @@
       "pageTitle": "Appell",
       "timesOf": "Zeiten von {name}",
       "unsyncedRow": "nicht gespeichert",
-      "unsynced": "{count, plural, one {# Person} other {# Personen}} noch nicht gespeichert",
+      "unsynced": "{count, plural, one {# Person} other {# Personen}} nicht gespeichert",
       "undo": "Rückgängig",
       "redo": "Wiederholen",
       "onlyPresent": "Nur Anwesende",
@@ -1284,8 +1284,13 @@
         "to": "Bis",
         "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
         "future": "Die Zeit liegt in der Zukunft.",
-        "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
-      }
+        "afterEnd": "Die Zeit liegt nach dem Ereignisende."
+      },
+      "changed": "Inzwischen von jemand anderem geändert – nichts gespeichert: {names}",
+      "changedStep": "Inzwischen von jemand anderem geändert – nichts gespeichert.",
+      "notSaved": "Nicht gespeichert: {names}",
+      "notSavedStep": "Nicht gespeichert. Bitte nochmals versuchen.",
+      "retryUnsaved": "Nochmals speichern"
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",
@@ -4294,6 +4299,7 @@
       "driver_moved": "Die Person fährt das andere Fahrzeug nicht mehr. Bitte neu wählen.",
       "person_unavailable": "Diese Person ist als nicht verfügbar gemeldet.",
       "person_still_assigned": "Die Person ist noch zugewiesen.",
+      "attendance_changed": "Jemand hat diese Anwesenheit inzwischen geändert – nichts gespeichert.",
       "incident_not_on_board": "Dieser Einsatz ist nicht mehr auf dem Board (gelöscht oder zusammengeführt).",
       "event_not_archived": "Das Ereignis muss vor dem Löschen archiviert werden.",
       "notification_changed": "Die Meldung hat sich inzwischen geändert. Bitte neu lesen.",

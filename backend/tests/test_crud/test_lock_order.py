@@ -15,7 +15,7 @@ only a genuine second transaction shows who waits for whom.
 import asyncio
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
@@ -315,18 +315,27 @@ async def test_personnel_delete_locks_the_incidents_it_nulls_before_the_person(b
         assert await db.scalar(select(Incident.leader_personnel_id).where(Incident.id == board.loose_id)) is None
 
 
-async def test_clearing_attendance_waits_for_the_person_lock(board: Board):
-    # A check-out undo holds the person while it reads the departure it takes back; the
-    # Appell's «nicht anwesend» must queue behind it, not delete the row under it (→ 500).
-    async with board.sessions() as undo, board.sessions() as clearing:
-        await lock_resource(undo, "personnel", board.person_id)
-        clear = asyncio.create_task(checkin_crud.clear_personnel_attendance(clearing, board.event_id, board.person_id))
+async def test_a_plan_write_waits_for_the_person_lock(board: Board):
+    # A check-in holds the person while it writes the row; «geht um» must queue behind it and
+    # then read the row fresh, not merge its plan into the row it saw before.
+    async with board.sessions() as holding, board.sessions() as planning:
+        await lock_resource(holding, "personnel", board.person_id)
+        plan = asyncio.create_task(
+            checkin_crud.set_attendance_plan(
+                planning,
+                board.event_id,
+                board.person_id,
+                schemas.AttendancePlanUpdate(planned_until=datetime.now(UTC) + timedelta(hours=2)),
+                None,
+                _request(),
+            )
+        )
         await wait_until_blocked(board.sessions)
-        assert not clear.done()
-        await undo.commit()
+        assert not plan.done()
+        await holding.commit()
 
-        assert await asyncio.wait_for(clear, timeout=10) is not None
-        await clearing.rollback()
+        assert await asyncio.wait_for(plan, timeout=10) is not None
+        await planning.rollback()
 
 
 async def test_an_exact_reko_release_waits_for_the_incident_lock(board: Board):
