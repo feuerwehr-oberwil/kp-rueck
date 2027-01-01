@@ -796,3 +796,14 @@ async def test_the_same_call_from_divera_is_flagged_in_both_orders(
     first, second = (cards["kp-front"], cards["divera"]) if front_first else (cards["divera"], cards["kp-front"])
     assert second.possible_duplicate_of_id == first.id
     assert first.possible_duplicate_of_id is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_another_senders_upstream_pair_never_swallows_its_alarm(
+    client: AsyncClient, db_session: AsyncSession, webhook_secret: str
+):
+    db_session.add(DiveraEmergency(divera_id=4711, source="divera", source_id="4711", title="W", raw_payload_json={}))
+    await db_session.commit()
+    ack = await _deliver(client, source="leitstelle", upstream_source="divera", upstream_id="4711")
+    assert ack["created"] is True

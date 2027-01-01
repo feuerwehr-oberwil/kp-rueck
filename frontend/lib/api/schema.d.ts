@@ -264,7 +264,7 @@ export interface paths {
          *
          *     1. Validates the shared webhook secret (query param or X-Webhook-Secret header)
          *     2. Deduplicates redeliveries by (source, source_id) when source_id is given, and answers with
-         *        the pool's alarm when the sender names it (upstream_source + upstream_id). A repeat from
+         *        the pool's alarm when KP Front names it (upstream_source + upstream_id). A repeat from
          *        KP Front with another address offers it on the card (``services/new_address.py``)
          *     3. Stores the alarm in the pool
          *     4. Auto-attaches it (as a new incident) to the newest active event that has

@@ -84,7 +84,7 @@ async def receive_alarm(
 
     1. Validates the shared webhook secret (query param or X-Webhook-Secret header)
     2. Deduplicates redeliveries by (source, source_id) when source_id is given, and answers with
-       the pool's alarm when the sender names it (upstream_source + upstream_id). A repeat from
+       the pool's alarm when KP Front names it (upstream_source + upstream_id). A repeat from
        KP Front with another address offers it on the card (``services/new_address.py``)
     3. Stores the alarm in the pool
     4. Auto-attaches it (as a new incident) to the newest active event that has
@@ -113,8 +113,9 @@ async def receive_alarm(
                     await take_version(db, existing.id, alarm, int(time.time()))
                 return ack
 
-        # The sender says which alarm its Einsatz already holds: that one is in the pool.
-        if alarm.upstream_source is not None and alarm.upstream_id is not None:
+        # KP Front says which alarm its Einsatz already holds: that one is in the pool. Another
+        # sender's pair is ignored, so its alarm always comes in.
+        if alarm.source == KP_FRONT and alarm.upstream_source is not None and alarm.upstream_id is not None:
             upstream = await divera_crud.get_emergency_by_source(db, alarm.upstream_source, alarm.upstream_id)
             # Hidden from the pool without a card, nobody would see it.
             if upstream and not (upstream.is_archived and upstream.created_incident_id is None):
@@ -124,10 +125,9 @@ async def receive_alarm(
         emergency = await divera_crud.create_alarm_emergency(db, alarm)
 
         logger.info(
-            "New alarm received via generic webhook: %s:%s, Title: %s",
+            "New alarm received via generic webhook: %s:%s",
             emergency.source,
             emergency.source_id,
-            emergency.title,
         )
 
         incident = await try_auto_attach(db, emergency)
