@@ -476,6 +476,7 @@ async def unassign_resource(
     *,
     incident_id: uuid.UUID,
     stamp_leader_of_record: bool = True,
+    key_share: bool = False,
 ) -> IncidentAssignment | None:
     """
     Release a resource from the incident ``incident_id``; returns the released row.
@@ -497,8 +498,11 @@ async def unassign_resource(
     ``stamp_leader_of_record=False`` is for the bulk release only — see
     ``auto_release_incident_resources``. A single release IS a leader change
     (the EL drives off, the next person takes over) and must move the record.
+
+    ``key_share``: the card FOR NO KEY UPDATE – the caller holds the numbering lock, whose
+    waiters may key-share the card (``crud/locking.py``).
     """
-    await db.execute(select(Incident.id).where(Incident.id == incident_id).with_for_update())
+    await db.execute(select(Incident.id).where(Incident.id == incident_id).with_for_update(key_share=key_share))
     assignment = await db.scalar(
         select(IncidentAssignment)
         .where(

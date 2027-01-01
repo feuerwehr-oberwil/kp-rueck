@@ -325,6 +325,8 @@ async def unassign_reko_personnel_from_incident(
     assignment_id: uuid.UUID | None = None,
     current_user: User | None = None,
     request: Request | None = None,
+    *,
+    key_share: bool = False,
 ) -> bool:
     """
     Unassign a Reko personnel from an incident.
@@ -339,13 +341,15 @@ async def unassign_reko_personnel_from_incident(
             Only that row goes, still active – without it, any active row of the person on
             the incident, whatever its purpose: a crew row the board drew as Reko included.
         current_user, request: for the audit entry of a crew row's release.
+        key_share: the card FOR NO KEY UPDATE – the caller holds the numbering lock, whose
+            waiters may key-share the card (``crud/locking.py``).
 
     Returns:
         True if unassignment was successful, False otherwise
     """
     # The incident first, like every release (crud/locking.py step 2), so the row read
     # below stays what it is until this transaction ends.
-    await db.execute(select(Incident.id).where(Incident.id == incident_id).with_for_update())
+    await db.execute(select(Incident.id).where(Incident.id == incident_id).with_for_update(key_share=key_share))
     query = select(IncidentAssignment).where(
         IncidentAssignment.incident_id == incident_id,
         IncidentAssignment.resource_type == "personnel",
@@ -363,7 +367,7 @@ async def unassign_reko_personnel_from_incident(
     if assignment.purpose == "crew":
         # A crew row the board drew as Reko: the crew release, which hands the
         # Einsatzleiter role on and writes the audit entry.
-        await unassign_resource(db, assignment.id, current_user, request, incident_id=incident_id)
+        await unassign_resource(db, assignment.id, current_user, request, incident_id=incident_id, key_share=key_share)
         return True
 
     assignment.unassigned_at = datetime.now(UTC)

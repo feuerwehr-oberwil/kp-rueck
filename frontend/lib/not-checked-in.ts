@@ -17,8 +17,9 @@ export function checkedInNow(person: Person, status: PersonStatus = person.statu
   return { ...person, notCheckedIn: undefined, status, checkedInAt: new Date().toISOString() }
 }
 
-/** Two names that mean one roster entry: case and spacing do not count (the server's `name_key`). */
+/** Two names that mean one roster entry: case and spacing do not count, and «ß» is «ss» as in
+ *  the server's case folding (`name_key`). */
 export function sameName(a: string, b: string): boolean {
-  const key = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase()
+  const key = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase().replace(/ß/g, "ss")
   return key(a) === key(b)
 }

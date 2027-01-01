@@ -55,6 +55,7 @@ from app.models import (
     AuftragTemplateResource,
     DiveraEmergency,
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -530,6 +531,78 @@ async def test_a_reko_replacement_locks_the_incoming_person_with_the_crew_it_may
         async with board.sessions() as db:
             await db.execute(delete(IncidentAssignment).where(IncidentAssignment.incident_id == board.loose_id))
             await db.execute(delete(Personnel).where(Personnel.id.in_([successor_id, outgoing_id, incoming_id])))
+            await db.commit()
+
+
+@pytest.mark.parametrize("route", ["replace", "handover"])
+async def test_a_reko_pick_with_check_in_does_not_wait_for_a_pendenz_on_its_card(board: Board, route: str):
+    # A Pendenz key-shares its card, then waits for the numbering lock. The Reko pick holds that
+    # lock for its check-in: the release of the old Reko and the move to «Reko» keep the card
+    # FOR NO KEY UPDATE, or each would wait for the other.
+    outgoing_id, incoming_id = uuid4(), uuid4()
+    async with board.sessions() as db:
+        db.add_all(
+            [
+                Personnel(id=outgoing_id, name="Alt Anna", status="available"),
+                Personnel(id=incoming_id, name="Neu Nina", status="available"),
+            ]
+        )
+        await db.flush()
+        db.add_all(
+            [
+                EventSpecialFunction(event_id=board.event_id, personnel_id=person_id, function_type="reko")
+                for person_id in (outgoing_id, incoming_id)
+            ]
+        )
+        db.add(
+            IncidentAssignment(
+                incident_id=board.loose_id, resource_type="personnel", resource_id=outgoing_id, purpose="reko"
+            )
+        )
+        loose = await db.get(Incident, board.loose_id)
+        assert loose is not None
+        loose.status = "incoming"
+        await db.commit()
+    try:
+        async with board.sessions() as pendenz, board.sessions() as picking:
+            await pendenz.execute(
+                select(Incident.id).where(Incident.id == board.loose_id).with_for_update(read=True, key_share=True)
+            )
+            user = await picking.get(User, board.user_id)
+            assert user is not None
+            if route == "replace":
+                body = schemas.AssignRekoPersonnelRequest(personnel_id=incoming_id, check_in=True)
+                write = reko_api.assign_reko_personnel(
+                    board.loose_id, body, _request(), BackgroundTasks(), user, picking
+                )
+            else:
+                write = reko_api.transfer_reko_assignments(
+                    _request(),
+                    BackgroundTasks(),
+                    user,
+                    outgoing_id,
+                    incoming_id,
+                    board.event_id,
+                    picking,
+                    mark_as_reko=False,
+                    check_in=True,
+                )
+            await asyncio.wait_for(write, timeout=5)
+            await picking.commit()
+            await pendenz.commit()
+
+        async with board.sessions() as db:
+            active = await db.scalars(
+                select(IncidentAssignment.resource_id).where(
+                    IncidentAssignment.incident_id == board.loose_id, IncidentAssignment.unassigned_at.is_(None)
+                )
+            )
+            assert set(active) == {incoming_id}
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(IncidentAssignment).where(IncidentAssignment.incident_id == board.loose_id))
+            await db.execute(delete(EventAttendance).where(EventAttendance.personnel_id == incoming_id))
+            await db.execute(delete(Personnel).where(Personnel.id.in_([outgoing_id, incoming_id])))
             await db.commit()
 
 

@@ -417,7 +417,8 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   «Nicht eingecheckt» (`useOperations().notCheckedIn`, `lib/not-checked-in.ts`; nobody «nicht
   verfügbar»). Their tile says «wird eingecheckt», and the pick sends `check_in: true` with the
   assignment: the server assigns and checks in in one transaction, a toast says both. The search
-  covers both blocks. The person bar and every other list keep `personnel`, the people checked
+  covers both blocks, in every mode of a picker, and everybody who is not checked in stands in
+  the last group (a Reko holder too: `notCheckedIn` carries `isReko`). The person bar and every other list keep `personnel`, the people checked
   in. A new picker of people takes both lists. Only a picker says `checkIn` to the shared assign
   actions: a drop or the undo of a release checks nobody in. The board load writes both lists
   with the snapshot it accepts.

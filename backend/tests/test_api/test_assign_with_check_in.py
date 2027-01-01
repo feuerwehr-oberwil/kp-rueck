@@ -329,3 +329,33 @@ class TestRekoPickIsOneStep:
         assert response.json()["transferred_count"] == 1
         assert _is_operator_check_in(await _attendance(db_session, test_event, test_personnel), test_editor)
         assert await _is_reko(db_session, test_event, test_personnel)
+
+    async def test_handover_of_nothing_is_refused_and_writes_nothing(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_personnel: Personnel,
+    ):
+        """The source's last open Reko was filed while the picker was open."""
+        leaving = Personnel(id=uuid4(), name="Anna Reko", role="Soldat", status="available")
+        db_session.add(leaving)
+        await db_session.flush()
+        db_session.add(EventSpecialFunction(event_id=test_event.id, personnel_id=leaving.id, function_type="reko"))
+        await db_session.commit()
+
+        response = await editor_client.post(
+            "/api/reko/transfer-rekos",
+            params={
+                "from_personnel_id": str(leaving.id),
+                "to_personnel_id": str(test_personnel.id),
+                "event_id": str(test_event.id),
+                "mark_as_reko": True,
+                "check_in": True,
+            },
+        )
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "reko_handover_nothing"
+        assert await _attendance(db_session, test_event, test_personnel) is None
+        assert not await _is_reko(db_session, test_event, test_personnel)

@@ -45,7 +45,7 @@ from ..logging_config import get_logger
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event, Incident, IncidentAssignment, Personnel, RekoReport, User
 from ..storable_body import StorableRoute
-from ..utils.error_codes import CodedHTTPException, ErrorCode
+from ..utils.error_codes import CodedHTTPException, DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_assignment_update,
@@ -1203,7 +1203,12 @@ async def assign_reko_personnel(
     # If a different Reko person is assigned, unassign them first
     if currently_assigned_id is not None:
         await reko_assign_crud.unassign_reko_personnel_from_incident(
-            db, incident_id, currently_assigned_id, current_user=current_user, request=request
+            db,
+            incident_id,
+            currently_assigned_id,
+            current_user=current_user,
+            request=request,
+            key_share=assignment.check_in,
         )
         logger.info(
             "Unassigned previous Reko personnel %s from incident %s for replacement",
@@ -1241,6 +1246,7 @@ async def assign_reko_personnel(
             current_user=current_user,
             request=request,
             notes="Automatisch verschoben: Reko-Person zugewiesen",
+            key_share=assignment.check_in,
         )
         logger.info(
             "Auto-moved incident %s from incoming to reko after reko assignment",
@@ -1316,7 +1322,12 @@ async def unassign_reko_personnel(
     "/transfer-rekos",
     status_code=status.HTTP_200_OK,
     response_model=schemas.RekoTransferResult,
-    responses=refusals({404: "The Ereignis or the person does not exist.", 409: NOT_ASSIGNABLE}),
+    responses=refusals(
+        {
+            404: "The Ereignis or the person does not exist.",
+            409: f"{NOT_ASSIGNABLE} The source person has no open Reko left to hand over.",
+        }
+    ),
 )
 async def transfer_reko_assignments(
     request: Request,
@@ -1355,6 +1366,16 @@ async def transfer_reko_assignments(
     event = await db.get(Event, event_id)
     if to_person is None or event is None:
         raise HTTPException(status_code=404, detail=ErrorMessages.NOT_FOUND)
+    # Read again under the locks: when the source's last open Reko was filed or released while
+    # the picker was open, there is nothing to hand over and nothing is written.
+    held_now = await reko_assign_crud.get_reko_assignments_for_personnel(db, event_id, from_personnel_id)
+    if not any(
+        a["is_active_assignment"]
+        and (incident := locked.get(a["incident_id"])) is not None
+        and incident.status in ("incoming", "reko")
+        for a in held_now
+    ):
+        raise DomainError(ErrorCode.REKO_HANDOVER_NOTHING, "Die Person hat keine offenen Rekos mehr zum Übergeben.")
     try:
         await _join_as_reko(
             db,
@@ -1378,7 +1399,12 @@ async def transfer_reko_assignments(
             assignments_crud.ensure_assignable(to_person, event=event, incident=incident)
             # Unassign old person
             await reko_assign_crud.unassign_reko_personnel_from_incident(
-                db, assignment["incident_id"], from_personnel_id, current_user=current_user, request=request
+                db,
+                assignment["incident_id"],
+                from_personnel_id,
+                current_user=current_user,
+                request=request,
+                key_share=check_in,
             )
             # Assign new person — still a Reko auftrag, so it keeps the purpose
             # (a handover that quietly turned into a crew row would land the new

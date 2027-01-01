@@ -20571,7 +20571,7 @@
             }
           },
           "409": {
-            "description": "The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. The source person has no open Reko left to hand over.",
             "content": {
               "application/json": {
                 "schema": {
@@ -34204,6 +34204,7 @@
           "transfer_already_stop",
           "transfer_auftrag_closed",
           "transfer_nothing",
+          "reko_handover_nothing",
           "transfer_conflict",
           "incident_other_event",
           "driver_needs_vehicle",

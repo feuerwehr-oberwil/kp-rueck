@@ -141,6 +141,7 @@ class ErrorCode(StrEnum):
     TRANSFER_ALREADY_STOP = "transfer_already_stop"
     TRANSFER_AUFTRAG_CLOSED = "transfer_auftrag_closed"
     TRANSFER_NOTHING = "transfer_nothing"
+    REKO_HANDOVER_NOTHING = "reko_handover_nothing"
     TRANSFER_CONFLICT = "transfer_conflict"
     # An Einsatz of another Ereignis as a stop or a transfer target (409).
     INCIDENT_OTHER_EVENT = "incident_other_event"

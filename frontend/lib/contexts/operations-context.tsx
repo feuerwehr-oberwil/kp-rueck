@@ -80,12 +80,6 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const selectedEventIdRef = useRef(eventId)
   selectedEventIdRef.current = eventId
   const { personnel, setPersonnel, notCheckedIn: rosterNotCheckedIn, setNotCheckedIn, refreshPersonnel } = usePersonnelList(eventId)
-  // A person picked a moment ago is on the roster already (`checkedInNow`), ahead of the next read.
-  const notCheckedIn = useMemo(() => {
-    const here = new Set(personnel.map((person) => person.id))
-    return rosterNotCheckedIn.filter((person) => !here.has(person.id))
-  }, [rosterNotCheckedIn, personnel])
-  const namingRoster = useMemo(() => [...personnel, ...notCheckedIn], [personnel, notCheckedIn])
   const { materials, setMaterials, materialGroups, setMaterialGroups, refreshMaterials, loadMaterialGroups, setMaterialOutOfService } =
     useMaterialList(eventId)
 
@@ -253,6 +247,17 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     mutationEpochRef,
     ringAlert,
   })
+
+  // A person picked a moment ago is on the roster already (`checkedInNow`), ahead of the next read.
+  // Somebody who holds the Reko function keeps it while they are not checked in.
+  const notCheckedIn = useMemo(() => {
+    const here = new Set(personnel.map((person) => person.id))
+    const reko = new Set(specialFunctions.filter((held) => held.function_type === "reko").map((held) => held.personnel_id))
+    return rosterNotCheckedIn
+      .filter((person) => !here.has(person.id))
+      .map((person) => (reko.has(person.id) ? { ...person, isReko: true } : person))
+  }, [rosterNotCheckedIn, personnel, specialFunctions])
+  const namingRoster = useMemo(() => [...personnel, ...notCheckedIn], [personnel, notCheckedIn])
 
   const cancelResourceConflict = useCallback(() => setResourceConflict(null), [])
   const settlingRef = useRef(0)

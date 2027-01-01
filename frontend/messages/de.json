@@ -4266,6 +4266,7 @@
       "transfer_already_stop": "Der Einsatz ist bereits Stopp eines Auftrags.",
       "transfer_auftrag_closed": "Alle Stopps des Auftrags sind abgeschlossen – Übertragen nicht möglich.",
       "transfer_nothing": "Der Einsatz hat keine aktiven Ressourcen zum Übertragen.",
+      "reko_handover_nothing": "Die Person hat keine offenen Rekos mehr zum Übergeben.",
       "transfer_conflict": "Übertragen nicht möglich – im Ziel-Einsatz bereits zugewiesen: {names}",
       "incident_other_event": "Einsatz gehört zu einem anderen Ereignis",
       "driver_needs_vehicle": "Ein Fahrer braucht ein Fahrzeug.",

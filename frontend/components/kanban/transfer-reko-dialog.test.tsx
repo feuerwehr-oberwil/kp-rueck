@@ -23,6 +23,7 @@ vi.mock("@/lib/contexts/operations-context", () => ({
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 
 vi.mock("@/lib/api-client", () => ({
+  ApiError: { isConflictError: () => false },
   apiClient: {
     assignSpecialFunction,
     unassignSpecialFunction,
@@ -141,7 +142,7 @@ describe("TransferRekoDialog", () => {
     await user.click(screen.getByRole("radio", { name: /Reko Ziel/ }))
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
 
-    await waitFor(() => expect(transferRekoAssignments).toHaveBeenCalledWith("source", "target", "event-1"))
+    await waitFor(() => expect(transferRekoAssignments).toHaveBeenCalledWith("source", "target", "event-1", { checkIn: false }))
     expect(assignSpecialFunction).not.toHaveBeenCalled()
   })
 
@@ -160,6 +161,35 @@ describe("TransferRekoDialog", () => {
       expect(transferRekoAssignments).toHaveBeenCalledWith("source", "home", "event-1", { markAsReko: true, checkIn: true }),
     )
     expect(toastSuccess).toHaveBeenCalledWith("Daheim Dora eingecheckt und zugewiesen")
+  })
+
+  it("lists a checked-out Reko holder once, last, finds them by search and checks them in with the handover", async () => {
+    const user = userEvent.setup()
+    state.notCheckedIn = [
+      { ...person("gone", "Reko Weg", true), notCheckedIn: true },
+      { ...person("home", "Daheim Dora", false), notCheckedIn: true },
+    ]
+    renderWithIntl(
+      <TransferRekoDialog open onOpenChange={vi.fn()} fromPerson={source} rekoPersonnel={[source, existingTarget]} onTransferred={vi.fn()} />,
+    )
+
+    expect(screen.getAllByRole("radio").map((tile) => tile.textContent)).toEqual([
+      expect.stringContaining("Reko Ziel"),
+      expect.stringContaining("Reko Weg"),
+    ])
+    expect(screen.getByText("Nicht eingecheckt · 1")).toBeInTheDocument()
+    await user.type(screen.getByPlaceholderText("Person suchen …"), "weg")
+    expect(screen.getAllByRole("radio")).toHaveLength(1)
+    await user.click(screen.getByRole("radio", { name: /Reko Weg/ }))
+    await user.click(screen.getByRole("button", { name: "Übernehmen" }))
+    await waitFor(() =>
+      expect(transferRekoAssignments).toHaveBeenCalledWith("source", "gone", "event-1", { checkIn: true }),
+    )
+
+    // Under «Person als Reko markieren» they do not stand a second time.
+    await user.click(screen.getByRole("button", { name: "Person als Reko markieren" }))
+    expect(screen.queryByRole("radio", { name: /Reko Weg/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: /Daheim Dora/ })).toBeInTheDocument()
   })
 
   it("reports no success and writes nothing else when the handover fails", async () => {

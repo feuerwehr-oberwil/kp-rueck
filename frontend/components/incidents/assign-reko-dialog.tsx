@@ -59,9 +59,10 @@ export function sayCheckedIn(name: string): void {
  * Rekos übertragen, the checklist, Reko-Editor); each host places `searchField` above its list
  * and `list` in a `radiogroup`, and its own main answer marks `chosen`.
  *
- * A host that shows these people as ONE section of a longer list (the status gate's «Andere
- * Anwesende») takes `tiles` (no empty messages), filters its own rows by `query`, and keeps a
- * single choice across both: `onChoose` fires when a tile here is ticked, `clearChoice()` unticks.
+ * A host that shows these people as sections of a longer list (the status gate's «Andere
+ * Anwesende») takes `tiles` (checked in) and `absentTiles` (no empty messages), filters its own
+ * rows by `query`, and keeps a single choice across both: `onChoose` fires when a tile here is
+ * ticked, `clearChoice()` unticks.
  */
 export function useRekoCandidatePicker({
   personnel,
@@ -79,13 +80,13 @@ export function useRekoCandidatePicker({
   searchField: ReactNode
   list: ReactNode
   tiles: ReactNode[]
+  absentTiles: ReactNode[]
   query: string
   clearSearch: () => void
   clearChoice: () => void
   reset: () => void
 } {
   const t = useTranslations("incidents.assignReko")
-  const tPick = useTranslations("common.personPick")
   const isMobile = useIsMobile()
   const [search, setSearch] = useState("")
   const [chosenId, setChosenId] = useState<string | null>(null)
@@ -95,7 +96,6 @@ export function useRekoCandidatePicker({
   const { notCheckedIn } = useOperations()
   const eligible = withNotCheckedIn(personnel, notCheckedIn).filter((person) => !person.isReko)
   const candidates = search.trim() ? eligible.filter((person) => matchesPerson(person, search)) : eligible
-  const firstNotCheckedIn = candidates.findIndex((person) => person.notCheckedIn)
 
   const searchField = (
     <SearchInput
@@ -106,14 +106,9 @@ export function useRekoCandidatePicker({
       placeholder={t("markSearchPlaceholder")}
     />
   )
-  const tiles = candidates.flatMap((person, index) => {
+  const tile = (person: Person) => {
     const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups) })
-    return [
-      index === firstNotCheckedIn && (
-        <p key="not-checked-in" className="px-1 pt-3 text-xs font-medium tracking-wide text-muted-foreground" title={tPick("checksInFull")}>
-          {tPick("notCheckedInSection", { count: candidates.length - firstNotCheckedIn })}
-        </p>
-      ),
+    return (
       <PersonPickTile
         key={person.id}
         name={person.name}
@@ -130,9 +125,11 @@ export function useRekoCandidatePicker({
           setChosenId((current) => (current === person.id ? null : person.id))
           onChoose?.()
         }}
-      />,
-    ]
-  })
+      />
+    )
+  }
+  const tiles = candidates.filter((person) => !person.notCheckedIn).map(tile)
+  const absentTiles = candidates.filter((person) => person.notCheckedIn).map(tile)
   const list =
     candidates.length === 0 && search.trim() ? (
       <SearchEmptyState query={search} onClear={() => setSearch("")} />
@@ -141,7 +138,10 @@ export function useRekoCandidatePicker({
         {personnel.length + notCheckedIn.length === 0 ? t("markNoCheckedIn") : t("markAllReko")}
       </p>
     ) : (
-      tiles
+      <>
+        {tiles}
+        <NotCheckedInTiles>{absentTiles}</NotCheckedInTiles>
+      </>
     )
 
   // Stable, so a host may reset from an effect.
@@ -158,11 +158,26 @@ export function useRekoCandidatePicker({
     searchField,
     list,
     tiles,
+    absentTiles,
     query: search,
     clearSearch,
     clearChoice,
     reset,
   }
+}
+
+/** The last group of every Reko list: «Nicht eingecheckt · n» over its tiles, nothing when empty. */
+export function NotCheckedInTiles({ children }: { children: ReactNode[] }) {
+  const tPick = useTranslations("common.personPick")
+  if (children.length === 0) return null
+  return (
+    <>
+      <p className="px-1 pt-3 text-xs font-medium tracking-wide text-muted-foreground" title={tPick("checksInFull")}>
+        {tPick("notCheckedInSection", { count: children.length })}
+      </p>
+      {children}
+    </>
+  )
 }
 
 /** The dashed «Person als Reko markieren» row above a Reko picker's list – the same
@@ -368,6 +383,7 @@ export function AssignRekoDialog({
   const switchMode = (next: boolean) => {
     setMarkMode(next)
     setPickMessage(null)
+    mark.clearSearch()
   }
 
   // The gate's way on without anybody – quiet, at the top, never the main answer.
@@ -384,9 +400,10 @@ export function AssignRekoDialog({
   )
 
   // The gate shows both lists at once (mock 1a A): the Ereignis' Reko people, then the other
-  // checked-in people, one search over both – so no «Person als Reko markieren» detour.
+  // checked-in people, one search over both – so no «Person als Reko markieren» detour. Without
+  // the gate the same search filters the Reko people.
   const gateQuery = mark.query.trim()
-  const rekoHits = gate && gateQuery
+  const rekoHits = gateQuery
     ? personnel.filter((person) => {
         // The board's roster row carries the tags; a Reko person the board has not loaded yet
         // is still found by name and Grad.
@@ -415,6 +432,7 @@ export function AssignRekoDialog({
     // list is never empty, so the only way to put a second one on the board was to close
     // this dialog and right-click somebody in the sidebar.
     <>
+      {mark.searchField}
       {withoutRow}
       <MarkRekoRow onClick={() => switchMode(true)} />
       <FormMessage id={REKO_PICK_MESSAGE_ID}>{pickMessage}</FormMessage>
@@ -480,21 +498,8 @@ export function AssignRekoDialog({
     )
   }
 
-  /** The Reko people as tiles: the checked-in ones, then «Nicht eingecheckt». */
-  const rekoTiles = (people: ApiAvailableRekoPersonnel[]) => {
-    const absent = people.filter((person) => absentIds.has(person.personnel_id))
-    return (
-      <>
-        {people.filter((person) => !absentIds.has(person.personnel_id)).map(renderTile)}
-        {absent.length > 0 && (
-          <p className="px-1 pt-3 text-xs font-medium tracking-wide text-muted-foreground" title={tPick('checksInFull')}>
-            {tPick('notCheckedInSection', { count: absent.length })}
-          </p>
-        )}
-        {absent.map(renderTile)}
-      </>
-    )
-  }
+  const presentReko = rekoHits.filter((person) => !absentIds.has(person.personnel_id)).map(renderTile)
+  const absentReko = rekoHits.filter((person) => absentIds.has(person.personnel_id)).map(renderTile)
 
   return (
     <PickerDialog
@@ -526,7 +531,7 @@ export function AssignRekoDialog({
       ) : error ? (
         <RetryNotice title={error} onRetry={loadAvailablePersonnel} />
       ) : gate ? (
-        rekoHits.length === 0 && mark.tiles.length === 0 ? (
+        rekoHits.length === 0 && mark.tiles.length + mark.absentTiles.length === 0 ? (
           gateQuery ? (
             <SearchEmptyState query={mark.query} onClear={mark.clearSearch} />
           ) : (
@@ -534,9 +539,9 @@ export function AssignRekoDialog({
           )
         ) : (
           <div className="space-y-4">
-            {rekoHits.length > 0 && (
+            {presentReko.length > 0 && (
               <ListSection label={t('sectionReko')} tone="free">
-                <div className="space-y-2">{rekoTiles(rekoHits)}</div>
+                <div className="space-y-2">{presentReko}</div>
               </ListSection>
             )}
             {mark.tiles.length > 0 && (
@@ -544,6 +549,10 @@ export function AssignRekoDialog({
                 <div className="space-y-2">{mark.tiles}</div>
               </ListSection>
             )}
+            {/* Everybody who is not checked in comes last, the Reko people among them first. */}
+            <div className="space-y-2">
+              <NotCheckedInTiles>{[...absentReko, ...mark.absentTiles]}</NotCheckedInTiles>
+            </div>
           </div>
         )
       ) : personnel.length === 0 ? (
@@ -552,8 +561,13 @@ export function AssignRekoDialog({
           description={t('emptyHint')}
           action={{ label: t('markExisting'), icon: Binoculars, onClick: () => switchMode(true) }}
         />
+      ) : rekoHits.length === 0 ? (
+        <SearchEmptyState query={mark.query} onClear={mark.clearSearch} />
       ) : (
-        rekoTiles(personnel)
+        <>
+          {presentReko}
+          <NotCheckedInTiles>{absentReko}</NotCheckedInTiles>
+        </>
       )}
     </PickerDialog>
   )

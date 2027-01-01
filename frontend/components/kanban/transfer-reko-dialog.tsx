@@ -5,7 +5,9 @@ import { useTranslations } from "next-intl"
 import { ArrowLeft } from "lucide-react"
 import { PickerDialog } from "@/components/ui/picker-dialog"
 import { Button } from "@/components/ui/button"
-import { EmptyState } from "@/components/ui/empty-state"
+import { EmptyState, SearchEmptyState } from "@/components/ui/empty-state"
+import { SearchInput } from "@/components/ui/search-input"
+import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
 import { FormMessage } from "@/components/ui/form-message"
 import { ShellLoader } from "@/components/ui/shell-loader"
 import { PersonPickTile } from "@/components/kanban/assignment-list-section"
@@ -15,7 +17,8 @@ import { apiClient } from "@/lib/api-client"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
-import { sayCheckedIn, MarkRekoRow, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
+import { sayCheckedIn, MarkRekoRow, NotCheckedInTiles, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
+import { refusalReason } from "@/lib/assignment-refusal"
 import { toast } from "sonner"
 
 interface TransferRekoDialogProps {
@@ -44,7 +47,9 @@ export function TransferRekoDialog({
   const tAssign = useTranslations('incidents.assignReko')
   const tPick = useTranslations('common.personPick')
   const { selectedEvent } = useEvent()
-  const { personnel, operations } = useOperations()
+  const { personnel, notCheckedIn, operations } = useOperations()
+  const matchesPerson = usePersonMatcher()
+  const [search, setSearch] = useState("")
   const { groups } = useGroups()
   const factsOf = usePersonTileFacts()
   const [isTransferring, setIsTransferring] = useState(false)
@@ -59,26 +64,30 @@ export function TransferRekoDialog({
     setMarkMode(false)
     setChosenId(null)
     setPickMessage(null)
+    setSearch("")
     resetMark()
   }, [open, resetMark])
 
   if (!fromPerson) return null
 
-  // Filter out the source person from target list
-  const targetOptions = rekoPersonnel.filter(p => p.id !== fromPerson.id)
+  // The other Reko people of the Ereignis: the ones checked in, then the ones who are not
+  // (the handover checks them in). One search over both.
+  const targetOptions = [...rekoPersonnel, ...notCheckedIn.filter((person) => person.isReko)].filter(
+    (person) => person.id !== fromPerson.id,
+  )
+  const targetHits = search.trim() ? targetOptions.filter((person) => matchesPerson(person, search)) : targetOptions
 
   const handleTransfer = async (toPerson: Person) => {
     if (!selectedEvent) return
     try {
-      await apiClient.transferRekoAssignments(
-        fromPerson.id,
-        toPerson.id,
-        selectedEvent.id,
-      )
+      await apiClient.transferRekoAssignments(fromPerson.id, toPerson.id, selectedEvent.id, {
+        checkIn: !!toPerson.notCheckedIn,
+      })
+      if (toPerson.notCheckedIn) sayCheckedIn(toPerson.name)
       onTransferred()
       onOpenChange(false)
-    } catch {
-      toast.error(t('transferReko.failed'))
+    } catch (error) {
+      toast.error(t('transferReko.failed'), { description: refusalReason(error) ?? undefined })
     }
   }
 
@@ -93,8 +102,8 @@ export function TransferRekoDialog({
       if (toPerson.notCheckedIn) sayCheckedIn(toPerson.name)
       onTransferred()
       onOpenChange(false)
-    } catch {
-      toast.error(t('transferReko.markAndTransferFailed'))
+    } catch (error) {
+      toast.error(t('transferReko.markAndTransferFailed'), { description: refusalReason(error) ?? undefined })
     }
   }
 
@@ -119,6 +128,30 @@ export function TransferRekoDialog({
     setPickMessage(null)
   }
 
+  const targetTile = (person: Person) => {
+    // Every target is Reko – «Reko» on each tile would say nothing.
+    const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups), omitReko: true })
+    return (
+      <PersonPickTile
+        key={person.id}
+        name={person.name}
+        personnelId={person.id}
+        kennung={person.kennung ?? null}
+        rank={person.role}
+        where={where}
+        roles={roles}
+        plan={plan}
+        single
+        checked={chosenId === person.id}
+        disabled={isTransferring}
+        onClick={() => {
+          setChosenId((current) => (current === person.id ? null : person.id))
+          setPickMessage(null)
+        }}
+      />
+    )
+  }
+
   return (
     <PickerDialog
       open={open}
@@ -137,7 +170,12 @@ export function TransferRekoDialog({
               {mark.searchField}
             </>
           ) : (
-            <MarkRekoRow onClick={() => switchMode(true)} />
+            <>
+              {targetOptions.length > 0 && (
+                <SearchInput value={search} onValueChange={setSearch} placeholder={tAssign('markSearchPlaceholder')} />
+              )}
+              <MarkRekoRow onClick={() => switchMode(true)} />
+            </>
           )}
           <FormMessage id={REKO_PICK_MESSAGE_ID}>{pickMessage}</FormMessage>
         </>
@@ -158,30 +196,13 @@ export function TransferRekoDialog({
         mark.list
       ) : targetOptions.length === 0 ? (
         <EmptyState compact title={t('transferReko.noOthers')} />
+      ) : targetHits.length === 0 ? (
+        <SearchEmptyState query={search} onClear={() => setSearch("")} />
       ) : (
-        targetOptions.map((person) => {
-          // Every target is Reko – «Reko» on each tile would say nothing.
-          const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups), omitReko: true })
-          return (
-            <PersonPickTile
-              key={person.id}
-              name={person.name}
-              personnelId={person.id}
-              kennung={person.kennung ?? null}
-              rank={person.role}
-              where={where}
-              roles={roles}
-              plan={plan}
-              single
-              checked={chosenId === person.id}
-              disabled={isTransferring}
-              onClick={() => {
-                setChosenId((current) => (current === person.id ? null : person.id))
-                setPickMessage(null)
-              }}
-            />
-          )
-        })
+        <>
+          {targetHits.filter((person) => !person.notCheckedIn).map(targetTile)}
+          <NotCheckedInTiles>{targetHits.filter((person) => person.notCheckedIn).map(targetTile)}</NotCheckedInTiles>
+        </>
       )}
     </PickerDialog>
   )

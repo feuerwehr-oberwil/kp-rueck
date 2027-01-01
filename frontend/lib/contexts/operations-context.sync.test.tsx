@@ -407,6 +407,14 @@ describe("OperationsProvider — reload scheduling", () => {
     expect(loadMaterialGroups).not.toHaveBeenCalled()
   })
 
+  it("keeps the Reko mark of a holder who is not checked in", async () => {
+    refreshPersonnel.mockResolvedValue({ checkedIn: [], notCheckedIn: [{ id: "p-home", name: "Daheim", notCheckedIn: true }] })
+    api.getEventSpecialFunctions.mockResolvedValue([{ personnel_id: "p-home", function_type: "reko", vehicle_id: null }])
+    const { result } = await renderLoaded()
+
+    expect(result.current.notCheckedIn).toEqual([expect.objectContaining({ id: "p-home", isReko: true })])
+  })
+
   it("drops a reload for the previous Ereignis that lands after the switch", async () => {
     const { result, rerender } = await renderLoaded()
 

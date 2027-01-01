@@ -773,6 +773,7 @@
       "transfer_already_stop": "L’intervention est déjà une étape d’une mission.",
       "transfer_auftrag_closed": "Toutes les étapes de la mission sont clôturées – transfert impossible.",
       "transfer_nothing": "L’intervention n’a aucune ressource active à transférer.",
+      "reko_handover_nothing": "La personne n’a plus de reconnaissance ouverte à remettre.",
       "transfer_conflict": "Transfert impossible – déjà attribué à l’intervention cible : {names}",
       "incident_other_event": "L’intervention appartient à un autre événement",
       "driver_needs_vehicle": "Un conducteur a besoin d’un véhicule.",
