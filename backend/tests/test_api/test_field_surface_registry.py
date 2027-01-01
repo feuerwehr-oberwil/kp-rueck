@@ -58,6 +58,7 @@ DOORS = ("token", "session", "both")
 # below one of these has to appear in FIELD_SURFACES.
 SURFACE_PREFIXES: dict[str, str] = {
     "personnel_checkin": "/api/personnel/check-in",
+    "checkin_poster": "/api/check-in-poster",
     "reko": "/api/reko",
     "feld": "/api/feld",
     "intake": "/api/intake",
@@ -80,6 +81,10 @@ FIELD_SURFACES: dict[str, dict[str, str]] = {
         # phone can say it arrived and that it left; "I was never here" corrects
         # the record, which belongs to whoever keeps it.
         "DELETE /{personnel_id}": "session",
+    },
+    "checkin_poster": {
+        "POST /": "session",
+        "POST /in": "token",
     },
     "reko": {
         "POST /": "both",
@@ -160,6 +165,10 @@ EXTERNAL_TWINS: dict[str, str] = {
         "POST /api/personnel/ with guest_event_id, then POST /api/personnel/check-in/{personnel_id}/in "
         "— the board's «Person hinzufügen» makes the same guest row and attendance row. The door "
         "adds the «Gast» tag, which is its provenance."
+    ),
+    "POST /api/check-in-poster/in": (
+        "POST /api/personnel/check-in/{personnel_id}/in — the same attendance row through the same CRUD; "
+        "the poster only finds the person by the name they typed."
     ),
     "PUT /api/feld/attendance/{personnel_id}/plan": (
         "PUT /api/personnel/check-in/{personnel_id}/plan — the same plan columns through the "

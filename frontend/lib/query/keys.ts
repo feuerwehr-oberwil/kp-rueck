@@ -63,6 +63,9 @@ export const queryKeys = {
   unsentOnDevice: publicKind("unsent-on-device"),
   integrations: privateKind("integrations"),
   telemetry: privateKind("telemetry"),
+  checkInPoster: privateKind("check-in-poster"),
+  /** What a phone at the fixed check-in poster sees: nobody signs in there. */
+  checkInPosterState: (token: string) => ["check-in-poster-state", token] as const as Key<readonly [string, string]>,
 
   gpsSimulations: privateKind("gps-simulations"),
   /** The Ereignisse not archived – the «Welche Übung?» picker's own read on /training. */

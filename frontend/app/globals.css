@@ -1121,7 +1121,7 @@
   html,
   body {
     background: white !important;
-    color-scheme: light;
+    color-scheme: light !important;
   }
 
   /* The app shell is `position: fixed; inset: 0` on screen (app-shell.tsx: it keeps iOS 26's
@@ -1133,6 +1133,12 @@
     inset: auto !important;
     height: auto !important;
     overflow: visible !important;
+  }
+
+  /* A one-page sheet beside the app (the check-in poster): hidden content would keep its height
+     and add blank pages. */
+  body:has(> .print-alone) > :not(.print-alone) {
+    display: none !important;
   }
 
   /* Hide everything on the page */

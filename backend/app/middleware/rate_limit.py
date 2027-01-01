@@ -172,6 +172,13 @@ class RateLimits:
     CHECKIN_GUEST_PER_LINK = "20/minute"
     CHECKIN_GUEST_PER_ADDRESS = "60/minute"
 
+    # The fixed check-in poster: its link never ends, and a right name checks somebody in, so the
+    # limits bound how many names a stranger can try. A whole crew behind the station's one
+    # address still fits; the poster's own bucket bounds many addresses together.
+    CHECKIN_POSTER_STATE = "120/minute"
+    CHECKIN_POSTER_PER_ADDRESS = "30/minute;150/hour"
+    CHECKIN_POSTER_PER_POSTER = "90/minute"
+
     # /feld field surface - token-gated and public, but the page polls and
     # autosaves a draft, so it needs more headroom than INTAKE. Still capped:
     # anyone with the event link reaches it. Photo upload keeps PHOTO_UPLOAD.

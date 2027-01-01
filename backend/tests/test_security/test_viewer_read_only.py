@@ -52,6 +52,7 @@ OWN_DOOR: dict[str, list[str]] = {
         "POST /api/personnel/check-in/{personnel_id}/out",
         "PUT /api/personnel/check-in/{personnel_id}/plan",
         "POST /api/personnel/check-in/guest",
+        "POST /api/check-in-poster/in",
         "POST /api/intake/alarm",
         "PUT /api/intake/alarm/{incident_id}",
     ],

@@ -851,6 +851,7 @@ OTHER_MODULES = {
     "alarms",
     "assignments",
     "auth",
+    "checkin_poster",
     "closures",
     "diag",
     "divera",

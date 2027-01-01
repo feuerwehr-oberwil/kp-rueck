@@ -2987,6 +2987,27 @@
     "device": {
       "title": "Dieses Gerät",
       "subtitle": "Gilt nur auf diesem Bildschirm. Alles andere in den Einstellungen gilt für die ganze Station."
+    },
+    "checkInPoster": {
+      "title": "Check-in-Aushang",
+      "description": "Ein QR-Code für das Magazin. Er öffnet immer den Check-in des echten Ereignisses, das gerade offen ist.",
+      "none": "Noch kein Aushang. Wer ihn scannt, tippt den eigenen Namen ein; Namen anderer zeigt die Seite nicht.",
+      "create": "Aushang erstellen",
+      "loading": "Aushang wird geladen …",
+      "loadFailed": "Aushang nicht geladen",
+      "failed": "Aushang nicht erstellt. Bitte nochmals versuchen.",
+      "qrTitle": "QR-Code des Aushangs",
+      "valid": "Erstellt am {date}. Läuft nie ab: Auch ein Foto davon funktioniert, von überall. Wer es hat und einen Namen kennt, kann diese Person einchecken. Namen anderer zeigt die Seite nicht.",
+      "print": "Drucken",
+      "replace": "Ersetzen",
+      "replaceTitle": "Aushang ersetzen?",
+      "replaceDescription": "Der bisherige QR-Code gilt sofort nicht mehr. Danach den neuen drucken und aufhängen.",
+      "cancel": "Abbrechen",
+      "sheet": {
+        "title": "Check-in",
+        "how": "Scannen, Namen eintippen, fertig.",
+        "hint": "Geht, sobald ein Ereignis offen ist. Sonst beim KP melden."
+      }
     }
   },
   "login": {
@@ -4107,6 +4128,9 @@
       "incident_restore_resource_conflict": "«{name}» ist nicht verfügbar. Die aktuelle Zuweisung bleibt bestehen.",
       "incident_not_merged": "Diese Meldung ist nicht zusammengeführt.",
       "checkin_guest_ask_kp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
+      "checkin_poster_none_open": "Zurzeit ist kein Ereignis offen.",
+      "checkin_poster_choose": "Bitte das Ereignis wählen.",
+      "checkin_poster_ask_kp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
       "resource_busy": "Schon gebunden: {holders}. Dort freigeben oder «Danach» vormerken.",
       "plan_refused": "Hier nicht vormerkbar: schon dort, Einsatz abgeschlossen oder Verbrauchsmaterial.",
       "standby_read_only": "Dieses System ist ein Spiegel von KP Rück Online – hier wird nur angesehen. Erst ein offline übernommenes Ereignis kann hier bearbeitet werden.",
@@ -4730,6 +4754,22 @@
       "guestAddHint": "Du bist sofort anwesend – der KP sieht «Gast».",
       "guestCheckedIn": "{name} ist eingecheckt.",
       "guestNameRefused": "Diesen Namen kann die Liste nicht aufnehmen. Bitte beim KP melden."
+    },
+    "poster": {
+      "title": "Check-in",
+      "loading": "Wird geladen …",
+      "noneOpen": "Zurzeit ist kein Ereignis offen",
+      "noneOpenHint": "Sobald der KP eines eröffnet, geht es hier von selbst weiter.",
+      "replaced": "Dieser Aushang gilt nicht mehr. Bitte den neuen scannen oder beim KP melden.",
+      "choose": "Mehrere Ereignisse sind offen. Wo bist du dabei?",
+      "name": "Vor- und Nachname",
+      "nameHint": "Wie auf der Mannschaftsliste. Dieses Telefon merkt sich den Namen fürs nächste Mal.",
+      "checkIn": "Einchecken",
+      "done": "Du bist eingecheckt.",
+      "already": "Du warst schon eingecheckt.",
+      "next": "Andere Person einchecken",
+      "askKp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
+      "failed": "Nicht eingecheckt. Netz prüfen und nochmals versuchen."
     }
   },
   "feld": {

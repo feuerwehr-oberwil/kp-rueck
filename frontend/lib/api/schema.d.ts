@@ -3354,6 +3354,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/check-in-poster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Poster
+         * @description The poster that is valid now, or null (admin only).
+         */
+        get: operations["get_poster_api_check_in_poster_get"];
+        put?: never;
+        /**
+         * Replace Poster
+         * @description Make the poster, or a new one in its place: the old QR ends with this request (admin only).
+         */
+        post: operations["replace_poster_api_check_in_poster_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/check-in-poster/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Poster State
+         * @description Is a real Ereignis open? Names them only where the person has to choose between several.
+         */
+        get: operations["poster_state_api_check_in_poster_open_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/check-in-poster/in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Poster Check In
+         * @description Check in the person who typed their own full name.
+         */
+        post: operations["poster_check_in_api_check_in_poster_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/print/config/": {
         parameters: {
             query?: never;
@@ -7121,6 +7185,64 @@ export interface components {
             event_name: string;
         };
         /**
+         * CheckInPoster
+         * @description The fixed check-in poster as Einstellungen show it. ``link`` is relative, as in `ShareLinkResponse`.
+         */
+        CheckInPoster: {
+            /** Link */
+            link: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * CheckInPosterChoice
+         * @description One of several open Ereignisse the person at the poster chooses from.
+         */
+        CheckInPosterChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * CheckInPosterDone
+         * @description Who is checked in, and where. ``already``: they were before.
+         */
+        CheckInPosterDone: {
+            /** Name */
+            name: string;
+            /** Event Name */
+            event_name: string;
+            /** Already */
+            already: boolean;
+        };
+        /**
+         * CheckInPosterName
+         * @description The name somebody typed at the poster, and their choice where several Ereignisse are open.
+         */
+        CheckInPosterName: {
+            /** Name */
+            name: string;
+            /** Event Id */
+            event_id?: string | null;
+        };
+        /**
+         * CheckInPosterState
+         * @description What a phone at the poster sees before anybody typed a name.
+         */
+        CheckInPosterState: {
+            /** Open */
+            open: boolean;
+            /** Choices */
+            choices: components["schemas"]["CheckInPosterChoice"][];
+        };
+        /**
          * CheckInStats
          * @description The roll-call header's numbers for one Ereignis.
          */
@@ -8013,7 +8135,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -25245,6 +25367,222 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"] | components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_poster_api_check_in_poster_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPoster"] | null;
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    replace_poster_api_check_in_poster_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPoster"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    poster_state_api_check_in_poster_open_get: {
+        parameters: {
+            query: {
+                /** @description The poster's token */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPosterState"];
+                };
+            };
+            /** @description The link is not valid, has ended or was revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
+                };
+            };
+        };
+    };
+    poster_check_in_api_check_in_poster_in_post: {
+        parameters: {
+            query: {
+                /** @description The poster's token */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInPosterName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPosterDone"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The link is not valid, has ended or was revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No real Ereignis is open, one must be chosen, or the KP must answer for this name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
                 };
             };
         };

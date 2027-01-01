@@ -457,6 +457,13 @@ Divera-App, löst keine Alarmierung aus und steuert keinen Pager an.
 AdF checken sich über den QR-Code selbst ein. Wer kein Handy dabei hat oder
 nicht scannen kann, checkst du im **Appell** vom KP aus ein – siehe unten.
 
+**Der feste Aushang im Magazin.** Ein Admin erstellt ihn unter **Einstellungen › Personal ›
+Check-in-Aushang** und druckt ihn auf A4. Sein QR-Code öffnet immer den Check-in des echten
+Ereignisses, das gerade offen ist: Name eintippen, «Einchecken», fertig – das Telefon merkt
+sich den Namen. Sind zwei Ereignisse offen, wählt die Person. Ist keines offen, sagt die Seite
+das. Gäste und Namen, die es doppelt gibt, melden sich beim KP. Der Code läuft nie ab, auch ein
+Foto davon funktioniert; «Ersetzen» macht ihn sofort ungültig.
+
 **Anrückend (Divera).** Ist Divera angebunden, siehst du im Appell und zuoberst in
 der Personen-Leiste, welche AdF auf den Divera-Alarm geantwortet haben: eine Zeile
 mit Zahlen («4 kommen · 2 kommen nicht»), dann alle, die kommen und noch nicht

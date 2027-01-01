@@ -59,6 +59,7 @@ CHECKIN_WRITE = Gate("check-in link token, or an editor/admin session with `even
 REKO_TOKEN = Gate("Reko form token only (`_require_form_token`)")
 REKO_READ = Gate("Reko form token, or any session (`_require_user_or_form_token`)")
 REKO_WRITE = Gate("Reko form token, or an editor/admin session (`_require_user_or_form_token`, write)")
+CHECKIN_POSTER = Gate("token of the current check-in poster (`checkin_poster.is_valid`), rate-limited")
 INTAKE = Gate("alarm intake link token (`validate_alarm_token`)")
 INTAKE_RECEIPT = Gate("alarm intake link token AND the receipt token of that one alarm (`_authorized_intake_report`)")
 VIEWER = Gate("viewer link token (`validate_viewer_token`)")
@@ -102,6 +103,8 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/personnel/check-in/{personnel_id}/out"): CHECKIN_WRITE,
     ("PUT", "/api/personnel/check-in/{personnel_id}/plan"): CHECKIN_WRITE,
     ("POST", "/api/personnel/check-in/guest"): CHECKIN_TOKEN,
+    ("GET", "/api/check-in-poster/open"): CHECKIN_POSTER,
+    ("POST", "/api/check-in-poster/in"): CHECKIN_POSTER,
     ("GET", "/api/intake/context"): INTAKE,
     ("POST", "/api/intake/alarm"): INTAKE,
     ("GET", "/api/intake/alarm/{incident_id}"): INTAKE_RECEIPT,

@@ -6,10 +6,14 @@
  */
 
 import { linkRequest, request as httpRequest, requestVoid } from '../http'
+import type { In } from '../wire'
 import type {
   BulkCategorySortOrderUpdate,
   ApiPersonnel,
   ApiPersonnelListItem,
+  ApiCheckInPoster,
+  ApiCheckInPosterDone,
+  ApiCheckInPosterState,
   ApiCheckInResponse,
   ApiCheckInStats,
   ApiPersonnelCreate,
@@ -101,6 +105,34 @@ export class PersonnelApi {
     return linkRequest<ApiPersonnelListItem>(`/api/personnel/check-in/guest?token=${encodeURIComponent(token)}`, {
       method: 'POST',
       body: JSON.stringify({ name }),
+      skipToast: true,
+    })
+  }
+
+  // --- The fixed check-in poster --------------------------------------------
+
+  /** The poster that is valid now, null without one (admin). */
+  async getCheckInPoster(): Promise<ApiCheckInPoster | null> {
+    return httpRequest<ApiCheckInPoster | null>('/api/check-in-poster')
+  }
+
+  /** Makes the poster, or a new one in its place: the old QR ends at once (admin). */
+  async replaceCheckInPoster(): Promise<ApiCheckInPoster> {
+    return httpRequest<ApiCheckInPoster>('/api/check-in-poster', { method: 'POST', skipToast: true })
+  }
+
+  async getCheckInPosterState(token: string): Promise<ApiCheckInPosterState> {
+    return linkRequest<ApiCheckInPosterState>(`/api/check-in-poster/open?token=${encodeURIComponent(token)}`, {
+      skipToast: true,
+      maxRetries: 0,
+    })
+  }
+
+  /** Checks in the person of this name. The page says each refusal itself (409 with a code). */
+  async checkInByPoster(token: string, person: In<'CheckInPosterName'>): Promise<ApiCheckInPosterDone> {
+    return linkRequest<ApiCheckInPosterDone>(`/api/check-in-poster/in?token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: JSON.stringify(person),
       skipToast: true,
     })
   }

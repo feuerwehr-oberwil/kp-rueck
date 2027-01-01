@@ -47,6 +47,7 @@ import { apiClient, ApiError, ApiPersonnel, ApiDiveraSyncPreview, ApiDiveraSyncP
 import { CategorySortOrder } from './category-sort-order';
 import { DemoLock } from './demo-lock';
 import { SettingUnavailableNote } from './setting-unavailable';
+import { CheckInPosterCard } from '@/components/settings/check-in-poster-card';
 import { SettingCard } from './setting-row';
 import { SettingSaveLine, useSettingSaver } from './station-settings-form';
 import { useExpectsUnconfigured, useIntegrationCapability } from '@/lib/hooks/use-integrations';
@@ -502,7 +503,8 @@ export function PersonnelSettings({ demoMode = false, isAdmin = false }: { demoM
             mit (`CategorySortOrder`), die Liste stand als einzige Fläche der
             Einstellungsseite direkt auf dem Seitenhintergrund. Die zwei Knöpfe
             ziehen in den Kartenkopf, wo die übrigen Karten ihre Aktion tragen. */}
-        <TabsContent value="list" className="mt-4">
+        <TabsContent value="list" className="mt-4 space-y-6">
+          {isAdmin && !demoMode && <CheckInPosterCard />}
           <SettingCard
             action={
               <DemoLock active={demoMode}>

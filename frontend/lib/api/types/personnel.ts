@@ -11,6 +11,9 @@ export type ApiPersonnelListItem = Out<'PersonnelListItem'>
 /** A check-in/-out write's answer. `changed` is false when the request found its state
  *  already there and wrote nothing (somebody else had already checked the person out): no
  *  undo for it. */
+export type ApiCheckInPoster = Out<'CheckInPoster'>
+export type ApiCheckInPosterState = Out<'CheckInPosterState'>
+export type ApiCheckInPosterDone = Out<'CheckInPosterDone'>
 export type ApiCheckInResponse = Out<'PersonnelCheckInResponse'>
 
 /**
