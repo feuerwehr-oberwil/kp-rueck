@@ -6,15 +6,20 @@
  */
 
 import { linkRequest, request as httpRequest, requestVoid } from '../http'
+import type { In } from '../wire'
 import type {
   BulkCategorySortOrderUpdate,
   ApiPersonnel,
   ApiPersonnelListItem,
+  ApiCheckInPoster,
+  ApiCheckInPosterDone,
+  ApiCheckInPosterState,
   ApiCheckInResponse,
   ApiCheckInStats,
   ApiPersonnelCreate,
   ApiPersonnelUpdate,
   ApiAttendancePlan,
+  ApiAttendanceTimes,
   ApiShareLink,
 } from '../types'
 
@@ -105,6 +110,34 @@ export class PersonnelApi {
     })
   }
 
+  // --- The fixed check-in poster --------------------------------------------
+
+  /** The poster that is valid now, null without one (admin). */
+  async getCheckInPoster(): Promise<ApiCheckInPoster | null> {
+    return httpRequest<ApiCheckInPoster | null>('/api/check-in-poster')
+  }
+
+  /** Makes the poster, or a new one in its place: the old QR ends at once (admin). */
+  async replaceCheckInPoster(): Promise<ApiCheckInPoster> {
+    return httpRequest<ApiCheckInPoster>('/api/check-in-poster', { method: 'POST', skipToast: true })
+  }
+
+  async getCheckInPosterState(token: string): Promise<ApiCheckInPosterState> {
+    return linkRequest<ApiCheckInPosterState>(`/api/check-in-poster/open?token=${encodeURIComponent(token)}`, {
+      skipToast: true,
+      maxRetries: 0,
+    })
+  }
+
+  /** Checks in the person of this name. The page says each refusal itself (409 with a code). */
+  async checkInByPoster(token: string, person: In<'CheckInPosterName'>): Promise<ApiCheckInPosterDone> {
+    return linkRequest<ApiCheckInPosterDone>(`/api/check-in-poster/in?token=${encodeURIComponent(token)}`, {
+      method: 'POST',
+      body: JSON.stringify(person),
+      skipToast: true,
+    })
+  }
+
   // --- The same three routes through the board's door -----------------------
   // Same endpoints, same rows; the difference is that these carry the editor's
   // cookie and name the Ereignis explicitly, because only the token knows it
@@ -169,6 +202,19 @@ export class PersonnelApi {
     return 'token' in door
       ? linkRequest<ApiPersonnelListItem>(`${path}?token=${encodeURIComponent(door.token)}`, body)
       : httpRequest<ApiPersonnelListItem>(`${path}?event_id=${encodeURIComponent(door.eventId)}`, body)
+  }
+
+  /** The Appell's pencil: corrected times of every stint, oldest first. Board only. `expected`
+   *  is what the editor showed – 409 when the stints are others by now. */
+  async correctAttendanceTimes(
+    personnelId: string,
+    eventId: string,
+    times: { expected: ApiAttendanceTimes[]; stints: ApiAttendanceTimes[] },
+  ): Promise<ApiCheckInResponse> {
+    return httpRequest<ApiCheckInResponse>(
+      `/api/personnel/check-in/${personnelId}/times?event_id=${encodeURIComponent(eventId)}`,
+      { method: 'PUT', body: JSON.stringify(times) }
+    )
   }
 
   /** "Alle auschecken" – everyone still present goes to `gegangen`. Board only. */

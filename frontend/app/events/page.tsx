@@ -7,7 +7,10 @@ import { useNow, useTranslations } from 'next-intl'
 import { formatAgoSince } from '@/lib/duration'
 import { useRouter, useSearchParams } from 'next/navigation'
 
+import { useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { queryKeys } from '@/lib/query/keys'
+import { useReader } from '@/lib/query/reader'
 import { useEvent } from '@/lib/contexts/event-context'
 import { useAuth } from '@/lib/contexts/auth-context'
 import { useStandby } from '@/lib/contexts/standby-context'
@@ -24,6 +27,7 @@ import {
   DialogTitle,
   DialogFooter
 } from '@/components/ui/dialog'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { DetailField } from '@/components/kanban/detail-field'
 import { Plus, Archive, Trash2, GraduationCap, Siren, FileText, FileSpreadsheet, ReceiptText, MoreHorizontal, ChevronRight, ArrowRight, FileWarning, Package, ChartColumn } from 'lucide-react'
@@ -166,6 +170,19 @@ export default function EventsPage() {
   const [fromTraining, setFromTraining] = useState(false)
   const [newEventAutoAttachDivera, setNewEventAutoAttachDivera] = useState(true)
   const [isCreating, setIsCreating] = useState(false)
+  // Fresh alarms on other Ereignisse that nobody has worked on: a new live one takes them along,
+  // unless somebody unticks their row (`leftThere`, by Ereignis).
+  const [leftThere, setLeftThere] = useState<string[]>([])
+  // Read at every opening. «Erstellen» waits for the answer; without one the dialog says so, and the
+  // button creates without the alarms.
+  const reader = useReader()
+  const offers = useQuery({
+    queryKey: queryKeys.takeableAlarms.for(reader),
+    queryFn: () => apiClient.getTakeableAlarms(),
+    enabled: showCreateDialog && manages,
+  })
+  const offersFailed = offers.isError && !offers.isFetching
+  const takeable = offersFailed ? [] : (offers.data ?? [])
   // Archive and delete run against the same button the operator just clicked, and
   // delete takes every incident under the event with it — so both get the same
   // in-flight guard the create button already has (disabled + spinner), and the
@@ -294,12 +311,24 @@ export default function EventsPage() {
 
     setIsCreating(true)
     try {
-      const event = await createEvent(newEventName, newEventTraining, newEventAutoAttachDivera)
+      let offered = newEventTraining ? [] : takeable
+      if (!newEventTraining && offers.isFetching) {
+        const answer = await offers.refetch({ cancelRefetch: false }) // the read under way
+        if (!answer.isSuccess) return
+        offered = answer.data
+      }
+      const wanted = offered
+        .filter((offer) => !leftThere.includes(offer.event_id))
+        .map((offer) => ({ event_id: offer.event_id, alarm_ids: offer.alarms.map((alarm) => alarm.alarm_id) }))
+      const event = await createEvent(newEventName, newEventTraining, newEventAutoAttachDivera, wanted)
+      const stayed = wanted.reduce((sum, offer) => sum + offer.alarm_ids.length, 0) - event.alarm_count
+      if (stayed > 0) toast.info(t('createDialog.takeStayed', { count: stayed }))
       setShowCreateDialog(false)
       setNewEventName('')
       setNewEventTraining(false)
       setNewEventAutoAttachDivera(true)
       setFromTraining(false)
+      setLeftThere([])
 
       // Automatically select and navigate to new event
       setSelectedEvent(event)
@@ -539,6 +568,7 @@ export default function EventsPage() {
     setNewEventTraining(false)
     setNewEventAutoAttachDivera(true)
     setFromTraining(false)
+    setLeftThere([])
   }
   // A typed name survives Esc, a click beside the dialog and «Abbrechen»: closing asks first.
   const createGuard = useUnsavedChangesWarning({
@@ -862,6 +892,48 @@ export default function EventsPage() {
                   </button>
                 </div>
               </DetailField>
+              {!newEventTraining && offersFailed && (
+                <RetryNotice
+                  title={t('createDialog.takeFailed')}
+                  onRetry={() => offers.refetch()}
+                />
+              )}
+              {!newEventTraining && offers.isLoading && (
+                <DetailField label={t('createDialog.takeLabel')}>
+                  <LoadingStatus className="text-sm">{t('createDialog.takeLoading')}</LoadingStatus>
+                </DetailField>
+              )}
+              {!newEventTraining && takeable.length > 0 && (
+                <DetailField label={t('createDialog.takeLabel')} alignStart>
+                  <ul className="space-y-3">
+                    {takeable.map((offer) => (
+                      <li key={offer.event_id}>
+                        <label className="flex cursor-pointer items-start gap-2.5 text-sm">
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={!leftThere.includes(offer.event_id)}
+                            onCheckedChange={(checked) =>
+                              setLeftThere((ids) =>
+                                checked === true ? ids.filter((id) => id !== offer.event_id) : [...ids, offer.event_id],
+                              )
+                            }
+                          />
+                          <span className="min-w-0">
+                            <span className="block font-medium">
+                              {t('createDialog.takeAlarms', { count: offer.alarms.length, name: offer.event_name })}
+                            </span>
+                            {offer.alarms.map((alarm) => (
+                              <span key={alarm.alarm_id} className="block break-words text-muted-foreground">
+                                {alarm.address ? `${alarm.address} – ${alarm.title}` : alarm.title}
+                              </span>
+                            ))}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </DetailField>
+              )}
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={createGuard.requestClose}>
@@ -869,7 +941,9 @@ export default function EventsPage() {
               </Button>
               <Button onClick={() => void handleCreateEvent()} disabled={isCreating}>
                 {isCreating && <ShellLoader className="size-4" />}
-                {isCreating ? t('createDialog.creating') : t('createDialog.create')}
+                {isCreating
+                  ? t('createDialog.creating')
+                  : t(!newEventTraining && offersFailed ? 'createDialog.createWithout' : 'createDialog.create')}
               </Button>
             </DialogFooter>
           </DialogContent>

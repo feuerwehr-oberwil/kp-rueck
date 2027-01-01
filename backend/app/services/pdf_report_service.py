@@ -911,6 +911,11 @@ def journal_row_text(row: JournalEntryOut) -> str:
         if action in ("merge", "merged_into", "unmerge"):
             other = data.get("other_title") or LABELS["none"]
             return LABELS[f"journal_incident_{action}"].format(other=_truncate(str(other), 60))
+        if action in ("moved_to", "moved_from"):
+            return LABELS[f"journal_incident_{action}"].format(
+                title=_truncate(str(data.get("title") or LABELS["none"]), 60),
+                other=_truncate(str(data.get("other_event") or LABELS["none"]), 60),
+            )
         if action in ("items_moved", "items_returned"):
             other = data.get("other_title") or LABELS["none"]
             moved = LABELS[f"journal_incident_{action}"].format(other=_truncate(str(other), 60))

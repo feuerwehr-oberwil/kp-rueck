@@ -15,7 +15,7 @@
  * `useBoardDialogActions` and `useBoardCommandHandlers` (palette + keys).
  */
 
-import { useState, useDeferredValue, useEffect, useCallback, useMemo } from "react"
+import { useState, useDeferredValue, useEffect, useCallback, useMemo, type Dispatch, type SetStateAction } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
@@ -74,6 +74,9 @@ import { SlideRail } from "@/components/ui/slide-rail"
 import { useResizableWidth } from "@/lib/hooks/use-resizable-width"
 import { BoardFooter } from "@/components/board/board-footer"
 import { ArchivedEventStrip } from "@/components/archived-event-strip"
+import { CallElsewhereStrip } from "@/components/call-elsewhere-strip"
+import { StartPanel } from "@/components/board/start-panel"
+import { useStartPanel } from "@/components/board/use-start-panel"
 import { useLockableOpen } from "@/lib/hooks/use-lockable-open"
 import { BoardHeader } from "@/components/board/board-header"
 import { useAbschnittFilter } from "@/components/board/abschnitt-filter"
@@ -234,6 +237,13 @@ export default function FireStationDashboard() {
     max: 384,
     side: 'left',
   })
+  const startWidth = useResizableWidth({
+    storageKey: 'kp-board-startWidth',
+    defaultWidth: 400,
+    min: 320,
+    max: 520,
+    side: 'left',
+  })
   // Which columns this screen has folded away. Seven columns do not fit on
   // every command-post monitor, and the two that matter right now must not be
   // behind a horizontal scrollbar. Per DEVICE, not per operator account: the
@@ -331,6 +341,8 @@ export default function FireStationDashboard() {
     setChecklistOverridesVersion,
     handleChecklistOpenChange,
     checklistProgress,
+    checklistReminds,
+    printerStatus,
     checklistKnown,
   } = useBoardChecklist({
     selectedEvent,
@@ -345,6 +357,18 @@ export default function FireStationDashboard() {
   useEffect(() => {
     if (activeFooterSheet) closeChecklistSheet()
   }, [activeFooterSheet])
+
+  const startPanel = useStartPanel({ event: selectedEvent, enabled: isEditor && !isMobile })
+  // It stands where the Material-Leiste stands: whoever asks for that one (its key, the search, the
+  // palette) gets it, on this desk.
+  const { open: startOpen, hide: hideStart } = startPanel
+  const rightSidebar: Dispatch<SetStateAction<boolean>> = useCallback((next) => {
+    if (startOpen) {
+      hideStart()
+      setShowRightSidebar(true)
+    } else setShowRightSidebar(next)
+  }, [startOpen, hideStart, setShowRightSidebar])
+  const materialShown = showRightSidebar && !startOpen
 
   // Refresh operations when the Kanban page opens – once, whatever identity the function has
   // later, and not on top of the provider's own first load (`refreshOperationsOnOpen`).
@@ -480,7 +504,7 @@ export default function FireStationDashboard() {
     holdStatusMove: statusWorkflow.holdStatusMove,
     isMoveQuestionOpen: statusWorkflow.isMoveQuestionOpen,
     resourceBindings,
-    layout,
+    layout: { ...layout, setShowRightSidebar: rightSidebar },
     sheets,
     setPersonnelSearchQuery,
     setMaterialSearchQuery,
@@ -550,7 +574,7 @@ export default function FireStationDashboard() {
 
   useBoardCommandHandlers({
     selection,
-    layout,
+    layout: { ...layout, setShowRightSidebar: rightSidebar },
     sheets,
     cardActions,
     dialogs,
@@ -617,6 +641,7 @@ export default function FireStationDashboard() {
             chooseHref="/events"
           />
         )}
+        <CallElsewhereStrip />
         {/* What a freshly claimed station still has to set up – admin only, gone once done. */}
         <StationSetupStrip className="mx-4 mt-3 hidden shrink-0 md:block md:mx-6" />
 
@@ -717,7 +742,7 @@ export default function FireStationDashboard() {
             className={cn(
               "@container flex-1 overflow-x-auto overscroll-contain pt-4 pb-0 pr-(--board-pr) bg-muted/30 dark:bg-background",
               showLeftSidebar ? "pl-4" : "pl-8",
-              showRightSidebar ? "[--board-pr:1rem]" : "[--board-pr:2rem]",
+              showRightSidebar || startOpen ? "[--board-pr:1rem]" : "[--board-pr:2rem]",
             )}
           >
             {/* A board that never arrived gets the error panel, not seven
@@ -798,7 +823,7 @@ export default function FireStationDashboard() {
               too; with the Leiste open the control leads its search row instead
               (material-sidebar.tsx), off the board. `2xl:` is SIDE_PANEL_BREAKPOINT
               — below it the panel does not exist, so neither does its tab. */}
-          {sidePanelMode === 'collapsed' && !showRightSidebar && (
+          {sidePanelMode === 'collapsed' && !materialShown && (
             <ShortcutTooltip label={tSidePanel('railLabel')} keys={['I']} side="left">
               <button
                 onClick={() => setSidePanelMode('detail')}
@@ -811,7 +836,7 @@ export default function FireStationDashboard() {
           )}
 
           {/* Material-Leiste reopen tab (shown when collapsed; "]" also toggles). */}
-          {!showRightSidebar && (
+          {!showRightSidebar && !startOpen && (
             <ShortcutTooltip
               label={
                 materialOnSiteEntries.length > 0
@@ -879,7 +904,7 @@ export default function FireStationDashboard() {
               folded its reopen control leads the search row, and the rail grows by its 2rem
               (`--rail-extra`) from SIDE_PANEL_BREAKPOINT (2xl) up, where that control exists. */}
           <SlideRail
-            open={showRightSidebar}
+            open={materialShown}
             dock="right"
             resize={materialWidth}
             gripLabel={tPanels('resize.material')}
@@ -914,6 +939,23 @@ export default function FireStationDashboard() {
               onOpenSidePanel={sidePanelMode === 'collapsed' ? () => setSidePanelMode('detail') : undefined}
             />
           </SlideRail>
+          <SlideRail
+            open={startPanel.open}
+            dock="right"
+            resize={startWidth}
+            gripLabel={tPanels('resize.start')}
+            gripHint={tPanels('resizeHint')}
+          >
+            {selectedEvent && (
+              <StartPanel
+                event={selectedEvent}
+                printer={printerStatus}
+                onLater={startPanel.close}
+                onOpenAttendance={openAttendance}
+                onPrinted={() => setChecklistOverridesVersion((v) => v + 1)}
+              />
+            )}
+          </SlideRail>
 
         </div>
 
@@ -924,6 +966,8 @@ export default function FireStationDashboard() {
           cardViewPreset={cardViewPreset}
           checklistPopoverOpen={checklistPopoverOpen}
           checklistProgress={checklistProgress}
+          checklistReminds={checklistReminds}
+          startPanel={startPanel.available ? { open: startPanel.open, toggle: startPanel.open ? startPanel.hide : startPanel.show } : null}
           cmdHint={cmdHint}
           filedRapports={filedRapports}
           handleChecklistOpenChange={handleChecklistOpenChange}

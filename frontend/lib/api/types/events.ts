@@ -7,6 +7,9 @@ import type { In, Out } from '../wire'
 export type ApiEvent = Out<'EventResponse'>
 
 export type ApiEventCreate = In<'EventCreate'>
+export type ApiEventUpdate = In<'EventUpdate'>
+/** The fresh alarms of one Ereignis that a new one may take along. */
+export type ApiTakeableAlarms = Out<'TakeableAlarms'>
 
 export type ApiEventListResponse = Out<'EventListResponse'>
 

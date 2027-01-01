@@ -34,6 +34,7 @@ _.handle_data  # unused method (app/services/geocoding.py:75)
 _.wrap  # unused method (app/services/lageblatt_service.py:161)
 _.draw  # unused method (app/services/lageblatt_service.py:170)
 _.msg  # unused attribute (app/logging_config.py:69) – logging.LogRecord reads it
+start_panel_closed  # a generic PATCH writes it, the browser reads it (app/models.py, app/schemas/events.py)
 
 # API enum members and error codes: they are sent and compared as strings, not by name.
 FunctionType  # unused class (app/schemas/events.py:53)
@@ -548,4 +549,6 @@ ingest_configured  # unused variable (app/schemas/system.py:189)
 x_forwarded_for  # unused variable (app/schemas/system.py:211)
 x_real_ip  # unused variable (app/schemas/system.py:212)
 socket  # unused variable (app/schemas/system.py:213)
+signed_in_until  # unused variable (app/schemas/user.py:150) – the Stations-PCs list reads it
+is_this_device  # unused variable (app/schemas/user.py:152) – the Stations-PCs list reads it
 attempts_left  # unused variable (app/utils/answers.py:37)

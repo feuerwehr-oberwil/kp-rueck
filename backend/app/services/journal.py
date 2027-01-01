@@ -636,6 +636,8 @@ def _journal_before_flush(session: Session, _flush_context: Any, _instances: Any
 def entry_out(entry: JournalEntry, incident_title: str | None, incident_deleted: bool = False) -> JournalEntryOut:
     """A row as the API and the PDF read it."""
     title = incident_title
+    # Its line names the card without a link: it stands on another Ereignis, and is not deleted.
+    moved_away = entry.kind == "incident" and (entry.data or {}).get("action") == "moved_to"
     if title is None and entry.data:
         # an Einsatz that has since been purged: the title the row was written with
         title = entry.data.get("title")
@@ -645,7 +647,7 @@ def entry_out(entry: JournalEntry, incident_title: str | None, incident_deleted:
         event_id=entry.event_id,
         incident_id=entry.incident_id,
         incident_title=title,
-        incident_deleted=incident_deleted or (entry.incident_id is None and title is not None),
+        incident_deleted=incident_deleted or (entry.incident_id is None and title is not None and not moved_away),
         kind=entry.kind,
         category=KIND_CATEGORY.get(entry.kind, "status"),
         text=entry.text,

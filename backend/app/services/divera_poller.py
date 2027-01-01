@@ -29,6 +29,7 @@ from .address_display import same_place
 from .alarm_attach import try_auto_attach
 from .alarm_pin import look_up_after_commit
 from .divera_intake import broadcast_emergency_received, pin
+from .kp_front_handoff import alarm_sent_at
 from .new_address import store_or_take_repeat, take_repeat
 from .settings import HOME_CITY, read
 
@@ -317,9 +318,13 @@ class DiveraPoller:
                 if item.get("closed") or item.get("archived"):
                     continue
 
+                sent_as = item.get("foreign_id")
+                # A bool is an int too.
+                is_number = type(sent_as) in (str, int) and len(str(sent_as)) <= schemas.DIVERA_NUMBER_MAX
                 alarm = schemas.DiveraWebhookPayload(
                     id=int(item.get("id", 0)),
-                    number=item.get("foreign_id") or item.get("number") or "",
+                    number=(sent_as if is_number else None) or item.get("number") or "",
+                    foreign_id=sent_as,
                     title=item.get("title", ""),
                     text=item.get("text", ""),
                     address=item.get("address", ""),
@@ -359,7 +364,9 @@ async def _take_in_polled_alarm(payload: schemas.DiveraWebhookPayload) -> bool:
                 emergency.divera_id,
                 emergency.title,
             )
-            incident = await try_auto_attach(db, emergency)
+            # Divera lists an alarm for days: one that does not say when it went out may be an old
+            # one. It joins a running call, but opens none.
+            incident = await try_auto_attach(db, emergency, may_open=alarm_sent_at(emergency) is not None)
             look_up_after_commit(db, emergency)
             await db.commit()  # this loop owns the transaction; the boards refetch on the broadcasts
             await broadcast_emergency_received(

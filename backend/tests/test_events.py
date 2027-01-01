@@ -151,14 +151,14 @@ async def test_delete_non_archived_event_fails(db_session: AsyncSession):
 
 
 @pytest.mark.asyncio
-async def test_get_event_incident_count(db_session: AsyncSession, test_user):
+async def test_get_event_incident_counts_batch(db_session: AsyncSession, test_user):
     """Test getting incident count for an event."""
     # Create event
     event_data = schemas.EventCreate(name="Count Test", training_flag=False)
     event = await crud.create_event(db_session, event_data)
 
     # Initially should be 0
-    count = await crud.get_event_incident_count(db_session, event.id)
+    count = (await crud.get_event_incident_counts_batch(db_session, [event.id])).get(event.id, 0)
     assert count == 0
 
     # Add some incidents
@@ -182,7 +182,7 @@ async def test_get_event_incident_count(db_session: AsyncSession, test_user):
     await db_session.commit()
 
     # Now count should be 2
-    count = await crud.get_event_incident_count(db_session, event.id)
+    count = (await crud.get_event_incident_counts_batch(db_session, [event.id])).get(event.id, 0)
     assert count == 2
 
 

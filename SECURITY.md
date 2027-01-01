@@ -49,6 +49,17 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   An admin password reset or account deactivation revokes that account's existing access,
   refresh and socket sessions. Rotating `VIEWER_PASSWORD` through a redeploy does the same
   for the viewer account; restarting with the same password preserves its sessions.
+- **How long a login lasts:** 7 days from the sign-in, and 90 days on a device that an admin
+  marked as «Stations-PC» (Einstellungen › Benutzer). Neither end moves with use.
+  - The mark is for one browser and one account, and it signs nobody in by itself: it is a
+    random secret in an httpOnly cookie, and the database keeps only its SHA-256.
+  - An admin account cannot be marked, and a marked account that becomes admin is signed out.
+  - «Abmelden und entfernen» in the list signs the device out with the next request, sockets
+    included. A new password, a deactivated or a deleted account does too.
+  - A renewal is safe to repeat and to run in several tabs at once: it never ends a login.
+  - **What remains:** whoever stands at that PC works with the rights of its account, and a full
+    copy of the browser profile does as well until the login ends. Use a station
+    account without admin rights, and remove the mark at once when the PC is stolen.
 - **Brute-force protection:** failed password logins are counted **per client address and
   username**. By default, 5 failures lock that pair for 5 minutes. A failure more than 15
   minutes after the one before starts the count again, and a correct login clears it. Only
@@ -108,6 +119,16 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   revoked them, and no session or other link is touched. With a standby box, revoke on the
   system that leads the Ereignis: the other one follows at the next sync, not before. Links
   issued before this existed keep working until they expire or are revoked.
+- **The check-in poster never expires, so it opens very little.** Anybody with a photo of it can
+  open the page from anywhere. It answers only while a real Ereignis is open, shows no roster and
+  checks in only a full name that matches exactly one person of the station; every other name gets
+  one and the same answer, and somebody already checked in gets the usual confirmation. It cannot check out, add a guest or read anything else. Tries are limited per
+  address and per poster. What remains: somebody with a photo learns that an Ereignis is open
+  (and the names of the Ereignisse when there are several), can try names one by one, and can
+  check in a person whose name they know. The board shows each check-in and can take it back, the
+  audit trail holds it with the address it came from, and a new poster (admin only,
+  Einstellungen › Personal) ends the old one at once. The database keeps the poster's id, not
+  its token.
 - **Field access ends 48 hours after archiving.** Phones bound to a person, the Feld-Code and
   every Reko link of an Ereignis then answer `410 feld_event_ended`, on the hosted board and on a
   standby box. The credentials are not revoked: opening the Ereignis again brings them back while

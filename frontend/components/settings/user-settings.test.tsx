@@ -19,7 +19,7 @@ const { user, updateUser } = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api-client", () => ({
-  apiClient: { getUsers: async () => [user], updateUser },
+  apiClient: { getUsers: async () => [user], updateUser, getStationDevices: async () => [] },
 }));
 vi.mock("@/lib/contexts/auth-context", () => ({
   useAuth: () => ({ user: null }),

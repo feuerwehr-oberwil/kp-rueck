@@ -27,7 +27,15 @@ export interface Event {
   /** Who archived it, as the board names them; null before 12.2026 and on a viewer link. */
   archived_by: string | null
   last_activity_at: Date
+  /** Until when it counts as running without new activity (`lib/recent-events.ts`). */
+  active_until: Date
   incident_count: number
+  /** Real alarms whose card stands on its board. */
+  alarm_count: number
+  /** An alarm opened it, not a person. */
+  opened_by_alarm: boolean
+  /** «Später» on the start panel, for every screen (`components/board/start-panel.tsx`). */
+  start_panel_closed: boolean
 }
 
 /**

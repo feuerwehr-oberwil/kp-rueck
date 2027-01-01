@@ -20,9 +20,12 @@ import { CARD_VIEW_PRESETS } from "@/lib/card-view"
 import { columns, STATUS_ACCENT } from "@/lib/kanban-utils"
 import { WALL_STACK_BOARD, WALL_STACK_BODY, WALL_STACK_COLUMN } from "@/lib/wall-stack"
 import { useCollapsedSections } from "@/lib/hooks/use-collapsed-sections"
+import { useViewOnlyNotice } from "@/lib/hooks/use-view-only-notice"
 import { useWallFit } from "@/lib/hooks/use-wall-fit"
 import { useHistoryLevel } from "@/lib/hooks/use-history-level"
 import { Button } from "@/components/ui/button"
+import { ViewOnlyLine, ViewOnlyNotice } from "@/components/display/view-only-notice"
+import { useIsMobile } from "@/components/ui/use-mobile"
 import { DisplaySearchHits } from "@/components/display/display-search-hits"
 import { DisplayIncidentCard, crewShownAtStop } from "@/components/display/incident-card"
 import { IncidentDetailModal } from "@/components/lazy-surfaces"
@@ -38,9 +41,11 @@ export default function DisplayBoardPage() {
   const t = useTranslations('display')
   const searchParams = useSearchParams()
   const token = searchParams.get("token")
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isViewer } = useAuth()
+  const isMobile = useIsMobile()
 
   const { selectedEvent, isEventLoaded } = useEvent()
+  const { showNotice, dismissNotice } = useViewOnlyNotice(!!selectedEvent)
 
   // Public share link (no login): render the read-only token board.
   if (token) {
@@ -57,6 +62,7 @@ export default function DisplayBoardPage() {
   // that read as «nothing is happening» (hunt 2026-11-24).
   if (!selectedEvent) {
     if (!isEventLoaded) return null
+    if (showNotice && !isMobile) return <ViewOnlyNotice onDismiss={dismissNotice} />
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
         <p className="max-w-sm text-muted-foreground">{t('board.noEvent')}</p>
@@ -66,6 +72,7 @@ export default function DisplayBoardPage() {
             {t('layout.selectEvent')}
           </Link>
         </Button>
+        {isViewer && !isMobile && <ViewOnlyLine />}
       </div>
     )
   }

@@ -34,9 +34,9 @@ export function useDirectAttach({
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const undo = useCallback(
-    async (alarmId: string, incidentId: string) => {
+    async (alarmId: string, incidentId: string, eventId: string) => {
       try {
-        await apiClient.detachEmergency(alarmId, incidentId)
+        await apiClient.detachEmergency(alarmId, incidentId, eventId)
         unmutedToast(t('detached'))
       } catch (error) {
         // A refusal carries the server's sentence («inzwischen bearbeitet»).
@@ -54,7 +54,7 @@ export function useDirectAttach({
       const title = t('attachedTo', { event: eventName })
       const description = incident.number != null ? t('attachedToNumber', { number: incident.number }) : undefined
       // The undo removes the card: only the one this attach made.
-      if (created) undoToast(title, { description, onUndo: () => undo(alarmId, incident.id) })
+      if (created) undoToast(title, { description, onUndo: () => undo(alarmId, incident.id, incident.event_id) })
       else unmutedToast(title, { description })
     },
     [t, undo],

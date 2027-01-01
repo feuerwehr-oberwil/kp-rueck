@@ -8,6 +8,8 @@ import type { In, Out } from '../wire'
 
 // User Management Types
 export type ApiUser = Out<'User'>
+/** A browser marked as «Stations-PC» (`backend/app/auth/station_devices.py`). */
+export type ApiStationDevice = Out<'StationDeviceResponse'>
 
 export type ApiUserCreate = In<'UserCreate'>
 

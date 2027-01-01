@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from ..auth.config import auth_settings
 from .fields import STATES_NOT_NULL, StatedText50, StatedText100, reject_null
@@ -15,6 +15,13 @@ class MicrosoftLoginRequest(BaseModel):
 
     code: str = Field(min_length=1, max_length=8192)
     state: str = Field(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class MicrosoftLoginStartRequest(BaseModel):
+    """How the Microsoft login starts."""
+
+    #: Microsoft shows its list of accounts instead of taking the one it knows.
+    select_account: bool = False
 
 
 class MicrosoftLoginStartResponse(BaseModel):
@@ -119,3 +126,27 @@ class User(UserBase):
 
 # Alias for API responses (matches task specification)
 UserResponse = User
+
+
+class StationDeviceCreate(BaseModel):
+    """Mark this browser as «Stations-PC» for one account (admin only)."""
+
+    user_id: UUID
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+
+
+class StationDeviceResponse(BaseModel):
+    """A marked device as the settings list it."""
+
+    id: UUID
+    label: str
+    user_id: UUID
+    user_name: str
+    marked_by: str
+    created_at: datetime
+    #: The last login or renewal on it.
+    last_used_at: datetime | None
+    #: None while nobody is signed in on it.
+    signed_in_until: datetime | None
+    #: The browser that asks.
+    is_this_device: bool

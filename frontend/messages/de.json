@@ -64,7 +64,8 @@
       "users": "Benutzer werden geladen …",
       "auditLog": "Protokoll wird geladen …",
       "checklist": "Checkliste wird geladen …",
-      "templates": "Vorlagen werden geladen …"
+      "templates": "Vorlagen werden geladen …",
+      "stationDevices": "Stations-PCs werden geladen …"
     },
     "emptyState": {
       "noHits": "Keine Treffer",
@@ -714,7 +715,10 @@
       "distributeConfirmDispatched": "«{incident}» ist bereits disponiert. Die Aufnahme in den Auftrag lässt sich nicht rückgängig machen.",
       "distributeConfirmAction": "In Auftrag aufnehmen",
       "journal": "Verlauf",
-      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}"
+      "journalOpenTitle": "Verlauf · {count, plural, one {# offene Pendenz} other {# offene Pendenzen}}",
+      "readinessOpen": "{count} offen",
+      "start": "Start",
+      "startTitle": "Start: Anwesenheit, Fahrer, Aushänge"
     },
     "missingResources": {
       "title": "Ressourcen fehlen",
@@ -1244,7 +1248,19 @@
       "checkOutAllDescription": "{count, plural, one {# anwesende Person wird} other {# anwesende Personen werden}} auf «gegangen» gesetzt. Zuweisungen bleiben bestehen.",
       "quickAddHint": "Ist danach gleich anwesend",
       "writeFailed": "Anwesenheit konnte nicht gespeichert werden",
-      "openButton": "Appell"
+      "openButton": "Appell",
+      "times": {
+        "edit": "Zeiten korrigieren",
+        "title": "Anwesend · {name}",
+        "hint": "Korrigiert, wann die Person kam und ging.",
+        "hintHere": "Korrigiert, wann die Person kam. Das «Bis» kommt beim Auschecken.",
+        "from": "Von",
+        "to": "Bis",
+        "missing": "Bitte Datum und Uhrzeit angeben.",
+        "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
+        "future": "Die Zeit liegt in der Zukunft.",
+        "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
+      }
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",
@@ -1475,6 +1491,46 @@
       "withIncoming": "{label} · +{count} ohne Abschnitt",
       "option": "{label}: {count, plural, one {# Einsatz} other {# Einsätze}}",
       "clear": "Alle Abschnitte zeigen"
+    },
+    "startPanel": {
+      "title": "Start",
+      "openedByAlarm": "Vom Alarm um {time} eröffnet",
+      "opened": "Eröffnet um {time}",
+      "later": "Später",
+      "name": "Name des Ereignisses",
+      "renameFailed": "Name nicht gespeichert",
+      "who": "1. Wer ist da?",
+      "present": "{count} anwesend",
+      "typeName": "Name tippen, Enter …",
+      "checkIn": "{name} einchecken",
+      "checkInFailed": "{name} nicht eingecheckt",
+      "rosterFailed": "Personal nicht geladen",
+      "nobodyFound": "Niemand gefunden",
+      "allHere": "Alle sind da",
+      "openAttendance": "Ganze Liste im Appell",
+      "drivers": "2. Wer fährt?",
+      "driven": "{count} von {total}",
+      "driverOf": "{vehicle}: {name} fährt – ändern",
+      "chooseDriver": "{vehicle}: Fahrer wählen",
+      "postersTitle": "3. Aushänge",
+      "printerReady": "Drucker bereit",
+      "printerOff": "Drucker aus",
+      "postersNote": "Check-in 1×, Alarm 1×, Feld {count}× (pro Fahrzeug).",
+      "boardWorks": "Das Board links ist bereits bedienbar.",
+      "posters": {
+        "printAll": "Alle QR drucken",
+        "sent": "{count} QR-Zettel gesendet",
+        "subject": "QR-Zettel",
+        "failed": "{sent} von {total} QR-Zetteln gesendet",
+        "againTitle": "Nochmals drucken?",
+        "againDescription": "Die Zettel wurden vor weniger als einer Minute gedruckt. Es kommen nochmals {count}.",
+        "againConfirm": "Nochmals drucken",
+        "offTitle": "Drucker aus – Codes am Bildschirm",
+        "offDescription": "Es wurde nichts gedruckt. Hier scannen, oder den Drucker einschalten und nochmals drucken.",
+        "failedTitle": "Drucken fehlgeschlagen – Codes am Bildschirm",
+        "failedDescription": "Es wurden nicht alle Zettel gedruckt. Hier scannen, oder nochmals drucken.",
+        "feldCode": "Feld-Code"
+      }
     }
   },
   "incidents": {
@@ -2515,6 +2571,7 @@
           "check_out": "Ausgecheckt",
           "check_out_undone": "Check-out zurückgenommen",
           "attendance_plan": "Geplante Zeiten geändert",
+          "attendance_times": "Anwesenheitszeiten korrigiert",
           "divera_alarm": "Divera-Alarm gesendet",
           "divera_message": "Divera-Mitteilung gesendet",
           "divera_test_alarm": "Divera-Testalarm gesendet",
@@ -2761,6 +2818,27 @@
       "syncKeptAssigned": "{count} behalten (noch zugewiesen)",
       "listSearchScope": "Gesucht wird in Name, Grad und Tags."
     },
+    "checkInPoster": {
+      "title": "Check-in-Aushang",
+      "description": "Ein QR-Code für das Magazin. Er öffnet immer den Check-in des echten Ereignisses, das gerade offen ist.",
+      "none": "Noch kein Aushang. Wer ihn scannt, tippt den eigenen Namen ein; Namen anderer zeigt die Seite nicht.",
+      "create": "Aushang erstellen",
+      "loading": "Aushang wird geladen …",
+      "loadFailed": "Aushang nicht geladen",
+      "failed": "Aushang nicht erstellt. Bitte nochmals versuchen.",
+      "qrTitle": "QR-Code des Aushangs",
+      "valid": "Erstellt am {date}. Läuft nie ab: Auch ein Foto davon funktioniert, von überall. Wer es hat und einen Namen kennt, kann diese Person einchecken. Namen anderer zeigt die Seite nicht.",
+      "print": "Drucken",
+      "replace": "Ersetzen",
+      "replaceTitle": "Aushang ersetzen?",
+      "replaceDescription": "Der bisherige QR-Code gilt sofort nicht mehr. Danach den neuen drucken und aufhängen.",
+      "cancel": "Abbrechen",
+      "sheet": {
+        "title": "Check-in",
+        "how": "Scannen, Namen eintippen, fertig.",
+        "hint": "Geht, sobald ein Ereignis offen ist. Sonst beim KP melden."
+      }
+    },
     "printer": {
       "toasts": {
         "notConfigured": "Drucker ist nicht aktiviert oder konfiguriert",
@@ -2987,6 +3065,37 @@
     "device": {
       "title": "Dieses Gerät",
       "subtitle": "Gilt nur auf diesem Bildschirm. Alles andere in den Einstellungen gilt für die ganze Station."
+    },
+    "stationDevices": {
+      "title": "Stations-PCs",
+      "description": "Ein Stations-PC bleibt 90 Tage angemeldet, jedes andere Gerät 7 Tage. Wer davor steht, arbeitet mit dem Recht dieses Kontos.",
+      "markThis": "Dieses Gerät einrichten",
+      "markDescription": "Gilt für diesen Browser und ein Konto. Nimm ein Stationskonto ohne Admin-Recht.",
+      "label": "Name des Geräts",
+      "labelPlaceholder": "PC Einsatzzentrale",
+      "labelRequired": "Gib dem Gerät einen Namen",
+      "account": "Konto",
+      "accountPlaceholder": "Konto wählen",
+      "accountRequired": "Wähle ein Konto",
+      "adminRefused": "Ein Admin-Konto bleibt nicht 90 Tage angemeldet: Wer am PC steht, könnte Benutzer und Einstellungen ändern.",
+      "mark": "Einrichten",
+      "markFailed": "Gerät nicht eingerichtet",
+      "cancel": "Abbrechen",
+      "nextStep": "Eingerichtet. Melde dich jetzt ab und mit «{name}» an – ab dann gelten die 90 Tage.",
+      "signOut": "Abmelden",
+      "device": "Gerät",
+      "signedInUntil": "Angemeldet bis",
+      "lastUsed": "Zuletzt benutzt",
+      "notSignedIn": "Nicht angemeldet",
+      "thisDevice": "Dieses Gerät",
+      "markedBy": "Eingerichtet von {name}, {date}",
+      "end": "Abmelden und entfernen",
+      "endAria": "{device} abmelden und entfernen",
+      "endTitle": "{device} abmelden und entfernen?",
+      "endDescription": "Das Gerät ist sofort abgemeldet. Danach gilt dort wieder die Anmeldung für 7 Tage.",
+      "endFailed": "Gerät nicht entfernt",
+      "loadFailed": "Stations-PCs nicht geladen",
+      "empty": "Noch kein Stations-PC eingerichtet."
     }
   },
   "login": {
@@ -3125,7 +3234,13 @@
       "modeTraining": "Übung",
       "cancel": "Abbrechen",
       "creating": "Wird erstellt …",
-      "create": "Erstellen"
+      "create": "Erstellen",
+      "takeLabel": "Alarme",
+      "takeLoading": "Alarme werden geprüft …",
+      "takeFailed": "Die Alarme anderer Ereignisse sind nicht geladen",
+      "createWithout": "Ohne Alarme erstellen",
+      "takeAlarms": "{count, plural, one {# Einsatz} other {# Einsätze}} von «{name}» übernehmen",
+      "takeStayed": "{count, plural, one {# Einsatz} other {# Einsätze}} nicht übernommen – inzwischen bearbeitet oder verschoben"
     },
     "archiveDialog": {
       "title": "Ereignis archivieren?",
@@ -3248,6 +3363,11 @@
     "notLoaded": {
       "title": "Ereignisse nicht geladen",
       "body": "Der Server hat nicht geantwortet oder einen Fehler gemeldet. Es kann trotzdem ein Ereignis offen sein. Wird automatisch erneut versucht."
+    },
+    "callElsewhere": {
+      "title": "Ein echter Alarm läuft in «{name}»",
+      "count": "{count, plural, one {# Einsatz} other {# Einsätze}}",
+      "open": "Öffnen"
     }
   },
   "reko": {
@@ -4107,6 +4227,9 @@
       "incident_restore_resource_conflict": "«{name}» ist nicht verfügbar. Die aktuelle Zuweisung bleibt bestehen.",
       "incident_not_merged": "Diese Meldung ist nicht zusammengeführt.",
       "checkin_guest_ask_kp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
+      "checkin_poster_none_open": "Zurzeit ist kein Ereignis offen.",
+      "checkin_poster_choose": "Bitte das Ereignis wählen.",
+      "checkin_poster_ask_kp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
       "resource_busy": "Schon gebunden: {holders}. Dort freigeben oder «Danach» vormerken.",
       "plan_refused": "Hier nicht vormerkbar: schon dort, Einsatz abgeschlossen oder Verbrauchsmaterial.",
       "standby_read_only": "Dieses System ist ein Spiegel von KP Rück Online – hier wird nur angesehen. Erst ein offline übernommenes Ereignis kann hier bearbeitet werden.",
@@ -4189,7 +4312,9 @@
       "kp_front_changed": "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden",
       "kp_front_unreachable": "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an",
       "kp_front_refused": "KP Front lehnt das Secret ab. Nichts übergeben",
-      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen"
+      "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen",
+      "station_device_admin": "Ein Admin-Konto bleibt nicht 90 Tage angemeldet: Wer am PC steht, könnte Benutzer und Einstellungen ändern. Nimm ein Stationskonto ohne Admin-Recht.",
+      "station_device_no_account": "Dieses Konto kann sich nicht anmelden."
     }
   },
   "training": {
@@ -4661,6 +4786,15 @@
       "outEmpty": "Niemand ist draussen.",
       "rekoBy": "Reko · {name}",
       "leader": "{name} (EL)"
+    },
+    "viewOnly": {
+      "title": "Dieses Konto kann nur zuschauen",
+      "signedInAs": "Angemeldet als <strong>{name}</strong>. Zum Führen braucht es ein Konto mit Bearbeitungsrecht.",
+      "switchAccount": "Mit anderem Konto anmelden",
+      "justWatch": "Nur zuschauen",
+      "goesOn": "Ohne Antwort öffnet in {seconds} s die Wandanzeige.",
+      "line": "Angemeldet als {name} – dieses Konto kann nur zuschauen.",
+      "switchFailed": "Anmeldung nicht gestartet. Bitte nochmals versuchen."
     }
   },
   "intake": {
@@ -4730,6 +4864,21 @@
       "guestAddHint": "Du bist sofort anwesend – der KP sieht «Gast».",
       "guestCheckedIn": "{name} ist eingecheckt.",
       "guestNameRefused": "Diesen Namen kann die Liste nicht aufnehmen. Bitte beim KP melden."
+    },
+    "poster": {
+      "title": "Check-in",
+      "loading": "Wird geladen …",
+      "noneOpen": "Zurzeit ist kein Ereignis offen",
+      "noneOpenHint": "Sobald der KP eines eröffnet, geht es hier von selbst weiter.",
+      "replaced": "Dieser Aushang gilt nicht mehr. Bitte den neuen scannen oder beim KP melden.",
+      "choose": "Mehrere Ereignisse sind offen. Wo bist du dabei?",
+      "name": "Vor- und Nachname",
+      "nameHint": "Wie auf der Mannschaftsliste. Dieses Telefon merkt sich den Namen fürs nächste Mal.",
+      "checkIn": "Einchecken",
+      "done": "Du bist eingecheckt.",
+      "next": "Andere Person einchecken",
+      "askKp": "Diesen Namen kann die Liste nicht zuordnen. Bitte beim KP melden.",
+      "failed": "Nicht eingecheckt. Netz prüfen und nochmals versuchen."
     }
   },
   "feld": {
@@ -5345,6 +5494,8 @@
       "unknown": "Unbekannt",
       "merge": "Meldung «{other}» zusammengeführt",
       "mergedInto": "Zusammengeführt in «{other}»",
+      "movedTo": "«{title}» ins Ereignis «{other}» verschoben",
+      "movedFrom": "Aus dem Ereignis «{other}» übernommen",
       "unmerge": "Zusammenführung mit «{other}» aufgehoben",
       "sourceKp": "im KP erfasst",
       "sourceGps": "GPS",
@@ -5571,7 +5722,8 @@
       "detail": "Breite des Einsatz-Details",
       "notifications": "Breite der Meldungen",
       "alarmInbox": "Breite des Alarmeingangs",
-      "mapRail": "Breite der Seitenleiste"
+      "mapRail": "Breite der Seitenleiste",
+      "start": "Breite des Startbereichs"
     }
   },
   "photoViewer": {

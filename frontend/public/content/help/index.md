@@ -100,7 +100,7 @@ Ereignisse verwalten, wechseln, archivieren, exportieren.
 **Wer ein archiviertes Ereignis noch sieht.** Nur Editoren und Admins. Viewer sehen laufende Ereignisse. Die Telefone im Feld, der Feld-Code und die Reko-Links enden 48 Stunden nach dem Archivieren. Was dort noch nicht gesendet ist, bleibt auf dem Telefon. Öffnest du das Ereignis wieder, gelten sie weiter, solange ihre eigene Frist läuft.
 
 ### Einstellungen (`G S`)
-System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Wer sich zum ersten Mal mit Microsoft anmeldet, sieht noch nichts: Ein Admin gibt das Konto unter «Benutzer» mit einer Rolle frei. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
+System-Konfiguration: Benutzer, Drucker, Kartenstil und mehr. Benutzer und das Audit-Protokoll sehen nur Admins. Wer sich zum ersten Mal mit Microsoft anmeldet, sieht noch nichts: Ein Admin gibt das Konto unter «Benutzer» mit einer Rolle frei. Eine Anmeldung gilt 7 Tage. Einen PC in der Wache richtet ein Admin unter «Benutzer» als **Stations-PC** ein: Er bleibt mit einem Konto ohne Admin-Recht 90 Tage angemeldet und lässt sich dort jederzeit abmelden. Die Koordinaten der Feuerwehr (Allgemein) stehen und speichern mit 6 Nachkommastellen (≈ 10 cm); mehr wird beim Verlassen des Felds gerundet.
 
 ### Hilfe (`G H`)
 Diese Dokumentationsseite.
@@ -457,6 +457,13 @@ Divera-App, löst keine Alarmierung aus und steuert keinen Pager an.
 AdF checken sich über den QR-Code selbst ein. Wer kein Handy dabei hat oder
 nicht scannen kann, checkst du im **Appell** vom KP aus ein – siehe unten.
 
+**Der feste Aushang im Magazin.** Ein Admin erstellt ihn unter **Einstellungen › Personal ›
+Check-in-Aushang** und druckt ihn auf A4. Sein QR-Code öffnet immer den Check-in des echten
+Ereignisses, das gerade offen ist: Name eintippen, «Einchecken», fertig – das Telefon merkt
+sich den Namen. Sind zwei Ereignisse offen, wählt die Person. Ist keines offen, sagt die Seite
+das. Gäste und Namen, die es doppelt gibt, melden sich beim KP. Der Code läuft nie ab, auch ein
+Foto davon funktioniert; «Ersetzen» macht ihn sofort ungültig.
+
 **Anrückend (Divera).** Ist Divera angebunden, siehst du im Appell und zuoberst in
 der Personen-Leiste, welche AdF auf den Divera-Alarm geantwortet haben: eine Zeile
 mit Zahlen («4 kommen · 2 kommen nicht»), dann alle, die kommen und noch nicht
@@ -522,6 +529,10 @@ dem Handy oben im Sheet «Personal».
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
   ist, ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht führt
   nur, wer da war – mit Von und Bis.
+- **Zeiten korrigieren:** Der Stift in der Zeile öffnet «Von» und «Bis» mit Datum und
+  Uhrzeit, auch für frühere Aufenthalte am selben Ereignis. Die Stunden im
+  Ereignisbericht folgen. Wer noch da ist, hat nur ein «Von»: zuerst auschecken, dann
+  das «Bis» korrigieren.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
 - **«Alle auschecken»** setzt am Ende des Ereignisses alle Anwesenden auf
   «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt.

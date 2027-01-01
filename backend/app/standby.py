@@ -68,6 +68,8 @@ SKIPPED_TABLES = frozenset(
         "alembic_version",
         "telemetry_outbox",
         "microsoft_login_transactions",
+        # A mark lives in a cookie of one address, so the box marks its own devices.
+        "station_devices",
         "print_jobs",
         "geocoding_dispatch",
         # Wrong Feld-Codes are counted where they were typed; the box and the hosted board each

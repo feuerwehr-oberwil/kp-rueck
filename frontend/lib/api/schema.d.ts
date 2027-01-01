@@ -356,7 +356,8 @@ export interface paths {
          * Refresh Token
          * @description Refresh access token using refresh token.
          *
-         *     Frontend calls this when access token is about to expire (8 hours).
+         *     The frontend calls this before the access token ends (8 hours), and when a start or a request
+         *     finds it ended. The login itself keeps its end.
          */
         post: operations["refresh_token_api_auth_refresh_post"];
         delete?: never;
@@ -510,6 +511,51 @@ export interface paths {
          */
         post: operations["microsoft_login_api_auth_microsoft_login_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/station-devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Station Devices
+         * @description The marked devices, newest first.
+         */
+        get: operations["list_station_devices_api_auth_station_devices_get"];
+        put?: never;
+        /**
+         * Mark Station Device
+         * @description Mark the browser that sends this request for one account. The account signs in on it next.
+         */
+        post: operations["mark_station_device_api_auth_station_devices_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/station-devices/{device_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End Station Device
+         * @description Take the mark away. The device is signed out with the commit, before this answers; its open
+         *     board loses its socket right after, which sends it to the login.
+         */
+        delete: operations["end_station_device_api_auth_station_devices__device_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -890,7 +936,8 @@ export interface paths {
          *     snapshot blindly»): it runs only while the alarm is still linked to the card that attach
          *     made, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with
          *     nothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.
-         *     The card is soft-deleted like any deleted card.
+         *     The card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is
+         *     empty now, goes to the archive.
          *
          *     Editor role required.
          */
@@ -1184,8 +1231,32 @@ export interface paths {
          *     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
          *     address makes only so many per hour: every login is a new visitor, so the count per login
          *     alone would let one caller fill the demo.
+         *
+         *     `take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved
+         *     meanwhile stays where it is: `alarm_count` of the answer says how many came.
          */
         post: operations["create_event_api_events__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/takeable-alarms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Takeable Alarms
+         * @description The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis
+         *     they stand on. Only alarms whose Einsatz nobody has worked on.
+         */
+        get: operations["list_takeable_alarms_api_events_takeable_alarms_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3277,6 +3348,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/personnel/check-in/{personnel_id}/times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct Times
+         * @description Correct when a person came and went – the Appell's pencil.
+         *
+         *     Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
+         *     Broadcasts the same `personnel_update` as a tick.
+         */
+        put: operations["correct_times_api_personnel_check_in__personnel_id__times_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/personnel/check-in/{personnel_id}": {
         parameters: {
             query?: never;
@@ -3350,6 +3444,70 @@ export interface paths {
         get: operations["get_checkin_stats_api_personnel_check_in_stats_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/check-in-poster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Poster
+         * @description The poster that is valid now, or null (admin only).
+         */
+        get: operations["get_poster_api_check_in_poster_get"];
+        put?: never;
+        /**
+         * Replace Poster
+         * @description Make the poster, or a new one in its place: the old QR ends with this request (admin only).
+         */
+        post: operations["replace_poster_api_check_in_poster_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/check-in-poster/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Poster State
+         * @description Is a real Ereignis open? Names them only where the person has to choose between several.
+         */
+        get: operations["poster_state_api_check_in_poster_open_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/check-in-poster/in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Poster Check In
+         * @description Check in the person who typed their own full name. Somebody who already is gets the same answer.
+         */
+        post: operations["poster_check_in_api_check_in_poster_in_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6721,6 +6879,30 @@ export interface components {
              */
             checked_out_at: string;
         };
+        /**
+         * AttendanceTimes
+         * @description One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here.
+         */
+        AttendanceTimes: {
+            /**
+             * Checked In At
+             * Format: date-time
+             */
+            checked_in_at: string;
+            /** Checked Out At */
+            checked_out_at?: string | null;
+        };
+        /**
+         * AttendanceTimesUpdate
+         * @description Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
+         *     oldest first. `expected` is what the editor showed, so a stale one writes nothing.
+         */
+        AttendanceTimesUpdate: {
+            /** Expected */
+            expected: components["schemas"]["AttendanceTimes"][];
+            /** Stints */
+            stints: components["schemas"]["AttendanceTimes"][];
+        };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
             /**
@@ -7123,6 +7305,62 @@ export interface components {
             event_name: string;
         };
         /**
+         * CheckInPoster
+         * @description The fixed check-in poster as Einstellungen show it. ``link`` is relative, as in `ShareLinkResponse`.
+         */
+        CheckInPoster: {
+            /** Link */
+            link: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * CheckInPosterChoice
+         * @description One of several open Ereignisse the person at the poster chooses from.
+         */
+        CheckInPosterChoice: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * CheckInPosterDone
+         * @description Who is checked in, and where.
+         */
+        CheckInPosterDone: {
+            /** Name */
+            name: string;
+            /** Event Name */
+            event_name: string;
+        };
+        /**
+         * CheckInPosterName
+         * @description The name somebody typed at the poster, and their choice where several Ereignisse are open.
+         */
+        CheckInPosterName: {
+            /** Name */
+            name: string;
+            /** Event Id */
+            event_id?: string | null;
+        };
+        /**
+         * CheckInPosterState
+         * @description What a phone at the poster sees before anybody typed a name.
+         */
+        CheckInPosterState: {
+            /** Open */
+            open: boolean;
+            /** Choices */
+            choices: components["schemas"]["CheckInPosterChoice"][];
+        };
+        /**
          * CheckInStats
          * @description The roll-call header's numbers for one Ereignis.
          */
@@ -7370,7 +7608,8 @@ export interface components {
          * DetachEmergencyRequest
          * @description «Rückgängig» of an attach: the card the attach made goes away again and the alarm
          *     is back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while
-         *     the alarm is still linked to it and nobody has worked on it.
+         *     the alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis
+         *     it was attached to; refused when the card has moved to another one since.
          */
         DetachEmergencyRequest: {
             /**
@@ -7378,6 +7617,8 @@ export interface components {
              * Format: uuid
              */
             incident_id: string;
+            /** Event Id */
+            event_id?: string | null;
         };
         /**
          * DetailedHealthResponse
@@ -7885,6 +8126,8 @@ export interface components {
             id: number;
             /** Number */
             number?: string | null;
+            /** Foreign Id */
+            foreign_id?: string | null;
             /** Title */
             title: string;
             /** Text */
@@ -8015,7 +8258,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -8033,6 +8276,8 @@ export interface components {
              * @default false
              */
             auto_attach_divera?: boolean;
+            /** Take Alarms */
+            take_alarms?: components["schemas"]["TakeAlarms"][];
         };
         /**
          * EventFigures
@@ -8121,6 +8366,27 @@ export interface components {
              * @default 0
              */
             incident_count?: number;
+            /**
+             * Alarm Count
+             * @default 0
+             */
+            alarm_count?: number;
+            /**
+             * Opened By Alarm
+             * @default false
+             */
+            opened_by_alarm?: boolean;
+            /**
+             * Start Panel Closed
+             * @default false
+             */
+            start_panel_closed?: boolean;
+            /**
+             * Active Until
+             * Format: date-time
+             * @description Until when it takes new alarms and the start screen offers it, without new activity.
+             */
+            readonly active_until: string;
         };
         /**
          * EventRestliste
@@ -8260,6 +8526,8 @@ export interface components {
             auto_attach_divera?: boolean;
             /** Archived At */
             archived_at?: string | null;
+            /** Start Panel Closed */
+            start_panel_closed?: boolean;
         };
         /**
          * ExcelImportDeletions
@@ -11236,6 +11504,17 @@ export interface components {
             state: string;
         };
         /**
+         * MicrosoftLoginStartRequest
+         * @description How the Microsoft login starts.
+         */
+        MicrosoftLoginStartRequest: {
+            /**
+             * Select Account
+             * @default false
+             */
+            select_account?: boolean;
+        };
+        /**
          * MicrosoftLoginStartResponse
          * @description The server-generated authorization URL; browser proof stays in an HttpOnly cookie.
          */
@@ -13766,6 +14045,52 @@ export interface components {
             /** Leads */
             leads: components["schemas"]["StandbyLead"][];
         };
+        /**
+         * StationDeviceCreate
+         * @description Mark this browser as «Stations-PC» for one account (admin only).
+         */
+        StationDeviceCreate: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * StationDeviceResponse
+         * @description A marked device as the settings list it.
+         */
+        StationDeviceResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+            /** Marked By */
+            marked_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /** Signed In Until */
+            signed_in_until: string | null;
+            /** Is This Device */
+            is_this_device: boolean;
+        };
         /** StationIndexFile */
         StationIndexFile: {
             /** Kind */
@@ -13819,6 +14144,49 @@ export interface components {
         SyncVersion: {
             /** Version */
             version: string;
+        };
+        /**
+         * TakeAlarms
+         * @description Alarms that a new Ereignis takes from one other Ereignis.
+         */
+        TakeAlarms: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Alarm Ids */
+            alarm_ids: string[];
+        };
+        /**
+         * TakeableAlarm
+         * @description A fresh alarm whose card nobody has worked on.
+         */
+        TakeableAlarm: {
+            /**
+             * Alarm Id
+             * Format: uuid
+             */
+            alarm_id: string;
+            /** Title */
+            title: string;
+            /** Address */
+            address?: string | null;
+        };
+        /**
+         * TakeableAlarms
+         * @description The alarms a new Ereignis may take from one other Ereignis, oldest first.
+         */
+        TakeableAlarms: {
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /** Event Name */
+            event_name: string;
+            /** Alarms */
+            alarms: components["schemas"]["TakeableAlarm"][];
         };
         /** TelemetryConsentResult */
         TelemetryConsentResult: {
@@ -15784,7 +16152,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MicrosoftLoginStartRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -15795,13 +16167,31 @@ export interface operations {
                     "application/json": components["schemas"]["MicrosoftLoginStartResponse"];
                 };
             };
-            /** @description The Microsoft sign-in is not configured. */
+            /** @description The Microsoft sign-in is not configured. The body cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
                 };
             };
             /** @description Too many requests from this address. */
@@ -15907,6 +16297,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    list_station_devices_api_auth_station_devices_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationDeviceResponse"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    mark_station_device_api_auth_station_devices_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationDeviceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationDeviceResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The account is an administrator's, or it cannot sign in. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    end_station_device_api_auth_station_devices__device_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The device is not marked. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
                 };
             };
         };
@@ -17815,6 +18377,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RateLimited"];
+                };
+            };
+        };
+    };
+    list_takeable_alarms_api_events_takeable_alarms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TakeableAlarms"][];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };
@@ -25078,6 +25678,98 @@ export interface operations {
             };
         };
     };
+    correct_times_api_personnel_check_in__personnel_id__times_put: {
+        parameters: {
+            query: {
+                /** @description Event whose attendance is corrected */
+                event_id: string;
+            };
+            header?: never;
+            path: {
+                personnel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceTimesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                };
+            };
+            /** @description The times overlap, run backwards or lie in the future. The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The person does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The attendance changed meanwhile. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     clear_attendance_api_personnel_check_in__personnel_id__delete: {
         parameters: {
             query: {
@@ -25247,6 +25939,222 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"] | components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_poster_api_check_in_poster_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPoster"] | null;
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    replace_poster_api_check_in_poster_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPoster"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    poster_state_api_check_in_poster_open_get: {
+        parameters: {
+            query: {
+                /** @description The poster's token */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPosterState"];
+                };
+            };
+            /** @description The link is not valid, has ended or was revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
+                };
+            };
+        };
+    };
+    poster_check_in_api_check_in_poster_in_post: {
+        parameters: {
+            query: {
+                /** @description The poster's token */
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInPosterName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckInPosterDone"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The link is not valid, has ended or was revoked. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No real Ereignis is open, one must be chosen, or the KP must answer for this name. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
                 };
             };
         };

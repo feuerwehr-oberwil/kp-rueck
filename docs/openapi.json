@@ -859,7 +859,7 @@
           "authentication"
         ],
         "summary": "Refresh Token",
-        "description": "Refresh access token using refresh token.\n\nFrontend calls this when access token is about to expire (8 hours).",
+        "description": "Refresh access token using refresh token.\n\nThe frontend calls this before the access token ends (8 hours), and when a start or a request\nfinds it ended. The login itself keeps its end.",
         "operationId": "refresh_token_api_auth_refresh_post",
         "security": [
           {
@@ -1122,6 +1122,23 @@
         "summary": "Microsoft Start",
         "description": "Start a browser-bound Microsoft login with state, PKCE and an OIDC nonce.",
         "operationId": "microsoft_start_api_auth_microsoft_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/MicrosoftLoginStartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -1134,11 +1151,38 @@
             }
           },
           "400": {
-            "description": "The Microsoft sign-in is not configured.",
+            "description": "The Microsoft sign-in is not configured. The body cannot be read.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
                 }
               }
             }
@@ -1268,6 +1312,238 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/station-devices": {
+      "get": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "List Station Devices",
+        "description": "The marked devices, newest first.",
+        "operationId": "list_station_devices_api_auth_station_devices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StationDeviceResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Station Devices Api Auth Station Devices Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Mark Station Device",
+        "description": "Mark the browser that sends this request for one account. The account signs in on it next.",
+        "operationId": "mark_station_device_api_auth_station_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StationDeviceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationDeviceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account is an administrator's, or it cannot sign in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/auth/station-devices/{device_id}": {
+      "delete": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "End Station Device",
+        "description": "Take the mark away. The device is signed out with the commit, before this answers; its open\nboard loses its socket right after, which sends it to the login.",
+        "operationId": "end_station_device_api_auth_station_devices__device_id__delete",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "device_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Device Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The device is not marked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
                 }
               }
             }
@@ -2821,7 +3097,7 @@
           "divera"
         ],
         "summary": "Detach Emergency From Event",
-        "description": "«Rückgängig» of an attach: the alarm goes back into the Alarmeingang.\n\nAn undo is a new write that must still be valid now (docs/FRONTEND.md «Undo never restores a\nsnapshot blindly»): it runs only while the alarm is still linked to the card that attach\nmade, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with\nnothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.\nThe card is soft-deleted like any deleted card.\n\nEditor role required.",
+        "description": "«Rückgängig» of an attach: the alarm goes back into the Alarmeingang.\n\nAn undo is a new write that must still be valid now (docs/FRONTEND.md «Undo never restores a\nsnapshot blindly»): it runs only while the alarm is still linked to the card that attach\nmade, and that card is as the attach left it – in «Eingegangen», on no Auftrag, with\nnothing assigned. Otherwise 409 and nothing changes: somebody has started working on it.\nThe card is soft-deleted like any deleted card. An Ereignis that this alarm opened, and that is\nempty now, goes to the archive.\n\nEditor role required.",
         "operationId": "detach_emergency_from_event_api_divera_emergencies__emergency_id__detach_post",
         "security": [
           {
@@ -3931,7 +4207,7 @@
           "events"
         ],
         "summary": "Create Event",
-        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.",
+        "description": "Create a new event (editor only), including the automatic Standard-Aufträge.\n\nIn the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an\naddress makes only so many per hour: every login is a new visitor, so the count per login\nalone would let one caller fill the demo.\n\n`take_alarms` moves alarms here with their Einsatz. One that somebody has started on or moved\nmeanwhile stays where it is: `alarm_count` of the answer says how many came.",
         "operationId": "create_event_api_events__post",
         "security": [
           {
@@ -4037,6 +4313,57 @@
             }
           }
         }
+      }
+    },
+    "/api/events/takeable-alarms": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "List Takeable Alarms",
+        "description": "The fresh alarms a new Ereignis may take along (`take_alarms` of the create), per Ereignis\nthey stand on. Only alarms whose Einsatz nobody has worked on.",
+        "operationId": "list_takeable_alarms_api_events_takeable_alarms_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TakeableAlarms"
+                  },
+                  "type": "array",
+                  "title": "Response List Takeable Alarms Api Events Takeable Alarms Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
       }
     },
     "/api/events/{event_id}": {
@@ -14907,6 +15234,144 @@
         }
       }
     },
+    "/api/personnel/check-in/{personnel_id}/times": {
+      "put": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Correct Times",
+        "description": "Correct when a person came and went – the Appell's pencil.\n\nTakes every stint, oldest first, and changes times only: nobody is checked in or out by it.\nBroadcasts the same `personnel_update` as a tick.",
+        "operationId": "correct_times_api_personnel_check_in__personnel_id__times_put",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "personnel_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Personnel Id"
+            }
+          },
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Event whose attendance is corrected",
+              "title": "Event Id"
+            },
+            "description": "Event whose attendance is corrected"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttendanceTimesUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonnelCheckInResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The times overlap, run backwards or lie in the future. The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The person does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The attendance changed meanwhile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/personnel/check-in/{personnel_id}": {
       "delete": {
         "tags": [
@@ -15213,6 +15678,312 @@
                       "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/check-in-poster": {
+      "get": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Get Poster",
+        "description": "The poster that is valid now, or null (admin only).",
+        "operationId": "get_poster_api_check_in_poster_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CheckInPoster"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Poster Api Check In Poster Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Replace Poster",
+        "description": "Make the poster, or a new one in its place: the old QR ends with this request (admin only).",
+        "operationId": "replace_poster_api_check_in_poster_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPoster"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/check-in-poster/open": {
+      "get": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Poster State",
+        "description": "Is a real Ereignis open? Names them only where the person has to choose between several.",
+        "operationId": "poster_state_api_check_in_poster_open_get",
+        "security": [
+          {
+            "LinkToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The poster's token",
+              "title": "Token"
+            },
+            "description": "The poster's token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPosterState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The link is not valid, has ended or was revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/check-in-poster/in": {
+      "post": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Poster Check In",
+        "description": "Check in the person who typed their own full name. Somebody who already is gets the same answer.",
+        "operationId": "poster_check_in_api_check_in_poster_in_post",
+        "security": [
+          {
+            "LinkToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The poster's token",
+              "title": "Token"
+            },
+            "description": "The poster's token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInPosterName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPosterDone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The link is not valid, has ended or was revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No real Ereignis is open, one must be chosen, or the KP must answer for this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
                 }
               }
             }
@@ -30262,6 +31033,60 @@
         "title": "AttendanceStint",
         "description": "One ended stint at an Ereignis: an arrival and a departure (`EventAttendance.earlier_stints`)."
       },
+      "AttendanceTimes": {
+        "properties": {
+          "checked_in_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked In At"
+          },
+          "checked_out_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked Out At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_in_at"
+        ],
+        "title": "AttendanceTimes",
+        "description": "One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."
+      },
+      "AttendanceTimesUpdate": {
+        "properties": {
+          "expected": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Expected"
+          },
+          "stints": {
+            "items": {
+              "$ref": "#/components/schemas/AttendanceTimes"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stints"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected",
+          "stints"
+        ],
+        "title": "AttendanceTimesUpdate",
+        "description": "Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,\noldest first. `expected` is what the editor showed, so a stale one writes nothing."
+      },
       "AuditCleanupHealth": {
         "properties": {
           "status": {
@@ -31158,6 +31983,115 @@
         "title": "CheckInListResponse",
         "description": "Response for check-in list with event information."
       },
+      "CheckInPoster": {
+        "properties": {
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "link",
+          "created_at"
+        ],
+        "title": "CheckInPoster",
+        "description": "The fixed check-in poster as Einstellungen show it. ``link`` is relative, as in `ShareLinkResponse`."
+      },
+      "CheckInPosterChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CheckInPosterChoice",
+        "description": "One of several open Ereignisse the person at the poster chooses from."
+      },
+      "CheckInPosterDone": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "event_name": {
+            "type": "string",
+            "title": "Event Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "event_name"
+        ],
+        "title": "CheckInPosterDone",
+        "description": "Who is checked in, and where."
+      },
+      "CheckInPosterName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CheckInPosterName",
+        "description": "The name somebody typed at the poster, and their choice where several Ereignisse are open."
+      },
+      "CheckInPosterState": {
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/CheckInPosterChoice"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open",
+          "choices"
+        ],
+        "title": "CheckInPosterState",
+        "description": "What a phone at the poster sees before anybody typed a name."
+      },
       "CheckInStats": {
         "properties": {
           "total_available": {
@@ -31682,6 +32616,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Incident Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
           }
         },
         "type": "object",
@@ -31689,7 +32635,7 @@
           "incident_id"
         ],
         "title": "DetachEmergencyRequest",
-        "description": "«Rückgängig» of an attach: the card the attach made goes away again and the alarm\nis back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while\nthe alarm is still linked to it and nobody has worked on it."
+        "description": "«Rückgängig» of an attach: the card the attach made goes away again and the alarm\nis back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while\nthe alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis\nit was attached to; refused when the card has moved to another one since."
       },
       "DetailedHealthResponse": {
         "properties": {
@@ -32759,6 +33705,17 @@
             ],
             "title": "Number"
           },
+          "foreign_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Foreign Id"
+          },
           "title": {
             "type": "string",
             "maxLength": 255,
@@ -33167,6 +34124,9 @@
           "incident_restore_resource_conflict",
           "incident_not_merged",
           "checkin_guest_ask_kp",
+          "checkin_poster_none_open",
+          "checkin_poster_choose",
+          "checkin_poster_ask_kp",
           "reko_link_invalid",
           "reko_report_not_found",
           "reko_report_no_access",
@@ -33185,6 +34145,8 @@
           "event_archived",
           "event_archived_editors_only",
           "account_pending",
+          "station_device_admin",
+          "station_device_no_account",
           "event_archived_no_new",
           "event_archive_check_changed",
           "person_guest_elsewhere",
@@ -33279,6 +34241,14 @@
             "type": "boolean",
             "title": "Auto Attach Divera",
             "default": false
+          },
+          "take_alarms": {
+            "items": {
+              "$ref": "#/components/schemas/TakeAlarms"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Take Alarms"
           }
         },
         "type": "object",
@@ -33446,6 +34416,28 @@
             "type": "integer",
             "title": "Incident Count",
             "default": 0
+          },
+          "alarm_count": {
+            "type": "integer",
+            "title": "Alarm Count",
+            "default": 0
+          },
+          "opened_by_alarm": {
+            "type": "boolean",
+            "title": "Opened By Alarm",
+            "default": false
+          },
+          "start_panel_closed": {
+            "type": "boolean",
+            "title": "Start Panel Closed",
+            "default": false
+          },
+          "active_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Active Until",
+            "description": "Until when it takes new alarms and the start screen offers it, without new activity.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -33455,7 +34447,8 @@
           "id",
           "created_at",
           "updated_at",
-          "last_activity_at"
+          "last_activity_at",
+          "active_until"
         ],
         "title": "EventResponse",
         "description": "Schema for event responses."
@@ -33722,6 +34715,10 @@
               }
             ],
             "title": "Archived At"
+          },
+          "start_panel_closed": {
+            "type": "boolean",
+            "title": "Start Panel Closed"
           }
         },
         "type": "object",
@@ -40914,6 +41911,18 @@
         "title": "MicrosoftLoginRequest",
         "description": "Schema for Microsoft login callback."
       },
+      "MicrosoftLoginStartRequest": {
+        "properties": {
+          "select_account": {
+            "type": "boolean",
+            "title": "Select Account",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "MicrosoftLoginStartRequest",
+        "description": "How the Microsoft login starts."
+      },
       "MicrosoftLoginStartResponse": {
         "properties": {
           "authorization_url": {
@@ -46744,6 +47753,101 @@
         "title": "StandbyStatus",
         "description": "`GET /api/standby` (and the takeover answers). The mirror fields are null on the hosted board."
       },
+      "StationDeviceCreate": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "label"
+        ],
+        "title": "StationDeviceCreate",
+        "description": "Mark this browser as «Stations-PC» for one account (admin only)."
+      },
+      "StationDeviceResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          },
+          "marked_by": {
+            "type": "string",
+            "title": "Marked By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "signed_in_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed In Until"
+          },
+          "is_this_device": {
+            "type": "boolean",
+            "title": "Is This Device"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label",
+          "user_id",
+          "user_name",
+          "marked_by",
+          "created_at",
+          "last_used_at",
+          "signed_in_until",
+          "is_this_device"
+        ],
+        "title": "StationDeviceResponse",
+        "description": "A marked device as the settings list it."
+      },
       "StationIndexFile": {
         "properties": {
           "kind": {
@@ -46857,6 +47961,90 @@
         ],
         "title": "SyncVersion",
         "description": "`GET /api/incidents/sync-version`: a fingerprint of the board; a change means «reload»."
+      },
+      "TakeAlarms": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "alarm_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Alarm Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "alarm_ids"
+        ],
+        "title": "TakeAlarms",
+        "description": "Alarms that a new Ereignis takes from one other Ereignis."
+      },
+      "TakeableAlarm": {
+        "properties": {
+          "alarm_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Alarm Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alarm_id",
+          "title"
+        ],
+        "title": "TakeableAlarm",
+        "description": "A fresh alarm whose card nobody has worked on."
+      },
+      "TakeableAlarms": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "event_name": {
+            "type": "string",
+            "title": "Event Name"
+          },
+          "alarms": {
+            "items": {
+              "$ref": "#/components/schemas/TakeableAlarm"
+            },
+            "type": "array",
+            "title": "Alarms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "event_name",
+          "alarms"
+        ],
+        "title": "TakeableAlarms",
+        "description": "The alarms a new Ereignis may take from one other Ereignis, oldest first."
       },
       "TelemetryConsentResult": {
         "properties": {

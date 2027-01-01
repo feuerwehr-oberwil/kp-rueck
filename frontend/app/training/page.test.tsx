@@ -14,7 +14,11 @@ const live = vi.hoisted(
     archived_at: null,
     archived_by: null,
     last_activity_at: new Date('2026-12-12T18:00:00Z'),
+    active_until: new Date('2026-12-13T18:00:00Z'),
     incident_count: 3,
+    alarm_count: 0,
+    opened_by_alarm: false,
+    start_panel_closed: false,
   }),
 )
 vi.mock('@/components/connection-notice', () => ({ ConnectionNotice: () => null }))

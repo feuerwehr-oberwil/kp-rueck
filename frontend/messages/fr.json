@@ -173,7 +173,8 @@
       "users": "Chargement des utilisateurs …",
       "auditLog": "Chargement du journal …",
       "checklist": "Chargement de la check-list …",
-      "templates": "Chargement des modèles …"
+      "templates": "Chargement des modèles …",
+      "stationDevices": "Chargement des PC de la caserne …"
     },
     "emptyState": {
       "noHits": "Aucun résultat",
@@ -498,6 +499,15 @@
       "outEmpty": "Personne n’est sur le terrain.",
       "rekoBy": "Reconnaissance · {name}",
       "leader": "{name} (CI)"
+    },
+    "viewOnly": {
+      "title": "Ce compte peut seulement regarder",
+      "signedInAs": "Connecté en tant que <strong>{name}</strong>. Pour conduire, il faut un compte avec droit de modification.",
+      "switchAccount": "Se connecter avec un autre compte",
+      "justWatch": "Regarder seulement",
+      "goesOn": "Sans réponse, l’écran mural s’ouvre dans {seconds} s.",
+      "line": "Connecté en tant que {name} – ce compte peut seulement regarder.",
+      "switchFailed": "Connexion non démarrée. Réessaie."
     }
   },
   "divera": {
@@ -731,6 +741,9 @@
       "incident_restore_resource_conflict": "« {name} » est indisponible. L’attribution actuelle est conservée.",
       "incident_not_merged": "Ce signalement n’est pas fusionné.",
       "checkin_guest_ask_kp": "La liste ne peut pas attribuer ce nom. Annonce-toi au PC.",
+      "checkin_poster_none_open": "Aucun événement n’est ouvert.",
+      "checkin_poster_choose": "Choisis l’événement.",
+      "checkin_poster_ask_kp": "La liste ne reconnaît pas ce nom. Annonce-toi au PC.",
       "resource_busy": "Déjà engagé : {holders}. Libérer d'abord ou planifier « Ensuite ».",
       "plan_refused": "Impossible de planifier ici : déjà sur place, intervention terminée ou matériel consommable.",
       "standby_read_only": "Ce système est un miroir de KP Rück en ligne – consultation seulement. Seul un événement repris hors ligne peut être modifié ici.",
@@ -813,7 +826,9 @@
       "kp_front_changed": "L’intervention a été modifiée entre-temps – vérifier la nouvelle version, puis renvoyer",
       "kp_front_unreachable": "Pas de réponse de KP Front. Renvoyer – KP Front ne crée pas de deuxième intervention",
       "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
-      "kp_front_rejected": "KP Front n’a pas accepté l’intervention"
+      "kp_front_rejected": "KP Front n’a pas accepté l’intervention",
+      "station_device_admin": "Un compte admin ne reste pas connecté 90 jours : toute personne devant le PC pourrait modifier utilisateurs et réglages. Prends un compte de la caserne sans droit d’admin.",
+      "station_device_no_account": "Ce compte ne peut pas se connecter."
     }
   },
   "events": {
@@ -863,7 +878,13 @@
       "modeTraining": "Exercice",
       "cancel": "Annuler",
       "creating": "Création …",
-      "create": "Créer"
+      "create": "Créer",
+      "takeLabel": "Alarmes",
+      "takeLoading": "Vérification des alarmes …",
+      "takeFailed": "Les alarmes des autres événements ne sont pas chargées",
+      "createWithout": "Créer sans les alarmes",
+      "takeAlarms": "Reprendre {count, plural, one {# intervention} other {# interventions}} de « {name} »",
+      "takeStayed": "{count, plural, one {# intervention non reprise} other {# interventions non reprises}} – modifiées ou déplacées entre-temps"
     },
     "archiveDialog": {
       "title": "Archiver l’événement ?",
@@ -986,6 +1007,11 @@
     "notLoaded": {
       "title": "Événements non chargés",
       "body": "Le serveur n’a pas répondu ou a signalé une erreur. Un événement est peut-être ouvert malgré tout. Nouvelle tentative automatique."
+    },
+    "callElsewhere": {
+      "title": "Une alarme réelle est en cours dans « {name} »",
+      "count": "{count, plural, one {# intervention} other {# interventions}}",
+      "open": "Ouvrir"
     }
   },
   "feld": {
@@ -1837,6 +1863,21 @@
       "guestAddHint": "Tu es présent tout de suite – le PC te voit comme invité.",
       "guestCheckedIn": "{name} est enregistré.",
       "guestNameRefused": "La liste ne peut pas enregistrer ce nom. Annonce-toi au PC."
+    },
+    "poster": {
+      "title": "Arrivée du personnel",
+      "loading": "Chargement …",
+      "noneOpen": "Aucun événement n’est ouvert",
+      "noneOpenHint": "Dès que le PC en ouvre un, la page continue d’elle-même.",
+      "replaced": "Cette affiche n’est plus valable. Scanne la nouvelle ou annonce-toi au PC.",
+      "choose": "Plusieurs événements sont ouverts. Auquel participes-tu ?",
+      "name": "Prénom et nom",
+      "nameHint": "Comme sur la liste du personnel. Ce téléphone retient le nom pour la prochaine fois.",
+      "checkIn": "Enregistrer mon arrivée",
+      "done": "Ton arrivée est enregistrée.",
+      "next": "Enregistrer une autre personne",
+      "askKp": "La liste ne reconnaît pas ce nom. Annonce-toi au PC.",
+      "failed": "Arrivée non enregistrée. Vérifie le réseau et réessaie."
     }
   },
   "kanban": {
@@ -2191,7 +2232,10 @@
       "distributeConfirmDispatched": "« {incident} » est déjà engagé. L’ajout à la mission est irréversible.",
       "distributeConfirmAction": "Ajouter à la mission",
       "journal": "Journal",
-      "journalOpenTitle": "Journal · {count, plural, one {# tâche ouverte} other {# tâches ouvertes}}"
+      "journalOpenTitle": "Journal · {count, plural, one {# tâche ouverte} other {# tâches ouvertes}}",
+      "readinessOpen": "{count} ouvertes",
+      "start": "Début",
+      "startTitle": "Début : présences, chauffeurs, affiches"
     },
     "missingResources": {
       "title": "Il manque des ressources",
@@ -2721,7 +2765,19 @@
       "checkOutAllDescription": "{count, plural, one {# personne présente sera passée} other {# personnes présentes seront passées}} sur « partie ». Les attributions sont conservées.",
       "quickAddHint": "Sera présent tout de suite",
       "writeFailed": "La présence n’a pas pu être enregistrée",
-      "openButton": "Appel"
+      "openButton": "Appel",
+      "times": {
+        "edit": "Corriger les heures",
+        "title": "Présence · {name}",
+        "hint": "Corrige l’heure d’arrivée et de départ.",
+        "hintHere": "Corrige l’heure d’arrivée. L’heure de départ vient à l’annonce du départ.",
+        "from": "De",
+        "to": "À",
+        "missing": "Indique la date et l’heure.",
+        "order": "Les heures se chevauchent ou sont inversées.",
+        "future": "Cette heure est dans le futur.",
+        "conflict": "La présence a changé entre-temps – rien n’a été enregistré."
+      }
     },
     "diveraIncoming": {
       "title": "En route ({count})",
@@ -2952,6 +3008,46 @@
       "withIncoming": "{label} · +{count} sans secteur",
       "option": "{label} : {count, plural, one {# intervention} other {# interventions}}",
       "clear": "Afficher tous les secteurs"
+    },
+    "startPanel": {
+      "title": "Début",
+      "openedByAlarm": "Ouvert par l’alarme de {time}",
+      "opened": "Ouvert à {time}",
+      "later": "Plus tard",
+      "name": "Nom de l’événement",
+      "renameFailed": "Nom non enregistré",
+      "who": "1. Qui est là ?",
+      "present": "{count, plural, one {# présent} other {# présents}}",
+      "typeName": "Saisir un nom, Entrée …",
+      "checkIn": "Enregistrer l’arrivée de {name}",
+      "checkInFailed": "Arrivée de {name} non enregistrée",
+      "rosterFailed": "Personnel non chargé",
+      "nobodyFound": "Aucune personne trouvée",
+      "allHere": "Tout le monde est là",
+      "openAttendance": "Liste complète dans l’appel",
+      "drivers": "2. Qui conduit ?",
+      "driven": "{count} sur {total}",
+      "driverOf": "{vehicle} : {name} conduit – modifier",
+      "chooseDriver": "{vehicle} : choisir le chauffeur",
+      "postersTitle": "3. Affiches",
+      "printerReady": "Imprimante prête",
+      "printerOff": "Imprimante éteinte",
+      "postersNote": "Check-in 1×, alarme 1×, terrain {count}× (un par véhicule).",
+      "boardWorks": "Le tableau à gauche est déjà utilisable.",
+      "posters": {
+        "printAll": "Imprimer tous les QR",
+        "sent": "{count} tickets QR envoyés",
+        "subject": "Tickets QR",
+        "failed": "{sent} tickets QR sur {total} envoyés",
+        "againTitle": "Imprimer encore une fois ?",
+        "againDescription": "Les tickets ont été imprimés il y a moins d’une minute. {count} tickets sortiront de nouveau.",
+        "againConfirm": "Imprimer encore",
+        "offTitle": "Imprimante éteinte – codes à l’écran",
+        "offDescription": "Rien n’a été imprimé. Scanner ici, ou allumer l’imprimante et imprimer de nouveau.",
+        "failedTitle": "Échec de l’impression – codes à l’écran",
+        "failedDescription": "Tous les tickets n’ont pas été imprimés. Scanner ici, ou imprimer de nouveau.",
+        "feldCode": "Code terrain"
+      }
     }
   },
   "login": {
@@ -4488,6 +4584,7 @@
           "check_out": "Départ saisi",
           "check_out_undone": "Départ annulé",
           "attendance_plan": "Heures prévues modifiées",
+          "attendance_times": "Heures de présence corrigées",
           "divera_alarm": "Alarme Divera envoyée",
           "divera_message": "Message Divera envoyé",
           "divera_test_alarm": "Alarme test Divera envoyée",
@@ -4734,6 +4831,27 @@
       "syncKeptAssigned": "{count} conservées (encore attribuées)",
       "listSearchScope": "Recherche dans le nom, le grade et les tags."
     },
+    "checkInPoster": {
+      "title": "Affiche d’arrivée",
+      "description": "Un code QR pour le local. Il ouvre toujours la page d’arrivée de l’événement réel en cours.",
+      "none": "Pas encore d’affiche. Qui la scanne saisit son propre nom ; la page ne montre pas les noms des autres.",
+      "create": "Créer l’affiche",
+      "loading": "Chargement de l’affiche …",
+      "loadFailed": "Affiche non chargée",
+      "failed": "Affiche non créée. Réessaie.",
+      "qrTitle": "Code QR de l’affiche",
+      "valid": "Créée le {date}. N’expire jamais : une photo fonctionne aussi, de partout. Qui la possède et connaît un nom peut enregistrer son arrivée. La page ne montre pas les noms des autres.",
+      "print": "Imprimer",
+      "replace": "Remplacer",
+      "replaceTitle": "Remplacer l’affiche ?",
+      "replaceDescription": "L’ancien code QR n’est plus valable dès maintenant. Imprime ensuite la nouvelle affiche et accroche-la.",
+      "cancel": "Annuler",
+      "sheet": {
+        "title": "Arrivée",
+        "how": "Scanner, saisir son nom, c’est fait.",
+        "hint": "Fonctionne dès qu’un événement est ouvert. Sinon, s’annoncer au PC."
+      }
+    },
     "printer": {
       "toasts": {
         "notConfigured": "L’imprimante n’est pas activée ou pas configurée",
@@ -4960,6 +5078,37 @@
     "device": {
       "title": "Cet appareil",
       "subtitle": "Ne vaut que sur cet écran. Tout le reste des réglages vaut pour toute la caserne."
+    },
+    "stationDevices": {
+      "title": "PC de la caserne",
+      "description": "Un PC de la caserne reste connecté 90 jours, tout autre appareil 7 jours. Toute personne devant ce PC travaille avec les droits de ce compte.",
+      "markThis": "Configurer cet appareil",
+      "markDescription": "Vaut pour ce navigateur et un seul compte. Prends un compte de la caserne sans droit d’admin.",
+      "label": "Nom de l’appareil",
+      "labelPlaceholder": "PC centrale d’engagement",
+      "labelRequired": "Donne un nom à l’appareil",
+      "account": "Compte",
+      "accountPlaceholder": "Choisir un compte",
+      "accountRequired": "Choisis un compte",
+      "adminRefused": "Un compte admin ne reste pas connecté 90 jours : toute personne devant le PC pourrait modifier utilisateurs et réglages.",
+      "mark": "Configurer",
+      "markFailed": "Appareil non configuré",
+      "cancel": "Annuler",
+      "nextStep": "Configuré. Déconnecte-toi maintenant et connecte-toi avec « {name} » – les 90 jours commencent alors.",
+      "signOut": "Se déconnecter",
+      "device": "Appareil",
+      "signedInUntil": "Connecté jusqu’au",
+      "lastUsed": "Dernière utilisation",
+      "notSignedIn": "Pas connecté",
+      "thisDevice": "Cet appareil",
+      "markedBy": "Configuré par {name}, {date}",
+      "end": "Déconnecter et retirer",
+      "endAria": "Déconnecter et retirer {device}",
+      "endTitle": "Déconnecter et retirer {device} ?",
+      "endDescription": "L’appareil est déconnecté immédiatement. Ensuite, la connexion y dure de nouveau 7 jours.",
+      "endFailed": "Appareil non retiré",
+      "loadFailed": "PC de la caserne non chargés",
+      "empty": "Aucun PC de la caserne configuré."
     }
   },
   "setup": {
@@ -5345,6 +5494,8 @@
       "unknown": "Inconnu",
       "merge": "Signalement « {other} » fusionné",
       "mergedInto": "Fusionné dans « {other} »",
+      "movedTo": "« {title} » déplacé vers l’événement « {other} »",
+      "movedFrom": "Repris de l’événement « {other} »",
       "unmerge": "Fusion avec « {other} » annulée",
       "sourceKp": "saisi au PC",
       "sourceGps": "GPS",
@@ -5571,7 +5722,8 @@
       "detail": "Largeur du détail d’intervention",
       "notifications": "Largeur des annonces",
       "alarmInbox": "Largeur de la réception des alarmes",
-      "mapRail": "Largeur de la barre latérale"
+      "mapRail": "Largeur de la barre latérale",
+      "start": "Largeur de la zone de début"
     }
   },
   "photoViewer": {

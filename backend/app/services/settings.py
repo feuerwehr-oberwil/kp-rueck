@@ -462,9 +462,15 @@ BLOB_SETTING_KEYS = frozenset({BRANDING_REPORT_LOGO.key})
 # (services/training_autogen_task.py, read at `GET /api/training/autogen`). Left out of `GET /api/settings/` so the
 # settings page does not render a JSON report as an editable value; it has its own read at
 # `GET /api/integrations/roster-snapshot`, and the generic PATCH refuses it because it is not in
-# DEFAULT_SETTINGS.
+# DEFAULT_SETTINGS. The id of the check-in poster (services/checkin_poster.py) is one too.
 STATE_SETTING_KEYS = frozenset(
-    {"offsite_backup.status", "roster_snapshot.status", "training_autogen.run", "training_regie.state"}
+    {
+        "checkin_poster.id",
+        "offsite_backup.status",
+        "roster_snapshot.status",
+        "training_autogen.run",
+        "training_regie.state",
+    }
 )
 
 # The Übung's own rows: the Regie, the Automatik's run and its switch. A station has one Übung

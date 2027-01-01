@@ -27,7 +27,11 @@ const apiEvent = (overrides: Partial<ApiEvent>): ApiEvent => ({
   archived_at: null,
   archived_by: null,
   last_activity_at: '2026-11-28T19:00:00Z',
+  active_until: '2026-11-29T19:00:00Z',
   incident_count: 0,
+  alarm_count: 0,
+  opened_by_alarm: false,
+  start_panel_closed: false,
   auto_attach_divera: false,
   ...overrides,
 })
@@ -37,6 +41,7 @@ const toEvent = ({ auto_attach_divera: _, ...e }: ApiEvent): Event => ({
   updated_at: new Date(e.updated_at),
   archived_at: null,
   last_activity_at: new Date(e.last_activity_at),
+  active_until: new Date(e.active_until),
 })
 
 const liveApi = apiEvent({ id: 'live', name: 'Sturm Ost' })
