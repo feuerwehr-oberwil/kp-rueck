@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { COLOR_BY_STORAGE_KEY } from "@/lib/kanban-utils"
 import { WEATHER_LAYER_STORAGE_KEY } from "@/lib/weather"
-import { changeMapView, DEFAULT_MAP_VIEW_OPTIONS, useMapViewOptions, type MapViewChange } from "./map-view-options"
+import { changeMapView, DEFAULT_MAP_VIEW_OPTIONS, MAP_SWITCHES_STORAGE_KEY, useMapViewOptions, type MapViewChange } from "./map-view-options"
 
 const apply = (...changes: MapViewChange[]) => changes.reduce(changeMapView, DEFAULT_MAP_VIEW_OPTIONS)
 
@@ -50,5 +50,39 @@ describe("useMapViewOptions", () => {
     act(() => result.current[1]({ type: 'weather', on: false }))
     expect(localStorage.getItem(COLOR_BY_STORAGE_KEY)).toBe('type')
     expect(localStorage.getItem(WEATHER_LAYER_STORAGE_KEY)).toBe('0')
+  })
+
+  it("comes back with the switches the operator left, on the next visit", () => {
+    const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showVehicleTrails' }))
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showLabels' }))
+    act(() => first.result.current[1]({ type: 'statusGroup', group: 'completed' }))
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showSurfaceWater' }))
+    first.unmount()
+
+    const { result } = renderHook(() => useMapViewOptions())
+    expect(result.current[0]).toMatchObject({
+      showVehicleTrails: false,
+      showLabels: false,
+      statusFilters: { open: true, active: true, completed: true },
+      // Untouched switches keep their defaults, and the surface-water layer always starts off.
+      showVehicles: true,
+      showSurfaceWater: false,
+    })
+  })
+
+  it("brings remembered routes back coloured by Auftrag, over the operator's pick", () => {
+    localStorage.setItem(COLOR_BY_STORAGE_KEY, 'vehicle')
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showGroupRoutes: true }))
+    const { result } = renderHook(() => useMapViewOptions())
+    expect(result.current[0]).toMatchObject({ showGroupRoutes: true, colorBy: 'auftrag' })
+    act(() => result.current[1]({ type: 'toggle', option: 'showGroupRoutes' }))
+    expect(result.current[0].colorBy).toBe('vehicle')
+  })
+
+  it("ignores a stored switch that is not a boolean", () => {
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: 'no', showDistances: true }))
+    const { result } = renderHook(() => useMapViewOptions())
+    expect(result.current[0]).toMatchObject({ showVehicles: true, showDistances: true })
   })
 })

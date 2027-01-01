@@ -16,6 +16,7 @@ import { VehiclePill } from "@/components/map/vehicle-marker"
 import { ClosureGlyph } from "@/components/map/closure-marker"
 import { DEFAULT_STALE_MINUTES } from "@/lib/map-vehicles"
 import { SURFACE_WATER_CLASSES, SURFACE_WATER_INFO_URL, SURFACE_WATER_OPACITY } from "@/lib/surface-water"
+import { useLegendOpen } from "@/lib/hooks/use-map-memory"
 
 // SVG marker for the legend – the map's IncidentPin at rest, same geometry and frame
 // (`incidentPinRings`, phone or desktop by the same `useCompactMap` test the markers use).
@@ -120,6 +121,7 @@ export function MapLegend({
   folded = false,
   onUnfold,
   floating = false,
+  remember = false,
 }: {
   colorBy?: ColorByDimension
   colorGroups?: ColorGroup[]
@@ -144,6 +146,8 @@ export function MapLegend({
   /** The phone Lagekarte's floating family (MapView `floating`): the pill is a 44px control with
    *  the family's corner, and pill and panel stand 8px above the 44px ⓘ. */
   floating?: boolean
+  /** The operator's own open / close is remembered on this device (`/map`; not the wall screen). */
+  remember?: boolean
 }) {
   const t = useTranslations('map')
   // For priority the markers use the built-in priority colours (static legend
@@ -157,7 +161,9 @@ export function MapLegend({
   const isMobile = useIsMobile()
   // The bubble's frame follows the surface's pin geometry, as the map's does.
   const compact = useCompactMap()
-  const [open, setOpen] = useState<boolean | null>(null)
+  // `chooseOpen` is the operator's own press, and the one that is remembered: a legend a layer
+  // opened (`setOpen`, below) is not their choice for the next visit.
+  const { open, setOpen, chooseOpen } = useLegendOpen(remember)
 
   // A "Färben nach" dimension is unreadable without its key — arbitrary colours
   // with nothing to map them back to. So selecting one always brings the legend
@@ -171,7 +177,7 @@ export function MapLegend({
     const changed = previousColorBy.current !== colorBy
     previousColorBy.current = colorBy
     if (changed && colorBy !== "priority") setOpen(true)
-  }, [colorBy])
+  }, [colorBy, setOpen])
 
   // The same for the surface-water layer: its colours and its limits are only here.
   const surfaceWaterOn = surfaceWater !== null
@@ -201,7 +207,7 @@ export function MapLegend({
     return (
       <button
         onClick={() => {
-          setOpen(true)
+          chooseOpen(true)
           if (folded) onUnfold?.()
         }}
         className={`absolute right-2.5 z-map-chrome flex items-center gap-1.5 bg-card/95 font-medium text-foreground backdrop-blur-sm border border-border hover:bg-card ${
@@ -220,7 +226,7 @@ export function MapLegend({
     // under it (`chromeFitPadding`). Width: `--map-chrome-w`, the weather pill's ceiling.
     <div data-map-legend-panel className={`absolute right-2.5 max-h-[calc(100%-var(--legend-top,3.5rem))] w-(--map-chrome-w) overflow-y-auto bg-card/95 backdrop-blur-sm border border-border p-3 shadow-lg z-map-chrome ${floating ? 'bottom-[62px] rounded-md' : 'bottom-11 rounded-lg'}`}>
       <button
-        onClick={() => setOpen(false)}
+        onClick={() => chooseOpen(false)}
         className="relative hit-area flex items-center justify-between w-full mb-3"
         aria-label={t('legend.hide')}
       >

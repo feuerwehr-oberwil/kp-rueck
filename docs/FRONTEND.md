@@ -466,6 +466,15 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
 - **Lagekarte labels on a phone** (`lib/map-labels.ts`, ≤767px or coarse pointer): no permanent
   labels below zoom 16 – a tap shows the selected marker's label/card. From 16 on, only labels
   that collide with no other label or dot show. Desktop keeps every label.
+- **The Lagekarte remembers its view** (`lib/map-memory.ts`), so board → map returns to what the
+  operator left. Per device: the «Ansicht» switches (`app/map/map-view-options.ts`) and the legend
+  open or closed. Per device and Ereignis: zoom and position – the first visit fits all Einsätze,
+  later ones open on the remembered view and do not fit again (`useRememberCamera`). Per browser
+  session and Ereignis: the open rail editor and the search text. Not remembered: the
+  surface-water layer and the automatic colourings. The header link «Karte» and `G M` go to
+  `mapHrefKeepingView()` (`?highlight=<id>&view=keep`): the Einsatz is selected, the map does not
+  move. A plain `/map?highlight=<id>` is «auf Karte» on one Einsatz and flies to it – use that
+  for a link that means «show me this one». `/display/map` remembers nothing.
 - **Search fields**: every «type to narrow this list» is `components/ui/search-input.tsx`. Its
   ✕ is «Suche leeren» and keeps focus. It is ≥44px with 16px text on a phone or coarse pointer,
   whatever `className` says. Focus is the `Input` ring (no own ring). `count` is the optional

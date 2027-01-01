@@ -11,6 +11,8 @@
 
 import { PhoneEventHead } from '@/components/mobile/phone-event-pill'
 import { MapIncidentPeek } from '@/components/mobile/map-incident-peek'
+import { keepsMapView, type MapRailEditor } from '@/lib/map-memory'
+import { useMapSession, useSpentMapLink } from '@/lib/hooks/use-map-memory'
 import { nextPickupId, openPickups } from '@/lib/map-pickups'
 import { useState, useMemo, useEffect, useRef, useCallback, useReducer } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
@@ -115,6 +117,12 @@ export default function MapPage() {
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
     highlightParam
   )
+  // The header link «Karte» and `G M` bring the board's Einsatz along selected, and the map keeps
+  // the view the operator left (`lib/map-memory.ts`). Quiet only while that Einsatz stays selected:
+  // picking it again later flies, as every pick does.
+  const [quietSelectionId, setQuietSelectionId] = useState(() => (keepsMapView(searchParams) ? highlightParam : null))
+  if (quietSelectionId && selectedIncidentId !== quietSelectionId) setQuietSelectionId(null)
+  useSpentMapLink(highlightParam, keepsMapView(searchParams))
   const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
   // Sperrungen (block 31 B): the list, the one picked (panel row or map mark), «Sperrung
   // hinzufügen»'s step, and the Sperrungen editor – the rail's third mode. The marks show in
@@ -337,6 +345,29 @@ export default function MapPage() {
     rekoDeepLinkRef.current = true
     enterRekoModeFromLink()
   }, [searchParams])
+
+  // The open rail editor and the search text come back for this browser session, per Ereignis
+  // (`lib/map-memory.ts`): board → map returns into the editor the operator left. Two links win
+  // over it: «auf Karte» on one Einsatz (an editor would drop the selection it asks for) and
+  // `?mode=reko`.
+  const eventId = selectedEvent?.id
+  const railEditor = useMemo<MapRailEditor | null>(() => {
+    if (planningActive) return { kind: 'planning', groupId: editor.groupId }
+    if (rekoModeActive) return { kind: 'reko', personId: rekoPersonId }
+    return closureModeActive ? { kind: 'closures' } : null
+  }, [planningActive, editor.groupId, rekoModeActive, rekoPersonId, closureModeActive])
+  useMapSession(eventId, railEditor, searchQuery, (session) => {
+    setSearchQuery(session.searchQuery)
+    const asksForOneIncident = !!highlightParam && !keepsMapView(searchParams)
+    if (!session.editor || asksForOneIncident || searchParams.get('mode') === 'reko') return
+    if (session.editor.kind === 'planning') {
+      if (session.editor.groupId) changeEditor({ type: 'pickGroup', groupId: session.editor.groupId })
+      enterPlanning()
+    } else if (session.editor.kind === 'reko') {
+      enterRekoMode()
+      setRekoPersonId(session.editor.personId)
+    } else enterClosureMode()
+  })
 
   // The phone has no Routenplanung, no Reko-Modus and no Sperrungen editor (owner, 24.11.2026):
   // all are KP-desk tools that swap the whole list for their panel. A `?mode=reko` link opened on a phone, or a
@@ -598,7 +629,12 @@ export default function MapPage() {
               Ereignis pill to the bottom nav (`--nav-reserve`), edge to edge, with its controls
               floating on it (owner pick 3A, 24.11.2026) – the Einsätze list is the Einsätze tab. */}
           <main className={isMobile ? 'min-h-0 flex-1 pb-(--nav-reserve)' : 'flex-1 p-4'}>
-            <MapView
+            {/* Once the Ereignis is known, and anew for each: the map reads its remembered zoom and
+                position when it mounts (`cameraKey`). */}
+            {isEventLoaded && <MapView
+              key={eventId}
+              cameraKey={eventId}
+              quietSelectionId={quietSelectionId}
               onFirstIdle={() => setMapIdle(true)}
               selectedIncidentId={selectedIncidentId}
               panTrigger={panTrigger}
@@ -663,7 +699,7 @@ export default function MapPage() {
               draftClosure={closureDraft.kind === "naming" ? closureDraft : null}
               topRightControls={isMobile ? phoneCountChip : undefined}
               floating={isMobile ? { top: phoneSearchRow, foot: phonePeek } : undefined}
-            />
+            />}
           </main>
 
           {/* Active Emergencies - sidebar on desktop, bottom section on mobile.

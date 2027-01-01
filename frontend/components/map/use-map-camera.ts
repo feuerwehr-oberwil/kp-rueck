@@ -41,16 +41,21 @@ export function useMapZoom(map: MlMap | null, fallback: number): number {
  * Auto-fit to every incident. Fits exactly once — the first time a locatable incident exists —
  * but keeps watching until then: on a cold cache the incidents arrive well after the map mounts,
  * and a mount-only effect would leave the operator at the default zoom forever.
+ *
+ * `restored`: the map opened on a remembered view (`useRememberCamera`), so there is no fit at all.
+ * Returns whether the opening view is decided – from then on the view is the operator's.
  */
-export function useFitBoundsOnce(map: MlMap | null, incidents: MapIncident[], padding: FitPadding) {
-  const done = useRef(false)
+export function useFitBoundsOnce(map: MlMap | null, incidents: MapIncident[], padding: FitPadding, restored = false) {
+  const done = useRef(restored)
   useEffect(() => {
     if (!map) return
     const points = locatedPoints(incidents)
     if (done.current || points.length === 0) return
-    fitTo(map, points, { padding: padding(50), maxZoom: 15, duration: 0 })
+    // Before the fit: its own `moveend` is the first view to remember.
     done.current = true
+    fitTo(map, points, { padding: padding(50), maxZoom: 15, duration: 0 })
   }, [map, incidents, padding])
+  return done
 }
 
 /**
@@ -90,6 +95,9 @@ function selectedLabelBox(map: MlMap, lngLat: [number, number]) {
  * Pan to the selected incident, KEEPING the operator's zoom. On the desktop the pin is centred; on
  * a phone (`compact`) the pin AND its card are – the pin lands left of centre so the card ends
  * inside the map, clear of the chrome (`focusOffset`, owner pick 6A).
+ *
+ * `quietId`: the Einsatz that came selected with the header link «Karte» or `G M`. It is selected
+ * without a flight – the map keeps the view the operator left – until `trigger` asks for one.
  */
 export function usePanToSelected(
   map: MlMap | null,
@@ -98,6 +106,7 @@ export function usePanToSelected(
   trigger: number,
   compact: boolean,
   padding: FitPadding,
+  quietId: string | null = null,
 ) {
   // The incidents are read, not depended on: a poll tick must not re-fly the map.
   const incidentsRef = useRef(incidents)
@@ -116,8 +125,12 @@ export function usePanToSelected(
       : undefined,
   )
 
+  // Read, not depended on: the page lets the quiet id go when the selection moves on, and that
+  // alone must not fly the map.
+  const staysQuiet = useEffectEvent(() => selectedIncidentId === quietId && trigger === 0)
+
   useEffect(() => {
-    if (!map || !selectedIncidentId) return
+    if (!map || !selectedIncidentId || staysQuiet()) return
     const incident = incidentsRef.current.find((inc) => inc.id === selectedIncidentId)
     if (!incident || !incident.location_lat || !incident.location_lng) return
 
