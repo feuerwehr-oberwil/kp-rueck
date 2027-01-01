@@ -116,9 +116,9 @@ async def _claims(db: AsyncSession, envelope: Envelope) -> AsyncIterator[uuid.UU
         AuditLog.action_type == kp_front_handoff.AUDIT_ACTION,
         AuditLog.changes_json["kp_front_incident_id"].astext == front_id,
     )
-    for found in await db.scalars(handed_over.order_by(AuditLog.timestamp)):
-        if found is not None and await db.get(Incident, found) is not None:
-            yield found
+    for handed in await db.scalars(handed_over.order_by(AuditLog.timestamp)):
+        if handed is not None and await db.get(Incident, handed) is not None:
+            yield handed
     for alarm in envelope.alarms:
         if alarm.source == live_link.RUECK:
             try:
@@ -133,9 +133,9 @@ async def _claims(db: AsyncSession, envelope: Envelope) -> AsyncIterator[uuid.UU
             or_(DiveraEmergency.source_id == alarm.id, cast(DiveraEmergency.divera_id, String) == alarm.id),
             DiveraEmergency.created_incident_id.is_not(None),
         )
-        for found in await db.scalars(of_alarm):
-            if found is not None:
-                yield found
+        for made in await db.scalars(of_alarm):
+            if made is not None:
+                yield made
         named = select(Incident.id).where(Incident.source == alarm.source, Incident.source_ref == alarm.id)
         for found in await db.scalars(named.order_by(Incident.created_at)):
             yield found
@@ -306,8 +306,10 @@ async def receive(db: AsyncSession, envelope: Envelope, *, now: datetime | None 
 
     if card is None:
         link, card, answer = await _find(db, envelope, link)
-        if answer is not None or link is None or card is None:
-            return answer or Answer(status="unknown")
+        if answer is not None:
+            return answer
+    if link is None or card is None:
+        return Answer(status="unknown")
     return await _take(db, link, card, envelope, now)
 
 
@@ -324,10 +326,10 @@ async def _find(
         if link is None:
             link = KpFrontLink(front_id=envelope.incident, turn=envelope.turn, answers={})
             db.add(link)
-        asked = link.candidate_id
+        asked = link.candidate_id or card.id
         await _connect(db, link, found, card)
         await log_action(db, LINKED_ACTION, "incident", card.id)
-        for card_id in {card.id, asked} - {None}:
+        for card_id in {card.id, asked}:
             await _tell_card(db, card_id)
         return link, card, None
     if envelope.place is None:
@@ -347,9 +349,9 @@ async def _find(
     before, link.candidate_id, link.place = link.candidate_id, candidate, envelope.place.model_dump(mode="json")
     await db.flush()
     if before != candidate:
-        for card_id in (before, candidate):
-            if card_id is not None:
-                await _tell_card(db, card_id)
+        for shown in (before, candidate):
+            if shown is not None:
+                await _tell_card(db, shown)
     return link, None, Answer(status="waiting" if candidate else "unknown", turn=link.turn)
 
 
@@ -381,13 +383,20 @@ async def _take(db: AsyncSession, link: KpFrontLink, card: Incident, envelope: E
             keep_answers(link, answers_of(link).model_copy(update={"told_long": False}))
     await _arrange(db, card)
     counts, _ask = active(card.id, await _on_card(db, card.id))
-    holds = {"have": link.in_version, "digest": link.in_digest, "turn": link.turn}
+    answer = Answer(
+        status="linked" if counts is link else "apart",
+        incident=link.incident_id,
+        number=card.number,
+        have=link.in_version,
+        digest=link.in_digest,
+        turn=link.turn,
+    )
     if counts is not link:  # kept, so «Dieser zählt» and «Trennen» have its values at once
-        return Answer(status="apart", incident=link.incident_id, number=card.number, **holds)
+        return answer
     # A new minute of «Stand» is told too, or an unchanged card would seem to fall behind.
     if news == "new" or told[1] or told[0] is None or _minute(told[0]) != _minute(link.in_at):
         await _tell_card(db, card.id)
-    return Answer(status="linked", incident=link.incident_id, number=card.number, **holds)
+    return answer
 
 
 def _minute(at: datetime | None) -> datetime | None:
@@ -679,7 +688,7 @@ async def _due(db: AsyncSession, now: datetime) -> list[Envelope]:
         if len(due) == live_link.BATCH:
             break
         card = cards.get(live[link.front_id])
-        if card is None or not leads(card.event_id):
+        if card is None or link.incident_id is None or not leads(card.event_id):
             continue
         base = Envelope(
             sender=live_link.RUECK, incident=link.incident_id, peer=link.front_id, **decision_of(link)._asdict()
