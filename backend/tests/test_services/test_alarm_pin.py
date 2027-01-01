@@ -19,11 +19,12 @@ from app.auth.dependencies import get_current_editor
 from app.config import settings
 from app.crud import divera as divera_crud
 from app.database import AppSession, get_db
+from app.environment import ROLE_STANDBY
 from app.main import app
 from app.models import AuditLog, DiveraEmergency, Event, Incident, Setting, User
 from app.schemas import DiveraWebhookPayload
 from app.schemas.geocoding import AddressSearch, AddressSuggestion
-from app.services import alarm_attach, alarm_pin, divera_poller, geocoding
+from app.services import alarm_attach, alarm_event, alarm_pin, divera_poller, geocoding
 from app.services.geocoding import GeocodingBusyError, GeocodingUnavailableError
 from app.services.new_address import take_repeat
 
@@ -219,7 +220,8 @@ async def test_the_real_address_search_sets_it_and_holds_no_connection_while_it_
     assert held and not any(held)
 
 
-async def test_an_alarm_that_is_on_no_ereignis_gets_the_point_too(door, sessions, provider):
+async def test_an_alarm_that_is_on_no_ereignis_gets_the_point_too(door, sessions, provider, monkeypatch):
+    monkeypatch.setattr(alarm_event, "deployment_role", lambda: ROLE_STANDBY)  # opens no Ereignis
     await _deliver(door, "generic")
     await _lookups_done()
     assert await _pins(sessions) == (PLACE, None)

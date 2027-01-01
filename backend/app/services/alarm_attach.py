@@ -1,14 +1,15 @@
 """Attach a pool alarm to an Ereignis: its card, the link, and what the boards are told.
 
-Three callers keep their own policy:
+Four callers keep their own policy:
 
 - single (``POST /divera/emergencies/{id}/attach``): the operator may merge the alarm into an
   open card; otherwise the new card is flagged as a possible duplicate. A refusal is an HTTP error.
 - bulk (``POST /divera/emergencies/bulk-attach``): up to 100 at once, always flagged, never
   merged. A refusal is a German line in ``errors``, and the other alarms carry on.
 - automatic (``try_auto_attach`` below, for the webhooks and the Divera poll): picks the
-  Ereignis itself, only real alarms on real Ereignisse, the system is the actor, and it never
-  raises into the webhook.
+  Ereignis itself or opens one (``alarm_event.py``), only real alarms on real Ereignisse, the
+  system is the actor, and it never raises into the webhook.
+- a new Ereignis that takes alarms along (``alarm_event.take_alarms``).
 
 Each caller holds the alarm's row lock (``crud.divera.lock_divera_emergency``) and has decided
 that it may attach. What they share is ``attach``, once: the card from the alarm, flag or merge,
@@ -34,7 +35,7 @@ from ..crud import incidents as incidents_crud
 from ..crud.locking import lock_incident, lock_incident_numbering
 from ..database import after_commit, after_rollback
 from ..websocket_manager import broadcast_divera_responses_update, broadcast_incident_update
-from . import duplicates, incident_display
+from . import alarm_event, duplicates, incident_display
 from .board_cards import board_response, broadcast_repointed
 from .divera_intake import incident_create_from_emergency, pin
 from .kp_front_handoff import alarm_sent_at
@@ -184,13 +185,13 @@ async def relink(db: AsyncSession, emergency: models.DiveraEmergency, event_id: 
 
 
 async def try_auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> models.Incident | None:
-    """Attach a fresh emergency to the newest active event with auto-attach on.
+    """Attach a fresh emergency to the running Ereignis, or to one that it opens itself.
 
     Only real emergencies attach to real events: simulated training alarms are
     skipped entirely (trainees attach them by hand — that's the exercise), and
     training events never receive auto-attached incidents. Nor does an alarm older
     than ``AUTO_ATTACH_MAX_AGE``. Returns the created
-    incident, or None when no event wants auto-attach.
+    incident, or None when the alarm stays in the pool.
 
     Never raises: a failed auto-attach must not fail the webhook ACK back to
     Divera — the emergency is already stored and stays manually attachable.
@@ -219,20 +220,13 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
     # populate_existing refreshes `emergency` itself, so the check below sees the locked row.
     if await divera_crud.lock_divera_emergency(db, emergency.id) is None:
         return None
-    if emergency.is_training or emergency.attached_to_event_id is not None:
+    if emergency.is_training or emergency.is_archived or emergency.attached_to_event_id is not None:
         return None
     sent_at = alarm_sent_at(emergency)
     if sent_at is not None and datetime.now(UTC) - sent_at > AUTO_ATTACH_MAX_AGE:
         return None
 
-    event_id = await db.scalar(
-        select(models.Event.id)
-        .where(models.Event.auto_attach_divera.is_(True))
-        .where(models.Event.training_flag.is_(False))
-        .where(models.Event.archived_at.is_(None))
-        .order_by(models.Event.created_at.desc())
-        .limit(1)
-    )
+    event_id = await alarm_event.running_event(db) or await alarm_event.open_event(db, emergency)
     if event_id is None:
         return None
     # The caller's commit stores card and link together – it is also what releases the row lock.

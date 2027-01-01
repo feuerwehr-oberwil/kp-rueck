@@ -4,6 +4,7 @@ LOCK ORDER – every writer takes row locks in this order and never backwards:
 
   0. alarm rows (``divera_emergencies``)       ascending id: ``crud.divera.lock_divera_emergency``
                                                (one) / ``lock_divera_emergencies`` (a bulk attach)
+     then the opening of an Ereignis by an alarm (``lock_event_opening``)
   1. ``incident_groups`` (Aufträge)            ascending id
   2. ``incidents`` (Einsätze, Auftrag stops)   ascending id
   3. resource rows (``personnel`` / ``vehicles`` / ``materials``)
@@ -176,6 +177,12 @@ async def lock_incident_numbering(db: AsyncSession, event_id: uuid.UUID) -> None
     await db.execute(
         text("SELECT pg_advisory_xact_lock(hashtext('incident_number:' || :event_id))"), {"event_id": str(event_id)}
     )
+
+
+async def lock_event_opening(db: AsyncSession) -> None:
+    """Only one alarm at a time may open an Ereignis, to the commit. The next one then finds the
+    Ereignis of the first and joins it. Its holder waits for no alarm row after it."""
+    await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('alarm_opens_event'))"))
 
 
 async def lock_incident(db: AsyncSession, incident_id: uuid.UUID, *, folded_away: bool = False) -> Incident | None:

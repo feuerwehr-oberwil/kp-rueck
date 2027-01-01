@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from collections.abc import Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
@@ -19,7 +20,7 @@ from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event, EventLead, User
-from ..services import share_links
+from ..services import alarm_event, share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
 from ..utils.answers import NO_EVENT, refusals
@@ -53,34 +54,39 @@ async def list_events(
     events = await crud.get_events(db, include_archived=include_archived, skip=skip, limit=limit)
     total = await crud.count_events(db, include_archived=include_archived)
 
-    # Batch load incident counts for all events in one query
-    event_ids = [event.id for event in events]
-    incident_counts = await crud.get_event_incident_counts_batch(db, event_ids)
-
-    # Build event responses with incident counts
-    event_responses = []
-    for event in events:
-        event_dict = {
-            "id": event.id,
-            "name": event.name,
-            "training_flag": event.training_flag,
-            "auto_attach_divera": event.auto_attach_divera,
-            "created_at": event.created_at,
-            "updated_at": event.updated_at,
-            "archived_at": event.archived_at,
-            "archived_by": _archived_by_for(event, current_user),
-            "last_activity_at": event.last_activity_at,
-            "incident_count": incident_counts.get(event.id, 0),
-        }
-        event_responses.append(schemas.EventResponse.model_validate(event_dict))
-
-    return schemas.EventListResponse(events=event_responses, total=total)
+    return schemas.EventListResponse(events=await _event_responses(db, events, current_user), total=total)
 
 
 def _archived_by_for(event: Event, user: User) -> str | None:
     """Who archived the Ereignis, for an editor or admin; a viewer (the signed-in wall) reads only
     that it is archived – the share links get the same (`api/viewer.py`)."""
     return event.archived_by if user.role in ("editor", "admin") else None
+
+
+async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User) -> list[schemas.EventResponse]:
+    """The Ereignisse as this login reads them, with the counts of their boards (two queries in all)."""
+    ids = [event.id for event in events]
+    incident_counts = await crud.get_event_incident_counts_batch(db, ids)
+    alarm_counts = await crud.get_event_alarm_counts_batch(db, ids)
+    return [
+        schemas.EventResponse.model_validate(event).model_copy(
+            update={
+                "archived_by": _archived_by_for(event, user),
+                "incident_count": incident_counts.get(event.id, 0),
+                "alarm_count": alarm_counts.get(event.id, 0),
+            }
+        )
+        for event in events
+    ]
+
+
+@router.get("/takeable-alarms", response_model=list[schemas.TakeableAlarms])
+async def list_takeable_alarms(
+    db: Annotated[AsyncSession, Depends(get_db)], current_user: CurrentEditor
+) -> list[schemas.TakeableAlarms]:
+    """The fresh alarms a new Ereignis may take along (`take_alarm_ids` of the create), per Ereignis
+    they stand on. Only alarms whose Einsatz nobody has worked on."""
+    return await alarm_event.takeable_alarms(db)
 
 
 @router.get("/{event_id}", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
@@ -94,21 +100,7 @@ async def get_event(
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
 
-    incident_count = await crud.get_event_incident_count(db, event.id)
-    event_dict = {
-        "id": event.id,
-        "name": event.name,
-        "training_flag": event.training_flag,
-        "auto_attach_divera": event.auto_attach_divera,
-        "created_at": event.created_at,
-        "updated_at": event.updated_at,
-        "archived_at": event.archived_at,
-        "archived_by": _archived_by_for(event, current_user),
-        "last_activity_at": event.last_activity_at,
-        "incident_count": incident_count,
-    }
-
-    return schemas.EventResponse.model_validate(event_dict)
+    return (await _event_responses(db, [event], current_user))[0]
 
 
 @router.get("/{event_id}/restliste", response_model=schemas.EventRestliste, responses=refusals({404: NO_EVENT}))
@@ -148,30 +140,25 @@ async def create_event(
 
     In the public demo a visitor owns a few Ereignisse at most (409, `demo_scope`), and an
     address makes only so many per hour: every login is a new visitor, so the count per login
-    alone would let one caller fill the demo."""
+    alone would let one caller fill the demo.
+
+    `take_alarm_ids` moves alarms here with their Einsatz. One that somebody has started on
+    meanwhile stays where it is: `alarm_count` of the answer says how many came."""
     await refuse_past_login_cap(db)
+    # Their locks come before the ones of a new Ereignis (crud/locking.py).
+    alarm_ids = [] if event_data.training_flag else await alarm_event.lock_takeable(db, event_data.take_alarm_ids)
     event = await crud.create_event(db, event_data, created_by=current_user.id)
+    await alarm_event.take_alarms(db, event.id, alarm_ids, user=current_user, request=request)
+    after_commit(db, broadcast_event_update, event.id)
 
-    event_dict = {
-        "id": event.id,
-        "name": event.name,
-        "training_flag": event.training_flag,
-        "auto_attach_divera": event.auto_attach_divera,
-        "created_at": event.created_at,
-        "updated_at": event.updated_at,
-        "archived_at": event.archived_at,
-        "archived_by": event.archived_by,
-        "last_activity_at": event.last_activity_at,
-        "incident_count": 0,
-    }
-
-    return schemas.EventResponse.model_validate(event_dict)
+    return (await _event_responses(db, [event], current_user))[0]
 
 
 @router.put("/{event_id}", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
 async def update_event(
     event_id: uuid.UUID,
     event_data: schemas.EventUpdate,
+    request: Request,
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
 ) -> schemas.EventResponse:
@@ -179,22 +166,20 @@ async def update_event(
     event = await crud.update_event(db, event_id, event_data)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    # Also what keeps an Ereignis that an alarm opened: somebody was here (services/alarm_event.py).
+    await log_action(
+        db=db,
+        action_type="update",
+        resource_type="event",
+        resource_id=event_id,
+        user=current_user,
+        changes=event_data.model_dump(mode="json", exclude_unset=True),
+        request=request,
+    )
+    # A new name and a closed start panel show on the other screens.
+    after_commit(db, broadcast_event_update, event.id)
 
-    incident_count = await crud.get_event_incident_count(db, event.id)
-    event_dict = {
-        "id": event.id,
-        "name": event.name,
-        "training_flag": event.training_flag,
-        "auto_attach_divera": event.auto_attach_divera,
-        "created_at": event.created_at,
-        "updated_at": event.updated_at,
-        "archived_at": event.archived_at,
-        "archived_by": event.archived_by,
-        "last_activity_at": event.last_activity_at,
-        "incident_count": incident_count,
-    }
-
-    return schemas.EventResponse.model_validate(event_dict)
+    return (await _event_responses(db, [event], current_user))[0]
 
 
 @router.post(
@@ -244,21 +229,7 @@ async def archive_event(
                 "update",
             )
 
-    incident_count = await crud.get_event_incident_count(db, event.id)
-    event_dict = {
-        "id": event.id,
-        "name": event.name,
-        "training_flag": event.training_flag,
-        "auto_attach_divera": event.auto_attach_divera,
-        "created_at": event.created_at,
-        "updated_at": event.updated_at,
-        "archived_at": event.archived_at,
-        "archived_by": event.archived_by,
-        "last_activity_at": event.last_activity_at,
-        "incident_count": incident_count,
-    }
-
-    return schemas.EventResponse.model_validate(event_dict)
+    return (await _event_responses(db, [event], current_user))[0]
 
 
 @router.post("/{event_id}/unarchive", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
@@ -274,21 +245,7 @@ async def unarchive_event(
     # The strip goes again wherever it stood.
     after_commit(db, broadcast_event_update, event.id)
 
-    incident_count = await crud.get_event_incident_count(db, event.id)
-    event_dict = {
-        "id": event.id,
-        "name": event.name,
-        "training_flag": event.training_flag,
-        "auto_attach_divera": event.auto_attach_divera,
-        "created_at": event.created_at,
-        "updated_at": event.updated_at,
-        "archived_at": event.archived_at,
-        "archived_by": event.archived_by,
-        "last_activity_at": event.last_activity_at,
-        "incident_count": incident_count,
-    }
-
-    return schemas.EventResponse.model_validate(event_dict)
+    return (await _event_responses(db, [event], current_user))[0]
 
 
 @router.post(

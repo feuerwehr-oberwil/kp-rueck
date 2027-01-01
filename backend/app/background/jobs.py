@@ -52,6 +52,7 @@ from . import (
     roster_snapshot,
     standby_watch,
     telemetry_flush,
+    untouched_events,
     weather,
 )
 from .fallback_print import fallback_print_task
@@ -128,6 +129,9 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
         # Divera Rückmeldungen are personal data: deleted 48 h after the alarm. The demo has no
         # Divera, and its reset empties the table anyway.
         Job(name="divera_retention", start=on(divera_retention.schedule), standby="skip", demo="skip"),
+        # Archives an Ereignis that an alarm opened and nobody touched. An alarm opens none on a
+        # standby box or the demo.
+        Job(name="untouched_events", start=on(untouched_events.schedule), standby="skip", demo="skip"),
         # Radar and official warnings for the map; nothing with WEATHER_ENABLED=false. Idle on
         # an unused demo.
         Job(name="weather", start=on(weather.schedule), standby="also", demo="also"),

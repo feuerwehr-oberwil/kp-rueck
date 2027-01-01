@@ -86,6 +86,8 @@ async def create_event(
     db: AsyncSession,
     event_data: schemas.EventCreate,
     created_by: uuid.UUID | None = None,
+    *,
+    opened_by_alarm: bool = False,
 ) -> Event:
     """
     Create a new event, opening the station's automatic Standard-Aufträge with it.
@@ -99,6 +101,7 @@ async def create_event(
         db: Database session
         event_data: Event creation data
         created_by: Who is opening the Lage — recorded on the auto-created Aufträge
+        opened_by_alarm: No person opened it (``services/alarm_event.py``)
 
     Returns:
         Created event
@@ -108,6 +111,7 @@ async def create_event(
         training_flag=event_data.training_flag,
         auto_attach_divera=event_data.auto_attach_divera if event_data.auto_attach_divera is not None else False,
         last_activity_at=datetime.now(UTC),
+        opened_by_alarm=opened_by_alarm,
     )
     db.add(event)
     await db.flush()
@@ -403,6 +407,22 @@ async def get_event_incident_counts_batch(db: AsyncSession, event_ids: list[uuid
         counts_map[row.event_id] = row.incident_count
 
     return counts_map
+
+
+async def get_event_alarm_counts_batch(db: AsyncSession, event_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """Per Ereignis, its real alarms whose card stands on the board. An Ereignis without one is absent."""
+    rows = await db.execute(
+        select(DiveraEmergency.attached_to_event_id, func.count(DiveraEmergency.id))
+        .join(Incident, Incident.id == DiveraEmergency.created_incident_id)
+        .where(
+            DiveraEmergency.attached_to_event_id.in_(event_ids),
+            DiveraEmergency.is_training.is_(False),
+            # A card merged into another one is soft-deleted, its alarm is still on the board.
+            or_(Incident.deleted_at.is_(None), Incident.merged_into_id.is_not(None)),
+        )
+        .group_by(DiveraEmergency.attached_to_event_id)
+    )
+    return {event_id: count for event_id, count in rows if event_id is not None}
 
 
 async def update_event_activity(db: AsyncSession, event_id: uuid.UUID) -> None:

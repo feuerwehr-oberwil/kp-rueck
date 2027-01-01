@@ -1,13 +1,17 @@
 """Event + special-function + event-figures schemas."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from .fields import STATES_NOT_NULL, StatedText255, reject_null
+
+#: How long after its last activity an open Ereignis counts as running: it takes new alarms, and the
+#: start screen offers it (`EventResponse.active_until`).
+EVENT_ACTIVE_FOR = timedelta(hours=24)
 
 
 class EventBase(BaseModel):
@@ -21,6 +25,9 @@ class EventBase(BaseModel):
 class EventCreate(EventBase):
     """Schema for creating a new event."""
 
+    # Alarms on other Ereignisse that come along (`GET /events/takeable-alarms`).
+    take_alarm_ids: list[UUID] = Field(default_factory=list, max_length=100)
+
 
 class EventUpdate(BaseModel):
     """Schema for updating an event."""
@@ -31,8 +38,10 @@ class EventUpdate(BaseModel):
     training_flag: bool | None = None
     auto_attach_divera: bool | None = None
     archived_at: datetime | None = None
+    # «Später» on the board's start panel, for every screen.
+    start_panel_closed: bool | None = None
 
-    _not_null = field_validator("name", "training_flag", "auto_attach_divera")(reject_null)
+    _not_null = field_validator("name", "training_flag", "auto_attach_divera", "start_panel_closed")(reject_null)
 
 
 class EventResponse(EventBase):
@@ -49,6 +58,32 @@ class EventResponse(EventBase):
     last_activity_at: datetime
     auto_attach_divera: bool
     incident_count: int = 0
+    # Real alarms whose card stands on this board: more than none = a call, not a planned Ereignis.
+    alarm_count: int = 0
+    opened_by_alarm: bool = False
+    start_panel_closed: bool = False
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def active_until(self) -> datetime:
+        """Until when it takes new alarms and the start screen offers it, without new activity."""
+        return self.last_activity_at + EVENT_ACTIVE_FOR
+
+
+class TakeableAlarm(BaseModel):
+    """A fresh alarm whose card nobody has worked on."""
+
+    alarm_id: UUID
+    title: str
+    address: str | None = None
+
+
+class TakeableAlarms(BaseModel):
+    """The alarms a new Ereignis may take from one other Ereignis, oldest first."""
+
+    event_id: UUID
+    event_name: str
+    alarms: list[TakeableAlarm]
 
 
 class EventListResponse(BaseModel):
