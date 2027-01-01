@@ -37,7 +37,7 @@ describe("detailTargetForJournalEntry – a Verlauf chip opens the tab that show
 
   it("sends status changes and merges to Chronik, a new Einsatz to Übersicht", () => {
     expect(detailTargetForJournalEntry(entry("status", { from_status: "eingegangen", to_status: "reko" }))).toEqual(HISTORY_TARGET)
-    for (const action of ["merge", "merged_into", "unmerge", "items_moved", "items_returned"]) {
+    for (const action of ["merge", "merged_into", "unmerge", "items_moved", "items_returned", "new_address_taken", "new_address_refused"]) {
       expect(detailTargetForJournalEntry(entry("incident", { action }))).toEqual(HISTORY_TARGET)
     }
     expect(detailTargetForJournalEntry(entry("incident", { action: "created" }))).toEqual(OVERVIEW_TARGET)

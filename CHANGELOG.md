@@ -29,6 +29,12 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ## [Unreleased]
 
+### Added
+
+- **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
+  «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
+  a card takes the new address at once. Additive migration, runs on boot.
+
 ## [0.10.0] – 2027-01-01
 
 ### Upgrade notes

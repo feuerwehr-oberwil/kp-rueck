@@ -129,6 +129,9 @@ INCIDENT_AUDIT_ACTIONS: dict[str, str] = {
     # «Per Funk abgeglichen» on the hand-over's chip, and its «Zurücknehmen»
     "kp_front_radio": "kp_front_radio",
     "kp_front_radio_undone": "kp_front_radio_undone",
+    # «Ändern» / × on the band «Neue Adresse» (services/new_address)
+    "new_address_taken": "new_address_taken",
+    "new_address_refused": "new_address_refused",
 }
 
 #: Every audit action that is a journal fact (incident-scoped only).
@@ -485,6 +488,8 @@ class _Collector:
             if action == "kp_front_handoff" and isinstance(correction := changes.get("correction"), dict):
                 # A correction of the address (mock pick 23 A): the line names old and new.
                 data["correction_from"], data["correction_to"] = correction.get("from"), correction.get("to")
+            if action in ("new_address_taken", "new_address_refused"):
+                data["address_from"], data["address_to"] = changes.get("from"), changes.get("to")
             self.add(
                 key=key,
                 kind="incident",

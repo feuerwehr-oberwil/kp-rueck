@@ -544,6 +544,23 @@ field requests (`services/merge_work.py`, `services/merge_requests.py`). «Trenn
 (`POST /api/incidents/{id}/unmerge`) moves it back. Closed Einsätze are never merged, and
 Reaktionszeiten count the place from its first report – the merge is not a dispatch.
 
+### A Divera alarm that repeats with another address
+
+The pool alarm holds the newest version Divera sent (webhook and poller,
+`services/new_address.take_repeat`): one with an older `ts_update` changes nothing. One without a
+`ts_update` can add a band for an address that was not answered yet, never take one back. Its card keeps its own address and map point and
+carries one record, `incidents.address_offer`: the address, its own map point if one is known, its
+version and the answer. The record never goes away again: when the alarm returns to the card's address
+the answer is `withdrawn`. The board shows an open one as the band «Neue Adresse».
+`POST /api/incidents/{id}/new-address` answers it: «Ändern» moves the card and its map point, × keeps
+them; both are Chronik entries. Typing the offered address by hand is «Ändern» too, with the point
+somebody set. An answer to an address that a newer version has replaced gets 409. An answer stands
+until a newer version names another address. An alarm in the pool without a card takes the new address at once.
+
+Two addresses count as one place only when that is sure (`services/address_display.same_place`); in
+doubt the band asks. In the notebook sync address, point and offer are one value: where both boards
+changed it, the leader's stands and the other one goes to the conflict list (`standby_sync._merge_place`).
+
 ---
 
 ## Authentication & Roles

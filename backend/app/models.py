@@ -5,7 +5,7 @@ import json
 import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Literal, Optional
+from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict
 from uuid import UUID, uuid4
 
 if TYPE_CHECKING:
@@ -649,6 +649,18 @@ class EventSpecialFunction(Base):
 # ============================================
 
 
+class AddressOffer(TypedDict):
+    """`incidents.address_offer`: one address the alarm was corrected to, with all that belongs to it."""
+
+    address: str
+    # Its own place, if one is known. The card's point is another one until «Ändern».
+    lat: float | None
+    lng: float | None
+    revision: int | None  # the alarm's `ts_update` that named it; None: the delivery carried none
+    # withdrawn: the alarm went back to the card's address.
+    answer: Literal["taken", "refused", "withdrawn"] | None
+
+
 class Incident(Base):
     """Incident (Einsatz) - Individual emergency card on kanban board."""
 
@@ -742,6 +754,18 @@ class Incident(Base):
     location_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     location_lat: Mapped[Decimal | None] = mapped_column(Numeric(10, 8), nullable=True)
     location_lng: Mapped[Decimal | None] = mapped_column(Numeric(11, 8), nullable=True)
+    # The address a repeat of this card's alarm named, and the answer to it
+    # (services/new_address.py). Assign a new dict: a change inside it is not seen.
+    address_offer: Mapped[AddressOffer | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+
+    @property
+    def new_address(self) -> str | None:
+        """The offered address nobody answered, on an open card only: a closed, deleted or merged
+        one asks nothing."""
+        if self.status == "complete" or self.deleted_at is not None or self.merged_into_id is not None:
+            return None
+        return self.address_offer["address"] if self.address_offer and self.address_offer["answer"] is None else None
+
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="incoming")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     contact: Mapped[str | None] = mapped_column(Text, nullable=True)  # Reporter/contact info (Melder/Anrufer)
@@ -2391,6 +2415,9 @@ class DiveraEmergency(Base):
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     latitude: Mapped[float | None] = mapped_column(Numeric(10, 8), nullable=True)
     longitude: Mapped[float | None] = mapped_column(Numeric(11, 8), nullable=True)
+    # Divera's time of the newest version seen: an older one that arrives late changes nothing
+    # (services/new_address.py). NULL = no delivery carried one.
+    ts_update: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # Note: priority is inferred from title/text when creating incidents, not stored
 
     # Store raw Divera payload for reference

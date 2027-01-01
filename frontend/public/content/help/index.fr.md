@@ -312,6 +312,11 @@ l’annonceur comme complément à cette intervention – sans deuxième carte. 
 l’indication. Les alarmes reçues automatiquement (Divera, lien d’alarme) ne sont jamais fusionnées
 d’elles-mêmes : leur carte affiche « Doublon possible de … » avec **Fusionner** et **Pas un doublon**.
 
+Si une alarme Divera revient avec une **autre adresse**, sa carte affiche « Nouvelle adresse ». Rien ne change
+tout seul : **Modifier** la reprend et déplace le point sur la carte, **×** garde l’ancienne. La même adresse ne
+pose ensuite plus la question. La chronologie note qui a décidé. Une alarme encore sans carte, dans les alarmes
+entrantes, a tout de suite la nouvelle adresse.
+
 Toute intervention **ouverte** peut être fusionnée, même une qui est déjà en cours. Ce qui est sur la
 carte suit : équipe, véhicules, matériel, rapports de reconnaissance (avec photos), le rapport, les
 messages vers l’équipe, les demandes du terrain et les indications aide de voisinage, en attente, à

@@ -26,9 +26,11 @@ from ..models import (
     User,
     Vehicle,
 )
+from ..services.address_display import same_place
 from ..services.audit import calculate_changes, log_action
 from ..services.incident_dispatch import dispatched_incident_ids, is_dispatched
 from ..services.incident_leader import effective_leader_id
+from ..services.settings import HOME_CITY, read
 from ..utils.error_codes import DomainError, ErrorCode
 from . import events as events_crud
 from . import feld as feld_crud
@@ -889,12 +891,12 @@ async def update_incident(
             since the client saw it (see ``_guard_text_base``)
     """
     text_base = incident_update.text_base or {}
-    if incident_update.status is not None or text_base:
+    if incident_update.status is not None or text_base or "location_address" in incident_update.model_fields_set:
         # A status move is compared with the card's real status, and a guarded text with
         # the stored text, so two near-simultaneous writes must serialise – the same locks
         # `update_incident_status` takes, in the order of `crud/locking.py`: the Auftrag it
         # is on and the one the body moves it into, then the incident. Completion releases
-        # the route's squad under that lock.
+        # the route's squad under that lock. A new address may settle «Neue Adresse».
         await _lock_for_status_write(db, incident_id, incident_update.status, [incident_update.group_id])
     incident = await get_incident(db, incident_id)
     if not incident:
@@ -953,6 +955,15 @@ async def update_incident(
 
     for field, value in update_data.items():
         setattr(incident, field, value)
+    offer = incident.address_offer
+    if (
+        offer
+        and offer["answer"] is None
+        and "location_address" in update_data
+        and same_place(incident.location_address, offer["address"], await read(db, HOME_CITY))
+    ):
+        # Somebody typed the offered address: that is the answer, with the point they set.
+        incident.address_offer = {**offer, "answer": "taken"}
     # The schema checks each coordinate; only the merged row shows half a pair – a pin nobody
     # can place.
     if (incident.location_lat is None) != (incident.location_lng is None):

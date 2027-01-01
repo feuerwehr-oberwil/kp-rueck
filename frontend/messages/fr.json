@@ -789,6 +789,7 @@
       "training_no_vehicle_to_break": "Aucun véhicule de cette intervention ne peut encore tomber en panne dans l’exercice",
       "training_vehicle_down": "« {name} » est tombé en panne dans cet exercice et ne peut plus être attribué.",
       "alarm_detach_changed": "L’intervention a été modifiée entre-temps – l’alarme reste rattachée.",
+      "new_address_changed": "Entre-temps, l’adresse a reçu une autre réponse ou a encore changé – à vérifier de nouveau.",
       "divera_not_configured": "Clé d’accès Divera non configurée (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "La synchronisation du personnel est désactivée en mode démo",
       "personnel_sync_delete_admin": "Retirer du personnel lors de la synchronisation exige des droits d’administrateur",
@@ -1840,6 +1841,13 @@
     }
   },
   "kanban": {
+    "newAddress": {
+      "title": "Nouvelle adresse",
+      "take": "Modifier",
+      "takeHint": "Reprendre l’adresse et déplacer le point sur la carte",
+      "keep": "Garder l’ancienne adresse",
+      "failed": "Pas enregistré"
+    },
     "edgeTabs": {
       "label": "{title} : {count, plural, one {# intervention} other {# interventions}}{high, plural, =0 {} other {, # haute}} – afficher la colonne",
       "high": "{count} haute",
@@ -4509,6 +4517,8 @@
           "duplicate_dismissed": "Pas un doublon",
           "kp_front_handoff": "Transmis à KP Front",
           "kp_front_radio": "Transmis par radio",
+          "new_address_taken": "Nouvelle adresse reprise",
+          "new_address_refused": "Nouvelle adresse refusée",
           "kp_front_radio_undone": "Transmission par radio annulée",
           "situation_escalated": "Situation aggravée",
           "firehub_operation_end": "Intervention FireHub terminée",
@@ -5370,6 +5380,8 @@
       "kpFrontHandoffKept": "Envoyé à KP Front, non confirmé – KP Front avait déjà l’intervention",
       "kpFrontRadio": "Comparé par radio avec KP Front",
       "kpFrontRadioUndone": "« Comparé par radio » annulé",
+      "newAddressTaken": "Nouvelle adresse reprise : {old} → {new}",
+      "newAddressRefused": "Nouvelle adresse refusée : {new} (reste {old})",
       "kpFrontCorrection": "Correction envoyée à KP Front, non confirmée : {old} → {new}",
       "done": "Fait :"
     },
@@ -5483,11 +5495,20 @@
       },
       "einsatz": "Intervention {number}",
       "unknownSubject": "Événement",
+      "offer": {
+        "open": "sans réponse",
+        "taken": "reprise",
+        "refused": "refusée",
+        "withdrawn": "retirée par Divera"
+      },
       "columns": {
         "description": "Message",
         "title": "Titre",
         "status": "Statut",
         "location_address": "Lieu d’intervention",
+        "location_lat": "Latitude",
+        "location_lng": "Longitude",
+        "address_offer": "Nouvelle adresse",
         "contact": "Contact / annonceur",
         "contact_phone": "Numéro de téléphone",
         "internal_notes": "Notes",

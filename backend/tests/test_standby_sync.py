@@ -31,6 +31,7 @@ from app.standby_sync import (
     event_tables,
     fetch_rows,
     merge,
+    pending_changes,
     settle_lead,
     sync_event,
 )
@@ -437,6 +438,141 @@ def test_bookkeeping_takes_the_later_value_and_never_clashes():
     assert plan.conflicts == 0
 
 
+OLD_PLACE = {"location_address": "Teststrasse 28", "location_lat": 47.51, "location_lng": 7.55}
+NEW_PLACE = {"location_address": "Teststrasse 82", "location_lat": 47.52, "location_lng": 7.56}
+
+
+def _offer(
+    answer: str | None = None, address: str = "Teststrasse 82", lat: float | None = None, revision: int | None = 101
+):
+    lng = None if lat is None else 7.56
+    return {"address_offer": {"address": address, "lat": lat, "lng": lng, "revision": revision, "answer": answer}}
+
+
+NO_POINT = {"location_lat": None, "location_lng": None}
+
+
+def _at(place: dict, answer: str | None = None, address: str = "Teststrasse 82", **more):
+    return _incident(**place, **_offer(answer, address, **more))
+
+
+THIRD = {"address": "Teststrasse 90", "revision": 103}
+BARE = _incident(**OLD_PLACE, address_offer=None)
+OPEN = _at(OLD_PLACE, lat=47.52)
+TAKEN = _at(NEW_PLACE, "taken", lat=47.52)
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize(
+    ("base", "one", "two"),
+    [
+        pytest.param(OPEN, TAKEN, _at(OLD_PLACE, "refused", lat=47.52), id="opposite answers"),
+        pytest.param(
+            BARE,
+            _at(OLD_PLACE, "refused", "Oberwil (BL), Teststrasse 82", revision=None),
+            TAKEN,
+            id="opposite answers, one without a version and in another spelling",
+        ),
+        pytest.param(OPEN, TAKEN, _at(OLD_PLACE, **THIRD), id="one took it, the other has a third address"),
+        pytest.param(OPEN, TAKEN, _at(OLD_PLACE, "withdrawn", revision=103), id="one took it, the alarm took it back"),
+        pytest.param(
+            OPEN,
+            _at(OLD_PLACE, "withdrawn", revision=103),
+            _at(NEW_PLACE, None, "Teststrasse 28", revision=103),
+            id="back to the first address: withdrawn here, offered there",
+        ),
+        pytest.param(BARE, _at(OLD_PLACE, revision=105), _at(OLD_PLACE, **THIRD), id="two open offers"),
+        pytest.param(
+            _at(OLD_PLACE), _at(OLD_PLACE, revision=105), _at(OLD_PLACE, **THIRD), id="confirmed here, a third there"
+        ),
+        pytest.param(
+            OPEN, _at({**OLD_PLACE, "location_address": "Teststrasse 30"}, lat=47.52), TAKEN, id="typed and taken"
+        ),
+        pytest.param(
+            BARE,
+            _incident(**{**OLD_PLACE, "location_address": "Teststrasse 30"}, address_offer=None),
+            _incident(**{**OLD_PLACE, "location_lat": 47.6, "location_lng": 7.6}, address_offer=None),
+            id="the address typed, the point moved",
+        ),
+    ],
+)
+def test_two_decisions_about_the_place_are_one_conflict(base, one, two, swapped):
+    lead, other = (two, one) if swapped else (one, two)
+
+    plan = _merge([base], [lead], [other])
+
+    assert plan.merged[_key(base)] == lead
+    [conflict] = _conflicts(plan)
+    # «Take the other side» writes the other address, its point and its answer.
+    assert {**lead, **{col: value["lost"] for col, value in conflict["columns"].items()}} == other
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize(
+    ("base", "one", "two", "merged"),
+    [
+        pytest.param(BARE, BARE, OPEN, OPEN, id="only one side has the offer"),
+        pytest.param(OPEN, OPEN, TAKEN, TAKEN, id="only one side answered"),
+        pytest.param(
+            _at(OLD_PLACE, revision=100),
+            _at(OLD_PLACE, revision=105),
+            _at(OLD_PLACE, lat=47.52),
+            _at(OLD_PLACE, lat=47.52, revision=105),
+            id="only the version differs, and a point is missing",
+        ),
+        pytest.param(
+            OPEN,
+            _at(OLD_PLACE, "refused", "Oberwil (BL), Teststrasse 82", lat=47.52),
+            _at(OLD_PLACE, "refused", "Teststrasse 82, Oberwil BL", lat=47.52),
+            _at(OLD_PLACE, "refused", "Oberwil (BL), Teststrasse 82", lat=47.52),
+            id="refused in two spellings",
+        ),
+        pytest.param(
+            _at(OLD_PLACE), _at({**NEW_PLACE, **NO_POINT}, "taken"), TAKEN, TAKEN, id="only the point is missing"
+        ),
+    ],
+)
+def test_one_decision_about_the_place_stands_whole(base, one, two, merged, swapped):
+    plan = _merge([base], *([two], [one]) if swapped else ([one], [two]))
+
+    assert plan.merged[_key(base)] == merged
+    assert plan.conflicts == 0
+
+
+@pytest.mark.parametrize("swapped", [False, True])
+@pytest.mark.parametrize(
+    ("one", "stands"),
+    [
+        pytest.param(("Teststrasse 82", 101, 47.52), ("Teststrasse 90", 103, None), id="the newer version"),
+        pytest.param(("Teststrasse 90", 103, None), ("Teststrasse 90", 103, 47.53), id="the point one side has"),
+    ],
+)
+def test_of_a_pool_alarm_the_newer_version_stands_with_its_own_place(one, stands, swapped):
+    key = ("divera_emergencies", "33333333-3333-3333-3333-333333333333")
+    row = lambda address, ts, lat: {
+        "id": key[1],
+        "address": address,
+        "latitude": lat,
+        "longitude": lat,
+        "ts_update": ts,
+    }
+    newer = row(*stands)
+    lead, other = (newer, row(*one)) if swapped else (row(*one), newer)
+
+    plan = merge(
+        {key: row("Teststrasse 28", 100, 47.51)},
+        {key: lead},
+        {key: other},
+        event_id=EVENT,
+        leader=STANDBY,
+        takeover=TAKEOVER,
+        now=NOW,
+    )
+
+    assert plan.merged[key] == newer
+    assert plan.conflicts == 0
+
+
 def test_who_archived_comes_from_the_side_whose_archive_time_stands():
     """Both sides restored and archived again: the leader's time stands, and so does its name –
     even where the leader's name equals the base and the other side's alone changed."""
@@ -679,6 +815,50 @@ async def test_both_changing_the_meldung_keeps_the_box_version_and_lists_the_oth
         assert await conn.fetchval("SELECT status FROM incidents WHERE id = $1", incident_id) == "enroute"
         lost = await conn.fetchval("SELECT columns->'description'->>'lost' FROM event_conflicts")
         assert lost == "Polizei sperrt."
+
+
+@pytest.mark.asyncio
+async def test_opposite_answers_to_a_new_address_end_alike_on_both_and_are_listed(mirrored):
+    box, hosted, event_id, incident_id = mirrored
+    answer = (
+        "UPDATE incidents SET address_offer = $2::jsonb, location_address = $3, location_lat = $4, location_lng = $5 "
+        "WHERE id = $1"
+    )
+    await box.execute(
+        answer, incident_id, json.dumps(_offer("refused")["address_offer"]), "Bahnhofstrasse 22", None, None
+    )
+    await hosted.execute(
+        answer, incident_id, json.dumps(_offer("taken")["address_offer"]), "Teststrasse 82", 47.52, 7.56
+    )
+
+    result = await sync_event(box, hosted, _push(hosted), event_id)
+
+    assert (result.conflicts, result.pending) == (1, 0)
+    for conn in (box, hosted):
+        row = await conn.fetchrow(
+            "SELECT location_address, location_lat, address_offer->>'answer' AS answer FROM incidents WHERE id = $1",
+            incident_id,
+        )
+        assert tuple(row) == ("Bahnhofstrasse 22", None, "refused")
+        assert await conn.fetchval("SELECT count(*) FROM event_conflicts") == 1
+    again = await sync_event(box, hosted, _push(hosted), event_id)
+    assert (again.written_here, again.written_there, again.conflicts) == (0, 0, 0)
+
+
+@pytest.mark.asyncio
+async def test_a_box_without_a_new_column_comes_to_rest(mirrored):
+    box, hosted, event_id, incident_id = mirrored
+    await box.execute("ALTER TABLE incidents DROP COLUMN address_offer")
+    await hosted.execute("UPDATE incidents SET address_offer = $2::jsonb WHERE id = $1", incident_id, json.dumps({}))
+    await box.execute("UPDATE incidents SET description = 'Fahrer gerettet.' WHERE id = $1", incident_id)
+    await sync_event(box, hosted, _push(hosted), event_id)
+
+    again = await sync_event(box, hosted, _push(hosted), event_id)
+
+    assert (again.written_here, again.written_there) == (0, 0)
+    assert await pending_changes(box, await event_tables(box), event_id) == 0
+    assert await _description(hosted, incident_id) == "Fahrer gerettet."
+    assert await hosted.fetchval("SELECT address_offer FROM incidents WHERE id = $1", incident_id) == "{}"
 
 
 @pytest.mark.asyncio

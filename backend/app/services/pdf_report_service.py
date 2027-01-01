@@ -903,6 +903,11 @@ def journal_row_text(row: JournalEntryOut) -> str:
             return LABELS[f"journal_incident_kp_front_handoff{kept}"]
         if action in ("kp_front_radio", "kp_front_radio_undone"):
             return LABELS[f"journal_incident_{action}"]
+        if action in ("new_address_taken", "new_address_refused"):
+            return LABELS[f"journal_incident_{action}"].format(
+                old=_truncate(str(data.get("address_from") or LABELS["none"]), 60),
+                new=_truncate(str(data.get("address_to") or LABELS["none"]), 60),
+            )
         if action in ("merge", "merged_into", "unmerge"):
             other = data.get("other_title") or LABELS["none"]
             return LABELS[f"journal_incident_{action}"].format(other=_truncate(str(other), 60))

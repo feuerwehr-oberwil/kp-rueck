@@ -40,6 +40,7 @@ from typing import Any
 
 import asyncpg
 
+from .services.address_display import same_place
 from .standby import SKIPPED_TABLES, event_links
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,8 @@ LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 # took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
 # archive time and the other side's name would name somebody who did not archive at that time.
 PAIRED = {"archived_by": "archived_at"}
+# Where an Einsatz is, and what was answered to «Neue Adresse»: one value (`_merge_place`).
+PLACE = ("location_address", "location_lat", "location_lng", "address_offer")
 
 
 def merge_link_generations(a: int, b: int) -> int:
@@ -325,7 +328,61 @@ def _merge_row(base: Row, lead: Row, other: Row) -> tuple[Row, dict[str, dict[st
             # takes both.
             if owner in clashes:
                 clashes[col] = {"kept": lead.get(col), "lost": other.get(col)}
+    _merge_place(base, lead, other, merged, clashes)
+    _merge_alarm_version(lead, other, merged, clashes)
     return merged, clashes
+
+
+def _merge_place(base: Row, lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
+    """`PLACE` merged as ONE value: a change only one side made is taken whole; where both changed it,
+    the leader's stands whole and the other one is ONE conflict – unless they decided the same
+    (`_completed`)."""
+    cols = [col for col in PLACE if col in lead and col in other]
+    base, lead, other = ({col: row.get(col) for col in cols} for row in (base, lead, other))
+    for col in cols:
+        clashes.pop(col, None)
+    if base in (lead, other):
+        merged.update(other if lead == base else lead)
+    elif (completed := _completed(lead, other)) == _completed(other, lead):
+        merged.update(completed)
+    else:
+        merged.update(lead)
+        clashes.update({col: {"kept": lead[col], "lost": other[col]} for col in cols})
+
+
+def _completed(place: Row, by: Row) -> Row:
+    """`place` with what nobody decided from `by`: the map points it lacks, of the card and of its
+    offer, the higher version of the offer, and one spelling where both surely name one place."""
+    offer, late = place.get("address_offer"), by.get("address_offer")
+    if offer and late:
+        point = offer if offer["lat"] is not None else late
+        offer = {**offer, "lat": point["lat"], "lng": point["lng"]}
+        offer["revision"] = max(offer["revision"] or 0, late["revision"] or 0) or None
+        if same_place(offer["address"], late["address"], ""):
+            offer["address"] = min(offer["address"], late["address"])
+        place = {**place, "address_offer": offer}
+    if "location_lat" in place and place["location_lat"] is None:
+        place = {**place, "location_lat": by["location_lat"], "location_lng": by["location_lng"]}
+    return place
+
+
+def _merge_alarm_version(lead: Row, other: Row, merged: Row, clashes: dict[str, dict[str, Any]]) -> None:
+    """A pool alarm both systems heard again: Divera's newer version stands, its address with its
+    place. Of one address, the place that one side already has."""
+    ours, theirs = lead.get("ts_update"), other.get("ts_update")
+    taken: Row = {}
+    if lead.get("address") == other.get("address"):
+        if "latitude" in lead and "latitude" in other and None in (lead["latitude"], other["latitude"]):
+            placed = lead if other["latitude"] is None else other
+            taken = {col: placed[col] for col in ("latitude", "longitude")}
+    elif ours is not None and theirs is not None and ours != theirs:
+        newer = lead if ours > theirs else other
+        taken = {col: newer[col] for col in ("address", "latitude", "longitude")}
+    if ours is not None and theirs is not None:
+        taken["ts_update"] = max(ours, theirs)
+    merged.update(taken)
+    for col in taken:
+        clashes.pop(col, None)
 
 
 # A bell row's dismissal, and what the time-on-duty warning names
@@ -456,10 +513,10 @@ def merge(
                 if col in t and col not in BOOKKEEPING and col not in WHOLE_ROWS[table]
             }
         plan.merged[key] = merged
-        if merged != m:
-            plan.to_leader.append(Op(table, row_id, merged, m))
-        if merged != t:
-            plan.to_follower.append(Op(table, row_id, merged, t))
+        for ops, row in ((plan.to_leader, m), (plan.to_follower, t)):
+            # A column this side's older schema lacks is nothing to write there.
+            if any(merged[col] != value for col, value in row.items()):
+                ops.append(Op(table, row_id, merged, row))
         if clashes:
             joinable = (text_columns or {}).get(table, frozenset())
             for col, values in clashes.items():
@@ -965,6 +1022,9 @@ async def sync_event(
     # What both now hold is agreed; what failed keeps its old agreement and comes up again.
     async with local.transaction():
         for key, agreed in plan.merged.items():
+            if agreed is not None and key[0] in tables:
+                # As the box holds it: a column its older schema lacks would read as an unsent change.
+                agreed = {col: value for col, value in agreed.items() if col in tables[key[0]].columns}
             if key in failed or key[0] == LEADS or base.get(key) == agreed:
                 continue
             if agreed is None:

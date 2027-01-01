@@ -189,6 +189,8 @@ class ErrorCode(StrEnum):
     TRAINING_VEHICLE_DOWN = "training_vehicle_down"
     # The undo of an attach after somebody worked on the card (409).
     ALARM_DETACH_CHANGED = "alarm_detach_changed"
+    # «Neue Adresse» answered after another board did, or after the alarm named a third one (409).
+    NEW_ADDRESS_CHANGED = "new_address_changed"
     # Personalabgleich and the Divera lists (502 when Divera does not answer).
     DIVERA_NOT_CONFIGURED = "divera_not_configured"
     PERSONNEL_SYNC_DEMO = "personnel_sync_demo"

@@ -152,6 +152,8 @@ const FULL: ApiIncident = {
   source_ref: null,
   field_requests: [],
   possible_duplicate_of_id: null,
+  new_address: "Oberwil (BL), Teststrasse 82",
+  new_address_display: "Teststrasse 82",
 }
 
 /** The shape an older backend (or a bare row) sends: every optional absent. */
@@ -399,6 +401,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       kpFrontStatus: "correction_unconfirmed",
       kpFrontRadioAt: new Date("2026-09-23T09:05:00Z"),
       possibleDuplicateOf: null,
+      newAddress: { address: "Oberwil (BL), Teststrasse 82", label: "Teststrasse 82" },
       fieldRequests: [],
       hasSchadenplatzRapport: true,
       hasSchadenplatzRapportDraft: false,
@@ -471,6 +474,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       kpFrontStatus: null,
       kpFrontRadioAt: null,
       possibleDuplicateOf: null,
+      newAddress: null,
       fieldRequests: [],
       hasSchadenplatzRapport: false,
       hasSchadenplatzRapportDraft: false,

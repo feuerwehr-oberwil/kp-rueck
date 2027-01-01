@@ -76,6 +76,10 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
         return <span>{t(data.kept_earlier === true ? "kpFrontHandoffKept" : "kpFrontHandoff")}</span>
       if (action === "kp_front_radio") return <span>{t("kpFrontRadio")}</span>
       if (action === "kp_front_radio_undone") return <span>{t("kpFrontRadioUndone")}</span>
+      if (action === "new_address_taken" || action === "new_address_refused") {
+        const addresses = { old: str("address_from") || t("unknown"), new: str("address_to") || t("unknown") }
+        return <span>{t(action === "new_address_taken" ? "newAddressTaken" : "newAddressRefused", addresses)}</span>
+      }
       // The merged card's work moving over (owner decision 10.10.2026): what, from where.
       if (action === "items_moved" || action === "items_returned") {
         const other = str("other_title") || t("unknown")

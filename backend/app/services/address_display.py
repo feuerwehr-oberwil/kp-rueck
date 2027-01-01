@@ -11,16 +11,18 @@ from typing import NamedTuple
 # ``accept-language``, so the Swiss one arrives as the multilingual
 # "Schweiz/Suisse/Svizzera/Svizra" – hence the per-token check, which also keeps a
 # street like "Schweizerhalle" out of the set.
-_COUNTRY_NAMES: frozenset[str] = frozenset(
-    {
-        "switzerland", "schweiz", "suisse", "svizzera", "svizra",
-        "germany", "deutschland", "allemagne", "germania",
-        "france", "frankreich", "francia",
-        "italy", "italien", "italia", "italie",
-        "austria", "österreich", "autriche",
-        "liechtenstein",
-    }
-)  # fmt: skip
+_COUNTRY_CODES: dict[str, str] = {
+    name: code
+    for code, names in {
+        "ch": ("switzerland", "schweiz", "suisse", "svizzera", "svizra"),
+        "de": ("germany", "deutschland", "allemagne", "germania"),
+        "fr": ("france", "frankreich", "francia"),
+        "it": ("italy", "italien", "italia", "italie"),
+        "at": ("austria", "österreich", "autriche"),
+        "li": ("liechtenstein",),
+    }.items()
+    for name in names
+}
 
 _POSTCODE_RE = re.compile(r"\d{4,5}")
 # The postcode a geocoded component carries in front of the town ("4104 Oberwil"),
@@ -62,6 +64,11 @@ _CANTON_BARE_RE = re.compile(r"^(.+?)\s+([A-Za-z]{2})$")
 # number of four digits or more is not recognised – the address is then left in the
 # order it arrived instead of being reordered on a guess.
 _STREET_WITH_NUMBER_RE = re.compile(r"^.*[^\s\d]\s+\d{1,3}[A-Za-z]?(?:\s*[-/]\s*\d{1,3}[A-Za-z]?)?$")
+
+# A house number on its own, as Nominatim writes it in front of the street, and the space some
+# writings put before its letter («12 a»).
+_HOUSE_NUMBER_RE = re.compile(r"\d{1,3}\s*[A-Za-z]?")
+_NUMBER_LETTER_RE = re.compile(r"(\d)\s+([a-z])$")
 
 # «Langegasse 105 4104 Oberwil BL» – a swisstopo search hit as the rows hold it that were
 # picked before the search wrote the comma: street, postcode and town in ONE component. Read
@@ -165,7 +172,7 @@ def _components(full_address: str) -> list[str]:
 
 def _is_country_part(part: str) -> bool:
     tokens = [t.strip().lower() for t in part.split("/") if t.strip()]
-    return bool(tokens) and all(t in _COUNTRY_NAMES for t in tokens)
+    return bool(tokens) and all(t in _COUNTRY_CODES for t in tokens)
 
 
 def _is_address_noise(part: str) -> bool:
@@ -189,6 +196,57 @@ def _street_component_indexes(kept: list[str]) -> list[int]:
 def _render_street_first(kept: list[str], street_idx: int) -> str:
     """The surviving components with the street in front, the rest in their own order."""
     return ", ".join([kept[street_idx], *(p for i, p in enumerate(kept) if i != street_idx)])
+
+
+def same_place(a: str | None, b: str | None, home_city: str) -> bool:
+    """Whether two writings surely name one place. In doubt they do not: «Neue Adresse» asks then.
+
+    Case, spaces, district, the language of a country, the order of the parts and of street and house
+    number do not count. The station's own town may be left out, and its postcode, canton and country
+    too, but two different ones are two towns. For any other town every difference counts: «Buchs»
+    can be Buchs SG or Buchs ZH. Two blanks are the same.
+    """
+    one, other = _place(a, home_city), _place(b, home_city)
+    if one is None or other is None:
+        return one is other
+    return one[0] == other[0] and all(not x or not y or x == y for x, y in zip(one[1], other[1], strict=True))
+
+
+def _place(address: str | None, home_city: str) -> tuple[set[str], tuple[set[str], ...]] | None:
+    """The parts of an address that must be equal, and – in the own town only – the postcode, canton
+    and country, which may be left out. None for a blank; no parts for the own town alone."""
+    components = _components(address or "")
+    if not components:
+        return None
+    home_names, home_canton = _parse_home_city(home_city)
+    names: list[str] = []
+    postcodes: set[str] = set()
+    cantons: set[str] = set()
+    countries: set[str] = set()
+    number = ""
+    for component in components:
+        if _POSTCODE_RE.fullmatch(component):
+            postcodes.add(component)
+        elif _is_canton_abbrev(component):
+            cantons.add(component.lower())
+        elif component.lower() in _STATE_NAMES:
+            cantons.add("bl" if component.lower() == "basel-landschaft" else "bs")
+        elif _is_country_part(component):
+            countries.update(_COUNTRY_CODES[name.strip().lower()] for name in component.split("/") if name.strip())
+        elif _HOUSE_NUMBER_RE.fullmatch(component):
+            number += f" {component.lower()}"  # «12, Bahnhofstrasse»: the number of the component after it
+        elif not _DISTRICT_RE.match(component) or re.search(r"\d", component):
+            if postcode := _POSTCODE_PREFIX_RE.match(component):
+                postcodes.add(postcode.group().strip())
+            name, canton = _parse_city_part(component)
+            if canton:
+                cantons.add(canton)
+            names.append(_NUMBER_LETTER_RE.sub(r"\1\2", name + number))
+            number = ""
+    abroad = home_canton and (cantons - {home_canton} or countries - {"ch"})
+    if any(name in home_names for name in names) and not abroad:
+        return {*names, number} - {"", *home_names}, (postcodes, cantons, countries)
+    return {*names, number, *postcodes, *cantons, *countries} - {""}, (set(), set(), set())
 
 
 def own_town_address(full_address: str, home_city: str) -> str | None:

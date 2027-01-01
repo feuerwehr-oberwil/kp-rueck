@@ -12,7 +12,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
-from .address_display import format_location_for_display
+from .address_display import format_location_for_display, same_place
 from .settings import HOME_CITY, read
 
 
@@ -39,6 +39,13 @@ def with_location_display(incident: Any, home_city: str) -> schemas.IncidentResp
         else schemas.IncidentResponse.model_validate(incident)
     )
     response.location_display = location_display(response.location_address, home_city)
+    # A card that stands at the offered address already asks nothing.
+    if same_place(response.new_address, response.location_address, home_city):
+        response.new_address = None
+    # A label that is empty («Oberwil» in Oberwil) or the card's own («Buchs, SG» to «Buchs, ZH»)
+    # would not say what is new: then the band has the whole address.
+    label = location_display(response.new_address, home_city)
+    response.new_address_display = label if label and label != response.location_display else response.new_address
     return response
 
 

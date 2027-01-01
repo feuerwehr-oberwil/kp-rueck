@@ -107,6 +107,9 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     source: incident.source || "operator",
     fromRealAlarm: incident.from_real_alarm ?? false,
     possibleDuplicateOf: incident.possible_duplicate_of_id ?? null,
+    newAddress: incident.new_address
+      ? { address: incident.new_address, label: incident.new_address_display || incident.new_address }
+      : null,
     statusChangedAt: incident.status_changed_at ? new Date(incident.status_changed_at) : null,
     hasCompletedReko: incident.has_completed_reko || false,
     rekoArrivedAt: incident.reko_arrived_at ? new Date(incident.reko_arrived_at) : null,

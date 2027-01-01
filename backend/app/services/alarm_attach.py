@@ -206,37 +206,31 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
     return (await attach(db, emergency, event_id, actor=None)).incident
 
 
-async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -> None:
-    """A repeated Divera alarm brings the place its first version did not have: the pool alarm and
-    its card get it, silently. Flushes; the caller commits.
+async def fill_pin(
+    db: AsyncSession, emergency_id: uuid.UUID, address: str | None, lat: float | str, lng: float | str
+) -> None:
+    """The place of ``address`` for an alarm that has none yet: from its sender's repeat
+    (``new_address.take_repeat``) or from the address lookup (``alarm_pin``). Silently, under the
+    alarm's lock. An alarm that names another address by now keeps what it has, and of two places
+    the first one stays. Flushes; the caller commits, and the boards hear it then.
 
-    Called for every alarm the pool knows already (webhook and poll). Only the first place counts:
-    a point somebody set stays, and one they took off after this filled it stays off. A card whose
-    address was changed since, and one that was deleted or merged away, keeps what it has. A repeat
-    that names another address brings no point: the pool and the card still show the first address.
-    """
-    place = pin(payload.lat, payload.lng)
-    known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) if place else None
-    if place is None or known is None or pin(known.latitude, known.longitude):
-        return
-    sent, stored = (payload.address or "").strip(), (known.address or "").strip()
-    if sent and stored and sent != stored:
-        return
-    await fill_pin(db, known.id, *place)
-
-
-async def fill_pin(db: AsyncSession, emergency_id: uuid.UUID, lat: float | str, lng: float | str) -> None:
-    """The place of an alarm that has none yet: from its sender's repeat (``fill_late_pin``) or from
-    its address (``alarm_pin``). Under the alarm's lock, so of two places the first one stays; which
-    cards take it says ``fill_late_pin``. Flushes; the caller commits, and the boards hear it then.
+    The card gets it if it stands at that address and has no point: one that somebody set stays, and
+    one they took off after this filled it stays off. A card whose address was changed since, and one
+    that was deleted or merged away, keeps what it has. An open offer of the address keeps the place
+    with it until the answer.
     """
     emergency = await divera_crud.lock_divera_emergency(db, emergency_id)
-    if emergency is None or pin(emergency.latitude, emergency.longitude):
+    if emergency is None or emergency.address != address or pin(emergency.latitude, emergency.longitude):
         return
     emergency.latitude, emergency.longitude = float(lat), float(lng)
     # An open Alarmeingang reads the pool again; no Ereignis or Einsatz has new Rückmeldungen.
     after_commit(db, broadcast_divera_responses_update, set(), set())
     card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
+    offer = card.address_offer if card else None
+    if card is not None and offer and offer["answer"] is None and offer["address"] == address:
+        card.address_offer = {**offer, "lat": float(lat), "lng": float(lng)}
+        await db.flush()
+        return
     if (
         card is None
         or card.deleted_at is not None

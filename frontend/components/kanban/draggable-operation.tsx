@@ -9,6 +9,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { DuplicateFlag } from '@/components/duplicates/duplicate-flag'
+import { NewAddressBand, NewAddressQuestion } from '@/components/kanban/new-address-band'
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { FieldRequestCardRows } from "@/components/kanban/field-requests"
 import { FieldStatusNudge } from "@/components/kanban/field-status-nudge"
@@ -635,6 +636,14 @@ function DraggableOperationBase({
             </div>
           </div>
 
+          {/* Directly under the address it is about. */}
+          {operation.newAddress &&
+            (canDrag ? (
+              <NewAddressQuestion operationId={operation.id} newAddress={operation.newAddress} />
+            ) : (
+              <NewAddressBand newAddress={operation.newAddress} />
+            ))}
+
           {/* Above «Am Warten» and everything else in this stack: "the thing at
               this address is real" outranks every other qualifier on the card. */}
           {operation.fromRealAlarm && <RealAlarmBadge />}
@@ -1194,6 +1203,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     // stay constant.
     prevProps.operation.fromRealAlarm === nextProps.operation.fromRealAlarm &&
     prevProps.operation.possibleDuplicateOf === nextProps.operation.possibleDuplicateOf &&
+    prevProps.operation.newAddress?.address === nextProps.operation.newAddress?.address &&
     // The field reports drive two card badges; without them here a card that
     // just got "Abholung nötig" over the WebSocket would not repaint.
     prevProps.operation.pickupNeeded === nextProps.operation.pickupNeeded &&

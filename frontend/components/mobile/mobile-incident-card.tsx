@@ -26,6 +26,7 @@ import { AmWartenChip } from "@/components/mobile/am-warten-chip"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { LeaderGlyph } from "@/components/kanban/leader-badge"
 import { DuplicateFlag } from "@/components/duplicates/duplicate-flag"
+import { NewAddressBand } from "@/components/kanban/new-address-band"
 import { DriverStayGlyph } from "@/components/ui/driver-stay-glyph"
 import { rapportApplies } from "@/lib/rapport-visibility"
 import { getIncidentRefParts, getIncidentTypeLabel } from "@/lib/incident-types"
@@ -164,6 +165,9 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
               <AddressText text={formatLocation(operation.location)} />
             </h3>
           )}
+
+          {/* Read-only here: the KP answers on the board. */}
+          {operation.newAddress && <NewAddressBand newAddress={operation.newAddress} className="my-1.5" />}
 
           {/* Einsatzleiter — who to raise on the radio. The desk's «EL» mark,
               never a star (leader-badge.tsx says why). */}
@@ -369,6 +373,7 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     prev.pickupNeeded === next.pickupNeeded &&
     prev.pickupNote === next.pickupNote &&
     prev.pickupRequestedAt?.getTime() === next.pickupRequestedAt?.getTime() &&
-    prev.possibleDuplicateOf === next.possibleDuplicateOf
+    prev.possibleDuplicateOf === next.possibleDuplicateOf &&
+    prev.newAddress?.address === next.newAddress?.address
   )
 })

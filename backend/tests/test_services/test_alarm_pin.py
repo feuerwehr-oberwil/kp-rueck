@@ -12,18 +12,20 @@ import httpx
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.auth.dependencies import get_current_editor
 from app.config import settings
+from app.crud import divera as divera_crud
 from app.database import AppSession, get_db
 from app.main import app
-from app.models import DiveraEmergency, Event, Incident, Setting
+from app.models import AuditLog, DiveraEmergency, Event, Incident, Setting, User
 from app.schemas import DiveraWebhookPayload
 from app.schemas.geocoding import AddressSearch, AddressSuggestion
 from app.services import alarm_attach, alarm_pin, divera_poller, geocoding
-from app.services.alarm_attach import fill_late_pin
 from app.services.geocoding import GeocodingBusyError, GeocodingUnavailableError
+from app.services.new_address import take_repeat
 
 SECRET = "test_secret"
 ADDRESS = "Teststrasse 12, Oberwil"
@@ -142,7 +144,8 @@ async def _deliver(door: AsyncClient, via: str, address: str = ADDRESS, **more: 
 
 async def _lookups_done() -> None:
     async with asyncio.timeout(10):
-        await asyncio.gather(*alarm_pin._lookups)
+        while alarm_pin._lookups:  # one may start another
+            await asyncio.gather(*alarm_pin._lookups)
 
 
 async def _pins(sessions: Sessions) -> tuple[tuple[float, float] | None, tuple[float, float] | None]:
@@ -243,6 +246,137 @@ async def test_a_repeated_alarm_is_not_looked_up_again(door, sessions, event, pr
     assert provider.asked == [ADDRESS]
 
 
+@pytest.mark.parametrize("via", ["divera", "poll"])
+async def test_a_new_address_without_a_place_is_looked_up_and_waits_with_the_offer(
+    door, sessions, event, provider, via
+):
+    await _deliver(door, "divera", address="Teststrasse 21, Oberwil", lat=47.4, lng=7.4)
+    if via == "poll":
+        await divera_poller._take_polled_repeats(
+            [DiveraWebhookPayload(id=777001, title="FEUER Schopf", address=ADDRESS)]
+        )
+    else:
+        await _deliver(door, "divera")
+    await _lookups_done()
+    assert provider.asked == [ADDRESS]
+    assert await _pins(sessions) == (PLACE, (47.4, 7.4))
+    async with sessions() as db:
+        card = (await db.scalars(select(Incident))).one()
+        assert (card.address_offer["lat"], card.address_offer["lng"]) == PLACE
+
+
+FIRST, THIRD = "Teststrasse 21, Oberwil", "Teststrasse 90, Oberwil"
+
+
+@pytest_asyncio.fixture
+async def editor(sessions: Sessions, monkeypatch) -> User:
+    """Signed in on `door`, so it can answer the band."""
+    editor = User(id=uuid4(), username="band-editor", password_hash=None, role="editor")
+    async with sessions() as db:
+        db.add(editor)
+        await db.commit()
+    monkeypatch.setitem(app.dependency_overrides, get_current_editor, lambda: editor)
+    return editor
+
+
+async def _answer(door: AsyncClient, sessions: Sessions, address: str, *, take: bool) -> int:
+    async with sessions() as db:
+        card_id = (await db.scalars(select(Incident.id))).one()
+    reply = await door.post(f"/api/incidents/{card_id}/new-address", json={"address": address, "take": take})
+    return reply.status_code
+
+
+async def test_a_lookup_for_an_older_offer_does_not_place_the_newer_one(door, sessions, event, provider, editor):
+    async def a_third_address() -> None:
+        provider.meanwhile = None
+        await _deliver(door, "divera", address=THIRD)
+
+    await _deliver(door, "divera", address=FIRST, lat=47.4, lng=7.4)
+    provider.meanwhile = a_third_address
+    provider.answers = [[_hit()], []]  # the offered address has a place, the third one has none
+    await _deliver(door, "divera")
+    await _lookups_done()
+    assert provider.asked == [ADDRESS, THIRD]
+    assert await _answer(door, sessions, THIRD, take=True) == 200
+    assert await _pins(sessions) == (None, None)
+
+
+async def test_a_lookup_that_ends_after_the_answer_places_the_card(door, sessions, event, provider, editor):
+    async def somebody_takes_it() -> None:
+        assert await _answer(door, sessions, ADDRESS, take=True) == 200
+        assert (await _pins(sessions))[1] is None
+
+    await _deliver(door, "divera", address=FIRST, lat=47.4, lng=7.4)
+    provider.meanwhile = somebody_takes_it
+    await _deliver(door, "divera")
+    await _lookups_done()
+    assert await _pins(sessions) == (PLACE, PLACE)
+
+
+@pytest.mark.parametrize("via", ["divera", "poll"])
+async def test_two_first_deliveries_at_once_lose_no_corrected_address(
+    door, sessions, event, provider, monkeypatch, via
+):
+    """The correction looks before the first version is stored, and then meets its unique key."""
+    store = divera_crud.create_divera_emergency
+    correction_looked, first_stored = asyncio.Event(), asyncio.Event()
+
+    async def store_first_version_first(db: AsyncSession, payload: DiveraWebhookPayload) -> DiveraEmergency:
+        if payload.address == ADDRESS:
+            correction_looked.set()
+            await first_stored.wait()  # written, not committed: the insert now waits for that transaction
+            return await store(db, payload)
+        await correction_looked.wait()
+        alarm = await store(db, payload)
+        first_stored.set()
+        return alarm
+
+    monkeypatch.setattr(divera_crud, "create_divera_emergency", store_first_version_first)
+    provider.answers = [[], []]
+
+    async def deliver(address: str, stamp: int) -> None:
+        payload = {"id": 777001, "title": "FEUER Schopf", "address": address, "ts_update": stamp}
+        if via == "poll":
+            await divera_poller._take_in_polled_alarm(DiveraWebhookPayload(**payload))
+        else:
+            assert (await door.post("/api/divera/webhook", json=payload)).status_code == 200
+
+    async with asyncio.timeout(20):
+        await asyncio.gather(deliver(FIRST, 100), deliver(ADDRESS, 101))
+    await _lookups_done()
+    async with sessions() as db:
+        alarm = (await db.scalars(select(DiveraEmergency))).one()
+        card = (await db.scalars(select(Incident))).one()
+        assert (alarm.address, card.location_address, card.new_address) == (ADDRESS, FIRST, ADDRESS)
+
+
+async def test_two_boards_answer_at_once(door, sessions, event, provider, editor):
+    """Two requests with a connection each: the card's row lock lets one answer count."""
+    await _deliver(door, "divera", address=FIRST, lat=47.4, lng=7.4)
+    await _deliver(door, "divera", lat=PLACE[0], lng=PLACE[1])
+    async with sessions() as held:
+        # Both wait for the same card before either may look at the offer.
+        await held.execute(select(Incident).with_for_update())
+        answers = [asyncio.create_task(_answer(door, sessions, ADDRESS, take=take)) for take in (True, False)]
+        async with asyncio.timeout(10), sessions() as watch:
+            waiting = text(
+                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND datname = current_database()"
+            )
+            while await watch.scalar(waiting) != 2:
+                await watch.rollback()
+                await asyncio.sleep(0.02)
+        await held.rollback()
+        codes = await asyncio.gather(*answers)
+    assert sorted(codes) == [200, 409]
+    taken = codes[0] == 200
+    async with sessions() as db:
+        card = (await db.scalars(select(Incident))).one()
+        assert card.location_address == (ADDRESS if taken else FIRST)
+        assert float(card.location_lat) == (PLACE[0] if taken else 47.4)
+        logged = await db.scalars(select(AuditLog.action_type).where(AuditLog.action_type.like("new_address_%")))
+        assert logged.all() == ["new_address_taken" if taken else "new_address_refused"]
+
+
 async def test_switched_off_there_is_no_lookup(door, sessions, event, provider, monkeypatch):
     monkeypatch.setattr(settings, "geocoding_provider", "disabled")
     await _deliver(door, "generic")
@@ -323,7 +457,7 @@ async def test_a_card_changed_during_the_lookup_keeps_what_it_has(door, sessions
 async def test_a_position_that_came_from_the_sender_during_the_lookup_stays(door, sessions, event, provider):
     async def repeat_with_position() -> None:
         async with sessions() as db:
-            await fill_late_pin(
+            await take_repeat(
                 db, DiveraWebhookPayload(id=777001, title="FEUER Schopf", address=ADDRESS, lat=47.4, lng=7.4)
             )
             await db.commit()
