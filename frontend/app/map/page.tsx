@@ -491,10 +491,11 @@ export default function MapPage() {
       : undefined
 
 
-  // Refresh incidents immediately when map page loads
+  // One refresh when the Lagekarte opens, whatever identity the function has later.
+  const refreshOnMount = useEffectEvent(() => refreshIncidents())
   useEffect(() => {
-    void refreshIncidents()
-  }, [refreshIncidents])
+    void refreshOnMount()
+  }, [])
 
   useEffect(() => {
     if (highlightParam) {
