@@ -53,6 +53,12 @@ agent_header = APIKeyHeader(
     description="The shared token of the print agent (PRINT_AGENT_TOKEN).",
     auto_error=False,
 )
+export_header = APIKeyHeader(
+    name="X-Stats-Token",
+    scheme_name="IncidentExportHeader",
+    description="The token of the system that reads the closed Einsätze (INCIDENT_EXPORT_TOKEN).",
+    auto_error=False,
+)
 webhook_header = APIKeyHeader(
     name="X-Webhook-Secret",
     scheme_name="AlarmSecretHeader",

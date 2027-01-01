@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 
 # Machine credentials that stop a production boot when they are set and shorter than 32
 # characters (`Settings.check_token_length`).
-REFUSED_WHEN_SHORT = frozenset({"STANDBY_SYNC_TOKEN", "PRINT_AGENT_TOKEN", "ALARM_WEBHOOK_SECRET"})
+REFUSED_WHEN_SHORT = frozenset(
+    {"STANDBY_SYNC_TOKEN", "PRINT_AGENT_TOKEN", "ALARM_WEBHOOK_SECRET", "INCIDENT_EXPORT_TOKEN"}
+)
 
 
 def _check_kp_front_pair(url_var: tuple[str, str], secret_var: tuple[str, str], *, switches: str, example: str) -> None:
@@ -296,6 +298,10 @@ class Settings(BaseSettings):
     # deployment's opt-in to printing – see api/print.py::require_print_agent.
     print_agent_token: str = ""
 
+    # Token of `GET /api/stats/incidents` (api/incident_export.py), the closed Einsätze for another
+    # system of the station. Empty = 403.
+    incident_export_token: str = ""
+
     # Dead-man's switch: if set to a healthchecks.io / cron-monitor ping URL, a 60 s scheduler
     # job GETs it while the database takes a write – the monitor alerts if the pings ever stop (app
     # or event loop silently dead, Postgres down). Unset → the heartbeat job isn't scheduled.
@@ -501,15 +507,16 @@ class Settings(BaseSettings):
     def check_token_length(self) -> "Settings":
         """Stop a machine credential that is short enough to guess: under 32 characters.
 
-        In production the three in `REFUSED_WHEN_SHORT` stop the boot, the same rule as
-        SECRET_KEY: each of them alone lets a caller write (sync a whole Ereignis, read the
-        print queue, raise an alarm). Everywhere else, and for the rest, it is a warning.
+        In production those in `REFUSED_WHEN_SHORT` stop the boot, the same rule as
+        SECRET_KEY: each of them alone opens the board to a caller (sync a whole Ereignis, read
+        the print queue, raise an alarm, read the Einsätze). Everywhere else, and for the rest, it is a warning.
         """
         from app.environment import is_production_environment
 
         for name, value in (
             ("STANDBY_SYNC_TOKEN", self.standby_sync_token),
             ("PRINT_AGENT_TOKEN", self.print_agent_token),
+            ("INCIDENT_EXPORT_TOKEN", self.incident_export_token),
             ("ALARM_WEBHOOK_SECRET", self.alarm_webhook_secret),
             # KP Front's values, not ours to lengthen – a warning only.
             ("KP_FRONT_ALARM_SECRET", self.kp_front_alarm_secret),
