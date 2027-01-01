@@ -148,6 +148,9 @@ export interface Operation {
   /** An automatic door created this card next to an open one (that card's id):
    *  the card shows «Mögliches Duplikat von …» with a one-click merge. */
   possibleDuplicateOf?: string | null
+  /** The alarm came again with this address and nobody answered yet («Neue Adresse» on the card):
+   *  as the sender wrote it – the answer names it – and its short label. */
+  newAddress?: { address: string; label: string } | null
   statusChangedAt: Date | null
   hasCompletedReko: boolean
   rekoArrivedAt: Date | null

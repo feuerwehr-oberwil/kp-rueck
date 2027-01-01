@@ -102,6 +102,9 @@ after the backup is then lost.
 
 ### Added
 
+- **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
+  «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
+  a card takes the new address at once. Additive migration, runs on boot.
 - **A warning before the disk is full.** With `HEALTHCHECK_PING_URL` set, the monitor alerts once when less
   than 10 % of the disk with the photos is free, and once when it is good again. The ping also stops when the
   database is read-only. No migration ([docs](docs/DEPLOYMENT.md)).

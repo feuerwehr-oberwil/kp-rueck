@@ -38,7 +38,7 @@ from ..crud.locking import lock_incident, lock_incident_with_group, lock_pair
 from ..crud.repeats import already_sent
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..services import duplicates, incident_display, incident_history, kp_front_handoff
+from ..services import duplicates, incident_display, incident_history, kp_front_handoff, new_address
 from ..services.audit import log_action
 from ..services.board_cards import board_response, broadcast_repointed
 from ..services.rapport_rows import STATUS_LABELS
@@ -1510,6 +1510,28 @@ async def dismiss_duplicate(
     response = await board_response(db, incident)
     background_tasks.add_task(broadcast_incident_update, response.model_dump(mode="json"), "update")
     return response
+
+
+@router.post(
+    "/{incident_id}/new-address",
+    response_model=schemas.IncidentResponse,
+    responses=refusals(
+        {404: NO_INCIDENT, 409: "Another board answered differently, or the alarm named a third address since."}
+    ),
+)
+async def answer_new_address(
+    incident_id: uuid.UUID,
+    reply: schemas.NewAddressAnswer,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentEditor,
+) -> schemas.IncidentResponse:
+    """«Neue Adresse»: take the address the alarm was corrected to (the map point goes with it), or keep the old one."""
+    incident = await lock_incident(db, incident_id)
+    if incident is None or incident.deleted_at is not None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
+    await new_address.answer(db, incident, reply, user=current_user, request=request)
+    return await board_response(db, incident)
 
 
 @router.get(

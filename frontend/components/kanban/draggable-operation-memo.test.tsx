@@ -151,6 +151,12 @@ describe('the card repaints when its content changes, not just its shape', () =>
     expect(screen.getByTitle(/Florian 1/)).toBeInTheDocument()
   })
 
+  it('shows a new address, and the next one that replaces it', () => {
+    const named = (label: string) => operation({ newAddress: { address: label, label } })
+    mountAndUpdate(named('Teststrasse 82'), named('Teststrasse 90'))
+    expect(screen.getByTestId('new-address')).toHaveTextContent('Teststrasse 90')
+  })
+
   it('renames the Reko person under the same id', () => {
     mountAndUpdate(
       operation({ assignedReko: { id: 'p-1', name: 'Muster Hans' } }),

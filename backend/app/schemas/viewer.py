@@ -104,6 +104,8 @@ class ViewerIncident(BaseModel):
     # Server-computed short label (home city stripped) — the display renders it
     # on first paint instead of reformatting once its settings load.
     location_display: str | None = None
+    # «Neue Adresse», to read: the place may be another one. The raw text stays behind.
+    new_address_display: str | None = None
     location_lat: str | Decimal | None = None
     location_lng: str | Decimal | None = None
     # "Meldung" — what came in. The situation, and the reason the link exists.

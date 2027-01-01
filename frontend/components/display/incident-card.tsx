@@ -56,6 +56,7 @@ import { Card } from "@/components/ui/card"
 import { RemovableChip } from "@/components/ui/removable-chip"
 import { IncidentTimeRow } from "@/components/ui/incident-time"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
+import { NewAddressBand } from "@/components/kanban/new-address-band"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { type Operation } from "@/lib/contexts/operations-context"
 import { type Material, type MaterialGroup } from "@/lib/contexts/materials-context"
@@ -399,6 +400,15 @@ export function DisplayIncidentCard({
             ) : null}
           </div>
         </div>
+
+        {/* The desk card's band without its buttons, the address at the state lines' size. */}
+        {operation.newAddress && (
+          <NewAddressBand
+            newAddress={operation.newAddress}
+            addressClassName={WALL_STATE_LINE}
+            className={cn("px-1.5 py-1", WALL_CAPTION)}
+          />
+        )}
 
         {/* «Am Warten», in words, where the desk card says it: a stuck card is
             the one the room has to notice, and a 16px amber stopwatch in the

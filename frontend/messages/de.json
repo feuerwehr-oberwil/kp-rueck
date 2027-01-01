@@ -363,6 +363,13 @@
     }
   },
   "kanban": {
+    "newAddress": {
+      "title": "Neue Adresse",
+      "take": "Ändern",
+      "takeHint": "Adresse übernehmen und den Punkt auf der Karte verschieben",
+      "keep": "Alte Adresse behalten",
+      "failed": "Nicht gespeichert"
+    },
     "edgeTabs": {
       "label": "{title}: {count, plural, one {# Einsatz} other {# Einsätze}}{high, plural, =0 {} other {, # Hoch}} – Spalte zeigen",
       "high": "{count} Hoch",
@@ -2536,6 +2543,8 @@
           "duplicate_dismissed": "Kein Duplikat",
           "kp_front_handoff": "An KP Front übergeben",
           "kp_front_radio": "Per Funk übergeben",
+          "new_address_taken": "Neue Adresse übernommen",
+          "new_address_refused": "Neue Adresse abgelehnt",
           "kp_front_radio_undone": "Übergabe per Funk zurückgenommen",
           "situation_escalated": "Lage eskaliert",
           "firehub_operation_end": "FireHub-Einsatz beendet",
@@ -4156,6 +4165,7 @@
       "training_no_vehicle_to_break": "Kein Fahrzeug dieses Einsatzes kann in der Übung noch ausfallen",
       "training_vehicle_down": "«{name}» ist in dieser Übung ausgefallen und kann nicht mehr zugewiesen werden.",
       "alarm_detach_changed": "Der Einsatz wurde inzwischen bearbeitet – der Alarm bleibt angehängt.",
+      "new_address_changed": "Die Adresse wurde inzwischen anders beantwortet oder nochmals geändert – bitte neu prüfen.",
       "divera_not_configured": "Divera-Zugangsschlüssel nicht konfiguriert (DIVERA_ACCESS_KEY)",
       "personnel_sync_demo": "Personalabgleich ist im Demo-Modus deaktiviert",
       "personnel_sync_delete_admin": "Entfernen von Personal beim Abgleich erfordert Admin-Berechtigung",
@@ -5370,6 +5380,8 @@
       "kpFrontHandoffKept": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
       "kpFrontRadio": "Per Funk mit KP Front abgeglichen",
       "kpFrontRadioUndone": "«Per Funk abgeglichen» zurückgenommen",
+      "newAddressTaken": "Neue Adresse übernommen: {old} → {new}",
+      "newAddressRefused": "Neue Adresse abgelehnt: {new} (bleibt {old})",
       "kpFrontCorrection": "Korrektur an KP Front gesendet, nicht bestätigt: {old} → {new}",
       "done": "Erledigt:"
     },

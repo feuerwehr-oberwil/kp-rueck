@@ -33,8 +33,10 @@ export const FELD_TARGET: DetailTarget = { tab: "rapport" }
 /** Chronik: status changes, assignments incl. released ones, merges. */
 export const HISTORY_TARGET: DetailTarget = { tab: "history" }
 
-/** Incident-row actions whose fact is a merge or what moved with one – Chronik shows the merge. */
-const MERGE_ACTIONS = new Set(["merge", "merged_into", "unmerge", "items_moved", "items_returned"])
+/** Incident-row actions whose fact stands in Chronik: a merge, what moved with one, an answered new address. */
+const CHRONIK_ACTIONS = new Set([
+  "merge", "merged_into", "unmerge", "items_moved", "items_returned", "new_address_taken", "new_address_refused",
+])
 
 /**
  * The tab a Verlauf (journal) row's Einsatz chip opens. `undefined` = no tab shows this fact
@@ -57,7 +59,7 @@ export function detailTargetForJournalEntry(entry: Pick<ApiJournalEntry, "kind" 
     case "status":
       return HISTORY_TARGET
     case "incident":
-      return MERGE_ACTIONS.has(str("action")) ? HISTORY_TARGET : OVERVIEW_TARGET
+      return CHRONIK_ACTIONS.has(str("action")) ? HISTORY_TARGET : OVERVIEW_TARGET
     case "manual":
     case "alarm":
       return undefined

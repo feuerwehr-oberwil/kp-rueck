@@ -66,7 +66,8 @@ LINK_REVOKE_STEP = {HOSTED: 1 << 16, STANDBY: 1}
 # A column that belongs to another: it comes from the side whose value of that column the merge
 # took. Who archived an Ereignis goes with when (mock pick 14) – a merge that took one side's
 # archive time and the other side's name would name somebody who did not archive at that time.
-PAIRED = {"archived_by": "archived_at"}
+# The point of an offered address goes with that address.
+PAIRED = {"archived_by": "archived_at", "offered_lat": "offered_address", "offered_lng": "offered_address"}
 
 
 def merge_link_generations(a: int, b: int) -> int:

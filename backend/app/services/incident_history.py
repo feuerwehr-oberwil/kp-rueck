@@ -13,12 +13,12 @@ from collections.abc import Iterable
 from datetime import datetime
 from typing import Any, Protocol
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..crud import kp_messages as kp_messages_crud
-from . import duplicates, reko_history
+from . import duplicates, new_address, reko_history
 from .incident_leader import effective_leader_ids
 
 # `type[Any]`, not `type[Base]`: mypy joins the three model classes to their common base,
@@ -226,7 +226,10 @@ async def timeline(db: AsyncSession, incident: models.Incident) -> list[schemas.
         select(models.JournalEntry)
         .where(
             models.JournalEntry.incident_id == incident_id,
-            models.JournalEntry.kind.in_(_FACT_KINDS),
+            or_(
+                models.JournalEntry.kind.in_(_FACT_KINDS),
+                models.JournalEntry.data["action"].astext.in_((new_address.TAKEN_ACTION, new_address.REFUSED_ACTION)),
+            ),
             models.JournalEntry.corrects_id.is_(None),
         )
         .order_by(models.JournalEntry.seq)

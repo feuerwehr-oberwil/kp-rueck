@@ -167,6 +167,15 @@ export class IncidentsApi {
     return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/not-duplicate`, { method: 'POST' })
   }
 
+  /** «Neue Adresse» on a card: take the address (the map point moves with it) or keep the old one.
+   *  409 `new_address_changed` when another board answered differently. */
+  async answerNewAddress(incidentId: string, address: string, take: boolean): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/new-address`, {
+      method: 'POST',
+      body: JSON.stringify({ address, take }),
+    })
+  }
+
   /** What «An KP Front übergeben» would send now, with the fingerprint the send carries back. */
   async getKpFrontPreview(incidentId: string): Promise<ApiKpFrontPreview> {
     return httpRequest<ApiKpFrontPreview>(`/api/incidents/${incidentId}/kp-front`, { skipToast: true })

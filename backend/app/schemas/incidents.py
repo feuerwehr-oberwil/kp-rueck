@@ -448,6 +448,10 @@ class IncidentResponse(IncidentBase):
     # next to an open one of the same Ereignis — the card says «mögliches
     # Duplikat» and offers the merge. Never merged without a human.
     possible_duplicate_of_id: UUID | None = None
+    # The alarm came again with this address and nobody answered yet: «Neue Adresse» on the card
+    # (`POST /incidents/{id}/new-address`). `new_address_display` is its label, like `location_display`.
+    new_address: str | None = None
+    new_address_display: str | None = None
 
     # Only interesting inside a training Ereignis, where it is the one thing
     # about a single incident that deviates from the drill it sits in: its
@@ -507,6 +511,14 @@ class IncidentResponse(IncidentBase):
         if value is None:
             return None
         return str(value)
+
+
+class NewAddressAnswer(BaseModel):
+    """«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board
+    showed: an answer to another one is refused (409 `new_address_changed`)."""
+
+    address: str
+    take: bool
 
 
 class IncidentUpdateResponse(IncidentResponse):

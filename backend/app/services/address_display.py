@@ -191,6 +191,27 @@ def _render_street_first(kept: list[str], street_idx: int) -> str:
     return ", ".join([kept[street_idx], *(p for i, p in enumerate(kept) if i != street_idx)])
 
 
+def same_place(a: str | None, b: str | None, home_city: str) -> bool:
+    """Whether two writings name one place: case, spaces, the order of street and town, postcode,
+    canton and the station's own town do not count. Another town does. Two blanks are the same."""
+    return _place_key(a, home_city) == _place_key(b, home_city)
+
+
+def _place_key(address: str | None, home_city: str) -> frozenset[str] | None:
+    """What is left of an address to compare; empty for the own town alone, None for a blank."""
+    parts = _components(address or "")
+    home = _parse_home_city(home_city)
+    return (
+        frozenset(
+            re.sub(r"\s", "", _parse_city_part(part).name)
+            for part in parts
+            if not _is_address_noise(part) and not _is_home_part(part, *home)
+        )
+        if parts
+        else None
+    )
+
+
 def own_town_address(full_address: str, home_city: str) -> str | None:
     """«Oberwil (BL), Talstrasse 61» → «Talstrasse 61, Oberwil»: the text the address search can
     match, for a hit that nobody looks at before it is used.

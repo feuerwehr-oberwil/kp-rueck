@@ -742,6 +742,19 @@ class Incident(Base):
     location_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     location_lat: Mapped[Decimal | None] = mapped_column(Numeric(10, 8), nullable=True)
     location_lng: Mapped[Decimal | None] = mapped_column(Numeric(11, 8), nullable=True)
+    # The address a repeat of this card's alarm named, until somebody takes or refuses it
+    # (services/new_address.py). Read it through `new_address`.
+    offered_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    offered_lat: Mapped[Decimal | None] = mapped_column(Numeric(10, 8), nullable=True)
+    offered_lng: Mapped[Decimal | None] = mapped_column(Numeric(11, 8), nullable=True)
+
+    @property
+    def new_address(self) -> str | None:
+        """The offered address, on an open card only: a closed, deleted or merged one asks nothing."""
+        if self.status == "complete" or self.deleted_at is not None or self.merged_into_id is not None:
+            return None
+        return self.offered_address
+
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="incoming")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     contact: Mapped[str | None] = mapped_column(Text, nullable=True)  # Reporter/contact info (Melder/Anrufer)

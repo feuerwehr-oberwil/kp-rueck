@@ -207,20 +207,16 @@ async def _auto_attach(db: AsyncSession, emergency: models.DiveraEmergency) -> m
 
 
 async def fill_late_pin(db: AsyncSession, payload: schemas.DiveraWebhookPayload) -> None:
-    """A repeated Divera alarm brings the place its first version did not have: the pool alarm and
-    its card get it, silently. Flushes; the caller commits.
+    """A repeated Divera alarm with the address we know brings the place its first version did not
+    have: the pool alarm and its card get it, silently. Flushes; the caller commits.
 
-    Called for every alarm the pool knows already (webhook and poll). Only the first place counts:
-    a point somebody set stays, and one they took off after this filled it stays off. A card whose
-    address was changed since, and one that was deleted or merged away, keeps what it has. A repeat
-    that names another address brings no point: the pool and the card still show the first address.
+    Only the first place counts: a point somebody set stays, and one they took off after this filled
+    it stays off. A card whose address was changed since, and one that was deleted or merged away,
+    keeps what it has. A repeat with another address: ``new_address.take_repeat``.
     """
     place = pin(payload.lat, payload.lng)
     known = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id) if place else None
     if place is None or known is None or pin(known.latitude, known.longitude):
-        return
-    sent, stored = (payload.address or "").strip(), (known.address or "").strip()
-    if sent and stored and sent != stored:
         return
     await fill_pin(db, known.id, *place)
 
@@ -237,6 +233,11 @@ async def fill_pin(db: AsyncSession, emergency_id: uuid.UUID, lat: float | str, 
     # An open Alarmeingang reads the pool again; no Ereignis or Einsatz has new Rückmeldungen.
     after_commit(db, broadcast_divera_responses_update, set(), set())
     card = await lock_incident(db, emergency.created_incident_id) if emergency.created_incident_id else None
+    if card is not None and card.offered_address == emergency.address and card.offered_address is not None:
+        # The card still shows its old address: the place waits with the offered one.
+        card.offered_lat, card.offered_lng = Decimal(str(lat)), Decimal(str(lng))
+        await db.flush()
+        return
     if (
         card is None
         or card.deleted_at is not None

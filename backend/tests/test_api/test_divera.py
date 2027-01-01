@@ -898,7 +898,7 @@ class TestLateCoordinates:
                 response = await client.post("/api/divera/webhook", json=payload, params={"secret": WEBHOOK_SECRET})
                 assert response.status_code == 200
             else:
-                await divera_poller._fill_polled_pins([DiveraWebhookPayload(**payload)])
+                await divera_poller._take_polled_repeats([DiveraWebhookPayload(**payload)])
 
     async def _card(self, client: AsyncClient, db: AsyncSession) -> Incident:
         """The card of the first delivery, without a pin."""
@@ -996,7 +996,8 @@ class TestLateCoordinates:
         assert await self._pin(db_session, card) is None
         alarm = (await db_session.scalars(select(DiveraEmergency).where(DiveraEmergency.divera_id == 555020))).one()
         await db_session.refresh(alarm)
-        assert (alarm.address, alarm.latitude) == (self.ALARM["address"], None)
+        assert card.location_address == self.ALARM["address"]
+        assert (alarm.address, float(alarm.latitude)) == ("Hauptstrasse 1, Therwil", 47.51)
 
 
 @pytest.mark.asyncio

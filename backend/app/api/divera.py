@@ -28,7 +28,7 @@ from ..database import async_session_maker, deadlock_repeats, get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..services import alerting, divera_responses, duplicates, incident_display
 from ..services import settings as settings_service
-from ..services.alarm_attach import attach, fill_late_pin, try_auto_attach
+from ..services.alarm_attach import attach, try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
 from ..services.audit import log_action
 from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
@@ -39,6 +39,7 @@ from ..services.divera_members import (
     fetch_divera_members,
 )
 from ..services.divera_poller import divera_poller
+from ..services.new_address import take_repeat
 from ..services.rapport_rows import TYPE_LABELS
 from ..utils.answers import DEMO_OFF, EVENT_ARCHIVED, NO_EVENT, NO_INCIDENT, refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
@@ -146,7 +147,7 @@ async def receive_divera_webhook(
        address lookup (``services/alarm_pin.py``)
 
     A repeat of a known alarm is ignored, except for coordinates its first version did not have
-    (``fill_late_pin``).
+    and for another address, which its card offers as «Neue Adresse» (``services/new_address.py``).
     """
     # Validate webhook secret — shared with POST /api/alarms so both inbound paths to the
     # same board answer identically, and both fail closed when no secret is configured.
@@ -157,7 +158,8 @@ async def receive_divera_webhook(
         existing = await divera_crud.get_divera_emergency_by_divera_id(db, payload.id)
         if existing:
             logger.info(f"Duplicate Divera webhook ignored: ID {payload.id}")
-            await fill_late_pin(db, payload)
+            if moved := await take_repeat(db, payload):
+                look_up_after_commit(db, moved)
             return schemas.DiveraWebhookDuplicate(status="ok", message="Duplicate emergency ignored")
 
         # Create new emergency

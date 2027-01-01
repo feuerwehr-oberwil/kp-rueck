@@ -933,7 +933,7 @@ async def test_a_known_alarm_is_offered_for_its_late_coordinates():
         return True
 
     poller.known_alarm_ids = known
-    poller.fill_pins = fill
+    poller.take_repeats = fill
     await poller._fetch_and_process_alarms(pool)  # the failed fill does not fail the poll
 
     assert offered == [2]
@@ -955,7 +955,7 @@ async def test_the_app_wires_the_known_ids_into_the_poll(monkeypatch):
     await poller_module.start_divera_polling()
 
     assert poller.known_alarm_ids is poller_module._known_polled_alarm_ids
-    assert poller.fill_pins is poller_module._fill_polled_pins
+    assert poller.take_repeats is poller_module._take_polled_repeats
 
 
 def test_the_cap_is_at_least_one():

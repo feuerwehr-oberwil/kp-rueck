@@ -315,6 +315,11 @@ blendet den Hinweis aus. Alarme, die automatisch hereinkommen (Divera, Alarm-Lin
 selbst zusammengeführt: ihre Karte zeigt «Mögliches Duplikat von …» mit **Zusammenführen** und
 **Kein Duplikat**.
 
+Kommt ein Divera-Alarm nochmals mit einer **anderen Adresse**, steht auf seiner Karte «Neue Adresse». Nichts
+ändert sich von selbst: **Ändern** übernimmt sie und verschiebt den Punkt auf der Karte, **×** behält die alte.
+Dieselbe Adresse fragt danach nicht mehr. Die Chronik hält fest, wer entschieden hat. Ein Alarm, der noch ohne
+Karte im Alarmeingang liegt, hat gleich die neue Adresse.
+
 Jeder **offene** Einsatz lässt sich zusammenführen, auch einer, an dem schon gearbeitet wird. Was
 auf der Karte ist, zieht mit um: Mannschaft, Fahrzeuge, Material, Reko-Berichte (mit Fotos), der
 Rapport, Meldungen an den Trupp, Anforderungen vom Feld und die Hinweise Nachbarhilfe, Am Warten, Zu Fuss.

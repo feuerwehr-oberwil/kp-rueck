@@ -217,6 +217,11 @@ SELECTS: tuple[str, ...] = (
            || CASE WHEN l.action_type = 'kp_front_handoff' AND jsonb_typeof(l.changes_json->'correction') = 'object'
                    THEN jsonb_build_object('correction_from', l.changes_json->'correction'->'from',
                                            'correction_to', l.changes_json->'correction'->'to')
+                   ELSE '{{}}'::jsonb END
+           -- «Neue Adresse» answered (services/journal.py, `address_from` / `address_to`)
+           || CASE WHEN l.action_type IN ('new_address_taken', 'new_address_refused')
+                   THEN jsonb_build_object('address_from', l.changes_json->'from',
+                                           'address_to', l.changes_json->'to')
                    ELSE '{{}}'::jsonb END,
            l.timestamp, LEFT({_USER_NAME}, 100), l.user_id, 'audit:' || l.id
     FROM audit_log l
@@ -232,7 +237,7 @@ SELECTS: tuple[str, ...] = (
     LEFT JOIN incidents o ON o.id::text = x.other_id
     WHERE l.resource_type = 'incident'
       AND l.action_type IN ('archive', 'delete', 'restore', 'merge', 'merged_into', 'unmerge', 'kp_front_handoff',
-                            'kp_front_radio', 'kp_front_radio_undone')
+                            'kp_front_radio', 'kp_front_radio_undone', 'new_address_taken', 'new_address_refused')
     """,
 )
 

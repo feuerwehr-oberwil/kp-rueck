@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
@@ -164,16 +164,20 @@ async def known_divera_ids(db: AsyncSession, divera_ids: Iterable[int]) -> set[i
     return known
 
 
-async def divera_ids_without_pin(db: AsyncSession, divera_ids: Iterable[int]) -> set[int]:
-    """Which of these alarms are in the pool without a place on the map (``divera_intake.card_pin``)."""
+async def divera_places(db: AsyncSession, divera_ids: Iterable[int]) -> dict[int, tuple[str | None, bool]]:
+    """Per alarm in the pool: its address, and whether it has a place on the map (``divera_intake.pin``)."""
     alarm = models.DiveraEmergency
-    rows = await db.scalars(
-        select(alarm.divera_id).where(
-            alarm.divera_id.in_(list(divera_ids)),
-            or_(alarm.latitude.is_(None), alarm.longitude.is_(None), and_(alarm.latitude == 0, alarm.longitude == 0)),
+    ids = list(divera_ids)
+    places: dict[int, tuple[str | None, bool]] = {}
+    for start in range(0, len(ids), _KNOWN_IDS_CHUNK):
+        rows = await db.execute(
+            select(alarm.divera_id, alarm.address, alarm.latitude, alarm.longitude).where(
+                alarm.divera_id.in_(ids[start : start + _KNOWN_IDS_CHUNK])
+            )
         )
-    )
-    return {divera_id for divera_id in rows if divera_id is not None}
+        for divera_id, address, lat, lng in rows:
+            places[divera_id] = (address, lat is not None and lng is not None and not (lat == 0 and lng == 0))
+    return places
 
 
 async def get_divera_emergency_by_divera_id(
