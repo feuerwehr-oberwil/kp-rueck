@@ -12,7 +12,7 @@
 import { PhoneEventHead } from '@/components/mobile/phone-event-pill'
 import { MapIncidentPeek } from '@/components/mobile/map-incident-peek'
 import { nextPickupId, openPickups } from '@/lib/map-pickups'
-import { useState, useMemo, useEffect, useEffectEvent, useRef, useCallback, useReducer } from "react"
+import { useState, useMemo, useEffect, useRef, useCallback, useReducer } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import dynamic from "next/dynamic"
 import { useSearchParams, useRouter } from "next/navigation"
