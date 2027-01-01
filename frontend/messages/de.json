@@ -1998,6 +1998,17 @@
       "gaugeNoData": "Station {station}: zurzeit keine Messwerte.",
       "gaugeSource": "Pegel – Quelle: BAFU"
     },
+    "surfaceWater": {
+      "layer": "Oberflächenabfluss",
+      "layerHint": "Wo sich Regenwasser sammelt – Gefährdungskarte des Bundes",
+      "deep": "über 25 cm tief",
+      "medium": "10–25 cm tief",
+      "shallow": "bis 10 cm tief",
+      "openWater": "Gewässer",
+      "limits": "Starkregen, wie er etwa alle 100 Jahre fällt. Nicht eingerechnet: Kanalisation, Durchlässe, Unterführungen und Bäche, die überlaufen. Grobe Übersicht, nicht für einzelne Häuser.",
+      "unavailable": "Karte zurzeit nicht erreichbar – sie braucht Internet.",
+      "source": "Quelle: Bundesamt für Umwelt BAFU"
+    },
     "vehicles": {
       "online": "online",
       "offline": "offline",

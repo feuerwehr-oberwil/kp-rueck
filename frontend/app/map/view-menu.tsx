@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Kbd } from "@/components/ui/kbd"
 import type { ColorByDimension, ColorGroup } from "@/lib/kanban-utils"
 import type { StatusGroup } from "@/lib/types/incidents"
+import { useHostedConfirmed } from "@/lib/hooks/use-deployment"
 import type { MapViewChange, MapViewOptions } from "./map-view-options"
 
 /**
@@ -55,10 +56,12 @@ export function MapViewMenu({
   colorLegend: ColorGroup[]
 }) {
   const t = useTranslations('map')
-  const { statusFilters, showLabels, showAssignmentLines, showDistances, showGroupRoutes, showWeather, colorBy } = options
+  // KP Rück Offline runs without internet, and this map comes from the federal server only.
+  const surfaceWaterOffered = useHostedConfirmed()
+  const { statusFilters, showLabels, showAssignmentLines, showDistances, showGroupRoutes, showWeather, showSurfaceWater, colorBy } = options
   const statusFiltered = isMobile && (!statusFilters.open || !statusFilters.active || statusFilters.completed)
   const viewChanged =
-    !showLabels || (gpsAvailable && (!showAssignmentLines || showDistances)) || showGroupRoutes || colorBy !== 'priority' || (weatherAvailable && showWeather) || statusFiltered
+    !showLabels || (gpsAvailable && (!showAssignmentLines || showDistances)) || showGroupRoutes || colorBy !== 'priority' || (weatherAvailable && showWeather) || showSurfaceWater || statusFiltered
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -149,6 +152,20 @@ export function MapViewMenu({
               {t('weather.layer')}
               <span className="block text-[11px] leading-snug text-muted-foreground">
                 {t('weather.layerHint')}
+              </span>
+            </span>
+          </DropdownMenuCheckboxItem>
+        )}
+        {surfaceWaterOffered && (
+          <DropdownMenuCheckboxItem
+            checked={showSurfaceWater}
+            onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showSurfaceWater' }) }}
+            className="items-start"
+          >
+            <span className="flex-1">
+              {t('surfaceWater.layer')}
+              <span className="block text-[11px] leading-snug text-muted-foreground">
+                {t('surfaceWater.layerHint')}
               </span>
             </span>
           </DropdownMenuCheckboxItem>

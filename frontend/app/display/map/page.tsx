@@ -21,6 +21,7 @@ import { colorGroupFor, COLOR_BY_STORAGE_KEY, COLOR_NONE, rekoColorOrder, type C
 import { IncidentDetailModal } from "@/components/lazy-surfaces"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { translateOutsideReact } from "@/lib/i18n-messages"
+import { useHostedConfirmed } from "@/lib/hooks/use-deployment"
 import { readWeatherLayerPref, writeWeatherLayerPref } from "@/lib/weather"
 import { PersonNamingProvider } from "@/components/person-name"
 
@@ -42,6 +43,8 @@ interface MapViewOptions {
   showGroupRoutes: boolean
   /** «Wetter»: the radar layer (warnings show as a chip regardless). Per device, see lib/weather. */
   showWeather: boolean
+  /** The federal surface-water map: off on every load. */
+  showSurfaceWater: boolean
   colorBy: ColorByDimension
 }
 
@@ -54,6 +57,7 @@ const DEFAULT_VIEW_OPTIONS: MapViewOptions = {
   showGroupRoutes: true,
   showDistances: false,
   showWeather: false,
+  showSurfaceWater: false,
   colorBy: 'priority',
 }
 
@@ -103,7 +107,7 @@ export default function DisplayMapPage() {
     setOptions((prev) => ({ ...prev, colorBy: value }))
     if (typeof window !== 'undefined') localStorage.setItem(COLOR_BY_STORAGE_KEY, value)
   }
-  const toggleOption = (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather') => {
+  const toggleOption = (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => {
     if (key === 'showWeather') writeWeatherLayerPref(!options.showWeather)
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }))
   }
@@ -176,7 +180,7 @@ interface DisplayMapVariantProps {
   panTrigger: number
   options: MapViewOptions
   onToggleStatusFilter: (group: StatusGroup) => void
-  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather') => void
+  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => void
   onSetColorBy: (value: ColorByDimension) => void
   detailIncidentId: string | null
   onCloseDetail: () => void
@@ -201,7 +205,7 @@ function DisplayMapControls({
   options: MapViewOptions
   statusCounts: Record<StatusGroup, number>
   onToggleStatusFilter: (group: StatusGroup) => void
-  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather') => void
+  onToggleOption: (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => void
   onSetColorBy: (value: ColorByDimension) => void
   colorLegend: ColorGroup[]
   /** Linien/Distanz need vehicle GPS; without it they are dead switches. */
@@ -210,9 +214,12 @@ function DisplayMapControls({
   weatherAvailable: boolean
 }) {
   const t = useTranslations('map')
+  // As on /map (view-menu.tsx): KP Rück Offline has no internet to read it from.
+  const surfaceWaterOffered = useHostedConfirmed()
   const optionsChanged =
     !options.showLabels || (gpsAvailable && (!options.showAssignmentLines || options.showDistances))
     || !options.showGroupRoutes || options.colorBy !== 'priority' || (weatherAvailable && options.showWeather)
+    || options.showSurfaceWater
 
   return (
     // No box of its own: the pills and «Ansicht» are items of MapView's top-right control row
@@ -293,6 +300,14 @@ function DisplayMapControls({
               onSelect={(e) => { e.preventDefault(); onToggleOption('showWeather') }}
             >
               {t('weather.layer')}
+            </DropdownMenuCheckboxItem>
+          )}
+          {surfaceWaterOffered && (
+            <DropdownMenuCheckboxItem
+              checked={options.showSurfaceWater}
+              onSelect={(e) => { e.preventDefault(); onToggleOption('showSurfaceWater') }}
+            >
+              {t('surfaceWater.layer')}
             </DropdownMenuCheckboxItem>
           )}
           <DropdownMenuSeparator />
@@ -444,6 +459,7 @@ function AuthenticatedDisplayMap({
         onGroupStopMarkerClick={onMarkerClick}
         onGpsAvailabilityChange={onGpsAvailabilityChange}
         showWeather={options.showWeather}
+        showSurfaceWater={options.showSurfaceWater}
         onWeatherAvailabilityChange={onWeatherAvailabilityChange}
         topRightControls={
           <DisplayMapControls
@@ -535,6 +551,7 @@ function TokenDisplayMap({
         onGroupStopMarkerClick={onMarkerClick}
         onGpsAvailabilityChange={onGpsAvailabilityChange}
         showWeather={options.showWeather}
+        showSurfaceWater={options.showSurfaceWater}
         onWeatherAvailabilityChange={onWeatherAvailabilityChange}
         topRightControls={
           <DisplayMapControls

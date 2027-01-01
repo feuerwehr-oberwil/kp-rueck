@@ -526,7 +526,12 @@ export default function MapPage() {
   const viewMenu = (
     <MapViewMenu
       options={view}
-      changeView={changeView}
+      changeView={(change) => {
+        // The phone's Einsatz peek covers the legend, which opens with the surface-water layer.
+        const waterOn = change.type === 'toggle' && change.option === 'showSurfaceWater' && !view.showSurfaceWater
+        if (isMobile && waterOn) setSelectedIncidentId(null)
+        changeView(change)
+      }}
       gpsAvailable={gpsAvailable}
       weatherAvailable={weatherAvailable}
       isMobile={isMobile}
@@ -624,6 +629,7 @@ export default function MapPage() {
               hoverCardsDisabled={isMobile || planningActive || rekoModeActive}
               onGpsAvailabilityChange={setGpsAvailable}
               showWeather={view.showWeather}
+              showSurfaceWater={view.showSurfaceWater}
               onWeatherAvailabilityChange={setWeatherAvailable}
               // The phone: a tap on empty map closes the peek and the search hits.
               onMapClick={

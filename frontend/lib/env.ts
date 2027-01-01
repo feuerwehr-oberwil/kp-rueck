@@ -5,6 +5,8 @@
  * NEXT_PUBLIC_* values are build-time overrides for source builds/development.
  */
 
+import { SURFACE_WATER_HOST } from '@/lib/surface-water'
+
 /**
  * The backend origin the browser is allowed to address directly, handed down by the
  * server at request time (root layout → `<RuntimeBackendOrigin>`), because the value
@@ -166,6 +168,7 @@ export function buildContentSecurityPolicy(env: CspEnvironment = {}): string {
       'https://*.tile.openstreetmap.org',
       'https://*.basemaps.cartocdn.com',
       'https://server.arcgisonline.com',
+      SURFACE_WATER_HOST,
       ...devTiles,
       ...devSockets,
     ]),
@@ -191,6 +194,7 @@ export function buildContentSecurityPolicy(env: CspEnvironment = {}): string {
         'https://tile.openstreetmap.org',
         'https://*.basemaps.cartocdn.com',
         'https://server.arcgisonline.com',
+        SURFACE_WATER_HOST,
         ...devTiles,
       ]),
     ].join(' ')}`,

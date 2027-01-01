@@ -33,6 +33,10 @@ will keep holding.
 - **A warning before the disk is full.** With `HEALTHCHECK_PING_URL` set, the monitor alerts once when less
   than 10 % of the disk with the photos is free, and once when it is good again. The ping also stops when the
   database is read-only. No migration ([docs](docs/DEPLOYMENT.md)).
+- **Where the rain water gathers, as a map layer.** «Oberflächenabfluss» in the map's «Ansicht» shows the federal
+  map (Gefährdungskarte Oberflächenabfluss, BAFU) for all of Switzerland and Liechtenstein, with the depth classes
+  in the legend. Off by default. It knows no sewers, culverts or underpasses, and the legend says so. It needs
+  internet, so KP Rück Offline does not offer it. No migration.
 - **Three things the phone did not show.** An open Einsatz has a block «Feld» under the Meldung: the state of the
   Rapport and, unfolded, what the crew reported, read-only. The help has its search and a folded «Inhalt» with the
   chapters. «Appell» stands beside «Dienstzeiten» in the sheet «Personal», for those who may check people in.

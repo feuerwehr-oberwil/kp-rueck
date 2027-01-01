@@ -15,6 +15,7 @@ import { PinCountBadge } from "@/components/map/pin-count-badge"
 import { VehiclePill } from "@/components/map/vehicle-marker"
 import { ClosureGlyph } from "@/components/map/closure-marker"
 import { DEFAULT_STALE_MINUTES } from "@/lib/map-vehicles"
+import { SURFACE_WATER_CLASSES, SURFACE_WATER_INFO_URL, SURFACE_WATER_OPACITY } from "@/lib/surface-water"
 
 // SVG marker for the legend – the map's IncidentPin at rest, same geometry and frame
 // (`incidentPinRings`, phone or desktop by the same `useCompactMap` test the markers use).
@@ -114,6 +115,7 @@ export function MapLegend({
   showVehicles = true,
   showAssignments = true,
   showClosures = false,
+  surfaceWater = null,
   staleMinutes = DEFAULT_STALE_MINUTES,
   folded = false,
   onUnfold,
@@ -130,6 +132,8 @@ export function MapLegend({
   showAssignments?: boolean
   /** true while a Sperrung is on the map (block 31 C) – the key explains only what is there. */
   showClosures?: boolean
+  /** The federal surface-water layer: null = off, `failed` = its service does not answer. */
+  surfaceWater?: "on" | "failed" | null
   /** The station's threshold from which a pill shows its last-report time (`gps.stale_after_minutes`). */
   staleMinutes?: number
   /** Shown as its «Legende» pill whatever its own state – while another panel on the map's right
@@ -168,6 +172,14 @@ export function MapLegend({
     previousColorBy.current = colorBy
     if (changed && colorBy !== "priority") setOpen(true)
   }, [colorBy])
+
+  // The same for the surface-water layer: its colours and its limits are only here.
+  const surfaceWaterOn = surfaceWater !== null
+  const [surfaceWaterBefore, setSurfaceWaterBefore] = useState(surfaceWaterOn)
+  if (surfaceWaterBefore !== surfaceWaterOn) {
+    setSurfaceWaterBefore(surfaceWaterOn)
+    if (surfaceWaterOn) setOpen(true)
+  }
 
   // Open by default on desktop (Bastian's verdict from the field round: a
   // legend you have to find is a legend that gets skipped), collapsed on
@@ -215,6 +227,9 @@ export function MapLegend({
         <h3 className="font-bold text-sm">{t('legend.title')}</h3>
         <ChevronDown className="h-4 w-4 text-muted-foreground" />
       </button>
+
+      {/* First, so that it is in view the moment the layer goes on. */}
+      {surfaceWater && <SurfaceWaterLegend failed={surfaceWater === "failed"} />}
 
       {/* Fill Legend — "Färben nach" groups when active, else priority */}
       <div className="space-y-2">
@@ -367,6 +382,39 @@ export function MapLegend({
         </div>
       </div>
       )}
+    </div>
+  )
+}
+
+/** An open legend can be scrolled down when this section arrives at its top. */
+const scrollLegendToTop = (section: HTMLElement | null) => {
+  if (section?.parentElement) section.parentElement.scrollTop = 0
+}
+
+/** The federal surface-water map: its depth classes, what it leaves out, and its source. */
+function SurfaceWaterLegend({ failed }: { failed: boolean }) {
+  const t = useTranslations("map.surfaceWater")
+  return (
+    <div ref={scrollLegendToTop} className="mb-3 space-y-2 border-b border-border pb-3">
+      <p className="text-xs font-semibold text-muted-foreground tracking-wide">{t("layer")}</p>
+      {failed && <p className="text-xs font-medium">{t("unavailable")}</p>}
+      <div className="space-y-1.5">
+        {SURFACE_WATER_CLASSES.map(({ key, color }) => (
+          <div key={key} className="flex items-center gap-2">
+            {/* White under the colour: the layer lies half clear on a light map. */}
+            <span className="h-3.5 w-8 shrink-0 overflow-hidden rounded-sm border border-border bg-white" aria-hidden="true">
+              <span className="block size-full" style={{ backgroundColor: color, opacity: SURFACE_WATER_OPACITY }} />
+            </span>
+            <span className="text-xs">{t(key)}</span>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs">{t("limits")}</p>
+      <p className="text-2xs text-muted-foreground">
+        <a href={SURFACE_WATER_INFO_URL} target="_blank" rel="noreferrer" className="underline-offset-2 hover:text-foreground hover:underline">
+          {t("source")}
+        </a>
+      </p>
     </div>
   )
 }
