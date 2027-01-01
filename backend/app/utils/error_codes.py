@@ -85,6 +85,10 @@ class ErrorCode(StrEnum):
     # «‹Name› als Gast einchecken» at the door: a name the link cannot settle alone (several
     # people of that name, somebody marked unavailable, the Ereignis's guest limit) – 409.
     CHECKIN_GUEST_ASK_KP = "checkin_guest_ask_kp"
+    # The fixed check-in poster (`services/checkin_poster.py`) – 409 each
+    CHECKIN_POSTER_NONE_OPEN = "checkin_poster_none_open"
+    CHECKIN_POSTER_CHOOSE = "checkin_poster_choose"
+    CHECKIN_POSTER_ASK_KP = "checkin_poster_ask_kp"
     # The Reko form (`/reko`, opened from a board link or from /feld)
     REKO_LINK_INVALID = "reko_link_invalid"
     REKO_REPORT_NOT_FOUND = "reko_report_not_found"

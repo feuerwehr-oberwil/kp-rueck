@@ -610,8 +610,9 @@ in the route):
 - the roster-snapshot sync (`POST /api/integrations/roster-snapshot/sync`)
 - telemetry consent and install id (`api/diag.py`), the demo reset
 
-Every public token is a signed JWT scoped to **one** Ereignis (the Reko *form* token to one
-incident) and carries a hard expiry. The lifetimes below are the defaults in
+Every public token but the check-in poster's is a signed JWT scoped to **one** Ereignis (the Reko
+*form* token to one incident) and carries a hard expiry. The poster's is station-wide and has no
+expiry: an id with a signature, valid until an admin replaces the poster. The lifetimes below are the defaults in
 `backend/app/services/tokens.py` and `backend/app/auth/config.py`; nothing in the UI extends
 them, so **a link that has to keep working past its expiry has to be re-generated**.
 
@@ -633,6 +634,7 @@ count apart, and the other system follows at the next sync (`standby_sync.LINK_G
 | JWT (access) | Login form, or the loopback local login | **8 hours** (`ACCESS_TOKEN_EXPIRE_MINUTES=480`) | Full editor or admin |
 | JWT (refresh) | Login form | **7 days** (`REFRESH_TOKEN_EXPIRE_DAYS`) | Mints a new access token |
 | Viewer Token | Generated in UI (QR code) | **24 hours** | Read-only board for one Ereignis – incl. the Reko result and its photos |
+| Check-In Poster | Einstellungen › Personal (admin, A4 print) | **Never**, until it is replaced | `/check-in?poster=…` – checks in the person who types their own full name, at the open real Ereignis; shows no roster (`services/checkin_poster.py`) |
 | Check-In Token | Generated in UI (QR code) | **24 hours** | Personnel check-in form for one Ereignis – **write**: checks anyone listed in or out, and «‹Name› als Gast einchecken» creates a guest of that Ereignis (tag «Gast», rate-limited, at most 100 per Ereignis) |
 | Reko Form Token | Generated per incident (link/QR) | **24 hours** | The incident's one Reko report |
 | Alarm Token | Generated in UI (QR code) | **30 days** (720 h) | Public alarm intake – **write**: creates incidents in one Ereignis, rate-limited and flagged `source='intake'` |

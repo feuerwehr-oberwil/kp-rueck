@@ -31,6 +31,10 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **A check-in poster that always hangs.** An admin makes it under Einstellungen › Personal, prints it on A4 and
+  replaces it there. Its QR code opens the check-in of the real Ereignis that is open. A person types their own name,
+  which the phone remembers; the page shows no list. With two open Ereignisse the person chooses, with none it says
+  so. Replacing the poster ends the old code at once.
 - **A PC at the station can stay signed in for 90 days.** An admin marks the device once under Einstellungen ›
   Benutzer › «Stations-PCs», for one account without admin rights. The list shows every marked device, and
   «Abmelden und entfernen» signs it out at once. Additive migration, runs on boot.

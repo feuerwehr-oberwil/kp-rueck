@@ -454,6 +454,13 @@ comme une convocation et ne sollicite aucun pager.
 Scanner le code QR → marquer la personne comme présente. Celui qui n’a pas de téléphone
 ou ne peut pas scanner est annoncé depuis le PC dans l’**appel** – voir ci-dessous.
 
+**L’affiche fixe dans le local.** Un administrateur la crée sous **Réglages › Personnel ›
+Affiche d’arrivée** et l’imprime en A4. Son code QR ouvre toujours la page d’arrivée de
+l’événement réel en cours : saisir son nom, « Enregistrer mon arrivée », c’est fait – le
+téléphone retient le nom. Si deux événements sont ouverts, la personne choisit. Si aucun ne
+l’est, la page le dit. Les invités et les noms en double s’annoncent au PC. Le code n’expire
+jamais, une photo fonctionne aussi ; « Remplacer » le rend aussitôt invalide.
+
 **En route (Divera).** Si Divera est raccordé, l’appel et le haut de la liste de la barre latérale
 du personnel montrent qui a répondu à l’alarme Divera : une ligne de chiffres
 (« 4 viennent · 2 ne viennent pas »), puis toutes les personnes qui viennent et ne sont

@@ -1135,6 +1135,17 @@
     overflow: visible !important;
   }
 
+  /* A one-page sheet beside the app (the check-in poster): hidden content would keep its height
+     and add blank pages. */
+  body:has(> .print-alone) > :not(.print-alone) {
+    display: none !important;
+  }
+
+  /* The dark theme sets its scheme inline on <html>, which would frame the sheet in black. */
+  html:has(> body > .print-alone) {
+    color-scheme: light !important;
+  }
+
   /* Hide everything on the page */
   body * {
     visibility: hidden;

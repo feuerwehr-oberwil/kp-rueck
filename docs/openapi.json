@@ -15634,6 +15634,312 @@
         }
       }
     },
+    "/api/check-in-poster": {
+      "get": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Get Poster",
+        "description": "The poster that is valid now, or null (admin only).",
+        "operationId": "get_poster_api_check_in_poster_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/CheckInPoster"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Poster Api Check In Poster Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Replace Poster",
+        "description": "Make the poster, or a new one in its place: the old QR ends with this request (admin only).",
+        "operationId": "replace_poster_api_check_in_poster_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPoster"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not available in the public demo. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account is not an admin. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/check-in-poster/open": {
+      "get": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Poster State",
+        "description": "Is a real Ereignis open? Names them only where the person has to choose between several.",
+        "operationId": "poster_state_api_check_in_poster_open_get",
+        "security": [
+          {
+            "LinkToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The poster's token",
+              "title": "Token"
+            },
+            "description": "The poster's token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPosterState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The link is not valid, has ended or was revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/check-in-poster/in": {
+      "post": {
+        "tags": [
+          "personnel-checkin"
+        ],
+        "summary": "Poster Check In",
+        "description": "Check in the person who typed their own full name. Somebody who already is gets the same answer.",
+        "operationId": "poster_check_in_api_check_in_poster_in_post",
+        "security": [
+          {
+            "LinkToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 2048,
+              "description": "The poster's token",
+              "title": "Token"
+            },
+            "description": "The poster's token"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInPosterName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckInPosterDone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The link is not valid, has ended or was revoked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No real Ereignis is open, one must be chosen, or the KP must answer for this name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/print/config/": {
       "get": {
         "tags": [
@@ -31626,6 +31932,115 @@
         "title": "CheckInListResponse",
         "description": "Response for check-in list with event information."
       },
+      "CheckInPoster": {
+        "properties": {
+          "link": {
+            "type": "string",
+            "title": "Link"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "link",
+          "created_at"
+        ],
+        "title": "CheckInPoster",
+        "description": "The fixed check-in poster as Einstellungen show it. ``link`` is relative, as in `ShareLinkResponse`."
+      },
+      "CheckInPosterChoice": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "CheckInPosterChoice",
+        "description": "One of several open Ereignisse the person at the poster chooses from."
+      },
+      "CheckInPosterDone": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "event_name": {
+            "type": "string",
+            "title": "Event Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "event_name"
+        ],
+        "title": "CheckInPosterDone",
+        "description": "Who is checked in, and where."
+      },
+      "CheckInPosterName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CheckInPosterName",
+        "description": "The name somebody typed at the poster, and their choice where several Ereignisse are open."
+      },
+      "CheckInPosterState": {
+        "properties": {
+          "open": {
+            "type": "boolean",
+            "title": "Open"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/CheckInPosterChoice"
+            },
+            "type": "array",
+            "title": "Choices"
+          }
+        },
+        "type": "object",
+        "required": [
+          "open",
+          "choices"
+        ],
+        "title": "CheckInPosterState",
+        "description": "What a phone at the poster sees before anybody typed a name."
+      },
       "CheckInStats": {
         "properties": {
           "total_available": {
@@ -33635,6 +34050,9 @@
           "incident_restore_resource_conflict",
           "incident_not_merged",
           "checkin_guest_ask_kp",
+          "checkin_poster_none_open",
+          "checkin_poster_choose",
+          "checkin_poster_ask_kp",
           "reko_link_invalid",
           "reko_report_not_found",
           "reko_report_no_access",

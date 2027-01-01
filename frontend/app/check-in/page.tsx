@@ -1,6 +1,7 @@
 'use client'
 
 import { SearchEmptyState } from "@/components/ui/empty-state"
+import { PosterCheckIn } from '@/components/check-in/poster-check-in'
 import { PersonName } from "@/components/person-name"
 import { LinkInvalidCard, LinkPageHeader, LinkUnreachableCard } from '@/components/link-page/link-page'
 import { useState, useEffect, useCallback, useRef } from 'react'
@@ -28,6 +29,8 @@ const SEARCH_ID = 'check-in-search'
 export default function CheckInPage() {
   const searchParams = useSearchParams()
   const token = searchParams.get('token')
+  const poster = searchParams.get('poster')
+  if (poster) return <PosterCheckIn key={poster} token={poster} />
   return <CheckInKiosk key={token} token={token} />
 }
 

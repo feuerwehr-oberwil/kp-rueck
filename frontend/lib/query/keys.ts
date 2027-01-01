@@ -82,6 +82,9 @@ export const queryKeys = {
   eventFigures: scoped("event-figures"),
   /** The address behind the QR of an empty Personal sidebar (a POST that mints or returns it). */
   checkInLink: scoped("check-in-link"),
+  checkInPoster: privateKind("check-in-poster"),
+  /** What a phone at the fixed check-in poster sees: nobody signs in there. */
+  checkInPosterState: (token: string) => ["check-in-poster-state", token] as const as Key<readonly [string, string]>,
   eventDiveraResponses: scoped("event-divera-responses"),
   eventRestliste: scoped("event-restliste"),
   /** The open Pendenzen of an Ereignis – the count on the board's «Verlauf» button. */
