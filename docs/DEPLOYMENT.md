@@ -673,7 +673,7 @@ ways the whole thing stops.
 | Not covered | Check instead |
 |---|---|
 | Backups failing | `docker compose ps backup` (§6) – a separate signal, deliberately |
-| Disk filling up | Nothing yet, and a full disk stops Postgres writing. Watch it. |
+| Disk filling up | The status code stays 200: `/health` says `"disk": {"status": "low"}` under 10 % free. With `HEALTHCHECK_PING_URL` set (below) the monitor alerts. |
 | Print agent dead / printer offline | The board's own print status (`docs/PRINT_AGENT.md`) |
 | Tile server down | Map only; the board is unaffected |
 
@@ -683,12 +683,17 @@ A probe from outside needs an address it can reach. A box in the Magazin without
 none, but it can call out. Set `HEALTHCHECK_PING_URL` in `.env` to the ping URL of a cron
 monitor (healthchecks.io, or a «Push» monitor in Uptime Kuma), then `docker compose up -d`:
 
-- Every 60 seconds the backend GETs that URL – but only while its database answers the same
-  `SELECT 1` as `/health`, within 3 seconds.
-- The monitor alerts when the pings **stop**: the backend is dead or hangs, Postgres is down,
-  the host is off, or the uplink is gone.
+- Every 60 seconds the backend GETs that URL – but only while its database takes one tiny write,
+  within 3 seconds.
+- The monitor alerts when the pings **stop**: the backend is dead or hangs, Postgres is down or
+  read-only, the host is off, or the uplink is gone.
 - With the off-site backup switched on (§6.3) and none for two days, it posts to `<URL>/fail` instead
   with the reason as text, the Healthchecks convention: the monitor alerts although the board runs.
+- The same happens when the disk with the photos has less than 10 % free: one alert, and one when it
+  is good again (12 % free). On a station box the database is on that disk too. Where it is not
+  (Railway has one volume for each), watch the database's volume with the host's own alert.
+- While one of these two is open, the monitor is already «down», so it does not alert a second time
+  if the board then stops. Solve them soon.
   An Uptime Kuma push monitor does not know `/fail`: it alerts because the ping is missing, without
   the reason.
 - Give the check a period of 1 minute and a few minutes of grace.

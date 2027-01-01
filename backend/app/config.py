@@ -268,7 +268,7 @@ class Settings(BaseSettings):
     print_agent_token: str = ""
 
     # Dead-man's switch: if set to a healthchecks.io / cron-monitor ping URL, a 60 s scheduler
-    # job GETs it while the database answers – the monitor alerts if the pings ever stop (app
+    # job GETs it while the database takes a write – the monitor alerts if the pings ever stop (app
     # or event loop silently dead, Postgres down). Unset → the heartbeat job isn't scheduled.
     # Same name, cadence and rule as kp-front, so both deployments configure identically. See
     # background/heartbeat.py.

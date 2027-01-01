@@ -246,11 +246,12 @@ staging), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). 
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
 it, so an external monitor (healthchecks.io or any cron monitor) alerts when the pings *stop*.
-A ping means «the board works», not only «the process runs»: before each one the backend asks
-its database the `SELECT 1` of `/health`, with 3 s to answer, and sends nothing when that fails
+A ping means «the board works», not only «the process runs»: before each one the backend does one
+tiny write in its database, with 3 s to answer, and sends nothing when that fails
 (one line in the log, another when the database is back). So the pings stop for a container
 that was stopped with nothing replacing it, for a wedged event loop, and for a backend whose
-Postgres is down or does not answer. Point it at a check with a 1 min period and a few minutes
+Postgres is down, read-only or does not answer. When the photo volume has less than 10 % free, the
+ping says «failed» with the reason; the Postgres volume is not measured. Point it at a check with a 1 min period and a few minutes
 of grace. Empty = no job; a failed ping is logged and swallowed, so a monitoring outage can
 never take the board down with it. Same variable, cadence and rule in KP Front.
 

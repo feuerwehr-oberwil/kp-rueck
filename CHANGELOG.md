@@ -30,6 +30,9 @@ will keep holding.
 
 ### Added
 
+- **A warning before the disk is full.** With `HEALTHCHECK_PING_URL` set, the monitor alerts once when less
+  than 10 % of the disk with the photos is free, and once when it is good again. The ping also stops when the
+  database is read-only. No migration ([docs](docs/DEPLOYMENT.md)).
 - **Three things the phone did not show.** An open Einsatz has a block «Feld» under the Meldung: the state of the
   Rapport and, unfolded, what the crew reported, read-only. The help has its search and a folded «Inhalt» with the
   chapters. «Appell» stands beside «Dienstzeiten» in the sheet «Personal», for those who may check people in.

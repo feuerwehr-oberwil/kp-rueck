@@ -1,9 +1,7 @@
 """Health check and demo status endpoints."""
 
 import logging
-import os
 import secrets
-import shutil
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
@@ -26,6 +24,7 @@ from ..environment import blocked_domains, deployment_role, deployment_role_labe
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import DiveraEmergency, Event, Incident
 from ..services.photo_storage import photo_storage
+from ..services.storage_usage import disk_status
 from ..services.traccar_poller import traccar_poller
 from ..utils.answers import refusals
 from ..utils.error_codes import CodedHTTPException, ErrorCode
@@ -55,46 +54,6 @@ def _get_pool_stats(eng: AsyncEngine) -> dict[str, Any]:
         }
     except Exception:
         return {"error": "unable to retrieve pool stats"}
-
-
-#: Below this share of free disk, /health starts reporting a disk warning. Chosen so there is
-#: room to act — Postgres write-stops when the volume actually fills, and on a station box the
-#: database, the photos and the pre-migration dumps all share one disk.
-DISK_WARN_FREE_RATIO = 0.10
-
-
-def _disk_status() -> dict[str, Any]:
-    """
-    Free space on the volume holding uploaded photos (the same disk as the database on a
-    single-box deployment).
-
-    Deliberately advisory: it never changes the HTTP status. A nearly-full disk is a problem
-    that has not happened yet, and failing the health check over it would take the board down
-    during an operation to warn about a disk that still works. Monitoring can alert on the
-    payload; the operator keeps their board either way.
-
-    Ported from kp-front's api/system.py, which already had this probe while kp-rueck had none.
-    """
-    probe = os.path.abspath(settings.photos_dir)
-    # disk_usage needs an existing path; climb to the nearest existing ancestor.
-    while probe and not os.path.exists(probe):
-        parent = os.path.dirname(probe)
-        if parent == probe:
-            break
-        probe = parent
-    try:
-        usage = shutil.disk_usage(probe or os.sep)
-    except OSError:
-        logger.warning("health: disk_usage failed for %s", probe, exc_info=True)
-        return {"status": "unknown"}
-
-    free_ratio = usage.free / usage.total if usage.total else 0.0
-    return {
-        "status": "low" if free_ratio < DISK_WARN_FREE_RATIO else "ok",
-        "free_bytes": usage.free,
-        "total_bytes": usage.total,
-        "free_percent": round(free_ratio * 100, 1),
-    }
 
 
 def _component_error(component: str, exc: Exception) -> str:
@@ -131,7 +90,7 @@ async def health_check(db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
         return {
             "status": "healthy",
             "commit": settings.commit,
-            "disk": _disk_status(),
+            "disk": disk_status(),
             "vehicles_with_tracker": traccar_poller.vehicles_with_tracker(),
         }
     except Exception:
