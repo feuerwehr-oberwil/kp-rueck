@@ -110,7 +110,10 @@ async def _sign_in(request: Request, response: Response, db: AsyncSession, user:
     so each issues the same cookies, and a marked device gets its long login by any of them.
     """
     secret = request.cookies.get(station_devices.COOKIE)
-    station = await station_devices.begin_login(db, user, secret)
+    try:
+        station = await station_devices.begin_login(db, user, secret)
+    except station_devices.SessionEndedError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Anmeldung wurde widerrufen") from None
     if station is not None and secret is not None:
         _set_session_cookies(response, station.access_token, station.refresh_token, station.expires_at)
         set_station_cookie(response, secret)
@@ -303,7 +306,7 @@ async def refresh_token(
     Refresh access token using refresh token.
 
     The frontend calls this before the access token ends (8 hours), and when a start or a request
-    finds it ended. The login itself keeps its end. A marked device gets a new refresh token too.
+    finds it ended. The login itself keeps its end.
     """
     if not refresh_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh-Token fehlt")
@@ -338,15 +341,10 @@ async def refresh_token(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Anmeldung wurde widerrufen")
 
     if station_devices.DEVICE_CLAIM in payload:
-        secret = request.cookies.get(station_devices.COOKIE)
         try:
-            station = await station_devices.renew(db, user, payload, secret)
+            await station_devices.renew(db, user, payload, request.cookies.get(station_devices.COOKIE))
         except station_devices.SessionEndedError:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Anmeldung wurde widerrufen") from None
-        _set_session_cookies(response, station.access_token, station.refresh_token, station.expires_at)
-        if secret is not None:
-            set_station_cookie(response, secret)
-        return user
 
     # Create new access token
     access_token = create_access_token(
@@ -357,6 +355,7 @@ async def refresh_token(
             "user_session_version": payload["user_session_version"],
             "family_jti": jti,
             "family_exp": payload["exp"],
+            **{claim: payload[claim] for claim in (station_devices.DEVICE_CLAIM,) if claim in payload},
         }
     )
 

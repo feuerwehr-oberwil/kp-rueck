@@ -175,8 +175,8 @@ class RevokedToken(Base):
 class StationDevice(Base):
     """A browser marked as «Stations-PC» for one account, and the one login it holds.
 
-    The rules are in app/auth/station_devices.py. No column opens anything: the mark and the
-    rotation ids are worth nothing without the signed token, and the secret is kept as SHA-256.
+    The rules are in app/auth/station_devices.py. No column opens anything: the login's id is
+    worth nothing without the signed token, and the secret is kept as SHA-256.
     """
 
     __tablename__ = "station_devices"
@@ -194,10 +194,6 @@ class StationDevice(Base):
     session_jti: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
     session_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     session_user_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # Which refresh token of that login is the current one, and the one before it.
-    rotation: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    previous_rotation: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 # ============================================

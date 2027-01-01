@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   phone: false,
   login: 0,
   calls: [] as string[],
+  microsoft: async (): Promise<{ enabled: true } | null> => ({ enabled: true }),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -19,13 +20,13 @@ vi.mock('@/lib/contexts/auth-context', () => ({
     user: { id: 'u1', username: 'wand', display_name: 'Wandanzeige', last_login: String(state.login) },
     isAuthenticated: true,
     isViewer: state.role === 'viewer',
-    logout: vi.fn(),
+    logout: async () => void state.calls.push('logout'),
   }),
 }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: state.event, isEventLoaded: true }) }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => state.phone }))
 vi.mock('@/lib/auth-client', () => ({
-  getMicrosoftAuthConfig: async () => ({ enabled: true }),
+  getMicrosoftAuthConfig: () => state.microsoft(),
   startMicrosoftLogin: async (selectAccount: boolean) => {
     state.calls.push(`start ${selectAccount}`)
     throw new Error('no answer')
@@ -49,7 +50,10 @@ beforeEach(() => {
   // Each test is a login of its own: an answer counts for the login that gave it.
   Object.assign(state, { event: null, role: 'viewer', phone: false, login: state.login + 1, calls: [] })
 })
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  sessionStorage.clear()
+})
 
 const wait = (seconds: number) => {
   for (let i = 0; i < seconds; i++) act(() => void vi.advanceTimersByTime(1000))
@@ -92,4 +96,41 @@ it('asks Microsoft for its account list, and stays signed in when nobody answers
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(state.calls).toEqual(['start true'])
   expect(screen.getByRole('alert')).toHaveTextContent('Anmeldung nicht gestartet')
+})
+
+it('starts the 20 seconds again with any input', () => {
+  renderWithIntl(<DisplayBoardPage />)
+  wait(19)
+  fireEvent.pointerMove(window)
+  wait(19)
+  expect(notice()).toBeInTheDocument()
+  wait(1)
+  expect(notice()).not.toBeInTheDocument()
+})
+
+it('logs nobody out when the Microsoft configuration cannot be read, and tries again on a second press', async () => {
+  const microsoft = state.microsoft
+  state.microsoft = async () => { throw new Error('no answer') }
+  renderWithIntl(<DisplayBoardPage />)
+  const press = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Mit anderem Konto anmelden' }))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+  }
+  await press()
+  expect(state.calls).toEqual([])
+  expect(screen.getByRole('alert')).toHaveTextContent('Bitte nochmals versuchen')
+  state.microsoft = microsoft
+  await press()
+  expect(state.calls).toEqual(['start true'])
+})
+
+it('remembers through a reload that this screen has shown an Ereignis', async () => {
+  state.event = { id: 'e1' }
+  renderWithIntl(<DisplayBoardPage />).unmount()
+  state.event = null
+  vi.resetModules()
+  const { default: Reloaded } = await import('@/app/display/board/page')
+  renderWithIntl(<Reloaded />)
+  expect(wall()).toBeInTheDocument()
+  expect(notice()).not.toBeInTheDocument()
 })

@@ -23,7 +23,7 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -118,15 +118,15 @@ class TokenBlocklist:
             return removed
 
     async def revoke_in(self, session: AsyncSession, jti: str, expires_at: datetime) -> None:
-        """`revoke` inside the caller's transaction: it counts once that commits. Uses an ON CONFLICT no-op on postgres; falls back to a
+        """`revoke` inside the caller's transaction: it counts once that commits. Uses ON CONFLICT on postgres; falls back to a
         select-then-insert elsewhere (e.g. SQLite in tests) so a double-logout is a no-op,
         never an IntegrityError on the auth hot path."""
         dialect = session.bind.dialect.name if session.bind is not None else ""
         if dialect == "postgresql":
-            stmt = (
-                pg_insert(RevokedToken)
-                .values(jti=jti, expires_at=expires_at)
-                .on_conflict_do_nothing(index_elements=["jti"])
+            # Two tokens of one login may end at different times: the entry outlives both.
+            stmt = pg_insert(RevokedToken).values(jti=jti, expires_at=expires_at)
+            stmt = stmt.on_conflict_do_update(
+                index_elements=["jti"], set_={"expires_at": func.greatest(RevokedToken.expires_at, expires_at)}
             )
             await session.execute(stmt)
             return

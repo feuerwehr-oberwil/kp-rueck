@@ -56,10 +56,9 @@ the latest tagged release and update promptly – see [`docs/DEPLOYMENT.md`](doc
   - An admin account cannot be marked, and a marked account that becomes admin is signed out.
   - «Abmelden und entfernen» in the list signs the device out with the next request, sockets
     included. A new password, a deactivated or a deleted account does too.
-  - The long refresh token is replaced at every renewal. One that was already replaced ends the
-    login, because it was copied.
+  - A renewal is safe to repeat and to run in several tabs at once: it never ends a login.
   - **What remains:** whoever stands at that PC works with the rights of its account, and a full
-    copy of the browser profile does as well until either side renews twice. Use a station
+    copy of the browser profile does as well until the login ends. Use a station
     account without admin rights, and remove the mark at once when the PC is stolen.
 - **Brute-force protection:** failed password logins are counted **per client address and
   username**. By default, 5 failures lock that pair for 5 minutes. A failure more than 15

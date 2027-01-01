@@ -41,9 +41,6 @@ def upgrade() -> None:
         sa.Column("session_jti", sa.String(64), nullable=True, unique=True),
         sa.Column("session_expires_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("session_user_version", sa.Integer(), nullable=True),
-        sa.Column("rotation", sa.String(64), nullable=True),
-        sa.Column("previous_rotation", sa.String(64), nullable=True),
-        sa.Column("rotated_at", sa.DateTime(timezone=True), nullable=True),
     )
 
 

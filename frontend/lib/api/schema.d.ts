@@ -355,7 +355,7 @@ export interface paths {
          * @description Refresh access token using refresh token.
          *
          *     The frontend calls this before the access token ends (8 hours), and when a start or a request
-         *     finds it ended. The login itself keeps its end. A marked device gets a new refresh token too.
+         *     finds it ended. The login itself keeps its end.
          */
         post: operations["refresh_token_api_auth_refresh_post"];
         delete?: never;

@@ -15,7 +15,7 @@ from ..auth.dependencies import CurrentAdmin
 from ..auth.security import hash_password_async
 from ..config import settings
 from ..database import Base, get_db
-from ..models import User
+from ..models import StationDevice, User
 from ..services.audit import log_action
 from ..utils.answers import DEMO_OFF, refusals
 from ..utils.errors import ErrorMessages
@@ -38,12 +38,14 @@ def _refuse_blank_username(username: str) -> None:
 
 async def _stands_in_history(db: AsyncSession, user_id: uuid.UUID) -> bool:
     """Whether any row of any table names this account. Read from the foreign keys, so a new
-    table counts without a change here. A row that goes with the account (CASCADE) is no history."""
+    table counts without a change here. A marked device goes with the
+    account and is no history."""
     references = [
         column
         for table in Base.metadata.tables.values()
+        if table is not StationDevice.__table__
         for column in table.columns
-        if any(key.column is User.__table__.c.id and key.ondelete != "CASCADE" for key in column.foreign_keys)
+        if any(key.column is User.__table__.c.id for key in column.foreign_keys)
     ]
     return bool(await db.scalar(select(or_(*(exists().where(column == user_id) for column in references)))))
 

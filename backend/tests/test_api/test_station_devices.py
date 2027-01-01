@@ -1,12 +1,13 @@
 """«Stations-PC»: who may be marked, how long the login lasts, and everything that ends it."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.auth import station_devices
@@ -89,13 +90,6 @@ async def device_row(db: AsyncSession) -> StationDevice:
     return (await db.execute(select(StationDevice).execution_options(populate_existing=True))).scalar_one()
 
 
-async def let_settle(db: AsyncSession) -> None:
-    """The last renewal is long enough ago that the next one is not a second tab."""
-    device = await device_row(db)
-    device.rotated_at = datetime.now(UTC) - station_devices.SETTLE
-    await db.commit()
-
-
 def days_left(client: AsyncClient) -> float:
     claims = decode_token(client.cookies["refresh_token"])
     return (claims["exp"] - datetime.now(UTC).timestamp()) / 86400
@@ -169,12 +163,10 @@ class TestLifetime:
         before = decode_token(pc.cookies["refresh_token"])
         del pc.cookies["access_token"]
         assert await status_of(pc) == 401
-        await let_settle(db_session)
         assert (await pc.post("/api/auth/refresh")).status_code == 200
         assert await status_of(pc) == 200
         after = decode_token(pc.cookies["refresh_token"])
         assert after["exp"] == before["exp"]
-        assert after["rotation"] != before["rotation"]
 
     async def test_an_ended_login_is_not_renewed(self, pc, monkeypatch):
         monkeypatch.setattr(station_devices.auth_settings, "STATION_TOKEN_EXPIRE_DAYS", -1)
@@ -188,40 +180,52 @@ class TestLifetime:
             assert (await client.post("/api/auth/refresh")).status_code == 401
 
 
-class TestRotation:
-    async def test_tabs_that_renew_at_once_all_stay_signed_in(self, pc, db_session):
-        await let_settle(db_session)
-        first = dict(pc.cookies)
-        assert (await pc.post("/api/auth/refresh")).status_code == 200
-        async with browser() as tab:
-            hold(tab, first)
-            assert (await tab.post("/api/auth/refresh")).status_code == 200
-            assert (
-                decode_token(tab.cookies["refresh_token"])["rotation"]
-                == (decode_token(pc.cookies["refresh_token"])["rotation"])
-            )
-
-    async def test_an_answer_that_never_arrived_does_not_sign_the_pc_out(self, pc, db_session):
-        await let_settle(db_session)
+class TestRenewal:
+    async def test_every_copy_of_a_live_login_stays_good(self, pc):
+        """Two windows, a lost answer, a renewal that arrives late: none of them signs anybody out."""
         held = dict(pc.cookies)
-        await pc.post("/api/auth/refresh")
-        await let_settle(db_session)
-        async with browser() as same_pc:
-            hold(same_pc, held)
-            assert (await same_pc.post("/api/auth/refresh")).status_code == 200
-            assert await status_of(same_pc) == 200
-
-    async def test_a_copied_token_used_after_its_replacement_ends_the_login(self, pc, db_session):
-        copied = dict(pc.cookies)
-        for _ in range(2):
-            await let_settle(db_session)
+        for _ in range(3):
             assert (await pc.post("/api/auth/refresh")).status_code == 200
-        async with browser() as thief:
-            hold(thief, copied)
-            assert (await thief.post("/api/auth/refresh")).status_code == 401
-            assert await status_of(thief) == 401
-        assert await status_of(pc) == 401
-        assert (await pc.post("/api/auth/refresh")).status_code == 401
+        async with browser() as window:
+            hold(window, held)
+            assert (await window.post("/api/auth/refresh")).status_code == 200
+            assert await status_of(window) == 200
+        assert await status_of(pc) == 200
+
+    async def test_a_second_sign_in_does_not_end_the_first_window(self, pc, admin, db_session):
+        held = dict(pc.cookies)
+        await sign_in(pc, "station")
+        async with browser() as window:
+            hold(window, held)
+            assert await status_of(window) == 200
+            assert (await window.post("/api/auth/refresh")).status_code == 200
+            # Removing the device ends both.
+            await admin.delete(f"{DEVICES}/{(await device_row(db_session)).id}")
+            assert [await status_of(window), await status_of(pc)] == [401, 401]
+
+    async def test_renewals_at_the_same_time_on_their_own_connections(self, test_engine):
+        """Several workers renew one login at once: nobody waits for a lock and nobody is refused."""
+        async with AsyncSession(test_engine, expire_on_commit=False) as setup:
+            user = User(id=uuid4(), username=f"parallel-{uuid4()}", password_hash="x", role="editor")
+            device = StationDevice(
+                user_id=user.id, label="PC", secret_hash=station_devices._digest("s"), marked_by="x", session_jti="j"
+            )
+            setup.add(user)
+            await setup.flush()
+            setup.add(device)
+            await setup.commit()
+            claims = {station_devices.DEVICE_CLAIM: str(device.id), "jti": "j"}
+
+            async def renew() -> None:
+                async with AsyncSession(test_engine) as worker:
+                    await station_devices.renew(worker, user, claims, "s")
+                    await worker.commit()
+
+            try:
+                await asyncio.wait_for(asyncio.gather(*(renew() for _ in range(8))), timeout=10)
+            finally:
+                await setup.delete(user)
+                await setup.commit()
 
     async def test_the_refresh_token_is_worth_nothing_on_another_browser(self, pc):
         async with browser() as thief:
@@ -302,3 +306,16 @@ class TestEnd:
         # Given back, the account does not bring the old login back.
         await admin.put(user, json={"is_active": True})
         assert (await pc.post("/api/auth/refresh")).status_code == 401
+
+    async def test_a_password_reset_during_the_sign_in_wins(self, pc, accounts, db_session):
+        """The password was checked, then an administrator reset it: no cookies for the old one."""
+        user = accounts["station"]
+        # The row moved on while this request still holds the account it verified.
+        await db_session.execute(
+            update(User)
+            .where(User.id == user.id)
+            .values(session_version=User.session_version + 1)
+            .execution_options(synchronize_session=False)
+        )
+        with pytest.raises(station_devices.SessionEndedError):
+            await station_devices.begin_login(db_session, user, pc.cookies[station_devices.COOKIE])

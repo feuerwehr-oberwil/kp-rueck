@@ -261,23 +261,14 @@ function isEnabledMicrosoftConfig(value: unknown): value is MicrosoftAuthConfig 
     && typeof value.tenant_id === 'string' && typeof value.redirect_uri === 'string';
 }
 
-/**
- * Get Microsoft auth configuration from backend
- * Returns null if not configured or on error
- */
+/** The Microsoft configuration; null when Microsoft login is off. Throws when the server did not say. */
 export async function getMicrosoftAuthConfig(): Promise<MicrosoftAuthConfig | null> {
-  try {
-    const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/microsoft-config`, {
-      credentials: 'include',
-    }, 5000);
-
-    if (!response.ok) return null;
-
-    const config: unknown = await response.json();
-    return isEnabledMicrosoftConfig(config) ? config : null;
-  } catch {
-    return null;
-  }
+  const response = await fetchWithTimeout(`${getApiUrl()}/api/auth/microsoft-config`, {
+    credentials: 'include',
+  }, 5000);
+  if (!response.ok) throw new AuthError(`Microsoft-Konfiguration nicht gelesen (${response.status})`, AuthErrorType.SERVER_ERROR, response.status);
+  const config: unknown = await response.json();
+  return isEnabledMicrosoftConfig(config) ? config : null;
 }
 
 /**

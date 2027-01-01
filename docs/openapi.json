@@ -859,7 +859,7 @@
           "authentication"
         ],
         "summary": "Refresh Token",
-        "description": "Refresh access token using refresh token.\n\nThe frontend calls this before the access token ends (8 hours), and when a start or a request\nfinds it ended. The login itself keeps its end. A marked device gets a new refresh token too.",
+        "description": "Refresh access token using refresh token.\n\nThe frontend calls this before the access token ends (8 hours), and when a start or a request\nfinds it ended. The login itself keeps its end.",
         "operationId": "refresh_token_api_auth_refresh_post",
         "security": [
           {
