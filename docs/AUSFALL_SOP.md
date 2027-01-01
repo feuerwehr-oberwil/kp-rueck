@@ -51,7 +51,7 @@ Das Board gilt als ausgefallen, wenn **eine** der Bedingungen zutrifft:
 1. Board auf **zwei** Geräten prüfen (lädt, Anmeldung funktioniert, Daten aktuell)
 2. **Eine** designierte Person überträgt die Papieränderungen chronologisch
    zurück ins System – alle anderen fassen das Board noch nicht an
-3. Ansage: **«Board führt wieder.»**
+3. Ansage: **«Online führt wieder.»**
 4. Papierblätter aufbewahren – sie sind Teil der Einsatzdokumentation
    (Beilage zum Einsatztagebuch im Einsatzbericht)
 
@@ -89,8 +89,10 @@ Ereignisse, Einsätze, Personal, Fotos (`docs/STANDBY.md`). Fällt das Internet 
 Geräte die LAN-Adresse der Box; dort das laufende Ereignis mit «Dieses Ereignis offline
 übernehmen …» übernehmen und weiterführen. Sobald das Internet zurück ist, geht die Arbeit der Box
 von selbst an das gehostete Board – nichts von Hand nachtragen; was beide Seiten gleichzeitig
-geändert haben, steht in der Konfliktliste. Wer danach weiterführt, übernimmt («Hier übernehmen»
-auf dem gehosteten Board). Papier braucht es dann nur, falls auch die Box ausfällt.
+geändert haben, steht in der Konfliktliste. Erst wenn die Box «alles an KP Rück Online übertragen»
+zeigt und die Konflikte gelöst sind, übernimmt, wer weiterführt («Hier übernehmen» auf dem gehosteten
+Board). Diese Anzeige zählt die Fotos nicht mit, sie folgen danach: Die Box eingeschaltet lassen, bis
+die Fotos auf dem gehosteten Board zu sehen sind. Papier braucht es dann nur, falls auch die Box ausfällt.
 
 Der Wert des automatischen Druckens/Downloads liegt darin, dass **im Moment des
 Ausfalls** ein höchstens 15 Minuten alter Stand auf Papier bzw. lokal auf dem

@@ -5,8 +5,9 @@ Some stations run both: **KP Front** at the incident (the tactical picture on a 
 put both on the same Docker host without them fighting each other.
 
 **The two systems are independent.** Separate databases, separate images, separate releases, no
-shared library and no runtime coupling – neither one calls the other, and either runs perfectly
-well without the other. Nothing here is about making them talk. It is about the three places
+shared library, and either runs perfectly well without the other. One call between them exists, off
+until you set it: KP Rück can hand an Einsatz to KP Front
+([DEPLOYMENT.md](DEPLOYMENT.md#kp-front-hand-over)). This page is about the three places
 where two otherwise-unrelated stacks collide on one machine: **host ports**, **environment
 variable names that mean different things**, and **alarm intake secrets**.
 
@@ -165,7 +166,7 @@ openssl rand -hex 24     # once per stack
 
 In KP Rück the secret can now be set in `.env` and **wins over the database value**, so a
 deployment can be provisioned entirely from the file. Left blank, one is auto-generated on first
-boot, and an admin reads or rotates it at **Einstellungen → Betrieb → Alarm-Eingang →
+boot, and an admin reads or rotates it at **Einstellungen → Betrieb → Alarmeingang →
 Webhook-Schlüssel für Alarme** (rotation is disabled while `.env` pins it). KP Front has always
 taken it from the environment.
 
@@ -285,8 +286,8 @@ meaning the same thing (the cookie row below, and §1).
 `TRACCAR_EMAIL`, `TRACCAR_PASSWORD`, `KP_TELEMETRY_ENABLED`, `KP_TELEMETRY_DSN`.
 
 One Divera access key in both is fine and expected – they poll the same account. It does **not**
-make the two systems share anything: each keeps its own roster copy, and there is no bridge
-between them (they already agree on person identity because both derive it from the same Divera
+make the two systems share anything: each keeps its own roster copy, and neither
+reads the other's (they already agree on person identity because both derive it from the same Divera
 `pull/all` keys).
 
 `ALARM_WEBHOOK_SECRET` has the same name in both and must hold **different** values – see §3.

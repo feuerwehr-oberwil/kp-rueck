@@ -424,7 +424,7 @@ Railway redeploys on push to your default branch. Because `start.sh` runs
 the compose path.
 
 Read [`CHANGELOG.md`](../CHANGELOG.md) before updating: MAJOR means operator action is
-required, MINOR means new features and automatic migrations, PATCH means fixes.
+required, MINOR means new features and automatic migrations, PATCH means fixes. Before 1.0, a MINOR can need operator action too: then its «Upgrade notes» say so.
 
 To roll back, redeploy an earlier deployment from the Railway dashboard. **A database dump from
 a newer version will not restore into an older one** – migrations only run forwards.
@@ -433,6 +433,30 @@ a newer version will not restore into an older one** – migrations only run for
 `RapportMaterialRow` and `MaterialReturnUnit` (`backend/app/schemas/feld.py`). Since that commit a
 saved Rapport can hold a material that left the station, without an id. Older code answers 500 for
 such a Rapport, on the board and on `/feld`. No migration is involved, so the boot does not warn.
+
+**Going back with the backup** – the way for a release that migrated the database, when what was
+written since may be lost. You need the dump from before the update (§9):
+
+1. Stop the writers: remove the active deployment of the backend and of the frontend.
+2. Make an empty database beside the live one on the same Postgres service (`createdb`, with the
+   public address), and restore the dump into it:
+   `pg_restore --no-owner --no-privileges --exit-on-error -d "<public address of the new database>" <dump>`.
+   The newer database stays untouched until you are sure.
+3. Point the backend's `DATABASE_URL` at the new database, with the private address, **without a
+   deploy**: `--skip-deploys` in the CLI, or hold Alt on «Deploy» in the dashboard. A deploy at this
+   point can start the newer version, which migrates the restored database. If that happened, drop
+   that database and do step 2 again.
+4. Deploy the source of the earlier version on both services as a new deployment. Do not use the
+   dashboard's «Rollback»: it also brings back the old variables, and with them the address of the
+   migrated database. Then read the backend's deploy log: it starts without a migration, and the
+   board shows the Einsätze of the backup.
+5. The photos on the volume can stay: the older database names only its own. A photo deleted since
+   the backup is missing, though. Put it back from the photo archive (§9); files that exist stay
+   as they are:
+   `railway ssh --service backend 'tar xzf - --skip-old-files -C /mnt/data/photos' < photos-<date>.tar.gz`.
+   Then open an Einsatz with photos and look at them.
+
+Steps 3 to 5 are not rehearsed on Railway. Try them on a test environment before you need them.
 
 ### 8.1 Rolling back code leaves the database ahead – and the app will not start
 
@@ -567,16 +591,18 @@ version mismatch"):
 ```bash
 railway link                                                    # select the project
 
-# Database, custom format – same file the compose path produces.
-railway run bash -c 'pg_dump -Fc --no-owner --no-privileges "$DATABASE_URL"' > kprueck-$(date +%F).dump
+# Database, custom format – same file the compose path produces. The PUBLIC address: pg_dump
+# runs on your machine, and the private one does not resolve there.
+railway run --service Postgres bash -c 'pg_dump -Fc --no-owner --no-privileges "$DATABASE_PUBLIC_URL"' > kprueck-$(date +%F).dump
 pg_restore --list kprueck-$(date +%F).dump | head    # prove it is readable BEFORE you trust it
 
 # Photos, from the volume, through the backend service.
 railway ssh --service backend 'tar czf - -C /mnt/data/photos .' > photos-$(date +%F).tar.gz
+tar -tzf photos-$(date +%F).tar.gz                   # must list your photos and end without an error
 ```
 
 The inner command must be **single-quoted**: `railway run` injects the variables into the
-process it starts, so `$DATABASE_URL` has to survive your local shell unexpanded.
+process it starts, so `$DATABASE_PUBLIC_URL` has to survive your local shell unexpanded.
 
 No matching client to hand? Borrow one:
 
