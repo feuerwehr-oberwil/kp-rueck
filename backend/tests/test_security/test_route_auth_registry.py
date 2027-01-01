@@ -20,6 +20,7 @@ from fastapi.routing import APIRoute
 
 from app.api.feld import require_feld_claims, require_feld_token
 from app.api.geocoding import require_geocoding_access
+from app.api.incident_export import require_export_token
 from app.api.print import require_print_agent
 from app.api.weather import require_board_or_viewer_token
 from app.auth.dependencies import get_current_user, get_session_user
@@ -44,6 +45,7 @@ FELD_PICKER = Gate("unlocked Feld token not yet bound to a person: the five-minu
 FELD_SIGN_OUT = Gate("Feld token bound to one person, also after the end of the field access", require_feld_token)
 FELD_DEVICE = Gate("Feld token bound to one person, with a live device claim", require_feld_claims)
 PRINT_AGENT = Gate("X-Agent-Token = PRINT_AGENT_TOKEN, 403 while the token is unset", require_print_agent)
+INCIDENT_EXPORT = Gate("X-Stats-Token = INCIDENT_EXPORT_TOKEN, 403 while the token is unset", require_export_token)
 GEOCODING = Gate(
     "session, a live person-bound Feld claim, or a live /alarm link (X-Intake-Token)", require_geocoding_access
 )
@@ -89,6 +91,7 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/alarms/link"): WEBHOOK,
     ("POST", "/api/divera/webhook"): WEBHOOK,
     ("POST", "/api/firehub/webhook"): WEBHOOK,
+    ("GET", "/api/stats/incidents"): INCIDENT_EXPORT,
     ("GET", "/api/print/config/"): PRINT_AGENT,
     ("GET", "/api/print/jobs/pending/"): PRINT_AGENT,
     ("PATCH", "/api/print/jobs/{job_id}/claim/"): PRINT_AGENT,

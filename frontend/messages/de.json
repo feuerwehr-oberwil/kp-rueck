@@ -4347,6 +4347,7 @@
       "alerting_no_answer": "Keine Antwort von Divera. Es ist vielleicht trotzdem angekommen – zuerst dort nachsehen",
       "print_agent_disabled": "Print-Agent deaktiviert (PRINT_AGENT_TOKEN nicht gesetzt)",
       "print_agent_token_invalid": "Ungültiges Agent-Token",
+      "incident_export_refused": "Ungültiges Token für den Einsatz-Export",
       "printing_off": "Drucken ist ausgeschaltet",
       "printer_address_missing": "Keine Druckeradresse gesetzt (Einstellungen → Drucker → Adresse)",
       "print_job_not_found": "Druckauftrag nicht gefunden",

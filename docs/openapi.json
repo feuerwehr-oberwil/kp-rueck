@@ -711,7 +711,7 @@
           "alarms"
         ],
         "summary": "Follow Kp Front",
-        "description": "The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.\n\nA repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version\nwithout the link, so KP Front asks again much later.",
+        "description": "The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.\n\nA repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version\nwithout the link, so KP Front asks again much later. The secret is the link's own, in the header\nonly: the alarm secret makes alarms and never changes an Einsatz.",
         "operationId": "follow_kp_front_api_alarms_link_post",
         "requestBody": {
           "content": {
@@ -745,7 +745,7 @@
             }
           },
           "403": {
-            "description": "The alarm secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "The link's secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -805,9 +805,6 @@
         "security": [
           {
             "AlarmSecretHeader": []
-          },
-          {
-            "AlarmSecretQuery": []
           }
         ]
       }
@@ -26219,6 +26216,47 @@
         }
       }
     },
+    "/api/stats/incidents": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Export Incidents",
+        "description": "Closed Einsätze of the last 90 days, oldest first. Without Übungen, deleted and merged cards.",
+        "operationId": "export_incidents_api_stats_incidents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportedIncident"
+                  },
+                  "type": "array",
+                  "title": "Response Export Incidents Api Stats Incidents Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is wrong or missing, or none is configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "IncidentExportHeader": []
+          }
+        ]
+      }
+    },
     "/api/traccar/status": {
       "get": {
         "tags": [
@@ -30994,8 +31032,7 @@
               "unknown",
               "waiting",
               "paused",
-              "apart",
-              "exercise"
+              "apart"
             ],
             "title": "Status"
           },
@@ -31027,15 +31064,25 @@
             "title": "Have",
             "default": 0
           },
-          "released": {
-            "type": "boolean",
-            "title": "Released",
-            "default": false
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "default": ""
           },
           "turn": {
             "type": "integer",
             "title": "Turn",
             "default": 0
+          },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "default": false
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "title": "Withdrawn",
+            "default": false
           }
         },
         "type": "object",
@@ -34430,27 +34477,33 @@
             ],
             "title": "Peer"
           },
-          "exercise": {
-            "type": "boolean",
-            "title": "Exercise",
-            "default": false
-          },
-          "released": {
-            "type": "boolean",
-            "title": "Released",
-            "default": false
-          },
           "turn": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Turn",
             "default": 0
           },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "default": false
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "title": "Withdrawn",
+            "default": false
+          },
           "version": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Version",
             "default": 0
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Digest",
+            "default": ""
           },
           "state": {
             "anyOf": [
@@ -34616,6 +34669,7 @@
           "kp_front_link_changed",
           "print_agent_disabled",
           "print_agent_token_invalid",
+          "incident_export_refused",
           "printing_off",
           "printer_address_missing",
           "print_job_not_found",
@@ -35279,6 +35333,85 @@
         ],
         "title": "ExcelImportResult",
         "description": "Result of Excel import operation."
+      },
+      "ExportedIncident": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "location_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Address"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "alarm_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "location_address",
+          "source",
+          "source_ref",
+          "alarm_number",
+          "created_at",
+          "completed_at"
+        ],
+        "title": "ExportedIncident"
       },
       "FeldAccessState": {
         "properties": {
@@ -41609,6 +41742,11 @@
             "type": "boolean",
             "title": "Ask End",
             "default": false
+          },
+          "open_there": {
+            "type": "boolean",
+            "title": "Open There",
+            "default": false
           }
         },
         "type": "object",
@@ -41741,6 +41879,7 @@
               "release",
               "reconnect",
               "keep_open",
+              "close",
               "own_rapport"
             ],
             "title": "Action"
@@ -51377,6 +51516,12 @@
         "description": "The token of a Reko form link, for a photo.",
         "in": "query",
         "name": "reko_token"
+      },
+      "IncidentExportHeader": {
+        "type": "apiKey",
+        "description": "The token of the system that reads the closed Einsätze (INCIDENT_EXPORT_TOKEN).",
+        "in": "header",
+        "name": "X-Stats-Token"
       }
     }
   }
