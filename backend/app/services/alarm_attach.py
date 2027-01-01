@@ -219,9 +219,9 @@ async def try_auto_attach(
 
 def is_own_alarm(emergency: models.DiveraEmergency) -> bool:
     """KP Rück sent this one out itself: an Ausalarmierung, whose card is on a board already, or the
-    test alarm of the settings. The poll has our ``foreign_id`` in ``number``."""
-    sent_as = (emergency.divera_number, (emergency.raw_payload_json or {}).get("foreign_id"))
-    return any(isinstance(value, str) and value.startswith(OWN_PREFIX) for value in sent_as)
+    test alarm of the settings. Only Divera sends our ``foreign_id`` back."""
+    sent_as = (emergency.raw_payload_json or {}).get("foreign_id")
+    return emergency.source == "divera" and isinstance(sent_as, str) and sent_as.startswith(OWN_PREFIX)
 
 
 async def _auto_attach(

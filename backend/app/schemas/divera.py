@@ -16,6 +16,10 @@ def alarm_version(ts_update: object) -> int | None:
     return ts_update if isinstance(ts_update, int) and 0 < ts_update < 2**63 else None
 
 
+#: The longest alarm number the pool stores.
+DIVERA_NUMBER_MAX = 50
+
+
 class DiveraWebhookPayload(AlarmPayload):
     """Divera 24/7 webhook payload structure (actual format from Divera PRO)."""
 
@@ -26,8 +30,9 @@ class DiveraWebhookPayload(AlarmPayload):
     id: int = Field(ge=0, le=2_147_483_647)
     # The pool's column limits (`DiveraEmergency`): longer used to reach the database and
     # answer 500 – it is the sender's input to fix, so 422 (hunt 2026-11-24).
-    number: str | None = Field(default=None, max_length=50)  # Incident number like "E-123"
-    # The sender's own id of the alarm. Read only to know the alarms KP Rück sent out itself.
+    number: str | None = Field(default=None, max_length=DIVERA_NUMBER_MAX)  # Incident number like "E-123"
+    # The sender's own id of the alarm. Read only to know the alarms KP Rück sent out itself, so a
+    # value that is no text counts as none.
     foreign_id: str | None = None
     # No minimum: Divera may send an empty title, and the poller fills a missing one with "".
     title: str = Field(max_length=255)
@@ -106,9 +111,11 @@ class AttachEmergencyRequest(BaseModel):
 class DetachEmergencyRequest(BaseModel):
     """«Rückgängig» of an attach: the card the attach made goes away again and the alarm
     is back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while
-    the alarm is still linked to it and nobody has worked on it."""
+    the alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis
+    it was attached to; refused when the card has moved to another one since."""
 
     incident_id: UUID
+    event_id: UUID | None = None
 
 
 class BulkAttachEmergenciesRequest(BaseModel):

@@ -7393,7 +7393,8 @@ export interface components {
          * DetachEmergencyRequest
          * @description «Rückgängig» of an attach: the card the attach made goes away again and the alarm
          *     is back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while
-         *     the alarm is still linked to it and nobody has worked on it.
+         *     the alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis
+         *     it was attached to; refused when the card has moved to another one since.
          */
         DetachEmergencyRequest: {
             /**
@@ -7401,6 +7402,8 @@ export interface components {
              * Format: uuid
              */
             incident_id: string;
+            /** Event Id */
+            event_id?: string | null;
         };
         /**
          * DetailedHealthResponse

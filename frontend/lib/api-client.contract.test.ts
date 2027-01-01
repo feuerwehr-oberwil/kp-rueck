@@ -241,7 +241,7 @@ const rows: Row[] = [
   ['transferAssignments(undo)', () => apiClient.transferAssignments('i2', 'i1', ['a1']), 'POST', '/api/incidents/i2/transfer', { target_incident_id: 'i1', assignment_ids: ['a1'] }],
   ['transferAssignments(exclusive)', () => apiClient.transferAssignments('i1', 'i2', ['a1'], { exclusive: true }), 'POST', '/api/incidents/i1/transfer', { target_incident_id: 'i2', assignment_ids: ['a1'], exclusive: true }],
   ['attachEmergencyToEvent(merge)', () => apiClient.attachEmergencyToEvent('d1', 'e1', 'i1'), 'POST', '/api/divera/emergencies/d1/attach', { event_id: 'e1', merge_into_incident_id: 'i1' }],
-  ['detachEmergency', () => apiClient.detachEmergency('d1', 'i1'), 'POST', '/api/divera/emergencies/d1/detach', { incident_id: 'i1' }],
+  ['detachEmergency', () => apiClient.detachEmergency('d1', 'i1', 'e1'), 'POST', '/api/divera/emergencies/d1/detach', { incident_id: 'i1', event_id: 'e1' }],
   ['setIncidentFieldReport', () => apiClient.setIncidentFieldReport('i1', { kind: 'arrived' } as never), 'POST', '/api/incidents/i1/field-report', { kind: 'arrived' }],
   // Übungs-Steuerung «Regie»
   ['getRegie', () => apiClient.getRegie('e1'), 'GET', '/api/training/events/e1/regie'],

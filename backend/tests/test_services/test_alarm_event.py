@@ -33,6 +33,8 @@ from app.schemas.events import EVENT_ACTIVE_FOR
 from app.services import alarm_event, divera_poller
 from app.services.alarm_attach import AUTO_ATTACH_MAX_AGE, try_auto_attach
 from app.services.gps_automation import GPS_SYSTEM_USER_ID
+from app.services.journal import journal_rows
+from app.services.pdf_report_service import _row_incident_ref, journal_row_text
 from tests.conftest import wait_until_blocked
 
 NOW = datetime.now(UTC)
@@ -215,8 +217,7 @@ async def test_what_kp_rueck_sent_itself_makes_no_card(
         db_session.add(_event())
         await db_session.commit()
     if via == "poll":
-        # The poll hands on Divera's `foreign_id` as the number.
-        await _poll(db_session, monkeypatch, number=sent_as, ts_create=int(NOW.timestamp()))
+        await _poll(db_session, monkeypatch, foreign_id=sent_as, ts_create=int(NOW.timestamp()))
     else:
         db_session.add(Setting(key="alarm_webhook_secret", value="not-a-secret"))
         await db_session.commit()
@@ -225,6 +226,16 @@ async def test_what_kp_rueck_sent_itself_makes_no_card(
         assert response.status_code == 200, response.text
     assert (await db_session.scalars(select(Incident))).all() == []
     assert len(await _events(db_session)) == running
+
+
+@pytest.mark.parametrize(
+    "more",
+    [{"source": "webhook", "raw_payload_json": {"foreign_id": "kprueck-7"}}, {"source": "divera"}],
+    ids=["generic", "divera without our id"],
+)
+async def test_a_number_that_looks_like_ours_is_an_ordinary_alarm(db_session: AsyncSession, more: dict[str, Any]):
+    alarm = await _take_in(db_session, divera_number="kprueck-7", **more)
+    assert alarm.created_incident_id is not None
 
 
 @pytest.mark.parametrize(
@@ -328,6 +339,21 @@ async def test_a_move_stands_in_both_verlaeufe(editor_client: AsyncClient, db_se
         if (row.data or {}).get("action") in ("moved_to", "moved_from")
     }
     assert moves == {(str(old.id), "moved_to", "Neue Lage"), (new["id"], "moved_from", "Alte Lage")}
+    [line] = [row for row in await journal_rows(db_session, old.id) if (row.data or {}).get("action") == "moved_to"]
+    assert not line.incident_deleted
+    assert journal_row_text(line) == f"«{first.address}» ins Ereignis «Neue Lage» verschoben"
+    assert "gelöscht" not in _row_incident_ref(line, {})
+
+
+async def test_undo_of_an_attach_is_refused_once_the_card_has_moved(
+    editor_client: AsyncClient, db_session: AsyncSession
+):
+    old, first, _ = await _board_with_two_cards(db_session)
+    new = await _create(editor_client, old, [first.id])
+    undo = {"incident_id": str(first.created_incident_id), "event_id": str(old.id)}
+    url = f"/api/divera/emergencies/{first.id}/detach"
+    assert (await editor_client.post(url, json=undo)).status_code == 409
+    assert (await editor_client.post(url, json=undo | {"event_id": new["id"]})).status_code == 204
 
 
 async def test_a_second_desk_with_the_same_offer_moves_nothing(editor_client: AsyncClient, db_session: AsyncSession):

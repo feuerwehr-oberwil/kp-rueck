@@ -318,9 +318,13 @@ class DiveraPoller:
                 if item.get("closed") or item.get("archived"):
                     continue
 
+                sent_as = item.get("foreign_id")
+                # A bool is an int too.
+                is_number = type(sent_as) in (str, int) and len(str(sent_as)) <= schemas.DIVERA_NUMBER_MAX
                 alarm = schemas.DiveraWebhookPayload(
                     id=int(item.get("id", 0)),
-                    number=item.get("foreign_id") or item.get("number") or "",
+                    number=(sent_as if is_number else None) or item.get("number") or "",
+                    foreign_id=sent_as,
                     title=item.get("title", ""),
                     text=item.get("text", ""),
                     address=item.get("address", ""),

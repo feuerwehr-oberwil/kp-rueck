@@ -89,11 +89,11 @@ export class DiveraApi {
   }
 
   /** «Rückgängig» of an attach: the alarm goes back into the pool and the card it made
-   *  goes away – refused (409) once that card was worked on. */
-  async detachEmergency(emergencyId: string, incidentId: string): Promise<void> {
+   *  goes away – refused (409) once that card was worked on or moved to another Ereignis. */
+  async detachEmergency(emergencyId: string, incidentId: string, eventId: string): Promise<void> {
     return requestVoid(`/api/divera/emergencies/${emergencyId}/detach`, {
       method: 'POST',
-      body: JSON.stringify({ incident_id: incidentId }),
+      body: JSON.stringify({ incident_id: incidentId, event_id: eventId }),
       // The refusal is said by the caller, in its own toast.
       skipToast: true,
     })

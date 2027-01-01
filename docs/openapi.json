@@ -31733,6 +31733,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Incident Id"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
           }
         },
         "type": "object",
@@ -31740,7 +31752,7 @@
           "incident_id"
         ],
         "title": "DetachEmergencyRequest",
-        "description": "«Rückgängig» of an attach: the card the attach made goes away again and the alarm\nis back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while\nthe alarm is still linked to it and nobody has worked on it."
+        "description": "«Rückgängig» of an attach: the card the attach made goes away again and the alarm\nis back in the Alarmeingang. ``incident_id`` is that card – the undo only runs while\nthe alarm is still linked to it and nobody has worked on it. ``event_id``: the Ereignis\nit was attached to; refused when the card has moved to another one since."
       },
       "DetailedHealthResponse": {
         "properties": {
