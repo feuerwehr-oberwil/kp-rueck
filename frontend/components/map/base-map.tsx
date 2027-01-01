@@ -27,7 +27,7 @@ import Map, {
 import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGHT_BASE_PAINT, NIGHT_PHOTO_PAINT, PHOTO_PAINT } from '@/lib/map-view'
 import { LAYER_SOURCE_PREFIX } from '@/lib/map-layers/layers'
 import { getApiUrl } from '@/lib/env'
-import { offlineGround } from '@/lib/map-layers/ground'
+import { offlineGround, tileExtent } from '@/lib/map-layers/ground'
 import { offlineBasemapFor, useMapMode, type RasterBasemap } from '@/lib/hooks/use-map-mode'
 import { useOwnMap } from '@/lib/hooks/use-own-map'
 import { useTilesFailed } from '@/lib/hooks/use-tiles-failed'
@@ -38,7 +38,7 @@ import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
 import { SURFACE_WATER_SOURCE_ID } from '@/lib/surface-water'
-import { AERIAL_PHOTO, inSwitzerland, SWISSTOPO_ATTRIBUTION, swisstopoStyle } from '@/lib/swisstopo-style'
+import { AERIAL_PHOTO, inSwitzerland, SWISSTOPO_ATTRIBUTION, swisstopoStyle, TILES_MAX_ZOOM } from '@/lib/swisstopo-style'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MapAttribution } from './map-attribution'
@@ -423,10 +423,13 @@ export function BaseMap({
   const view = useViewBounds(isOnline ? null : liveMap)
   const ownPhoto = (photo && swiss && ownMap?.photo) || null
   const ownBase = (station === 'swisstopo' && swiss && ownMap?.base) || null
+  const ownCopy = ownPhoto ?? ownBase
+  // The zoom whose tiles are on screen: the photo's have 256 px, one level deeper than the map's.
+  const tileZoom = view && (ownPhoto ? Math.min(Math.round(view.zoom + 1), AERIAL_PHOTO.ownMaxzoom) : Math.min(Math.floor(view.zoom), TILES_MAX_ZOOM))
   const ground = offlineGround(
-    (ownPhoto ?? ownBase)?.bounds ?? null,
+    ownCopy && (tileZoom === null ? ownCopy.bounds : tileExtent(ownCopy.bounds, tileZoom)),
     offline && { bounds: availability.status === 'installed' ? availability.bounds : null },
-    view,
+    view?.bounds ?? null,
   )
   const live = isOnline || !ownMap
   const fromOwn = ground.from === 'own'

@@ -20,7 +20,7 @@ import { SWISSTOPO_TILE_HOST } from '@/lib/swisstopo-host'
 
 const TILES = `${SWISSTOPO_TILE_HOST}/tiles/ch.swisstopo.base.vt/v1.0.0/{z}/{x}/{y}.pbf`
 /** The deepest tiles swisstopo makes; they draw sharp at every closer zoom. */
-const TILES_MAX_ZOOM = 14
+export const TILES_MAX_ZOOM = 14
 const GLYPHS = '/fonts/{fontstack}/{range}.pbf'
 export const SWISSTOPO_ATTRIBUTION = '© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
 

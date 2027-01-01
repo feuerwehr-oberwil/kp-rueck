@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ApiMapLayer } from '@/lib/api/types'
 import { isStorm } from '@/lib/hooks/use-map-layers'
 import { dataDate, drawOrder, groupLayers, layerColor } from './layers'
-import { offlineGround } from './ground'
+import { offlineGround, tileExtent } from './ground'
 import { formatMeasured, pathMeters } from './measure'
 
 const layer = (id: string, over: Partial<ApiMapLayer>): ApiMapLayer => ({
@@ -57,6 +57,13 @@ describe('the base map without internet', () => {
   it('is the tileserver further out, where it covers the view', () => {
     expect(offlineGround(own, region, wider)).toEqual({ from: 'tileserver', covered: true })
     expect(offlineGround(own, { bounds: null }, wider)).toEqual({ from: 'tileserver', covered: true })
+  })
+
+  it('reaches as far as its tiles do at the zoom in view', () => {
+    // The world has 4 tiles at zoom 1; an area on the grid stays as it is.
+    const quarter = tileExtent([7.4, 47.4, 7.6, 47.6], 1)
+    expect(quarter.map((degree) => Math.round(degree))).toEqual([0, 0, 180, 85])
+    expect(tileExtent(quarter, 1)).toEqual(quarter)
   })
 
   it('has a gap where neither covers the view', () => {

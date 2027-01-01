@@ -6,6 +6,18 @@ export type GeoBounds = readonly [number, number, number, number]
 const contains = (outer: GeoBounds, inner: GeoBounds) =>
   inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3]
 
+/** What the tiles of `zoom` that touch `bounds` cover together: the further out, the more beside it. */
+export function tileExtent([west, south, east, north]: GeoBounds, zoom: number): GeoBounds {
+  const tiles = 2 ** zoom
+  const x = (lng: number) => ((lng + 180) / 360) * tiles
+  const y = (lat: number) => ((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * tiles
+  const lng = (column: number) => (column / tiles) * 360 - 180
+  const lat = (row: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * row) / tiles))) * 180) / Math.PI
+  // A bound that lies on the grid stays there, whatever the last digits say.
+  const near = 1e-6
+  return [lng(Math.floor(x(west) + near)), lat(Math.ceil(y(south) - near)), lng(Math.ceil(x(east) - near)), lat(Math.floor(y(north) + near))]
+}
+
 /**
  * The own copy as long as the view lies inside it. Further out the tileserver, where it covers the
  * view; else the own copy again, which then ends inside the view (`covered: false`).
