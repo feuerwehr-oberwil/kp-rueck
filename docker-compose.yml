@@ -137,6 +137,7 @@ services:
       ALARM_WEBHOOK_SECRET: ${ALARM_WEBHOOK_SECRET:-}
       # Shared secret for the pull-based thermal print agent (fail-closed when empty).
       PRINT_AGENT_TOKEN: ${PRINT_AGENT_TOKEN:-}
+      INCIDENT_EXPORT_TOKEN: ${INCIDENT_EXPORT_TOKEN:-}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
