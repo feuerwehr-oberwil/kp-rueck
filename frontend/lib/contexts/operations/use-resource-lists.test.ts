@@ -38,3 +38,17 @@ it("splits one roster read: checked in for the board, the rest for the pickers, 
   expect(result.current.personnel.map((p) => p.id)).toEqual(["here"])
   expect(result.current.notCheckedIn).toEqual([expect.objectContaining({ id: "home", notCheckedIn: true })])
 })
+
+it("writes neither list for the board load, which writes both with the snapshot it accepts", async () => {
+  getAllPersonnel.mockResolvedValue([
+    { id: "here", name: "Hier", status: "available", tags: [], checked_in: true },
+    { id: "home", name: "Daheim", status: "available", tags: [], checked_in: false },
+  ])
+  const { result } = renderHook(() => usePersonnelList(E1))
+
+  let read = { checkedIn: [] as { id: string }[], notCheckedIn: [] as { id: string }[] }
+  await act(async () => void (read = await result.current.refreshPersonnel({ skipStateUpdate: true })))
+
+  expect([read.checkedIn.map((p) => p.id), read.notCheckedIn.map((p) => p.id)]).toEqual([["here"], ["home"]])
+  expect([result.current.personnel, result.current.notCheckedIn]).toEqual([[], []])
+})

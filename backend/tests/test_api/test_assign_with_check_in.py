@@ -36,6 +36,18 @@ async def _attendance(db: AsyncSession, event: Event, person: Personnel) -> Even
     )
 
 
+async def _is_reko(db: AsyncSession, event: Event, person: Personnel) -> bool:
+    return (
+        await db.scalar(
+            select(EventSpecialFunction.id).where(
+                EventSpecialFunction.event_id == event.id,
+                EventSpecialFunction.personnel_id == person.id,
+                EventSpecialFunction.function_type == "reko",
+            )
+        )
+    ) is not None
+
+
 def _is_operator_check_in(attendance: EventAttendance | None, operator: User) -> bool:
     return (
         attendance is not None
@@ -209,3 +221,111 @@ class TestNothingIsHalfDone:
 
         assert response.status_code == 409
         assert await _attendance(db_session, test_event, test_personnel) is None
+
+
+class TestRekoPickIsOneStep:
+    """«Person als Reko markieren» on an Einsatz and «Rekos übertragen»: the check-in, the Reko
+    function and the Rekos are written together."""
+
+    async def test_mark_and_assign_checks_in_marks_and_assigns(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_editor: User,
+        test_event: Event,
+        test_incident: Incident,
+        test_personnel: Personnel,
+    ):
+        response = await editor_client.post(
+            f"/api/reko/incidents/{test_incident.id}/assign-reko",
+            json={"personnel_id": str(test_personnel.id), "mark_as_reko": True, "check_in": True},
+        )
+
+        assert response.status_code == 201, response.text
+        assert _is_operator_check_in(await _attendance(db_session, test_event, test_personnel), test_editor)
+        assert await _is_reko(db_session, test_event, test_personnel)
+
+    async def test_an_existing_reko_who_is_not_checked_in_is_checked_in(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_editor: User,
+        test_event: Event,
+        test_incident: Incident,
+        test_personnel: Personnel,
+    ):
+        db_session.add(
+            EventSpecialFunction(event_id=test_event.id, personnel_id=test_personnel.id, function_type="reko")
+        )
+        await db_session.commit()
+
+        response = await editor_client.post(
+            f"/api/reko/incidents/{test_incident.id}/assign-reko",
+            json={"personnel_id": str(test_personnel.id), "check_in": True},
+        )
+
+        assert response.status_code == 201, response.text
+        assert _is_operator_check_in(await _attendance(db_session, test_event, test_personnel), test_editor)
+
+    async def test_refused_assign_leaves_no_function_and_no_check_in(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_event: Event,
+        test_incident: Incident,
+        test_personnel: Personnel,
+    ):
+        """The person is in the crew of the Einsatz already: the refusal comes after the function
+        and the check-in were written, and takes both back."""
+        db_session.add(
+            IncidentAssignment(incident_id=test_incident.id, resource_type="personnel", resource_id=test_personnel.id)
+        )
+        await db_session.commit()
+
+        response = await editor_client.post(
+            f"/api/reko/incidents/{test_incident.id}/assign-reko",
+            json={"personnel_id": str(test_personnel.id), "mark_as_reko": True, "check_in": True},
+        )
+
+        assert response.status_code == 400
+        assert await _attendance(db_session, test_event, test_personnel) is None
+        assert not await _is_reko(db_session, test_event, test_personnel)
+
+    async def test_handover_checks_in_marks_and_hands_over(
+        self,
+        editor_client: AsyncClient,
+        db_session: AsyncSession,
+        test_editor: User,
+        test_event: Event,
+        test_incident: Incident,
+        test_personnel: Personnel,
+    ):
+        leaving = Personnel(id=uuid4(), name="Anna Reko", role="Soldat", status="available")
+        db_session.add(leaving)
+        await db_session.flush()
+        db_session.add_all(
+            [
+                EventSpecialFunction(event_id=test_event.id, personnel_id=leaving.id, function_type="reko"),
+                IncidentAssignment(
+                    incident_id=test_incident.id, resource_type="personnel", resource_id=leaving.id, purpose="reko"
+                ),
+            ]
+        )
+        test_incident.status = "reko"
+        await db_session.commit()
+
+        response = await editor_client.post(
+            "/api/reko/transfer-rekos",
+            params={
+                "from_personnel_id": str(leaving.id),
+                "to_personnel_id": str(test_personnel.id),
+                "event_id": str(test_event.id),
+                "mark_as_reko": True,
+                "check_in": True,
+            },
+        )
+
+        assert response.status_code == 200, response.text
+        assert response.json()["transferred_count"] == 1
+        assert _is_operator_check_in(await _attendance(db_session, test_event, test_personnel), test_editor)
+        assert await _is_reko(db_session, test_event, test_personnel)

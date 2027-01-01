@@ -219,7 +219,8 @@
       "checksIn": "wird eingecheckt",
       "checksInFull": "Nicht eingecheckt – wird beim Zuweisen eingecheckt.",
       "checkedInAndAssigned": "{name} eingecheckt und zugewiesen",
-      "alreadyKnown": "{name} ist schon erfasst und jetzt gewählt. «Übernehmen» weist zu."
+      "alreadyKnown": "{name} ist schon erfasst und jetzt gewählt. «Übernehmen» weist zu.",
+      "severalKnown": "Mehrere Personen heissen {name}. Bitte die richtige wählen."
     },
     "surfaceStep": {
       "back": "Zurück",

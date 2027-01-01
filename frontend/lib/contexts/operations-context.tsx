@@ -79,12 +79,13 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const eventId = selectedEvent?.id ?? null
   const selectedEventIdRef = useRef(eventId)
   selectedEventIdRef.current = eventId
-  const { personnel, setPersonnel, notCheckedIn: rosterNotCheckedIn, refreshPersonnel } = usePersonnelList(eventId)
+  const { personnel, setPersonnel, notCheckedIn: rosterNotCheckedIn, setNotCheckedIn, refreshPersonnel } = usePersonnelList(eventId)
   // A person picked a moment ago is on the roster already (`checkedInNow`), ahead of the next read.
   const notCheckedIn = useMemo(() => {
     const here = new Set(personnel.map((person) => person.id))
     return rosterNotCheckedIn.filter((person) => !here.has(person.id))
   }, [rosterNotCheckedIn, personnel])
+  const namingRoster = useMemo(() => [...personnel, ...notCheckedIn], [personnel, notCheckedIn])
   const { materials, setMaterials, materialGroups, setMaterialGroups, refreshMaterials, loadMaterialGroups, setMaterialOutOfService } =
     useMaterialList(eventId)
 
@@ -236,6 +237,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     refreshMaterials,
     loadMaterialGroups,
     setPersonnel,
+    setNotCheckedIn,
     setMaterialGroups,
     setMaterials,
     setOperations,
@@ -546,8 +548,9 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   return (
     <OperationsContext.Provider value={value}>
       <BoardSyncStatusContext.Provider value={syncStatus}>
-        {/* Namesakes on the roster show their Kennung (components/person-name.tsx). */}
-        <PersonNamingProvider roster={personnel}>{children}</PersonNamingProvider>
+        {/* Namesakes on the roster show their Kennung (components/person-name.tsx) – the pickers
+            list the people who are not checked in too. */}
+        <PersonNamingProvider roster={namingRoster}>{children}</PersonNamingProvider>
       </BoardSyncStatusContext.Provider>
       <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload={alertAudioPreload} />
     </OperationsContext.Provider>

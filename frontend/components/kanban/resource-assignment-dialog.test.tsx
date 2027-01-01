@@ -595,7 +595,7 @@ describe("special functions in the crew list", () => {
     // One taken off, one added: two changes.
     await user.click(await screen.findByRole("button", { name: "2 Änderungen übernehmen" }))
 
-    expect(onAssignPerson).toHaveBeenCalledExactlyOnceWith("p-2", "Meier Alex", "incident-1")
+    expect(onAssignPerson).toHaveBeenCalledExactlyOnceWith("p-2", "Meier Alex", "incident-1", false)
     expect(onRemovePerson).toHaveBeenCalledExactlyOnceWith("incident-1", "p-1")
   })
 
@@ -893,7 +893,7 @@ describe("another desk while the picker is open", () => {
     await user.click(screen.getByRole("button", { name: /Beat Beispiel/ }))
     rerender(picker(h, { crew: [] }))
     await user.click(footer())
-    expect(h.add).toHaveBeenCalledExactlyOnceWith("p2", "Beat Beispiel", "incident-1")
+    expect(h.add).toHaveBeenCalledExactlyOnceWith("p2", "Beat Beispiel", "incident-1", false)
     expect(h.remove).not.toHaveBeenCalled()
   })
 

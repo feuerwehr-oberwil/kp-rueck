@@ -321,7 +321,7 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
     }
   }
 
-  const assignResource = (groupId: string, resourceType: GroupResourceType, resourceId: string): Promise<boolean> => {
+  const assignResource = (groupId: string, resourceType: GroupResourceType, resourceId: string, checkIn = false): Promise<boolean> => {
     const previous = groupById(groupId)
     if (!previous) return Promise.resolve(false)
     // Already on the route – no-op (the backend would 409).
@@ -340,9 +340,10 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
     const settled = resourceType === "vehicle" ? beginAssignmentSettling() : () => {}
     const tempId = `temp-${randomId()}`
     const optimistic: GroupAssignment = { id: tempId, resourceType, resourceId, driverStay: false, isLeader: false }
-    // A person picked from «Nicht eingecheckt»: the server checks them in with the assignment.
+    // `checkIn`, said by a picker only: a person picked from «Nicht eingecheckt», whom the
+    // server checks in with the assignment. An undo never checks anybody in.
     const absent =
-      resourceType === "personnel" && !personnel.some((p) => p.id === resourceId)
+      checkIn && resourceType === "personnel" && !personnel.some((p) => p.id === resourceId)
         ? notCheckedIn.find((p) => p.id === resourceId)
         : undefined
     return held(async () => {

@@ -155,7 +155,8 @@ async def find_name_clash(
     """True when somebody else on the roster has the same ``name_key``.
 
     A guest (``guest_event_id``) is compared with the roster and its own Ereignis's guests –
-    the lists it appears in; a roster row with the roster.
+    the lists it appears in; a roster row with the roster. A guest without a Kennung clashes
+    with everybody of that name, whatever their Kennung: the pickers offer that person instead.
 
     Every roster row counts – personnel has no archive; somebody a roster sync marked as
     gone still stands on the board. Compared in Python over (id, name, kennung) rather than
@@ -168,7 +169,11 @@ async def find_name_clash(
     rows = await db.execute(
         select(Personnel.id, Personnel.name, Personnel.kennung).where(Personnel.in_scope(guest_event_id))
     )
-    return any(pid != exclude_id and name_key(n, k) == key for pid, n, k in rows.all())
+    name_alone = guest_event_id is not None and key[1] is None
+    return any(
+        pid != exclude_id and (name_key(n, k)[0] == key[0] if name_alone else name_key(n, k) == key)
+        for pid, n, k in rows.all()
+    )
 
 
 async def get_personnel(db: AsyncSession, personnel_id: uuid.UUID) -> Personnel | None:

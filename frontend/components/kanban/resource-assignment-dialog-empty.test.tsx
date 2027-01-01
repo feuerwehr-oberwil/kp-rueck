@@ -265,7 +265,7 @@ describe("crew: the people who are not checked in", () => {
 
     await user.click(screen.getByRole("button", { name: /Muster Max/ }))
     await user.click(screen.getByRole("button", { name: /1 Änderung übernehmen/ }))
-    expect(props.onAssignPerson).toHaveBeenCalledWith("Muster Max", "Muster Max", "incident-1")
+    expect(props.onAssignPerson).toHaveBeenCalledWith("Muster Max", "Muster Max", "incident-1", true)
     operationsState.notCheckedIn = []
   })
 })

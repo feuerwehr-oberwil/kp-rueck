@@ -58,7 +58,8 @@ interface ResourceAssignmentDialogProps {
   assignedMaterials: string[] // Array of material IDs
   /** Personnel ids assigned as Reko for this incident (should be excluded from crew assignment) */
   rekoPersonnelIds?: string[]
-  onAssignPerson: (personId: string, personName: string, operationId: string) => void
+  /** `checkIn`: the person was picked from «Nicht eingecheckt». */
+  onAssignPerson: (personId: string, personName: string, operationId: string, checkIn: boolean) => void
   onAssignVehicle: (vehicleId: string, vehicleName: string, operationId: string) => void
   onAssignMaterial: (materialId: string, operationId: string) => void
   onRemovePerson: (operationId: string, personnelId: string) => void
@@ -433,7 +434,7 @@ export function ResourceAssignmentDialog({
         for (const id of toAdd) {
           const person = selectablePersonnel.find(p => p.id === id)
           if (!person) continue
-          if (await releaseStaged('personnel', person.id)) onAssignPerson(person.id, person.name, operationId)
+          if (await releaseStaged('personnel', person.id)) onAssignPerson(person.id, person.name, operationId, !!person.notCheckedIn)
           else released = false
         }
 

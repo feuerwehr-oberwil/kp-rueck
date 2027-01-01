@@ -4,7 +4,8 @@ import userEvent from "@testing-library/user-event"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 import type { Person } from "@/lib/contexts/personnel-context"
 
-const state = vi.hoisted(() => ({ personnel: [] as Person[], operations: [] as unknown[] }))
+const state = vi.hoisted(() => ({ personnel: [] as Person[], notCheckedIn: [] as Person[], operations: [] as unknown[] }))
+const toastSuccess = vi.hoisted(() => vi.fn())
 const assignSpecialFunction = vi.hoisted(() => vi.fn())
 const unassignSpecialFunction = vi.hoisted(() => vi.fn())
 const getAvailableRekoPersonnel = vi.hoisted(() => vi.fn())
@@ -17,7 +18,7 @@ vi.mock("@/lib/contexts/event-context", () => ({
 }))
 
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ personnel: state.personnel, notCheckedIn: [], operations: state.operations, refreshOperations, formatLocation: (address: string) => address }),
+  useOperations: () => ({ personnel: state.personnel, notCheckedIn: state.notCheckedIn, operations: state.operations, refreshOperations, formatLocation: (address: string) => address }),
 }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 
@@ -31,7 +32,7 @@ vi.mock("@/lib/api-client", () => ({
   },
 }))
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }))
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: toastSuccess } }))
 
 import { TransferRekoDialog } from "@/components/kanban/transfer-reko-dialog"
 import { AssignRekoDialog } from "@/components/incidents/assign-reko-dialog"
@@ -52,6 +53,8 @@ const checkedInCandidate = person("candidate", "Neue Reko", false)
 beforeEach(() => {
   state.personnel = [source, checkedInCandidate]
   state.operations = []
+  state.notCheckedIn = []
+  toastSuccess.mockReset()
   assignSpecialFunction.mockReset().mockResolvedValue({})
   unassignSpecialFunction.mockReset().mockResolvedValue(undefined)
   getAvailableRekoPersonnel.mockReset().mockResolvedValue({ personnel: [], currently_assigned_id: null })
@@ -61,7 +64,7 @@ beforeEach(() => {
 })
 
 describe("TransferRekoDialog", () => {
-  it("marks a checked-in person as event Reko before transferring all assignments", async () => {
+  it("marks a checked-in person as event Reko and hands over in one request", async () => {
     const user = userEvent.setup()
     const onOpenChange = vi.fn()
     const onTransferred = vi.fn()
@@ -82,15 +85,8 @@ describe("TransferRekoDialog", () => {
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
 
     await waitFor(() => expect(transferRekoAssignments).toHaveBeenCalledTimes(1))
-    expect(assignSpecialFunction).toHaveBeenCalledWith("event-1", {
-      personnel_id: "candidate",
-      function_type: "reko",
-      vehicle_id: null,
-    })
-    expect(assignSpecialFunction.mock.invocationCallOrder[0]).toBeLessThan(
-      transferRekoAssignments.mock.invocationCallOrder[0],
-    )
-    expect(transferRekoAssignments).toHaveBeenCalledWith("source", "candidate", "event-1")
+    expect(assignSpecialFunction).not.toHaveBeenCalled()
+    expect(transferRekoAssignments).toHaveBeenCalledWith("source", "candidate", "event-1", { markAsReko: true, checkIn: false })
     expect(onTransferred).toHaveBeenCalledOnce()
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
@@ -149,57 +145,43 @@ describe("TransferRekoDialog", () => {
     expect(assignSpecialFunction).not.toHaveBeenCalled()
   })
 
-  it("removes a newly assigned Reko role when the transfer fails", async () => {
+  it("checks in, marks and hands over to somebody from «Nicht eingecheckt» in one request", async () => {
     const user = userEvent.setup()
-    transferRekoAssignments.mockRejectedValueOnce(new Error("transfer failed"))
-
+    state.notCheckedIn = [{ ...person("home", "Daheim Dora", false), notCheckedIn: true }]
     renderWithIntl(
-      <TransferRekoDialog
-        open
-        onOpenChange={vi.fn()}
-        fromPerson={source}
-        rekoPersonnel={[source]}
-        onTransferred={vi.fn()}
-      />,
+      <TransferRekoDialog open onOpenChange={vi.fn()} fromPerson={source} rekoPersonnel={[source]} onTransferred={vi.fn()} />,
     )
 
     await user.click(screen.getByRole("button", { name: "Person als Reko markieren" }))
-    await user.click(screen.getByRole("radio", { name: /Neue Reko/ }))
+    await user.click(screen.getByRole("radio", { name: /Daheim Dora/ }))
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
 
-    await waitFor(() => expect(unassignSpecialFunction).toHaveBeenCalledWith("event-1", {
-      personnel_id: "candidate",
-      function_type: "reko",
-      vehicle_id: null,
-    }))
+    await waitFor(() =>
+      expect(transferRekoAssignments).toHaveBeenCalledWith("source", "home", "event-1", { markAsReko: true, checkIn: true }),
+    )
+    expect(toastSuccess).toHaveBeenCalledWith("Daheim Dora eingecheckt und zugewiesen")
   })
 
-  it("does not report success when transfer and rollback both fail", async () => {
+  it("reports no success and writes nothing else when the handover fails", async () => {
     const user = userEvent.setup()
     const onTransferred = vi.fn()
     const onOpenChange = vi.fn()
+    state.notCheckedIn = [{ ...person("home", "Daheim Dora", false), notCheckedIn: true }]
     transferRekoAssignments.mockRejectedValueOnce(new Error("transfer failed"))
-    unassignSpecialFunction.mockRejectedValueOnce(new Error("rollback failed"))
 
     renderWithIntl(
-      <TransferRekoDialog
-        open
-        onOpenChange={onOpenChange}
-        fromPerson={source}
-        rekoPersonnel={[source]}
-        onTransferred={onTransferred}
-      />,
+      <TransferRekoDialog open onOpenChange={onOpenChange} fromPerson={source} rekoPersonnel={[source]} onTransferred={onTransferred} />,
     )
 
     await user.click(screen.getByRole("button", { name: "Person als Reko markieren" }))
-    await user.click(screen.getByRole("radio", { name: /Neue Reko/ }))
+    await user.click(screen.getByRole("radio", { name: /Daheim Dora/ }))
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
 
-    await waitFor(() => expect(unassignSpecialFunction).toHaveBeenCalledOnce())
-    expect(refreshOperations).toHaveBeenCalledOnce()
+    await waitFor(() => expect(transferRekoAssignments).toHaveBeenCalledOnce())
+    expect(assignSpecialFunction).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
     expect(onTransferred).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
-    expect(screen.queryByRole("button", { name: /Neue Reko/ })).not.toBeInTheDocument()
   })
 })
 
@@ -239,58 +221,48 @@ describe("AssignRekoDialog", () => {
 
     await user.click(screen.getByRole("radio", { name: /Reko Anders/ }))
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
-    await waitFor(() => expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "other"))
+    await waitFor(() => expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "other", { checkIn: false }))
   })
 
-  it("removes a newly assigned Reko role when assigning the incident fails", async () => {
+  it("lists a Reko person who is not checked in under «Nicht eingecheckt», and the pick checks them in", async () => {
     const user = userEvent.setup()
-    assignRekoPersonnel.mockRejectedValueOnce(new Error("assignment failed"))
+    state.notCheckedIn = [{ ...person("gone", "Reko Weg", true), notCheckedIn: true }]
+    getAvailableRekoPersonnel.mockResolvedValue({
+      personnel: [rekoRow("gone", "Reko Weg"), rekoRow("here", "Reko Hier", 1)],
+      currently_assigned_id: null,
+    })
 
-    renderWithIntl(
-      <AssignRekoDialog
-        open
-        onOpenChange={vi.fn()}
-        incidentId="incident-1"
-        incidentTitle="Hauptstrasse 1"
-      />,
-    )
+    renderWithIntl(<AssignRekoDialog open onOpenChange={vi.fn()} incidentId="incident-1" incidentTitle="Hauptstrasse 1" />)
 
-    await user.click(await screen.findByRole("button", { name: "Person als Reko markieren" }))
-    await user.click(screen.getByRole("radio", { name: /Neue Reko/ }))
+    const tiles = await screen.findAllByRole("radio")
+    expect(tiles.map((tile) => tile.textContent?.includes("wird eingecheckt"))).toEqual([false, true])
+    expect(screen.getByText("Nicht eingecheckt · 1")).toBeInTheDocument()
+    await user.click(screen.getByRole("radio", { name: /Reko Weg/ }))
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
 
-    await waitFor(() => expect(unassignSpecialFunction).toHaveBeenCalledWith("event-1", {
-      personnel_id: "candidate",
-      function_type: "reko",
-      vehicle_id: null,
-    }))
+    await waitFor(() => expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "gone", { checkIn: true }))
+    expect(toastSuccess).toHaveBeenCalledWith("Reko Weg eingecheckt und zugewiesen")
   })
 
-  it("does not report success when assignment and rollback both fail", async () => {
+  it("marks, checks in and assigns in one request, and a refusal reports no success", async () => {
     const user = userEvent.setup()
     const onAssigned = vi.fn()
-    const onOpenChange = vi.fn()
+    state.notCheckedIn = [{ ...person("home", "Daheim Dora", false), notCheckedIn: true }]
     assignRekoPersonnel.mockRejectedValueOnce(new Error("assignment failed"))
-    unassignSpecialFunction.mockRejectedValueOnce(new Error("rollback failed"))
 
     renderWithIntl(
-      <AssignRekoDialog
-        open
-        onOpenChange={onOpenChange}
-        incidentId="incident-1"
-        incidentTitle="Hauptstrasse 1"
-        onAssigned={onAssigned}
-      />,
+      <AssignRekoDialog open onOpenChange={vi.fn()} incidentId="incident-1" incidentTitle="Hauptstrasse 1" onAssigned={onAssigned} />,
     )
 
     await user.click(await screen.findByRole("button", { name: "Person als Reko markieren" }))
-    await user.click(screen.getByRole("radio", { name: /Neue Reko/ }))
+    await user.click(screen.getByRole("radio", { name: /Daheim Dora/ }))
     await user.click(screen.getByRole("button", { name: "Übernehmen" }))
 
-    await waitFor(() => expect(unassignSpecialFunction).toHaveBeenCalledOnce())
-    expect(refreshOperations).toHaveBeenCalledOnce()
+    await waitFor(() =>
+      expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "home", { markAsReko: true, checkIn: true }),
+    )
+    expect(assignSpecialFunction).not.toHaveBeenCalled()
+    expect(toastSuccess).not.toHaveBeenCalled()
     expect(onAssigned).not.toHaveBeenCalled()
-    expect(onOpenChange).not.toHaveBeenCalledWith(false)
-    expect(screen.queryByRole("button", { name: /Neue Reko/ })).not.toBeInTheDocument()
   })
 })

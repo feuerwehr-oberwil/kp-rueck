@@ -15,7 +15,7 @@ import { apiClient } from "@/lib/api-client"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
-import { markAsReko, MarkRekoRow, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
+import { sayCheckedIn, MarkRekoRow, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
 import { toast } from "sonner"
 
 interface TransferRekoDialogProps {
@@ -31,7 +31,7 @@ interface TransferRekoDialogProps {
  * other Reko people as person tiles (ENT-10 A) with their «where · roles» line, one to
  * choose (radio dot), «Übernehmen» transfers.
  * «Person als Reko markieren» lists the checked-in people who are not Reko yet; the ticked
- * one is marked first, then gets the Rekos. A bottom sheet on the phone (`PickerDialog`).
+ * one is marked and gets the Rekos in one request. A bottom sheet on the phone (`PickerDialog`).
  */
 export function TransferRekoDialog({
   open,
@@ -44,15 +44,14 @@ export function TransferRekoDialog({
   const tAssign = useTranslations('incidents.assignReko')
   const tPick = useTranslations('common.personPick')
   const { selectedEvent } = useEvent()
-  const { personnel, operations, refreshOperations } = useOperations()
+  const { personnel, operations } = useOperations()
   const { groups } = useGroups()
   const factsOf = usePersonTileFacts()
   const [isTransferring, setIsTransferring] = useState(false)
   const [markMode, setMarkMode] = useState(false)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [pickMessage, setPickMessage] = useState<string | null>(null)
-  const [uncertainPersonnelIds, setUncertainPersonnelIds] = useState<ReadonlySet<string>>(new Set())
-  const mark = useRekoCandidatePicker({ personnel, operations, excludedPersonnelIds: uncertainPersonnelIds, disabled: isTransferring })
+  const mark = useRekoCandidatePicker({ personnel, operations, disabled: isTransferring })
   const resetMark = mark.reset
 
   useEffect(() => {
@@ -83,33 +82,18 @@ export function TransferRekoDialog({
     }
   }
 
+  /** Mark + hand over, with the check-in of somebody from «Nicht eingecheckt»: one request. */
   const handleMarkAndTransfer = async (toPerson: Person) => {
     if (!selectedEvent) return
-    let roleAssigned = false
     try {
-      await markAsReko(selectedEvent.id, toPerson)
-      roleAssigned = true
-      await apiClient.transferRekoAssignments(fromPerson.id, toPerson.id, selectedEvent.id)
+      await apiClient.transferRekoAssignments(fromPerson.id, toPerson.id, selectedEvent.id, {
+        markAsReko: true,
+        checkIn: !!toPerson.notCheckedIn,
+      })
+      if (toPerson.notCheckedIn) sayCheckedIn(toPerson.name)
       onTransferred()
       onOpenChange(false)
     } catch {
-      if (roleAssigned) {
-        try {
-          await apiClient.unassignSpecialFunction(selectedEvent.id, {
-            personnel_id: toPerson.id,
-            function_type: 'reko',
-            vehicle_id: null,
-          })
-        } catch (rollbackError) {
-          console.error('Failed to roll back Reko role assignment:', rollbackError)
-          setUncertainPersonnelIds((current) => new Set(current).add(toPerson.id))
-          try {
-            await refreshOperations()
-          } catch (refreshError) {
-            console.error('Failed to refresh Reko assignments:', refreshError)
-          }
-        }
-      }
       toast.error(t('transferReko.markAndTransferFailed'))
     }
   }

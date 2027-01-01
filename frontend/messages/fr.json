@@ -328,7 +328,8 @@
       "checksIn": "sera enregistré",
       "checksInFull": "Arrivée non enregistrée – elle le sera avec l’attribution.",
       "checkedInAndAssigned": "{name} enregistré et attribué",
-      "alreadyKnown": "{name} existe déjà et est maintenant choisi. «Valider» l’attribue."
+      "alreadyKnown": "{name} existe déjà et est maintenant choisi. «Valider» l’attribue.",
+      "severalKnown": "Plusieurs personnes s’appellent {name}. Choisissez la bonne."
     },
     "surfaceStep": {
       "back": "Retour",

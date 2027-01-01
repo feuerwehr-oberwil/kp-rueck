@@ -260,10 +260,11 @@ export function createResourceActions(board: BoardMutationContext) {
       .filter(op => op.id !== targetOperationId && holds(op))
       .map(op => ({ operationId: op.id, operationLabel: getIncidentRefParts(op).head }))
 
-  const assignPersonToOperation = async (personId: string, personName: string, operationId: string, force = false): Promise<boolean> => {
+  const assignPersonToOperation = async (personId: string, personName: string, operationId: string, force = false, checkIn = false): Promise<boolean> => {
     const operation = operations.find(op => op.id === operationId)
-    // Picked from «Nicht eingecheckt»: the server checks them in with the assignment.
-    const absent = personnel.some(p => p.id === personId) ? undefined : notCheckedIn.find(p => p.id === personId)
+    // `checkIn`, said by a picker only: the person was picked from «Nicht eingecheckt», and the
+    // server checks them in with the assignment. An undo or a drop never checks anybody in.
+    const absent = checkIn && !personnel.some(p => p.id === personId) ? notCheckedIn.find(p => p.id === personId) : undefined
     const person = absent ?? personnel.find(p => p.id === personId)
 
     if (!operation || !person || operation.crew.some((m) => m.personnelId === personId)) {

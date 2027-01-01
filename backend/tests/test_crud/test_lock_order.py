@@ -498,7 +498,15 @@ async def test_a_reko_replacement_locks_the_incoming_person_with_the_crew_it_may
                 )
             else:
                 write = reko_api.transfer_reko_assignments(
-                    _request(), BackgroundTasks(), user, outgoing_id, incoming_id, board.event_id, replacing
+                    _request(),
+                    BackgroundTasks(),
+                    user,
+                    outgoing_id,
+                    incoming_id,
+                    board.event_id,
+                    replacing,
+                    mark_as_reko=False,
+                    check_in=False,
                 )
             replacement = asyncio.create_task(write)
             await wait_until_blocked(board.sessions)
@@ -825,6 +833,32 @@ async def test_a_check_in_and_a_crews_abholung_do_not_deadlock(board: Board):
         await asking.commit()
         assert await asyncio.wait_for(check_in, timeout=10) is not None
         await arriving.commit()
+
+
+async def test_an_assign_with_check_in_and_an_alarm_flagging_the_card_do_not_deadlock(board: Board):
+    # An attach holds the numbering lock and then key-shares the card its new card duplicates.
+    # The assign holds that card while it waits for the numbering lock: FOR NO KEY UPDATE.
+    async with board.sessions() as attach, board.sessions() as assigning:
+        await lock_incident_numbering(attach, board.event_id)
+        user = await assigning.get(User, board.user_id)
+        assert user is not None
+        assign = asyncio.create_task(
+            assignments_crud.assign_resource(
+                assigning, board.loose_id, "personnel", board.person_id, user, _request(), check_in=True
+            )
+        )
+        await wait_until_blocked(board.sessions)
+
+        await asyncio.wait_for(
+            attach.execute(
+                select(Incident.id).where(Incident.id == board.loose_id).with_for_update(read=True, key_share=True)
+            ),
+            timeout=5,
+        )
+        await attach.commit()
+
+        assert (await asyncio.wait_for(assign, timeout=10)).resource_id == board.person_id
+        await assigning.commit()
 
 
 async def test_a_check_in_and_a_solo_takeover_do_not_deadlock(board: Board):

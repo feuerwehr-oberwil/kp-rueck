@@ -121,7 +121,7 @@ describe("Reko gate – into «Reko» without a Reko person", () => {
     await user.click(screen.getByRole("button", { name: "Zuweisen" }))
 
     await waitFor(() => expect(ref.controller!.rekoAssignmentOperation).toBeNull())
-    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p1")
+    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p1", { checkIn: false })
     expect(changeStatusToTop).toHaveBeenCalledTimes(1)
   })
 
@@ -145,8 +145,8 @@ describe("Reko gate – into «Reko» without a Reko person", () => {
 
     await user.click(screen.getByRole("button", { name: "Zuweisen" }))
     await waitFor(() => expect(ref.controller!.rekoAssignmentOperation).toBeNull())
-    expect(assignSpecialFunction).toHaveBeenCalledWith("event-1", { personnel_id: "p2", function_type: "reko", vehicle_id: null })
-    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p2")
+    expect(assignSpecialFunction).not.toHaveBeenCalled()
+    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p2", { markAsReko: true, checkIn: false })
     expect(changeStatusToTop).toHaveBeenCalledTimes(1)
   })
 

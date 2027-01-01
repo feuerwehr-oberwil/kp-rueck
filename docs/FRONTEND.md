@@ -418,7 +418,9 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   verfügbar»). Their tile says «wird eingecheckt», and the pick sends `check_in: true` with the
   assignment: the server assigns and checks in in one transaction, a toast says both. The search
   covers both blocks. The person bar and every other list keep `personnel`, the people checked
-  in. A new picker of people takes both lists.
+  in. A new picker of people takes both lists. Only a picker says `checkIn` to the shared assign
+  actions: a drop or the undo of a release checks nobody in. The board load writes both lists
+  with the snapshot it accepts.
 - **Empty lists** (`components/ui/empty-state.tsx`): say WHY and offer the one way out:
   - search: `SearchEmptyState` («Keine Treffer für «q»» + «Suche leeren»), under every
     `SearchInput`;

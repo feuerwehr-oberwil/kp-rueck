@@ -320,12 +320,13 @@ export function DriverAssignmentDialog({
     const name = newPersonName.trim()
     if (isAddingPerson) return
     // The roster has this name: that person is offered, never a second entry as a guest.
-    const known = pickable.find(p => sameName(p.name, name))
+    // Several of that name are all listed, each with its Kennung, and the operator takes one.
+    const [known, ...namesakes] = pickable.filter(p => sameName(p.name, name))
     if (known) {
-      setChosenId(known.id)
+      setChosenId(namesakes.length > 0 ? null : known.id)
       setSearchQuery(known.name)
       setPickMessage(null)
-      setKnownNotice(tPick('alreadyKnown', { name: known.name }))
+      setKnownNotice(tPick(namesakes.length > 0 ? 'severalKnown' : 'alreadyKnown', { name: known.name }))
       setNewPersonName("")
       setNewPersonError(null)
       setShowAddForm(false)

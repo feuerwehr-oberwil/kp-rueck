@@ -20226,7 +20226,7 @@
           "reko"
         ],
         "summary": "Assign Reko Personnel",
-        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.",
+        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.\n\n`mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)\nhappen in the same transaction: a refusal leaves no function and no check-in behind.",
         "operationId": "assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post",
         "security": [
           {
@@ -20307,7 +20307,7 @@
             }
           },
           "409": {
-            "description": "The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20460,7 +20460,7 @@
           "reko"
         ],
         "summary": "Transfer Reko Assignments",
-        "description": "Transfer all open reko assignments from one person to another.\n\nOnly transfers incidents that are in reko status (not yet completed).\n\nThe new person gets NEW assignments, so ``ensure_assignable`` applies: an\narchived Ereignis refuses the whole handover (409), an unknown person is a 404.\nLock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the\nEinsätze's crew, sorted.",
+        "description": "Transfer all open reko assignments from one person to another.\n\nOnly transfers incidents that are in reko status (not yet completed).\n\nThe new person gets NEW assignments, so ``ensure_assignable`` applies: an\narchived Ereignis refuses the whole handover (409), an unknown person is a 404.\nLock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the\nEinsätze's crew, sorted.\n\n`mark_as_reko` and `check_in` happen in the same transaction as the handover. With\n`check_in` the Einsätze are held FOR NO KEY UPDATE and the Ereignis is opened before the\nperson is locked.",
         "operationId": "transfer_reko_assignments_api_reko_transfer_rekos_post",
         "security": [
           {
@@ -20503,6 +20503,30 @@
               "title": "Event Id"
             },
             "description": "Event ID"
+          },
+          {
+            "name": "mark_as_reko",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Give the new person the Reko function in the same step",
+              "default": false,
+              "title": "Mark As Reko"
+            },
+            "description": "Give the new person the Reko function in the same step"
+          },
+          {
+            "name": "check_in",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the new person in at the Ereignis in the same step",
+              "default": false,
+              "title": "Check In"
+            },
+            "description": "Check the new person in at the Ereignis in the same step"
           }
         ],
         "responses": {
@@ -30737,6 +30761,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Personnel Id"
+          },
+          "mark_as_reko": {
+            "type": "boolean",
+            "title": "Mark As Reko",
+            "description": "Give the person the Reko function of the Ereignis in the same step.",
+            "default": false
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "Check the person in at the Ereignis in the same step (a pick from «Nicht eingecheckt»).",
+            "default": false
           }
         },
         "type": "object",

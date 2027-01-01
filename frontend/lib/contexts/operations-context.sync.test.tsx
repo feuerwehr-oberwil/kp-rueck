@@ -54,8 +54,8 @@ vi.mock("./operations/use-resource-lists", () => ({
   useRosterNames: ((names: ReadonlyMap<string, string>) => () => names)(new Map()),
   usePersonnelList: () => {
     const [personnel, setPersonnel] = useState<unknown[]>([])
-    const [notCheckedIn] = useState<unknown[]>([])
-    return { personnel, setPersonnel, notCheckedIn, refreshPersonnel }
+    const [notCheckedIn, setNotCheckedIn] = useState<unknown[]>([])
+    return { personnel, setPersonnel, notCheckedIn, setNotCheckedIn, refreshPersonnel }
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
@@ -188,7 +188,7 @@ beforeEach(() => {
   api.getEventRekoSummaries.mockReset().mockResolvedValue({ summaries: {} })
   api.getIncidentGroups.mockReset().mockResolvedValue([])
   api.updateIncident.mockReset().mockResolvedValue({})
-  refreshPersonnel.mockReset().mockResolvedValue([])
+  refreshPersonnel.mockReset().mockResolvedValue({ checkedIn: [], notCheckedIn: [] })
   refreshMaterials.mockReset().mockResolvedValue([])
   loadMaterialGroups.mockReset().mockResolvedValue([])
   setMaterialGroups.mockReset()
@@ -431,6 +431,8 @@ describe("OperationsProvider — reload scheduling", () => {
   it("keeps an optimistic edit when a reload that was already in flight lands", async () => {
     const { result } = await renderLoaded([incident("1", { description: "alt" })])
 
+    // The reload's roster read belongs to its snapshot: «Nicht eingecheckt» follows the board.
+    refreshPersonnel.mockResolvedValue({ checkedIn: [], notCheckedIn: [{ id: "p-home", name: "Daheim", notCheckedIn: true }] })
     act(() => ws.emit("incident_update"))
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
 
@@ -440,12 +442,14 @@ describe("OperationsProvider — reload scheduling", () => {
     // The in-flight reload was fetched before the edit: discarded, not applied.
     await answer([incident("1", { description: "alt" })])
     expect(result.current.operations[0].notes).toBe("neu")
+    expect(result.current.notCheckedIn).toEqual([])
 
     // Once the PATCH settles and the cooldown clears, the replay reconciles.
     await waitFor(() => expect(api.updateIncident).toHaveBeenCalledTimes(1))
     await waitFor(() => expect(incidentCalls).toHaveLength(1), { timeout: 2000 })
     await answer([incident("1", { description: "neu" })])
     expect(result.current.operations[0].notes).toBe("neu")
+    expect(result.current.notCheckedIn.map((person) => person.id)).toEqual(["p-home"])
     expect(maxConcurrentIncidentFetches).toBe(1)
   })
 })
@@ -1071,7 +1075,7 @@ describe("OperationsProvider — a push reloads only what it touched", () => {
   /** A loaded board whose first load is off the books. */
   async function renderQuiet() {
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    refreshPersonnel.mockResolvedValue([{ id: "p-1", name: "Anna" }])
+    refreshPersonnel.mockResolvedValue({ checkedIn: [{ id: "p-1", name: "Anna" }], notCheckedIn: [] })
     const { result } = renderHook(() => ({ ops: useOperations(), sync: useBoardSyncStatus() }), { wrapper })
     await waitFor(() => expect(incidentCalls).toHaveLength(1))
     await answer([incident("1")])

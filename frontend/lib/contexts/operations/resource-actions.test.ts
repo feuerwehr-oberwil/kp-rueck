@@ -185,7 +185,7 @@ describe('a person picked from «Nicht eingecheckt»', () => {
     api.assignResource.mockResolvedValue({ id: 'a-9' })
     const { state, roster, fresh } = withMax()
 
-    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true)).toBe(true)
+    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true, true)).toBe(true)
 
     expect(api.assignResource).toHaveBeenCalledWith('op-14', { resource_type: 'personnel', resource_id: 'p-max', check_in: true })
     expect(state.operations[0].crew).toEqual([{ personnelId: 'p-max', assignmentId: 'a-9', name: 'Muster Max' }])
@@ -196,9 +196,18 @@ describe('a person picked from «Nicht eingecheckt»', () => {
     api.assignResource.mockRejectedValue(new Error('refused'))
     const { state, roster, fresh } = withMax()
 
-    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true)).toBe(false)
+    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true, true)).toBe(false)
 
     expect(state.operations[0].crew).toEqual([])
     expect(roster.personnel).toEqual([])
+  })
+
+  it('is not checked in by a caller that is no picker – the undo of a release', async () => {
+    const { state, fresh } = withMax()
+
+    expect(await fresh().assignPersonToOperation('p-max', 'Muster Max', 'op-14', true)).toBe(false)
+
+    expect(api.assignResource).not.toHaveBeenCalled()
+    expect(state.operations[0].crew).toEqual([])
   })
 })

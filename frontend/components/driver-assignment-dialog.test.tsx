@@ -140,6 +140,21 @@ describe("DriverAssignmentDialog «Nicht eingecheckt»", () => {
     expect(screen.getByRole("radio", { name: /Muster Max/ })).toBeChecked()
     expect(screen.getByText(/Muster Max ist schon erfasst und jetzt gewählt/)).toBeInTheDocument()
   })
+
+  // Their Kennung tells them apart: the board's naming covers the people who are not checked in.
+  it("lists every namesake for a typed name and ticks none", async () => {
+    roster.notCheckedIn = [
+      { ...absent("p-max", "Muster Max"), kennung: "1985" },
+      { ...absent("p-max-2", "Muster Max"), kennung: "1999" },
+    ]
+    renderDialog()
+    await addWalkIn("Muster Max")
+
+    expect(createPersonnel).not.toHaveBeenCalled()
+    const tiles = screen.getAllByRole("radio", { name: /Muster Max/ })
+    expect(tiles.map((tile) => tile.getAttribute("aria-checked"))).toEqual(["false", "false"])
+    expect(screen.getByText("Mehrere Personen heissen Muster Max. Bitte die richtige wählen.")).toBeInTheDocument()
+  })
 })
 
 describe("DriverAssignmentDialog walk-in", () => {

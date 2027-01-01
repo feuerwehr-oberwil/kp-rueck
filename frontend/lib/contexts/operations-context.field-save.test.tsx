@@ -55,8 +55,8 @@ vi.mock("./operations/use-resource-lists", () => ({
   useRosterNames: ((names: ReadonlyMap<string, string>) => () => names)(new Map()),
   usePersonnelList: () => {
     const [personnel, setPersonnel] = useState<unknown[]>([])
-    const [notCheckedIn] = useState<unknown[]>([])
-    return { personnel, setPersonnel, notCheckedIn, refreshPersonnel }
+    const [notCheckedIn, setNotCheckedIn] = useState<unknown[]>([])
+    return { personnel, setPersonnel, notCheckedIn, setNotCheckedIn, refreshPersonnel }
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
@@ -146,7 +146,7 @@ beforeEach(() => {
         patches.push({ id, body, resolve: () => resolve({ ...incident(id), kept_elsewhere: [] }), reject })
       }),
   )
-  refreshPersonnel.mockReset().mockResolvedValue([])
+  refreshPersonnel.mockReset().mockResolvedValue({ checkedIn: [], notCheckedIn: [] })
   refreshMaterials.mockReset().mockResolvedValue([])
   toastMock.error.mockReset()
   toastMock.info.mockReset()

@@ -4411,6 +4411,9 @@ export interface paths {
          *     A new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or
          *     a closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz
          *     already a 400.
+         *
+         *     `mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)
+         *     happen in the same transaction: a refusal leaves no function and no check-in behind.
          */
         post: operations["assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post"];
         delete?: never;
@@ -4461,6 +4464,10 @@ export interface paths {
          *     archived Ereignis refuses the whole handover (409), an unknown person is a 404.
          *     Lock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the
          *     Einsätze's crew, sorted.
+         *
+         *     `mark_as_reko` and `check_in` happen in the same transaction as the handover. With
+         *     `check_in` the Einsätze are held FOR NO KEY UPDATE and the Ereignis is opened before the
+         *     person is locked.
          */
         post: operations["transfer_reko_assignments_api_reko_transfer_rekos_post"];
         delete?: never;
@@ -6719,6 +6726,18 @@ export interface components {
              * Format: uuid
              */
             personnel_id: string;
+            /**
+             * Mark As Reko
+             * @description Give the person the Reko function of the Ereignis in the same step.
+             * @default false
+             */
+            mark_as_reko?: boolean;
+            /**
+             * Check In
+             * @description Check the person in at the Ereignis in the same step (a pick from «Nicht eingecheckt»).
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * AssignedVehicle
@@ -29083,7 +29102,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29181,6 +29200,10 @@ export interface operations {
                 to_personnel_id: string;
                 /** @description Event ID */
                 event_id: string;
+                /** @description Give the new person the Reko function in the same step */
+                mark_as_reko?: boolean;
+                /** @description Check the new person in at the Ereignis in the same step */
+                check_in?: boolean;
             };
             header?: never;
             path?: never;
