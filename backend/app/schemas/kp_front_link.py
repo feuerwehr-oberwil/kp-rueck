@@ -4,7 +4,34 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, Field
+
+
+class FrontPerson(BaseModel):
+    name: str
+    leads: bool = False
+
+
+class FrontElsewhere(BaseModel):
+    """Somebody who is present in KP Front and assigned somewhere else here."""
+
+    personnel_id: uuid.UUID
+    name: str
+    since: datetime | None = None
+    holder_id: uuid.UUID
+    holder: str
+
+
+class FrontContact(BaseModel):
+    name: str = ""
+    phone: str = ""
+
+
+class FrontPhoto(BaseModel):
+    """A photo from KP Front, read like any other at `/api/photos/{incident_id}/{filename}`."""
+
+    incident_id: uuid.UUID
+    filename: str
 
 
 class KpFrontLinkView(BaseModel):
@@ -34,12 +61,30 @@ class KpFrontLinkView(BaseModel):
     closed_at: datetime | None = None
     #: KP Front closed it, and nobody answered that here yet.
     ask_end: bool = False
+    present: list[FrontPerson] = Field(default_factory=list)
+    elsewhere: list[FrontElsewhere] = Field(default_factory=list)
+    photos: list[FrontPhoto] = Field(default_factory=list)
+    #: The card's contact is the one from KP Front, since then.
+    contact_from_front_at: datetime | None = None
+    #: Changed in both apps: KP Front's value, while the card shows its own.
+    contact_question: FrontContact | None = None
+    #: The address of KP Front, after one of the two decided to keep its own.
+    address_differs: str | None = None
 
 
 class LinkAnswer(BaseModel):
     """One tap on the card."""
 
     front_id: uuid.UUID
-    action: Literal["connect", "decline", "count", "release", "reconnect", "keep_open", "own_rapport"]
+    action: Literal[
+        "connect", "decline", "count", "release", "reconnect", "keep_open", "own_rapport", "contact", "person"
+    ]
     #: keep_open: the end that was answered.
     closed_at: AwareDatetime | None = None
+    #: contact, person: KP Front's side counts («Übernehmen», «Hierher umteilen»), or ours stays.
+    take: bool = False
+    #: contact: the value that was answered.
+    contact: FrontContact | None = None
+    #: person: who, and where they were shown.
+    personnel_id: uuid.UUID | None = None
+    holder_id: uuid.UUID | None = None

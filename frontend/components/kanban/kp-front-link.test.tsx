@@ -32,6 +32,12 @@ const LINK: Link = {
   offer_own_rapport: false,
   closed_at: null,
   ask_end: false,
+  present: [],
+  elsewhere: [],
+  photos: [],
+  contact_from_front_at: null,
+  contact_question: null,
+  address_differs: null,
 }
 
 const card = (parts: Partial<Operation>) =>
@@ -88,5 +94,33 @@ describe("KpFrontLinkBlock", () => {
     show(card({ kpFrontQuestion: question }), false)
     expect(screen.getByTestId("kp-front-question")).toHaveTextContent("In KP Front: Brand · Teststrasse 1")
     expect(screen.queryByRole("button")).toBeNull()
+  })
+
+  it("names who is present and who leads", () => {
+    show(card({ kpFrontLink: { ...LINK, present: [{ name: "Muster Anna", leads: true }, { name: "Gast Gerda", leads: false }] } }))
+    expect(screen.getByText("Anwesend · 2")).toBeInTheDocument()
+    expect(screen.getByText("Muster Anna (EL), Gast Gerda")).toBeInTheDocument()
+  })
+
+  it("asks about somebody at two places, and moves nobody without the tap", async () => {
+    const person = { personnel_id: "p1", name: "Probe Carla", since: "2026-12-01T18:59:00", holder_id: "c2", holder: "Poststrasse 6" }
+    show(card({ kpFrontLink: { ...LINK, elsewhere: [person] } }))
+    expect(screen.getByTestId("kp-front-question")).toHaveTextContent("KP Front: hier anwesend seit 18:59.")
+    expect(screen.getByTestId("kp-front-link-band")).toHaveTextContent("Probe Carla steht an zwei Orten")
+    const reply = { front_id: "f1", action: "person", personnel_id: "p1", holder_id: "c2" }
+    await userEvent.click(screen.getByRole("button", { name: "Bei Poststrasse 6 lassen" }))
+    expect(answerKpFrontLink).toHaveBeenLastCalledWith("c1", { ...reply, take: false })
+    await userEvent.click(screen.getByRole("button", { name: "Hierher umteilen" }))
+    expect(answerKpFrontLink).toHaveBeenLastCalledWith("c1", { ...reply, take: true })
+  })
+
+  it("shows both contacts and answers for the one that was on screen", async () => {
+    const theirs = { name: "Beispiel Beat", phone: "061 222 22 22" }
+    show(card({ contact: "Probe Carla", contactPhone: "", kpFrontLink: { ...LINK, contact_question: theirs } }))
+    const question = screen.getByTestId("kp-front-question")
+    expect(question).toHaveTextContent("Hier: Probe Carla")
+    expect(question).toHaveTextContent("In KP Front: Beispiel Beat · 061 222 22 22")
+    await userEvent.click(screen.getByRole("button", { name: "Diesen behalten" }))
+    expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "contact", contact: theirs, take: false })
   })
 })

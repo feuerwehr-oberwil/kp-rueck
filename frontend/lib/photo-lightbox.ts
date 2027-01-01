@@ -7,9 +7,9 @@
  */
 
 /** Where a photo came from – the viewer shows the Reko photos first, then the Rapport's. */
-export type PhotoGroup = 'reko' | 'rapport'
+export type PhotoGroup = 'reko' | 'rapport' | 'front'
 
-export const PHOTO_GROUPS: readonly PhotoGroup[] = ['reko', 'rapport']
+export const PHOTO_GROUPS: readonly PhotoGroup[] = ['reko', 'rapport', 'front']
 
 /** One photo the viewer can show. `by`/`at` are the report's author and time, when known. */
 export interface ViewerPhoto {
@@ -83,7 +83,7 @@ export function releaseIntent(
 }
 
 /**
- * The viewer's line-up: Reko photos, then Rapport photos, each group in its report's order.
+ * The viewer's line-up: Reko photos, then Rapport photos, then KP Front's, each group in its report's order.
  * A filename listed twice in a group shows once.
  */
 export function lineUp(groups: Partial<Record<PhotoGroup, ViewerPhoto[]>>): ViewerPhoto[] {

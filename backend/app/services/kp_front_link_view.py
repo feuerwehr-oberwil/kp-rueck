@@ -17,9 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import live_link
 from ..config import settings
 from ..environment import ROLE_STANDBY, blocked_reason, deployment_role
-from ..live_link import Place, State
-from ..models import Incident, KpFrontLink
-from ..schemas.kp_front_link import KpFrontLinkView
+from ..live_link import Address, Contact, Place, Shared, State, Track
+from ..models import Incident, KpFrontLink, KpFrontPhoto
+from ..schemas.kp_front_link import (
+    FrontContact,
+    FrontElsewhere,
+    FrontPerson,
+    FrontPhoto,
+    KpFrontLinkView,
+)
 from .merge_links import MAX_HOPS
 
 #: After this long without KP Front the card offers a Rapport of its own.
@@ -32,6 +38,26 @@ class SetLeader(BaseModel):
     personnel_id: uuid.UUID
     before: uuid.UUID | None = None
     before_manual: bool = False
+
+
+class Joined(BaseModel):
+    """Somebody present in KP Front who is on the card."""
+
+    #: The stay that was looked at, so nobody is put back on the card twice.
+    since: AwareDatetime | None = None
+    #: The crew row the link wrote; None when somebody here had assigned them.
+    assignment_id: uuid.UUID | None = None
+
+
+class Elsewhere(BaseModel):
+    """Somebody present in KP Front who is on another Einsatz or Auftrag here."""
+
+    personnel_id: uuid.UUID
+    name: str
+    since: AwareDatetime | None = None
+    holder_id: uuid.UUID
+    on_auftrag: bool = False
+    holder: str
 
 
 class Answers(BaseModel):
@@ -48,6 +74,15 @@ class Answers(BaseModel):
     #: The state came while another Einsatz counted on the card: it is not on the card yet.
     waiting: bool = False
     leader: SetLeader | None = None
+    #: The values both apps may write (kp_front_link_fields).
+    tracks: dict[Shared, Track] = Field(default_factory=dict)
+    contact_before: Contact | None = None
+    #: The address the link asked about on the card.
+    offered: str | None = None
+    #: By the person's id: who joined from KP Front, and «Bei … lassen» with the Einsatz it was said for.
+    joined: dict[uuid.UUID, Joined] = Field(default_factory=dict)
+    stay: dict[uuid.UUID, uuid.UUID] = Field(default_factory=dict)
+    elsewhere: list[Elsewhere] = Field(default_factory=list)
 
 
 def enabled() -> bool:
@@ -123,10 +158,33 @@ async def links_by_card(db: AsyncSession) -> dict[uuid.UUID, list[KpFrontLink]]:
     return found
 
 
+def _show_shared(view: KpFrontLinkView, card: Incident, state: State, tracks: dict[Shared, Track]) -> None:
+    """What the card says of the values both apps may write."""
+    key = live_link.value_key
+    mine = key(Contact(name=(card.contact or "")[:500], phone=card.contact_phone or ""))
+    track, theirs = tracks.get("contact", Track()), key(state.contact)
+    if mine and mine == track.taken:
+        view.contact_from_front_at = track.taken_at
+    if state.contact and live_link.judge("contact", track, mine, theirs, state.refused.get("contact")) == "both":
+        view.contact_question = FrontContact(name=state.contact.name, phone=state.contact.phone)
+    own = key(Address(address=(card.location_address or "")[:1000]))
+    if state.address and own and not live_link.same_value("address", own, key(state.address)):
+        there = state.refused.get("address")
+        decided = tracks.get("address", Track()).refused or (there and live_link.same_value("address", there, own))
+        if decided and card.new_address is None:
+            view.address_differs = state.address.address
+
+
 def _view(
-    link: KpFrontLink, *, status: Literal["linked", "released"], now: datetime, complete: bool
+    link: KpFrontLink,
+    *,
+    status: Literal["linked", "released"],
+    now: datetime,
+    card: Incident,
+    photos: Sequence[KpFrontPhoto] = (),
 ) -> KpFrontLinkView:
     state, answers = state_of(link), answers_of(link)
+    complete = card.status == "complete"
     if status == "released" or state is None:
         return _named(link, status)
     report = state.report
@@ -134,7 +192,7 @@ def _view(
     # Closed in both with a complete Rapport: nothing more is to come, so nothing is missing.
     silent = not (ended and report and report.done) and live_link.silent(link.in_at, now, closed=ended)
     in_front = report is not None and not answers.own_rapport
-    return _named(link, status).model_copy(
+    view = _named(link, status).model_copy(
         update={
             "silent": silent,
             "leader_name": state.leader.name if state.leader else None,
@@ -152,8 +210,18 @@ def _view(
             ),
             "closed_at": state.closed_at,
             "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
+            "present": [
+                FrontPerson(name=person.name, leads=bool(state.leader and live_link.same_person(person, state.leader)))
+                for person in state.people or []
+            ],
+            "elsewhere": []
+            if complete
+            else [FrontElsewhere(**row.model_dump(exclude={"on_auftrag"})) for row in answers.elsewhere],
+            "photos": [FrontPhoto(incident_id=p.incident_id, filename=f"{p.photo_id}.jpg") for p in photos],
         }
     )
+    _show_shared(view, card, state, answers.tracks)
+    return view
 
 
 def _named(link: KpFrontLink, status: Literal["linked", "released", "same", "which"]) -> KpFrontLinkView:
@@ -201,15 +269,22 @@ async def views(
             on_card.setdefault(card_id, []).append(link)
         elif card_id is None and link.candidate_id in by_id and not link.released:
             found.setdefault(link.candidate_id, CardLink()).question = _named(link, "same")
+    photos: dict[uuid.UUID, list[KpFrontPhoto]] = {}
+    for photo in await db.scalars(
+        select(KpFrontPhoto)
+        .where(KpFrontPhoto.front_id.in_([link.front_id for links in on_card.values() for link in links]))
+        .order_by(KpFrontPhoto.taken_at, KpFrontPhoto.photo_id)
+    ):
+        photos.setdefault(photo.front_id, []).append(photo)
     for card_id, links in on_card.items():
-        complete = by_id[card_id].status == "complete"
+        card = by_id[card_id]
         connected = [link for link in links if not link.released]
         entry = found.setdefault(card_id, CardLink())
         if not connected:
-            entry.link = _view(links[0], status="released", now=now, complete=complete)
+            entry.link = _view(links[0], status="released", now=now, card=card)
             continue
         counts, ask = active(card_id, connected)
-        entry.link = _view(counts, status="linked", now=now, complete=complete)
+        entry.link = _view(counts, status="linked", now=now, card=card, photos=photos.get(counts.front_id, []))
         if ask is not None:
             entry.question = _named(ask, "which")
     return found

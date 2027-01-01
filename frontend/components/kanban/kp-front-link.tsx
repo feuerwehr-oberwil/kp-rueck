@@ -10,6 +10,7 @@
  */
 
 import { useState, type ReactNode } from 'react'
+import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { toast } from 'sonner'
 
@@ -21,8 +22,10 @@ import type { ApiKpFrontAnswer } from '@/lib/api/types/incidents'
 import { useOperations, type Operation } from '@/lib/contexts/operations-context'
 import { useIntlLocale } from '@/lib/date-locale'
 import { formatTime } from '@/lib/format-time'
+import { usePhotoViewer, useRegisterPhotos } from '@/lib/hooks/use-photo-viewer'
 import { WALL_TEXT_WRAP } from '@/lib/kanban-utils'
 import { rapportIsInFront } from '@/lib/rapport-visibility'
+import { rekoPhotoUrl } from '@/lib/reko-photos'
 import { cn } from '@/lib/utils'
 
 /** One answer at a time; the card is read again after it, also after a refusal. */
@@ -107,8 +110,18 @@ export function KpFrontLinkBlock({
 
       {linked && (
         <dl className={cn('space-y-2', link.silent && 'opacity-60')}>
-          {link.leader_name && <Row label={t('leader')}>{link.leader_name}</Row>}
+          {link.present.length > 0 && (
+            <Row label={t('present', { count: link.present.length })}>
+              {link.present.map((person) => (person.leads ? t('presentLeads', { name: person.name }) : person.name)).join(', ')}
+            </Row>
+          )}
+          {link.leader_name && !link.present.some((person) => person.leads) && <Row label={t('leader')}>{link.leader_name}</Row>}
           {link.on_site_since && <Row label={t('onSite')}>{time(link.on_site_since)}</Row>}
+          {link.address_differs && (
+            <Row label={t('addressDiffers')}>
+              <AddressText text={link.address_differs} />
+            </Row>
+          )}
           {link.summary && (
             <Row label={t('summary')}>
               <span className="whitespace-pre-wrap">{link.summary}</span>
@@ -126,7 +139,8 @@ export function KpFrontLinkBlock({
               )}
             </Row>
           )}
-          {heard && !link.rapport_in_front && !link.summary && !link.leader_name && (
+          {link.photos.length > 0 && <FrontPhotos photos={link.photos} />}
+          {heard && !link.rapport_in_front && link.present.length === 0 && !link.summary && !link.leader_name && (
             <p className="text-sm text-muted-foreground">{t('nothingYet')}</p>
           )}
         </dl>
@@ -142,6 +156,36 @@ export function KpFrontLinkBlock({
         >
           {t('ownRapport')}
         </Button>
+      )}
+
+      {linked &&
+        link.elsewhere.map((person) => {
+          const reply = { front_id: link.front_id, action: 'person', personnel_id: person.personnel_id, holder_id: person.holder_id } as const
+          return (
+            <Question
+              key={person.personnel_id}
+              title={t('elsewhereTitle', { name: person.name })}
+              actions={
+                canEdit && (
+                  <>
+                    <Button size="sm" className={FILLED} disabled={busy} onClick={() => void answer({ ...reply, take: true })}>
+                      {t('elsewhereMove')}
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: false })}>
+                      {t('elsewhereStay', { holder: person.holder })}
+                    </Button>
+                  </>
+                )
+              }
+            >
+              <p>{person.since ? t('elsewhereFront', { time: time(person.since) }) : t('elsewhereFrontNow')}</p>
+              <p>{t('elsewhereHere', { holder: person.holder })}</p>
+            </Question>
+          )
+        })}
+
+      {linked && link.contact_question && (
+        <ContactQuestion operation={operation} canEdit={canEdit} busy={busy} answer={answer} link={link} theirs={link.contact_question} />
       )}
 
       {linked && link.ask_end && link.closed_at && (
@@ -258,6 +302,92 @@ export function KpFrontLinkBlock({
       )}
     </section>
   )
+}
+
+type LinkView = NonNullable<Operation['kpFrontLink']>
+
+/** The contact was changed in both apps: both values, and one tap for one of them. */
+function ContactQuestion({
+  operation,
+  canEdit,
+  busy,
+  answer,
+  link,
+  theirs,
+}: {
+  operation: Operation
+  canEdit: boolean
+  busy: boolean
+  answer: (reply: ApiKpFrontAnswer) => Promise<void>
+  link: LinkView
+  theirs: NonNullable<LinkView['contact_question']>
+}) {
+  const t = useTranslations('kanban.kpFrontLink')
+  const words = (name: string, phone: string) => [name, phone].map((part) => part.trim()).filter(Boolean).join(' · ') || t('contactEmpty')
+  const reply = { front_id: link.front_id, action: 'contact', contact: theirs } as const
+  return (
+    <Question
+      title={t('contactTitle')}
+      actions={
+        canEdit && (
+          <>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: true })}>
+              {t('contactTake')}
+            </Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: false })}>
+              {t('contactKeep')}
+            </Button>
+          </>
+        )
+      }
+    >
+      <p>{`${t('contactHere')}: ${words(operation.contact, operation.contactPhone)}`}</p>
+      <p>{`${t('inFront')}: ${words(theirs.name, theirs.phone)}`}</p>
+    </Question>
+  )
+}
+
+/** The photos KP Front took; a tap opens the card's photo viewer. */
+function FrontPhotos({ photos }: { photos: LinkView['photos'] }) {
+  const t = useTranslations('kanban.kpFrontLink')
+  const open = usePhotoViewer()
+  useRegisterPhotos(
+    'front',
+    photos.map(({ incident_id, filename }) => ({
+      group: 'front' as const,
+      filename,
+      src: rekoPhotoUrl(incident_id, filename),
+      by: null,
+      at: null,
+    })),
+  )
+  return (
+    <Row label={t('photos', { count: photos.length })}>
+      <span className="flex flex-wrap gap-1.5">
+        {photos.map(({ incident_id, filename }, index) => (
+          <button
+            key={filename}
+            type="button"
+            disabled={!open}
+            onClick={() => open?.('front', filename)}
+            className="relative size-14 overflow-hidden rounded-md hover:opacity-80"
+          >
+            {/* unoptimized: the backend's origin is not known at build time */}
+            <Image src={rekoPhotoUrl(incident_id, filename)} alt={t('photoAlt', { number: index + 1 })} fill sizes="56px" unoptimized className="object-cover" />
+          </button>
+        ))}
+      </span>
+    </Row>
+  )
+}
+
+/** «aus KP Front · 19:20» under the contact while the card holds the one from there. */
+export function ContactFromFront({ operation }: { operation: Operation }) {
+  const t = useTranslations('kanban.kpFrontLink')
+  const locale = useIntlLocale()
+  const at = operation.kpFrontLink?.contact_from_front_at
+  if (!at) return null
+  return <p className="text-xs text-muted-foreground">{t('contactFrom', { time: formatTime(new Date(at), locale) })}</p>
 }
 
 /** How a question names an Einsatz of KP Front: its time, title and address. */

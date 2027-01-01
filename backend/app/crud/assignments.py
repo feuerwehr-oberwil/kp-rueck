@@ -198,8 +198,8 @@ async def assign_resource(
     incident_id: uuid.UUID,
     resource_type: str,  # 'personnel', 'vehicle', 'material'
     resource_id: uuid.UUID,
-    current_user: User,
-    request: Request,
+    current_user: User | None,
+    request: Request | None,
     *,
     exclusive: bool = False,
 ) -> IncidentAssignment:
@@ -292,7 +292,7 @@ async def assign_resource(
         incident_id=incident_id,
         resource_type=resource_type,
         resource_id=resource_id,
-        assigned_by=current_user.id,
+        assigned_by=current_user.id if current_user else None,
     )
     db.add(assignment)
     try:
@@ -1219,7 +1219,7 @@ async def transfer_assignments(
     source_incident_id: uuid.UUID,
     target_incident_id: uuid.UUID,
     current_user: User,
-    request: Request,
+    request: Request | None,
     only_assignment_ids: list[uuid.UUID] | None = None,
     exclusive: bool = False,
 ) -> dict[str, Any]:

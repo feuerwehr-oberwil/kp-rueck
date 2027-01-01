@@ -303,6 +303,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alarms/link/{incident_id}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Link Photo
+         * @description One photo a connected card names in its state, for KP Front. Any other one is a 404.
+         */
+        get: operations["read_link_photo_api_alarms_link__incident_id__photos__photo_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -6649,6 +6669,15 @@ export interface components {
              */
             only_unassigned?: boolean;
         };
+        /** Address */
+        Address: {
+            /** Address */
+            address: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+        };
         /** AddressSuggestion */
         AddressSuggestion: {
             /** Id */
@@ -7576,6 +7605,22 @@ export interface components {
         ConsentUpdate: {
             /** Consent */
             consent: string;
+        };
+        /**
+         * Contact
+         * @description Who called or is the Kontaktperson, and the number: one value, never two.
+         */
+        Contact: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone?: string;
         };
         /** CostSnapshotEntry */
         CostSnapshotEntry: {
@@ -9793,6 +9838,64 @@ export interface components {
             status?: string | null;
             trigger: components["schemas"]["FireHubTrigger"];
         };
+        /** FrontContact */
+        FrontContact: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone?: string;
+        };
+        /**
+         * FrontElsewhere
+         * @description Somebody who is present in KP Front and assigned somewhere else here.
+         */
+        FrontElsewhere: {
+            /**
+             * Personnel Id
+             * Format: uuid
+             */
+            personnel_id: string;
+            /** Name */
+            name: string;
+            /** Since */
+            since?: string | null;
+            /**
+             * Holder Id
+             * Format: uuid
+             */
+            holder_id: string;
+            /** Holder */
+            holder: string;
+        };
+        /** FrontPerson */
+        FrontPerson: {
+            /** Name */
+            name: string;
+            /**
+             * Leads
+             * @default false
+             */
+            leads?: boolean;
+        };
+        /**
+         * FrontPhoto
+         * @description A photo from KP Front, read like any other at `/api/photos/{incident_id}/{filename}`.
+         */
+        FrontPhoto: {
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Filename */
+            filename: string;
+        };
         /**
          * GaugeOut
          * @description The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in.
@@ -11259,6 +11362,17 @@ export interface components {
              * @default false
              */
             ask_end?: boolean;
+            /** Present */
+            present?: components["schemas"]["FrontPerson"][];
+            /** Elsewhere */
+            elsewhere?: components["schemas"]["FrontElsewhere"][];
+            /** Photos */
+            photos?: components["schemas"]["FrontPhoto"][];
+            /** Contact From Front At */
+            contact_from_front_at?: string | null;
+            contact_question?: components["schemas"]["FrontContact"] | null;
+            /** Address Differs */
+            address_differs?: string | null;
         };
         /**
          * KpFrontPreview
@@ -11313,9 +11427,19 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "connect" | "decline" | "count" | "release" | "reconnect" | "keep_open" | "own_rapport";
+            action: "connect" | "decline" | "count" | "release" | "reconnect" | "keep_open" | "own_rapport" | "contact" | "person";
             /** Closed At */
             closed_at?: string | null;
+            /**
+             * Take
+             * @default false
+             */
+            take?: boolean;
+            contact?: components["schemas"]["FrontContact"] | null;
+            /** Personnel Id */
+            personnel_id?: string | null;
+            /** Holder Id */
+            holder_id?: string | null;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -12023,6 +12147,8 @@ export interface components {
             name: string;
             /** Ids */
             ids?: string[];
+            /** Since */
+            since?: string | null;
         };
         /**
          * Personnel
@@ -12262,6 +12388,19 @@ export interface components {
             status?: "available" | "unavailable";
             /** Tags */
             tags?: string[] | null;
+        };
+        /**
+         * Photo
+         * @description A photo taken in the sender's app, by the sender's id. Never one it got from the receiver.
+         */
+        Photo: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** At */
+            at?: string | null;
         };
         /**
          * Place
@@ -14307,6 +14446,18 @@ export interface components {
             /** On Site Since */
             on_site_since?: string | null;
             report?: components["schemas"]["Report"] | null;
+            address?: components["schemas"]["Address"] | null;
+            contact?: components["schemas"]["Contact"] | null;
+            /** Refused */
+            refused?: {
+                [key: string]: string;
+            };
+            /** People */
+            people?: components["schemas"]["Person"][] | null;
+            /** Vehicles */
+            vehicles?: string[] | null;
+            /** Photos */
+            photos?: components["schemas"]["Photo"][] | null;
         };
         /**
          * StationDeviceCreate
@@ -16172,6 +16323,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
+                };
+            };
+        };
+    };
+    read_link_photo_api_alarms_link__incident_id__photos__photo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The part or parts of the photo that `Range` asked for. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "multipart/byteranges": string;
+                };
+            };
+            /** @description An id is not valid. Or `Range` cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The alarm secret is missing or wrong. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The link is off, or the card does not name this photo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The photo has no such part. */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */

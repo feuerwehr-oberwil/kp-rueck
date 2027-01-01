@@ -77,6 +77,7 @@ SKIPPED_TABLES = frozenset(
         "feld_code_attempts",
         # The live link to KP Front belongs to the hosted board and waits while a box leads.
         "kp_front_links",
+        "kp_front_photos",
     }
 )
 

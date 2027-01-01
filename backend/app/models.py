@@ -1092,6 +1092,19 @@ class KpFrontLink(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class KpFrontPhoto(Base):
+    """A photo the live link read from KP Front; the file lies with the card's other photos."""
+
+    __tablename__ = "kp_front_photos"
+
+    photo_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    front_id: Mapped[UUID] = mapped_column(
+        ForeignKey("kp_front_links.front_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    incident_id: Mapped[UUID] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False)
+    taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class IncidentGroup(Base):
     """Auftrag - an ordered, lightweight container grouping incidents into a route.
 

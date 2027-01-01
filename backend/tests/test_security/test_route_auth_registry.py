@@ -87,6 +87,7 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
     # --- Machines -------------------------------------------------------------------------
     ("POST", "/api/alarms"): WEBHOOK,
     ("POST", "/api/alarms/link"): WEBHOOK,
+    ("GET", "/api/alarms/link/{incident_id}/photos/{photo_id}"): WEBHOOK,
     ("POST", "/api/divera/webhook"): WEBHOOK,
     ("POST", "/api/firehub/webhook"): WEBHOOK,
     ("GET", "/api/print/config/"): PRINT_AGENT,
