@@ -362,7 +362,8 @@ Grad und einem Klick zum Einchecken. «Kommt nicht» wird nicht angezeigt; es z�
 späteres Nein ein früheres Ja aufhebt. Keine Antwortzeit, keine geschätzte Ankunft, keine
 Status-Namen, keine Notizen. Wer an diesem Ereignis schon anwesend war – auch wer wieder gegangen
 ist –, fällt heraus. Es zählen nur Alarme der letzten 6 Stunden (nach DIVERA-Alarmzeit); bei
-mehreren Alarmen gilt pro Person der neuere Alarm. **Eine DIVERA-Antwort meldet nie jemanden an**;
+mehreren Alarmen gilt pro verknüpfter Person der neuere Alarm; Unverknüpfte zählen mit dem höchsten
+Stand eines Alarms, ihr späteres Nein zieht dort nichts ab. **Eine DIVERA-Antwort meldet nie jemanden an**;
 anwesend ist man erst durch den Klick an der Tafel oder den Check-in-Link.
 
 - **Quelle:** dieselbe `GET /alarms`-Antwort, die der Fallback-Poll ohnehin holt (nur solange
