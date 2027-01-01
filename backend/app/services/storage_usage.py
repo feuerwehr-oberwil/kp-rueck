@@ -16,6 +16,8 @@ Ereignis), so both are cached process-wide for ``CACHE_TTL_SECONDS``: a photo tr
 ``stat`` per file and ``pg_database_size`` stats every relation file of the database. Disk
 usage moves in minutes, not seconds — measuring it per Ereignis per tick would be pure waste.
 A single lock keeps concurrent readers from stampeding into the same measurement.
+
+``disk_status`` is the other question: how much room the photo volume has LEFT, whatever fills it.
 """
 
 from __future__ import annotations
@@ -23,12 +25,16 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import shutil
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from ..config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -144,3 +150,41 @@ def reset_storage_usage_cache() -> None:
 def format_gb(num_bytes: int) -> str:
     """German-formatted GB with one decimal, e.g. ``4,7``."""
     return f"{num_bytes / BYTES_PER_GB:.1f}".replace(".", ",")
+
+
+#: Below this share of free disk, /health reports «low» and the heartbeat tells the monitor
+#: (background/heartbeat.py). Chosen so there is room to act — Postgres stops writing when the
+#: volume actually fills, and on a station box the database, the photos and the pre-migration
+#: dumps all share one disk.
+DISK_WARN_FREE_RATIO = 0.10
+
+
+def disk_status() -> dict[str, Any]:
+    """
+    Free space on the volume holding uploaded photos (the same disk as the database on a
+    single-box deployment).
+
+    Deliberately advisory in /health: it never changes the HTTP status. A nearly-full disk is a
+    problem that has not happened yet, and failing the health check over it would take the board
+    down during an operation to warn about a disk that still works.
+    """
+    probe = os.path.abspath(settings.photos_dir)
+    # disk_usage needs an existing path; climb to the nearest existing ancestor.
+    while probe and not os.path.exists(probe):
+        parent = os.path.dirname(probe)
+        if parent == probe:
+            break
+        probe = parent
+    try:
+        usage = shutil.disk_usage(probe or os.sep)
+    except OSError:
+        logger.warning("disk_usage failed for %s", probe, exc_info=True)
+        return {"status": "unknown"}
+
+    free_ratio = usage.free / usage.total if usage.total else 0.0
+    return {
+        "status": "low" if free_ratio < DISK_WARN_FREE_RATIO else "ok",
+        "free_bytes": usage.free,
+        "total_bytes": usage.total,
+        "free_percent": round(free_ratio * 100, 1),
+    }
