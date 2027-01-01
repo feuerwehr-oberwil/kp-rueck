@@ -35,6 +35,7 @@ from app.models import (
 )
 from app.services.tokens import generate_link_token
 from tests.conftest import feld_device_token
+from tests.notes import note_lines, operator_note
 
 # Oberwil, Hauptstrasse. 0.0001° of latitude is ~11 m.
 LAT, LNG = Decimal("47.51500000"), Decimal("7.55600000")
@@ -174,14 +175,19 @@ class TestMergeBeforeACardExists:
     async def test_the_report_becomes_a_nachtrag_and_no_card(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
     ) -> None:
-        target = await _card(db_session, test_event, internal_notes="Zufahrt hinten")
+        target = await _card(db_session, test_event)
+        await operator_note(db_session, target, "Zufahrt hinten")
+        await db_session.commit()
         response = await _merge_new(editor_client, test_event, target)
         assert response.status_code == 200, response.text
         body = response.json()
 
-        notes = body["target"]["internal_notes"]
-        assert notes.startswith("Zufahrt hinten\nWeitere Meldung ")
-        assert "(Telefon): Wasser im Keller · Hauptstr. 6 · Melder: Meier, 079 123 45 67" in notes
+        # Newest first: the Nachtrag is its own entry above the operator's, by «Nachtrag».
+        nachtrag, own = body["target"]["notes"]
+        assert (own["text"], own["author"], own["origin"]) == ("Zufahrt hinten", "Keller Max", None)
+        assert (nachtrag["author"], nachtrag["origin"]) == ("Nachtrag", "merge")
+        assert nachtrag["text"].startswith("Weitere Meldung ")
+        assert "(Telefon): Wasser im Keller · Hauptstr. 6 · Melder: Meier, 079 123 45 67" in nachtrag["text"]
         # The empty Melder on the card is filled; the card's own data is not touched otherwise.
         assert body["target"]["contact"] == "Meier"
         assert body["target"]["contact_phone"] == "079 123 45 67"
@@ -215,7 +221,7 @@ class TestMergeBeforeACardExists:
         body = (await _merge_new(editor_client, test_event, target)).json()
         assert body["target"]["contact"] == "Huber"
         assert body["target"]["contact_phone"] == "061 000 00 00"
-        assert "Melder: Meier, 079 123 45 67" in body["target"]["internal_notes"]
+        assert "Melder: Meier, 079 123 45 67" in body["target"]["notes"][0]["text"]
 
     async def test_refused_into_another_ereignis(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
@@ -255,7 +261,7 @@ class TestMergeAFlaggedCardAndUndo:
 
         merged = await editor_client.post(f"/api/incidents/{dup.id}/merge", json={"target_id": str(target.id)})
         assert merged.status_code == 200, merged.text
-        assert "(Divera 4711): Keller voll" in merged.json()["target"]["internal_notes"]
+        assert "(Divera 4711): Keller voll" in merged.json()["target"]["notes"][0]["text"]
         assert merged.json()["target"]["contact"] == "Meier"
 
         # The Verlauf of the target says so, and offers «Trennen».
@@ -268,11 +274,12 @@ class TestMergeAFlaggedCardAndUndo:
         # A plain restore would leave the report on the board twice.
         assert (await editor_client.post(f"/api/incidents/{dup.id}/restore")).status_code == 409
 
-        # The operator typed under the Nachtrag meanwhile — that line survives the undo.
-        await editor_client.patch(
-            f"/api/incidents/{target.id}",
-            json={"internal_notes": merged.json()["target"]["internal_notes"] + "\nSchlüssel beim Hauswart"},
+        # The operator wrote a Notiz after the Nachtrag — that entry survives the undo.
+        written = await editor_client.post(
+            f"/api/events/{test_event.id}/journal",
+            json={"client_id": "n1", "text": "Schlüssel beim Hauswart", "incident_id": str(target.id)},
         )
+        assert written.status_code == 201, written.text
 
         undone = await editor_client.post(f"/api/incidents/{dup.id}/unmerge")
         assert undone.status_code == 200, undone.text
@@ -282,7 +289,7 @@ class TestMergeAFlaggedCardAndUndo:
         assert body["restored"]["source_ref"] == "4711"
         # Back next to the card, still flagged — the reason it was merged has not gone away.
         assert body["restored"]["possible_duplicate_of_id"] == str(target.id)
-        assert body["target"]["internal_notes"] == "Schlüssel beim Hauswart"
+        assert [note["text"] for note in body["target"]["notes"]] == ["Schlüssel beim Hauswart"]
         assert body["target"]["contact"] is None
 
         board = await editor_client.get("/api/incidents/", params={"event_id": str(test_event.id)})
@@ -296,18 +303,38 @@ class TestMergeAFlaggedCardAndUndo:
         assert [e["merge_active"] for e in timeline if e["event_type"] == "merge"] == [False]
         assert [e["event_type"] for e in timeline if e["event_type"] == "unmerge"] == ["unmerge"]
 
-    async def test_an_edited_nachtrag_stays_where_the_operator_left_it(
+    async def test_a_corrected_nachtrag_leaves_the_card_with_the_merge_and_stays_in_the_verlauf(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
     ) -> None:
         target = await _card(db_session, test_event)
         body = (await _merge_new(editor_client, test_event, target)).json()
-        await editor_client.patch(
-            f"/api/incidents/{target.id}",
-            json={"internal_notes": body["target"]["internal_notes"] + " – erledigt"},
+        nachtrag = body["target"]["notes"][0]
+        corrected = await editor_client.post(
+            f"/api/events/{test_event.id}/journal/{nachtrag['id']}/corrections",
+            json={"client_id": "c1", "text": nachtrag["text"] + " – erledigt"},
         )
+        assert corrected.status_code == 201, corrected.text
+
         undone = (await editor_client.post(f"/api/incidents/{body['merged_incident_id']}/unmerge")).json()
-        assert undone["note_removed"] is False
-        assert undone["target"]["internal_notes"].endswith(" – erledigt")
+        assert undone["note_removed"] is True
+        assert undone["target"]["notes"] == []
+        journal = (await editor_client.get(f"/api/events/{test_event.id}/journal")).json()["entries"]
+        assert [e["text"] for e in journal if e["kind"] == "manual"] == [
+            nachtrag["text"],
+            nachtrag["text"] + " – erledigt",
+        ]
+
+    async def test_a_second_merge_of_the_same_report_shows_one_nachtrag(
+        self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ) -> None:
+        target = await _card(db_session, test_event)
+        dup = await _card(db_session, test_event, address="Hauptstr. 6", description="Keller voll")
+        for attempt in range(2):
+            merged = await editor_client.post(f"/api/incidents/{dup.id}/merge", json={"target_id": str(target.id)})
+            assert merged.status_code == 200, merged.text
+            if attempt == 0:
+                assert (await editor_client.post(f"/api/incidents/{dup.id}/unmerge")).status_code == 200
+        assert len(merged.json()["target"]["notes"]) == 1
 
     async def test_kein_duplikat_clears_the_flag_and_is_audited(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
@@ -341,8 +368,7 @@ class TestAutomaticDoorsFlagAndNeverMerge:
         await db_session.refresh(created)
         assert created.deleted_at is None
         assert created.possible_duplicate_of_id == target.id
-        await db_session.refresh(target)
-        assert target.internal_notes is None
+        assert await note_lines(db_session, target.id) == []
 
     async def test_webhook_auto_attach_creates_and_flags(self, client: AsyncClient, db_session: AsyncSession) -> None:
         event = Event(
@@ -424,7 +450,7 @@ class TestPoolAttach:
             )
         assert response.status_code == 201, response.text
         assert response.json()["id"] == str(target.id)
-        assert "(Divera 777): ELEMENTAR Wasser im Keller · Keller überflutet" in response.json()["internal_notes"]
+        assert "(Divera 777): ELEMENTAR Wasser im Keller · Keller überflutet" in response.json()["notes"][0]["text"]
 
         await db_session.refresh(emergency)
         assert emergency.attached_to_event_id == test_event.id
@@ -460,8 +486,7 @@ class TestPoolAttach:
         body = response.json()
         assert body["id"] != str(target.id)
         assert body["possible_duplicate_of_id"] == str(target.id)
-        await db_session.refresh(target)
-        assert target.internal_notes is None
+        assert await note_lines(db_session, target.id) == []
 
 
 class TestFeld:
@@ -497,8 +522,10 @@ class TestFeld:
         assert response.status_code == 201, response.text
         assert response.json()["merged_into"] == str(target.id)
         assert response.json()["takeover"] == "none"
+        ((text, author, origin),) = await note_lines(db_session, target.id)
+        assert "(Feld · Brunner Marco): Ast auf Fahrbahn" in text
+        assert (author, origin) == ("Nachtrag", "merge")
         await db_session.refresh(target)
-        assert "(Feld · Brunner Marco): Ast auf Fahrbahn" in target.internal_notes
         # The take-over is not run on a merged Meldung.
         assert target.status == "incoming"
         # The bell says «Nachtrag» on the card it went into, as facts the client words.

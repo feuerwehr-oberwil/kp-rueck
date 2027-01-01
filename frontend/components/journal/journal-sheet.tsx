@@ -430,6 +430,7 @@ function JournalRow({
   onRestore?: () => Promise<void>
 }) {
   const t = useTranslations("journal")
+  const tNotes = useTranslations("notes")
   const { entry } = line
   const [restoring, setRestoring] = useState(false)
   const [showOriginal, setShowOriginal] = useState(false)
@@ -446,7 +447,11 @@ function JournalRow({
   // Who wrote it — for what a PERSON said (a manual line, a Reko report). On the board's own
   // rows it would read «Demo Bearbeiter» three hundred times (the PDF dropped it for that);
   // there it is the row's tooltip instead.
-  const author = entry.kind === "manual" || entry.kind === "reko" ? entry.author_name : null
+  // The free text an Einsatz had before Notizen were entries has no author: «übernommen».
+  const takenOver = entry.kind === "manual" && entry.data?.origin === "taken_over"
+  const author = takenOver
+    ? tNotes("takenOver")
+    : entry.kind === "manual" || entry.kind === "reko" ? entry.author_name : null
   return (
     <li
       className="group flex gap-3 py-2 text-sm"

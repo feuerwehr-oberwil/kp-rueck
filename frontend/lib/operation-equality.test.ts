@@ -19,7 +19,7 @@ function op(overrides: Record<string, unknown> = {}) {
     notes: "",
     contact: "",
     contactPhone: "",
-    internalNotes: "",
+    noteEntries: [],
     nachbarhilfe: false,
     nachbarhilfeNote: "",
     amWarten: false,

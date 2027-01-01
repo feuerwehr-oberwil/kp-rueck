@@ -200,7 +200,6 @@ class IncidentBase(IncidentFields):
     description: StatedFreeText | None = None
     contact: str | None = None
     contact_phone: OptionalText50 | None = None
-    internal_notes: str | None = None
     nachbarhilfe: bool = False
     nachbarhilfe_note: str | None = None
     am_warten: bool = False
@@ -238,7 +237,8 @@ class PublicIncidentCreate(IncidentFields):
     The two free-text columns are NOT interchangeable, and the form's two text
     fields land in them the way the board reads them: ``description`` is what the
     board labels «Meldung» — what the caller said the thing IS — and
-    ``internal_notes`` is «Notizen», the extra hints that came with the call.
+    ``internal_notes`` is «Weitere Hinweise», the extra hints that came with the call: it
+    becomes the first Notiz of the Einsatz (``services/incident_notes.py``).
     Before this, the form's Meldung went into ``title``, which the board only ever
     shows as a fallback for a missing address, so the one sentence the caller
     actually gave was invisible on a card that had an address.
@@ -253,7 +253,7 @@ class PublicIncidentCreate(IncidentFields):
     description: StatedFreeText | None = None  # «Meldung» — what was reported
     contact: str | None = None  # "Melder / Anrufer"
     contact_phone: OptionalText50 | None = None  # Direct phone number
-    internal_notes: StatedFreeText | None = None  # «Notizen» — further hints from the call
+    internal_notes: StatedFreeText | None = None  # «Weitere Hinweise» — the first Notiz
 
     # Same rule for the notes: free text through a login-less door needs the same
     # 2000-character cap, and the same strip, as the Meldung next to it.
@@ -262,18 +262,14 @@ class PublicIncidentCreate(IncidentFields):
 
 
 # The free-text columns a board edits by typing – the ones `IncidentUpdate.text_base` guards.
-IncidentTextField = Literal[
-    "description", "contact", "contact_phone", "internal_notes", "nachbarhilfe_note", "am_warten_note"
-]
+IncidentTextField = Literal["description", "contact", "contact_phone", "nachbarhilfe_note", "am_warten_note"]
 
 
 class IncidentUpdate(IncidentFields):
     """Schema for updating incident: the create rules (`IncidentFields`), every field optional.
 
     The free-text fields, the coordinates, `group_id` and the two move fields may be sent
-    as null; the other columns cannot be emptied. `internal_notes` carries no length cap:
-    merges and `/feld` append to it on the server, so a note may already be past any
-    limit a form would set.
+    as null; the other columns cannot be emptied.
     """
 
     model_config = STATES_NOT_NULL
@@ -294,7 +290,6 @@ class IncidentUpdate(IncidentFields):
     description: StatedFreeText | None = None
     contact: str | None = None
     contact_phone: OptionalText50 | None = None
-    internal_notes: str | None = None
     nachbarhilfe: bool | None = None
     nachbarhilfe_note: str | None = None
     am_warten: bool | None = None
@@ -318,6 +313,25 @@ class IncidentUpdate(IncidentFields):
     _not_null = field_validator("title", "type", "priority", "status", "nachbarhilfe", "am_warten", "zu_fuss")(
         reject_null
     )
+
+
+NoteOrigin = Literal["taken_over", "alarm", "field", "merge"]
+
+
+class IncidentNote(BaseModel):
+    """One Notiz of an Einsatz: a manual line of the Verlauf that is linked to it, in its
+    newest wording (`services/incident_notes.py`)."""
+
+    #: The Verlauf line (`JournalEntryOut.id`); a correction goes against this id.
+    id: UUID
+    text: str
+    at: datetime
+    #: Who wrote it, as a name: the operator, «Alarmannahme», the person in the field,
+    #: «Nachtrag». None for the text taken over from the old free-text field.
+    author: str | None = None
+    corrected: bool = False
+    #: Where a line that no operator typed came from; None for an operator's own line.
+    origin: NoteOrigin | None = None
 
 
 class IncidentReorder(BaseModel):
@@ -452,6 +466,8 @@ class IncidentResponse(IncidentBase):
     # (`POST /incidents/{id}/new-address`). `new_address_display` is its label, like `location_display`.
     new_address: str | None = None
     new_address_display: str | None = None
+    # «Notizen», newest first (`services/incident_notes.py`). Filled by `incident_display`.
+    notes: list[IncidentNote] = []
 
     # Only interesting inside a training Ereignis, where it is the one thing
     # about a single incident that deviates from the drill it sits in: its
@@ -579,7 +595,7 @@ class IncidentTimelineEvent(BaseModel):
                       operator typing what came over the radio)
     - kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,
                       going the OTHER way — sweep 27 §P3.2)
-    - journal       → journal_kind ('field' | 'reko'), journal_data (the journal row's
+    - journal       → journal_kind ('field' | 'reko' | 'manual' for a Notiz), journal_data (the journal row's
                       `data`: `type` + `source` for a field fact, `relevant` for a
                       Reko report), message (its text), actor_name (who reported it).
                       A fact a notification announced (`services/journal`).

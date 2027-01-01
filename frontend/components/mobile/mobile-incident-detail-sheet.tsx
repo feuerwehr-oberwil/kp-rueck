@@ -60,6 +60,7 @@ import { ResourceSourceBlock } from "@/components/kanban/route-resource-sections
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useHistoryLevel } from "@/lib/hooks/use-history-level"
 import { cn } from "@/lib/utils"
+import { NoteList } from "@/components/notes/note-lines"
 
 /** One resource of a phone section – the incident's own or its Auftrag's, in one shape. */
 interface PhoneVehicle { key: string; vehicleId: string; name: string; callsign?: string | null; driverStay?: boolean }
@@ -217,6 +218,7 @@ export function MobileIncidentDetailSheet({
   useHistoryLevel(open && operation !== null, () => onOpenChange(false))
   const t = useTranslations('incidents')
   const tColumns = useTranslations('kanban.columns')
+  const tNotes = useTranslations('notes')
   // The resource chips reuse the board's own labels (Funkrufname, Zu Fuss …)
   // so the phone and the board name the same thing the same way.
   const tKanban = useTranslations('kanban')
@@ -374,6 +376,14 @@ export function MobileIncidentDetailSheet({
           {notes && (
             <div className="bg-muted/50 rounded-lg p-3">
               <p className="text-sm text-foreground whitespace-pre-wrap break-words">{notes}</p>
+            </div>
+          )}
+
+          {/* Notizen, to read: the phone writes none. */}
+          {operation.noteEntries.length > 0 && (
+            <div>
+              <h3 className="type-label mb-1 text-muted-foreground">{tNotes("title")}</h3>
+              <NoteList key={operation.id} notes={operation.noteEntries} />
             </div>
           )}
 

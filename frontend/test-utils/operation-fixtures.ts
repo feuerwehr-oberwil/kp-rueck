@@ -19,7 +19,7 @@ export function makeOperation(overrides: Partial<Operation> = {}): Operation {
     notes: "",
     contact: "",
     contactPhone: "",
-    internalNotes: "",
+    noteEntries: [],
     nachbarhilfe: false,
     nachbarhilfeNote: "",
     amWarten: false,

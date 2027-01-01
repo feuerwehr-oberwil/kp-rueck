@@ -12,6 +12,7 @@ import type { ApiDangersAssessment, ApiEventRestliste, ApiGroupAssignment, ApiIn
 import { apiCoordinatesToTuple } from "@/lib/coordinate-parser"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { darkenForWhiteText } from "@/lib/map-colors"
+import { noteFromApi } from "@/lib/notes"
 import type { GroupAssignment, IncidentGroup } from "@/lib/types/groups"
 import type { Operation } from "../operations-context"
 import type { MaterialOnSiteLocation, RekoSummary } from "./types"
@@ -94,7 +95,7 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     notes: incident.description || "",
     contact: incident.contact || "",
     contactPhone: incident.contact_phone || "",
-    internalNotes: incident.internal_notes || "",
+    noteEntries: (incident.notes ?? []).map(noteFromApi),
     nachbarhilfe: incident.nachbarhilfe || false,
     nachbarhilfeNote: incident.nachbarhilfe_note || "",
     amWarten: incident.am_warten || false,

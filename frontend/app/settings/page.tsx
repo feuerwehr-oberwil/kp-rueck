@@ -43,6 +43,7 @@ import {
   FELD_DRIVER_MESSAGE_CHIPS_KEY,
   DEFAULT_FELD_DRIVER_MESSAGE_CHIPS,
 } from '@/lib/pickup';
+import { DEFAULT_NOTE_TEXTS, NOTE_TEXTS_KEY } from '@/lib/notes';
 import { Badge } from '@/components/ui/badge';
 import {
   Select,
@@ -332,6 +333,7 @@ const STATION_VALUE_SECTIONS: ReadonlySet<string> = new Set(['alerting', 'alarmI
 export default function SettingsPage() {
   const t = useTranslations('settings');
   const tLoading = useTranslations('common.loadingWhat');
+  const tNotes = useTranslations('notes');
   const intlLocale = useIntlLocale();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -733,6 +735,7 @@ export default function SettingsPage() {
               {([
                 { key: FELD_MESSAGE_CHIPS_KEY, fallback: DEFAULT_FELD_MESSAGE_CHIPS, label: t('page.alarmIntake.feldChipsLabel') },
                 { key: FELD_DRIVER_MESSAGE_CHIPS_KEY, fallback: DEFAULT_FELD_DRIVER_MESSAGE_CHIPS, label: t('page.alarmIntake.feldDriverChipsLabel') },
+                { key: NOTE_TEXTS_KEY, fallback: DEFAULT_NOTE_TEXTS, label: tNotes('settingLabel') },
               ] as const).map(({ key, fallback, label }) => {
                 const value = settings[key] !== undefined ? settings[key] : fallback;
                 const isCurrentlySaving = isSaving(key);

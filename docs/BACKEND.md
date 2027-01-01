@@ -16,6 +16,8 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   Auftrag lock): «Undo never restores a snapshot blindly».
 - A new free-text incident field joins `IncidentTextField` (`text_base`, 409 `text_conflict`):
   «Synchronisiert».
+- «Notizen» of an Einsatz are manual Verlauf lines linked to it (`services/incident_notes.py`): write one
+  with `add_note`, read them with `notes_for_incidents`. Token payloads (share link, viewer, wall) carry none.
 - A duration the backend writes (`duration_de`) uses the board's notation (`12'`, `1h 23'`):
   «Durations go through `lib/duration.ts`».
 

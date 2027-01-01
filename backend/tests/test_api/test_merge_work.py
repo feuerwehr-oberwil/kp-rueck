@@ -172,14 +172,14 @@ class TestCrewAndStatus:
         assert len(moved) == 1
         assert "TLF 1" in moved[0].text and "Meier Hans" in moved[0].text and "Tauchpumpe" in moved[0].text
         # The Nachtrag names the merged card by its number.
-        assert f"Weitere Meldung #{dup_number}" in body["target"]["internal_notes"]
+        assert f"Weitere Meldung #{dup_number}" in body["target"]["notes"][0]["text"]
 
         undone = await _unmerge(editor_client, dup_id)
         assert undone["target"]["status"] == "incoming"
         assert undone["restored"]["number"] == dup_number
         assert len(await _active(db_session, dup_id)) == 3
         assert await _active(db_session, target_id) == []
-        assert undone["target"]["internal_notes"] in (None, "")
+        assert undone["target"]["notes"] == []
 
     async def test_a_survivor_further_along_keeps_its_status(
         self, editor_client: AsyncClient, db_session: AsyncSession, test_event: Event

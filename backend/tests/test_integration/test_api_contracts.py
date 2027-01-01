@@ -41,7 +41,7 @@ async def test_incident_response_contract_minimal(editor_client: AsyncClient, te
     assert incident_response.location_lng is None
     assert incident_response.description is None
     assert incident_response.contact is None
-    assert incident_response.internal_notes is None
+    assert incident_response.notes == []
     assert incident_response.assigned_vehicles == []
 
 

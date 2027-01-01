@@ -784,11 +784,11 @@ class TestEinsatztagebuch:
         assert "Meldung an den Trupp (Dispo Eins): Verstanden" in texts
         assert "Vor Ort gemeldet" in texts
         assert "Abholung nötig: 3 Pers. beim Bach (im KP erfasst)" in texts
-        assert "Gemeindepräsident informiert" in texts
+        assert "Gemeindepräsident informiert (Dispo Eins)" in texts
 
     def test_manual_line_without_incident_has_empty_ref(self, simple_event: Event, simple_incident: Incident):
         data = _journal_fixture_data(simple_event, simple_incident)
-        manual = next(e for e in build_journal_entries(data) if e.text == "Gemeindepräsident informiert")
+        manual = next(e for e in build_journal_entries(data) if e.text == "Gemeindepräsident informiert (Dispo Eins)")
         assert manual.incident_ref == ""
 
     def test_correction_prints_newest_text_at_original_time(self, simple_event: Event):

@@ -31,6 +31,15 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **Notizen of an Einsatz are short entries with time and author.** Key `E` on a selected card, or the note sign on
+  the card, opens a small list: a line for free text and eight one-tap texts on the keys 1–8 («Kein Einsatz nötig»,
+  «Rückruf folgt», …; the texts are a setting). After a text that settles the call the list offers «Einsatz
+  abschliessen». The card shows the newest Notiz, the detail all of them. Each one is a line of the Verlauf: it stands
+  in the Chronik and prints in the Einsatztagebuch and the Lageblatt. «Weitere Hinweise» of `/alarm`, a «Neue Meldung»
+  of `/feld` and the Nachtrag of a merged Meldung are entries of their own. Phone and Feld link read them; share links
+  show none. **Migration, runs on boot:** the text of the old field becomes the first entry of its Einsatz, marked
+  «übernommen», and the column `incidents.internal_notes` goes. The way back restores that text; Notizen written
+  since stay lines of the Verlauf. Update a standby notebook together with the server.
 - **An Einsatz opened by hand in KP Front arrives here by itself**, like an alarm. Switched on in KP Front. A new
   address shows on the card as «Neue Adresse». If KP Front names the Divera alarm it belongs to, no second card appears.
 - **A real alarm opens its Ereignis.** With no running Ereignis an alarm creates one and stands on its board;

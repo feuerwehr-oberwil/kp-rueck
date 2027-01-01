@@ -137,7 +137,7 @@ const emptyForm = () => ({
     source: "operator" as "operator" | "intake" | "feld",
     contact: "",
     contactPhone: "",
-    internalNotes: "",
+    noteEntries: [],
     nachbarhilfe: false,
     nachbarhilfeNote: "",
     amWarten: false,

@@ -305,7 +305,7 @@ describe("text field save state", () => {
     await waitFor(() => expect(api.getBoardIncidents).toHaveBeenCalledTimes(2))
     await act(async () => patches[0].reject(textConflict()))
     await act(async () => {
-      answerReload([incident("1", { description: "Keller unter Wasser", internal_notes: "" })])
+      answerReload([incident("1", { description: "Keller unter Wasser", contact: "" })])
       await staleReload
     })
 
@@ -359,7 +359,7 @@ describe("text field save state", () => {
     const { result } = await renderLoaded()
     act(() => { void result.current.updateOperation("1", { notes: "Pumpe läuft" }) })
     await waitFor(() => expect(patches).toHaveLength(1))
-    act(() => { void result.current.updateOperation("1", { internalNotes: "Strom aus" }) })
+    act(() => { void result.current.updateOperation("1", { contact: "Frau Keller" }) })
     await pass(EDIT_DEBOUNCE_MS.text)
 
     const loadsBefore = api.getBoardIncidents.mock.calls.length
@@ -367,14 +367,14 @@ describe("text field save state", () => {
     await waitFor(() => expect(patches).toHaveLength(2))
     await pass(MUTATION_COOLDOWN_GRACE_MS)
     expect(api.getBoardIncidents.mock.calls.length).toBe(loadsBefore)
-    expect(result.current.operations[0].internalNotes).toBe("Strom aus")
+    expect(result.current.operations[0].contact).toBe("Frau Keller")
 
-    serverIncidents = [incident("1", { description: "Keller unter Wasser (Nachtrag KP)", internal_notes: "Strom aus" })]
+    serverIncidents = [incident("1", { description: "Keller unter Wasser (Nachtrag KP)", contact: "Frau Keller" })]
     await act(async () => patches[1].resolve())
     await pass(MUTATION_COOLDOWN_GRACE_MS)
     await waitFor(() => expect(api.getBoardIncidents.mock.calls.length).toBeGreaterThan(loadsBefore))
-    expect(result.current.operations[0].internalNotes).toBe("Strom aus")
-    expect(getFieldSave("1", "internalNotes")).toMatchObject({ status: "saved" })
+    expect(result.current.operations[0].contact).toBe("Frau Keller")
+    expect(getFieldSave("1", "contact")).toMatchObject({ status: "saved" })
   })
 
   it("«Erneut synchronisieren» sends exactly the kept field, and only that", async () => {

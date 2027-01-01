@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..crud import kp_messages as kp_messages_crud
-from . import duplicates, new_address, reko_history
+from . import duplicates, incident_notes, new_address, reko_history
 from .incident_leader import effective_leader_ids
 
 # `type[Any]`, not `type[Base]`: mypy joins the three model classes to their common base,
@@ -337,7 +337,7 @@ async def timeline(db: AsyncSession, incident: models.Incident) -> list[schemas.
                 timestamp=entry.timestamp,
                 actor_name=changes.get("personnel_name") or _actor(user),
                 message=(
-                    duplicates.merge_note(merged, reporter_name=changes.get("personnel_name"))
+                    await duplicates.report_note(db, merged, reporter_name=changes.get("personnel_name"))
                     if merged is not None and is_merge
                     else (merged.location_address or merged.title if merged is not None else None)
                 ),
@@ -368,6 +368,22 @@ async def timeline(db: AsyncSession, incident: models.Incident) -> list[schemas.
                 message=fact.text,
                 journal_kind=fact.kind,
                 journal_data=fact.data,
+            )
+        )
+
+    # «Notizen»: the manual Verlauf lines of this card, each in its newest wording. A merge's
+    # Nachtrag is the merge line above.
+    for note in await incident_notes.notes_of(db, incident_id):
+        if note.origin == "merge":
+            continue
+        events.append(
+            schemas.IncidentTimelineEvent(
+                event_type="journal",
+                timestamp=note.at,
+                actor_name=note.author,
+                message=note.text,
+                journal_kind="manual",
+                journal_data={"origin": note.origin, "corrected": note.corrected},
             )
         )
 

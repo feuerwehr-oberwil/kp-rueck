@@ -35,6 +35,8 @@ import { cn } from "@/lib/utils"
 import { getOperationStatusLabel } from "@/lib/status-labels"
 import { PRIORITY_CARD_CLASSES, PRIORITY_ICON_CLASSES } from "@/lib/priority"
 import { sameCrew, sameVehicles } from "@/lib/operation-equality"
+import { sameNotes } from "@/lib/notes"
+import { NewestNote } from "@/components/notes/note-lines"
 import { sortCrewByLeader } from "@/lib/crew-order"
 import { metaFacts } from "@/lib/meta-line"
 import { auftragStopPosition } from "@/components/display/incident-card"
@@ -68,6 +70,7 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
   const t = useTranslations("incidents.card")
   const tCard = useTranslations("kanban.card")
   const tMobile = useTranslations("incidents.mobileCard")
+  const tNotes = useTranslations("notes")
   const tDetail = useTranslations("incidents.mobileDetail")
   const tLeader = useTranslations("kanban.leader")
   const priority = operation.priority || "low"
@@ -84,6 +87,7 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
     })
 
   const rekoText = operation.rekoSummary?.summaryText?.trim()
+  const newestNote = operation.noteEntries.at(0)
   // A route stop holds no crew or vehicles itself: the Auftrag does. The desk card's Auftrag
   // line, word for word – «Stopp 1 von 4 · Pio · 3 Pers · 1 Gerät».
   const route = operation.auftragResources
@@ -273,11 +277,16 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
       {/* The fact block (image #21): Meldung, Mannschaft, Fahrzeuge (with
           driver and the stays/returns word), Reko. Rows without a value
           disappear, so a fresh card stays two lines tall. */}
-      {(operation.notes.trim() || operation.crew.length > 0 || operation.vehicles.length > 0 || auftrag || rekoText) && (
+      {(operation.notes.trim() || newestNote || operation.crew.length > 0 || operation.vehicles.length > 0 || auftrag || rekoText) && (
         <div className="mt-2 grid grid-cols-[minmax(4.5rem,auto)_minmax(0,1fr)] gap-x-2 gap-y-1 border-t border-border/50 pt-2 text-xs leading-snug">
           {operation.notes.trim() && (
             <FactRow label={tMobile("meldung")}>
               <p className="line-clamp-2 whitespace-pre-wrap">{operation.notes.trim()}</p>
+            </FactRow>
+          )}
+          {newestNote && (
+            <FactRow label={tNotes("one")}>
+              <NewestNote note={newestNote} />
             </FactRow>
           )}
           {operation.crew.length > 0 && (
@@ -358,6 +367,7 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     // The fact block renders these, so they all gate the memo — a comparator
     // that ignores a field leaves stale text on screen after a poll.
     prev.notes === next.notes &&
+    sameNotes(prev.noteEntries, next.noteEntries) &&
     prev.leaderName === next.leaderName &&
     prev.leaderId === next.leaderId &&
     sameCrew(prev.crew, next.crew) &&

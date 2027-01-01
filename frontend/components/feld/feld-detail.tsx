@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { MessageSquare, Navigation } from 'lucide-react'
+import { MessageSquare, MessageSquareText, Navigation } from 'lucide-react'
 
 import { FeldActions } from '@/components/feld/feld-actions'
 import { FeldBriefing } from '@/components/feld/feld-briefing'
@@ -28,6 +28,8 @@ import { formatTime } from '@/lib/format-time'
 import type { FeldPlace } from '@/lib/hooks/use-feld-places'
 import { getIncidentTypeLabel } from '@/lib/incident-types'
 import { navigationUrl } from '@/lib/navigation'
+import { noteFromApi } from '@/lib/notes'
+import { NoteList } from '@/components/notes/note-lines'
 import { formatLocationForDisplay, getGlobalHomeCity } from '@/lib/utils'
 
 /** Whether the briefing's «Mannschaft» already marks the EL (`FeldBriefing` matches by name). */
@@ -62,6 +64,7 @@ export function FeldDetail({
 }) {
   const t = useTranslations('feld')
   const tRapport = useTranslations('feld.rapport')
+  const tNotes = useTranslations('notes')
   // The fixed footer's slot for the Rapport form's «Rapport abschliessen» (FeldActions hands
   // it over on the Rapport step; null while the footer shows another step or none).
   const [rapportSubmitSlot, setRapportSubmitSlot] = useState<HTMLDivElement | null>(null)
@@ -249,6 +252,17 @@ export function FeldDetail({
                 </li>
               ))}
             </ol>
+          </section>
+        )}
+
+        {/* Section: «Notizen vom KP» – what the KP wrote on this Einsatz, to read. */}
+        {(assignment.notes?.length ?? 0) > 0 && (
+          <section className="rounded-xl bg-secondary/30 p-4" data-testid="feld-notes">
+            <h2 className="mb-2 flex items-center gap-1.5 text-sm font-medium">
+              <MessageSquareText className="h-4 w-4 shrink-0 text-muted-foreground" />
+              {tNotes('fromKp')}
+            </h2>
+            <NoteList key={assignment.incident_id} notes={(assignment.notes ?? []).map(noteFromApi)} shown={1} />
           </section>
         )}
 

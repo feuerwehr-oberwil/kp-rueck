@@ -8,13 +8,14 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.intake import INTAKE_NOTE_PREFIX, INTAKE_RECEIPT_FORM_TYPE, append_reporter_note
+from app.api.intake import INTAKE_RECEIPT_FORM_TYPE
 from app.models import Event, Incident, IncidentAssignment, StatusTransition, Vehicle
 from app.services.tokens import (
     generate_form_token,
     generate_link_token,
     validate_form_token,
 )
+from tests.notes import note_lines, operator_note
 
 VALID_ALARM = {
     "title": "Wohnungsbrand Hauptstrasse 45",
@@ -133,12 +134,12 @@ class TestCreateAlarm:
     async def test_the_two_texts_land_in_their_own_columns(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):
-        """«Meldung» → `description`, «Weitere Hinweise» → `internal_notes`.
+        """«Meldung» → `description`, «Weitere Hinweise» → the first Notiz, by «Alarmannahme».
 
-        The board reads those two columns as «Meldung» and «Notizen». The form
-        used to have nowhere to put the second one, so the first was pushed into
-        `title` — which a card only shows when it has no address, i.e. never for
-        an alarm the caller could name a street for.
+        The board reads them as «Meldung» and «Notizen». The form used to have
+        nowhere to put the second one, so the first was pushed into `title` —
+        which a card only shows when it has no address, i.e. never for an alarm
+        the caller could name a street for.
         """
         token = generate_link_token("alarm", test_event.id)
         response = await client.post(f"/api/intake/alarm?token={token}", json=VALID_ALARM)
@@ -146,7 +147,7 @@ class TestCreateAlarm:
 
         incident = (await db_session.execute(select(Incident).where(Incident.id == response.json()["id"]))).scalar_one()
         assert incident.description == VALID_ALARM["description"]
-        assert incident.internal_notes == VALID_ALARM["internal_notes"]
+        assert await note_lines(db_session, incident.id) == [(VALID_ALARM["internal_notes"], "Alarmannahme", "alarm")]
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -235,7 +236,7 @@ class TestReceipt:
         # form back and a fixed street must not cost the alarm its caller.
         assert incident.contact == VALID_ALARM["contact"]
         assert incident.priority == VALID_ALARM["priority"]
-        assert incident.internal_notes == VALID_ALARM["internal_notes"]
+        assert [text for text, _, _ in await note_lines(db_session, incident.id)] == [VALID_ALARM["internal_notes"]]
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -670,7 +671,7 @@ class TestTheReceiptCarriesNoContent:
         token, incident_id, receipt = await _phone_in(client, test_event)
         incident = await db_session.get(Incident, UUID(incident_id))
         assert incident is not None
-        incident.internal_notes = "Melder wirkte alkoholisiert, Angaben unsicher"
+        await operator_note(db_session, incident, "Melder wirkte alkoholisiert, Angaben unsicher")
         await db_session.commit()
 
         read = await client.get(_receipt_url(incident_id, token, receipt))
@@ -683,26 +684,22 @@ class TestTheReceiptCarriesNoContent:
 
 
 class TestNotizenAreSharedWithTheOperator:
-    """A public caller may add to «Notizen». It may never take anything out.
+    """A public caller may add a Notiz. It may never take one out or change one.
 
-    The read half withholds `internal_notes` precisely because an operator may
-    have typed into that column since the call — so a correction that *assigned*
-    it would be a blind write over content the caller is not allowed to read,
-    silently, with neither side told. The write half appends instead, which also
-    keeps the one legitimate reason to touch the column: the reporter fixing
-    their own Hinweis.
+    The read half withholds the Notizen because an operator writes them too. So
+    «Weitere Hinweise» of a correction is a new entry by «Alarmannahme», and
+    nothing of what stands there is touched.
     """
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_a_correction_cannot_overwrite_what_an_operator_typed(
+    async def test_a_correction_adds_an_entry_and_keeps_what_an_operator_wrote(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):
         token, incident_id, receipt = await _phone_in(client, test_event)
         incident = await db_session.get(Incident, UUID(incident_id))
         assert incident is not None
-        operator_note = "Melder wirkte alkoholisiert, Angaben unsicher"
-        incident.internal_notes = f"{VALID_ALARM['internal_notes']}\n{operator_note}"
+        await operator_note(db_session, incident, "Melder wirkte alkoholisiert, Angaben unsicher")
         await db_session.commit()
 
         response = await client.put(
@@ -711,13 +708,11 @@ class TestNotizenAreSharedWithTheOperator:
         )
 
         assert response.status_code == 200, response.text
-        await db_session.refresh(incident)
-        assert incident.internal_notes is not None
-        # The operator keeps every word – including the original hint they read.
-        assert operator_note in incident.internal_notes
-        assert VALID_ALARM["internal_notes"] in incident.internal_notes
-        # And the reporter's fix arrives, marked as the Nachtrag it is.
-        assert incident.internal_notes.endswith(f"{INTAKE_NOTE_PREFIX}Zufahrt doch frei, Hund im Haus")
+        assert await note_lines(db_session, incident.id) == [
+            (VALID_ALARM["internal_notes"], "Alarmannahme", "alarm"),
+            ("Melder wirkte alkoholisiert, Angaben unsicher", "Keller Max", None),
+            ("Zufahrt doch frei, Hund im Haus", "Alarmannahme", "alarm"),
+        ]
 
     @pytest.mark.asyncio
     @pytest.mark.api
@@ -734,39 +729,36 @@ class TestNotizenAreSharedWithTheOperator:
             )
             assert response.status_code == 200, response.text
 
-        incident = await db_session.get(Incident, UUID(incident_id))
-        assert incident is not None
-        await db_session.refresh(incident)
-        assert incident.internal_notes == VALID_ALARM["internal_notes"]
-
-    def test_a_short_nachtrag_inside_an_existing_line_still_appends(self):
-        """Dedup is entry-exact, not substring.
-
-        «12» occurring inside «Hausnummer 12 …» is not the same Nachtrag having
-        been sent before — dropping it would swallow a genuine correction. Only
-        the note standing as its own entry dedups.
-        """
-        existing = "Zufahrt über Hausnummer 12 gesperrt"
-        appended = append_reporter_note(existing, "12")
-        assert appended == f"{existing}\n{INTAKE_NOTE_PREFIX}12"
-        # …and once it IS its own entry, the resend adds nothing.
-        assert append_reporter_note(appended, "12") == appended
+        assert len(await note_lines(db_session, UUID(incident_id))) == 1
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_an_empty_hint_does_not_clear_the_column(
+    async def test_a_short_nachtrag_inside_an_existing_entry_is_still_written(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):
-        """`""` clears the reporter's own fields. It cannot clear this one."""
+        """Only the same whole text is a repeat: «gesperrt» inside the first hint is new information."""
+        token, incident_id, receipt = await _phone_in(client, test_event)
+
+        response = await client.put(_receipt_url(incident_id, token, receipt), json={"internal_notes": "gesperrt"})
+
+        assert response.status_code == 200, response.text
+        assert [text for text, _, _ in await note_lines(db_session, UUID(incident_id))] == [
+            VALID_ALARM["internal_notes"],
+            "gesperrt",
+        ]
+
+    @pytest.mark.asyncio
+    @pytest.mark.api
+    async def test_an_empty_hint_changes_nothing(
+        self, client: AsyncClient, db_session: AsyncSession, test_event: Event
+    ):
+        """`""` clears the reporter's own fields. It cannot clear a Notiz."""
         token, incident_id, receipt = await _phone_in(client, test_event)
 
         response = await client.put(_receipt_url(incident_id, token, receipt), json={"internal_notes": ""})
 
         assert response.status_code == 200, response.text
-        incident = await db_session.get(Incident, UUID(incident_id))
-        assert incident is not None
-        await db_session.refresh(incident)
-        assert incident.internal_notes == VALID_ALARM["internal_notes"]
+        assert len(await note_lines(db_session, UUID(incident_id))) == 1
 
 
 class TestTheReceiptPollIsNotOnTheCreationBudget:
@@ -816,6 +808,9 @@ class TestCorrectionValidation:
         )
 
         assert response.status_code == 422
+        if field == "internal_notes":
+            assert [text for text, _, _ in await note_lines(db_session, UUID(incident_id))] == [VALID_ALARM[field]]
+            return
         incident = await db_session.get(Incident, UUID(incident_id))
         assert incident is not None
         await db_session.refresh(incident)
