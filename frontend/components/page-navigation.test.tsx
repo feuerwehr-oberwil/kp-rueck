@@ -64,12 +64,12 @@ describe("PageNavigation", () => {
     }
   })
 
-  it("carries the open incident across to the other surface", () => {
+  it("carries the open incident across to the map, which keeps its view", () => {
     renderNav({ currentPage: "kanban", selectedIncidentId: "inc-7" })
 
     expect(within(nav()).getByRole("link", { name: "Lagekarte" })).toHaveAttribute(
       "href",
-      "/map?highlight=inc-7",
+      "/map?highlight=inc-7&view=keep",
     )
   })
 

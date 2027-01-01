@@ -44,8 +44,10 @@ import type { MapLayers as MapLayersState } from "@/lib/hooks/use-map-layers"
 import { useMeasuring } from "@/lib/hooks/use-measuring"
 import { useNightTheme } from "@/lib/hooks/use-night-theme"
 import { useCompactMap } from "@/lib/hooks/use-compact-map"
+import { useRememberCamera } from "@/lib/hooks/use-map-memory"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { labelMode, pickVisibleLabels, placeLabelSides } from "@/lib/map-labels"
+import { readMapCamera } from "@/lib/map-memory"
 import { useWeather } from "@/lib/hooks/use-weather"
 import { activeWarnings, radarIsStale } from "@/lib/weather"
 import { stationPoint } from "@/lib/station-point"
@@ -209,6 +211,15 @@ interface MapViewProps {
   onWeatherAvailabilityChange?: (available: boolean) => void
   /** Token mode: the viewer token that lets the wall display read the weather. */
   viewerToken?: string
+  /** `/map`: the Ereignis whose zoom and position this device remembers (`lib/map-memory.ts`).
+   *  Read once at mount – the page remounts the map per Ereignis. Without it (the wall screen)
+   *  every mount fits all Einsätze. */
+  cameraKey?: string
+  /** The Einsatz that arrived selected with the header link «Karte» or `G M`: selected, no flight. */
+  quietSelectionId?: string | null
+  /** `/map`: false while the page still restores its remembered view – a colouring that arrives
+   *  with it does not open the legend (`useLegendOpen`). */
+  viewRestored?: boolean
 }
 
 const NO_SETTINGS: Record<string, string> = {}
@@ -263,6 +274,9 @@ export default function MapView({
   tools,
   onWeatherAvailabilityChange,
   viewerToken,
+  cameraKey,
+  quietSelectionId = null,
+  viewRestored = true,
 }: MapViewProps) {
   const t = useTranslations('map')
   const tokenMode = incidentsOverride !== undefined
@@ -496,10 +510,13 @@ export default function MapView({
       .map((group) => ({ key: group.id, label: group.name, color: colorAccent(group.id, "auftrag", groups) }))
   }, [routeAccents, groups])
 
-  // The opening view: the average of the located incidents, or the firestation. Read ONCE (as
-  // Leaflet's `center` was — `MapContainer` ignored every later change) and then owned by
-  // `useFitBoundsOnce`, which frames the incidents the moment the first one arrives.
+  // The opening view: the one this device remembers for the Ereignis, else the average of the
+  // located incidents, or the firestation. Read ONCE (as Leaflet's `center` was — `MapContainer`
+  // ignored every later change). Without a remembered view it is then owned by `useFitBoundsOnce`,
+  // which frames the incidents the moment the first one arrives.
+  const [rememberedCamera] = useState(() => (cameraKey ? readMapCamera(cameraKey) : null))
   const [initialViewState] = useState(() => {
+    if (rememberedCamera) return rememberedCamera
     const [latitude, longitude] = mappableIncidents.length > 0
       ? [
           mappableIncidents.reduce((sum, inc) => sum + inc.location_lat, 0) / mappableIncidents.length,
@@ -509,7 +526,7 @@ export default function MapView({
     return { longitude, latitude, zoom: 13 }
   })
 
-  useInitialStationView(map, firestationCoords, tokenMode || firestationSettingsReady, mappableIncidents.length > 0)
+  useInitialStationView(map, firestationCoords, tokenMode || firestationSettingsReady, mappableIncidents.length > 0 || !!rememberedCamera)
   // Every fit of the Lagekarte keeps its points out from under the map's own chrome: the
   // open legend (right) and the top-right chip row (top), measured when the fit happens.
   const rootRef = useRef<HTMLDivElement>(null)
@@ -539,8 +556,11 @@ export default function MapView({
       .map((element) => boxInside(root, element))
     return [legend, foot, ...boxes].filter((box) => box !== null)
   }, [chrome])
-  useFitBoundsOnce(map, mappableIncidents, fitPadding)
-  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, covers)
+  // The listener first: it has to hear the fit's own `moveend`.
+  const openingViewSettled = useRef(!!rememberedCamera)
+  useRememberCamera(map, cameraKey, openingViewSettled)
+  useFitBoundsOnce(map, mappableIncidents, fitPadding, openingViewSettled)
+  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, covers, quietSelectionId, cameraKey !== undefined)
   usePanToVehicle(map, focusVehicleName, focusVehicleTrigger, mappedVehiclePositions)
   useResetZoom(map, resetZoomTrigger, mappableIncidents, fitPadding)
   // A Sperrung picked in the side list that lies off screen comes into view; one on screen stays put.
@@ -870,6 +890,8 @@ export default function MapView({
           setLayersOpen(false)
         }}
         floating={!!floating}
+        remember={!unattended}
+        viewRestored={viewRestored}
       />
 
       {/* Phone: the tapped same-address pin's list, docked along the map's foot – after the
