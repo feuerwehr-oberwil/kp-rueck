@@ -2761,6 +2761,27 @@
       "syncKeptAssigned": "{count} behalten (noch zugewiesen)",
       "listSearchScope": "Gesucht wird in Name, Grad und Tags."
     },
+    "checkInPoster": {
+      "title": "Check-in-Aushang",
+      "description": "Ein QR-Code für das Magazin. Er öffnet immer den Check-in des echten Ereignisses, das gerade offen ist.",
+      "none": "Noch kein Aushang. Wer ihn scannt, tippt den eigenen Namen ein; Namen anderer zeigt die Seite nicht.",
+      "create": "Aushang erstellen",
+      "loading": "Aushang wird geladen …",
+      "loadFailed": "Aushang nicht geladen",
+      "failed": "Aushang nicht erstellt. Bitte nochmals versuchen.",
+      "qrTitle": "QR-Code des Aushangs",
+      "valid": "Erstellt am {date}. Läuft nie ab: Auch ein Foto davon funktioniert, von überall. Wer es hat und einen Namen kennt, kann diese Person einchecken. Namen anderer zeigt die Seite nicht.",
+      "print": "Drucken",
+      "replace": "Ersetzen",
+      "replaceTitle": "Aushang ersetzen?",
+      "replaceDescription": "Der bisherige QR-Code gilt sofort nicht mehr. Danach den neuen drucken und aufhängen.",
+      "cancel": "Abbrechen",
+      "sheet": {
+        "title": "Check-in",
+        "how": "Scannen, Namen eintippen, fertig.",
+        "hint": "Geht, sobald ein Ereignis offen ist. Sonst beim KP melden."
+      }
+    },
     "printer": {
       "toasts": {
         "notConfigured": "Drucker ist nicht aktiviert oder konfiguriert",
@@ -2987,27 +3008,6 @@
     "device": {
       "title": "Dieses Gerät",
       "subtitle": "Gilt nur auf diesem Bildschirm. Alles andere in den Einstellungen gilt für die ganze Station."
-    },
-    "checkInPoster": {
-      "title": "Check-in-Aushang",
-      "description": "Ein QR-Code für das Magazin. Er öffnet immer den Check-in des echten Ereignisses, das gerade offen ist.",
-      "none": "Noch kein Aushang. Wer ihn scannt, tippt den eigenen Namen ein; Namen anderer zeigt die Seite nicht.",
-      "create": "Aushang erstellen",
-      "loading": "Aushang wird geladen …",
-      "loadFailed": "Aushang nicht geladen",
-      "failed": "Aushang nicht erstellt. Bitte nochmals versuchen.",
-      "qrTitle": "QR-Code des Aushangs",
-      "valid": "Erstellt am {date}. Läuft nie ab: Auch ein Foto davon funktioniert, von überall. Wer es hat und einen Namen kennt, kann diese Person einchecken. Namen anderer zeigt die Seite nicht.",
-      "print": "Drucken",
-      "replace": "Ersetzen",
-      "replaceTitle": "Aushang ersetzen?",
-      "replaceDescription": "Der bisherige QR-Code gilt sofort nicht mehr. Danach den neuen drucken und aufhängen.",
-      "cancel": "Abbrechen",
-      "sheet": {
-        "title": "Check-in",
-        "how": "Scannen, Namen eintippen, fertig.",
-        "hint": "Geht, sobald ein Ereignis offen ist. Sonst beim KP melden."
-      }
     }
   },
   "login": {

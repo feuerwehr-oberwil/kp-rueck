@@ -4753,6 +4753,27 @@
       "syncKeptAssigned": "{count} conservées (encore attribuées)",
       "listSearchScope": "Recherche dans le nom, le grade et les tags."
     },
+    "checkInPoster": {
+      "title": "Affiche d’arrivée",
+      "description": "Un code QR pour le local. Il ouvre toujours la page d’arrivée de l’événement réel en cours.",
+      "none": "Pas encore d’affiche. Qui la scanne saisit son propre nom ; la page ne montre pas les noms des autres.",
+      "create": "Créer l’affiche",
+      "loading": "Chargement de l’affiche …",
+      "loadFailed": "Affiche non chargée",
+      "failed": "Affiche non créée. Réessaie.",
+      "qrTitle": "Code QR de l’affiche",
+      "valid": "Créée le {date}. N’expire jamais : une photo fonctionne aussi, de partout. Qui la possède et connaît un nom peut enregistrer son arrivée. La page ne montre pas les noms des autres.",
+      "print": "Imprimer",
+      "replace": "Remplacer",
+      "replaceTitle": "Remplacer l’affiche ?",
+      "replaceDescription": "L’ancien code QR n’est plus valable dès maintenant. Imprime ensuite la nouvelle affiche et accroche-la.",
+      "cancel": "Annuler",
+      "sheet": {
+        "title": "Arrivée",
+        "how": "Scanner, saisir son nom, c’est fait.",
+        "hint": "Fonctionne dès qu’un événement est ouvert. Sinon, s’annoncer au PC."
+      }
+    },
     "printer": {
       "toasts": {
         "notConfigured": "L’imprimante n’est pas activée ou pas configurée",
@@ -4979,27 +5000,6 @@
     "device": {
       "title": "Cet appareil",
       "subtitle": "Ne vaut que sur cet écran. Tout le reste des réglages vaut pour toute la caserne."
-    },
-    "checkInPoster": {
-      "title": "Affiche d’arrivée",
-      "description": "Un code QR pour le local. Il ouvre toujours la page d’arrivée de l’événement réel en cours.",
-      "none": "Pas encore d’affiche. Qui la scanne saisit son propre nom ; la page ne montre pas les noms des autres.",
-      "create": "Créer l’affiche",
-      "loading": "Chargement de l’affiche …",
-      "loadFailed": "Affiche non chargée",
-      "failed": "Affiche non créée. Réessaie.",
-      "qrTitle": "Code QR de l’affiche",
-      "valid": "Créée le {date}. N’expire jamais : une photo fonctionne aussi, de partout. Qui la possède et connaît un nom peut enregistrer son arrivée. La page ne montre pas les noms des autres.",
-      "print": "Imprimer",
-      "replace": "Remplacer",
-      "replaceTitle": "Remplacer l’affiche ?",
-      "replaceDescription": "L’ancien code QR n’est plus valable dès maintenant. Imprime ensuite la nouvelle affiche et accroche-la.",
-      "cancel": "Annuler",
-      "sheet": {
-        "title": "Arrivée",
-        "how": "Scanner, saisir son nom, c’est fait.",
-        "hint": "Fonctionne dès qu’un événement est ouvert. Sinon, s’annoncer au PC."
-      }
     }
   },
   "setup": {
