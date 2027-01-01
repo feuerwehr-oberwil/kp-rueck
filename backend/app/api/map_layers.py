@@ -20,7 +20,7 @@ from ..auth.dependencies import CurrentUser
 from ..config import settings
 from ..database import get_db
 from ..services import map_layers
-from ..services.map_layers import FrontLayer, LayerUnavailableError, MapKind
+from ..services.map_layers import FrontLayer, LayersSwitchedOffError, LayerUnavailableError, MapKind
 from ..services.settings import MAP_UTILITY_LAYERS, read
 from ..utils.answers import refusals
 
@@ -54,16 +54,33 @@ class MapLayersOut(BaseModel):
     configured: bool
     #: KP Front answered the last time. False: the layers come from the copy.
     reachable: bool
+    #: A list is here, from KP Front or from the copy. False: nobody knows which flood maps there are.
+    known: bool
     #: The station's switch for pipes and hydrants.
     utility_enabled: bool
     layers: list[MapLayerOut]
 
 
-class OwnMapOut(BaseModel):
-    """The versions of this server's own copy of the swisstopo map; None without one."""
+class OwnMapCopyOut(BaseModel):
+    version: str
+    #: West, south, east, north: outside it the copy has no tiles.
+    bounds: tuple[float, float, float, float]
 
-    base: str | None
-    photo: str | None
+
+class OwnMapOut(BaseModel):
+    """This server's own copies of the swisstopo map; None without one."""
+
+    base: OwnMapCopyOut | None
+    photo: OwnMapCopyOut | None
+
+
+async def _release(db: AsyncSession) -> None:
+    """Give the request's connection back before a wait for KP Front or the Kanton: one map asks for
+    dozens of tiles at once, and the pool has 30."""
+    await db.commit()  # nothing is written here; the next read takes a connection again
+
+
+SWITCHED_OFF = HTTPException(status_code=403, detail="Leitungen und Hydranten sind ausgeschaltet.")
 
 
 def _out(layer: FrontLayer) -> MapLayerOut:
@@ -91,12 +108,14 @@ async def list_map_layers(current_user: CurrentUser, db: Annotated[AsyncSession,
     """The layers this board may show, in KP Front's order. Pipes and hydrants are missing while the station's
     switch is off."""
     if not settings.kp_front_layers_configured:
-        return MapLayersOut(configured=False, reachable=False, utility_enabled=False, layers=[])
+        return MapLayersOut(configured=False, reachable=False, known=False, utility_enabled=False, layers=[])
     utility = await read(db, MAP_UTILITY_LAYERS)
+    await _release(db)
     listed = await map_layers.front_list()
     return MapLayersOut(
         configured=True,
         reachable=map_layers.state.reachable,
+        known=map_layers.state.listed is not None,
         utility_enabled=utility,
         layers=[_out(layer) for layer in listed.layers if layer.hazard or (utility and layer.utility)],
     )
@@ -112,9 +131,14 @@ async def _listed(layer_id: str) -> FrontLayer:
 #: The stored file goes out as it is, so the contract is written here, not read from a model.
 _GEOJSON = {
     "type": "object",
-    "required": ["type", "features"],
+    "required": ["type", "version", "updated_at", "features"],
     "properties": {
         "type": {"type": "string", "enum": ["FeatureCollection"]},
+        "version": {
+            "type": "integer",
+            "description": "The copy's own version; older than the list's while KP Front is away.",
+        },
+        "updated_at": {"type": "string", "format": "date-time"},
         "features": {"type": "array", "items": {"type": "object", "additionalProperties": True}},
     },
 }
@@ -137,20 +161,34 @@ async def get_map_layer_data(
     accept_encoding: Annotated[str, Header()] = "",
 ) -> Response:
     """One utility layer as GeoJSON, geometry only. The first reader of a version waits for KP Front."""
-    if not await read(db, MAP_UTILITY_LAYERS):
-        raise HTTPException(status_code=403, detail="Leitungen und Hydranten sind ausgeschaltet.")
+
+    async def allowed() -> bool:
+        on = await read(db, MAP_UTILITY_LAYERS)
+        await _release(db)
+        return on
+
+    if not await allowed():
+        raise SWITCHED_OFF
     layer = await _listed(layer_id)
     if not layer.utility or layer.file is None:
         raise HTTPException(status_code=404, detail="Kartenebene nicht gefunden")
     try:
-        path = await map_layers.copy_of(layer.file)
-    except LayerUnavailableError as exc:
+        path = await map_layers.copy_of(layer.file, allowed)
+        body = await asyncio.to_thread(path.read_bytes)
+    except LayersSwitchedOffError as exc:
+        raise SWITCHED_OFF from exc
+    except (LayerUnavailableError, OSError) as exc:
+        if not await allowed():
+            raise SWITCHED_OFF from exc
         raise HTTPException(status_code=502, detail="Die Ebene ist nicht geladen: KP Front antwortet nicht.") from exc
+    # The switch may have gone off since: its clean-up can have run before this copy was written.
+    if not await allowed():
+        map_layers.tidy(keep_utility=False)
+        raise SWITCHED_OFF
     # Asked again each time: the browser's copy is no use once the switch is off.
     headers = {"ETag": f'"{path.name}"', "Cache-Control": "private, no-cache", "Vary": "Accept-Encoding"}
     if if_none_match and headers["ETag"] in if_none_match:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
-    body = await asyncio.to_thread(path.read_bytes)
     if "gzip" in accept_encoding:
         headers["Content-Encoding"] = "gzip"
     else:
@@ -169,7 +207,12 @@ type Zoom = Annotated[int, Path(ge=0, le=22)]
 )
 async def get_own_map() -> OwnMapOut:
     """Whether this server holds its own copy of the swisstopo base map and aerial photo (open)."""
-    return OwnMapOut(base=map_layers.own_map_version("base"), photo=map_layers.own_map_version("photo"))
+
+    def copy(kind: MapKind) -> OwnMapCopyOut | None:
+        own = map_layers.own_map(kind)
+        return None if own is None else OwnMapCopyOut(version=own.path.stem.rpartition("-")[2], bounds=own.bounds)
+
+    return OwnMapOut(base=copy("base"), photo=copy("photo"))
 
 
 @router.get(
@@ -194,9 +237,15 @@ async def get_own_map_tile(kind: MapKind, z: Zoom, x: TileNumber, y: TileNumber)
     | {200: {"content": {"image/png": {}}}},
 )
 async def get_map_layer_tile(
-    layer_id: str, z: Zoom, x: TileNumber, y: TileNumber, current_user: CurrentUser
+    layer_id: str,
+    z: Zoom,
+    x: TileNumber,
+    y: TileNumber,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
 ) -> Response:
     """One picture tile of a flood layer, handed through from the Kanton's map service."""
+    await _release(db)
     layer = await _listed(layer_id)
     if not layer.hazard or x >= 2**z or y >= 2**z:
         raise HTTPException(status_code=404, detail="Kartenebene nicht gefunden")

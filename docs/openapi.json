@@ -13906,6 +13906,8 @@
                   "type": "object",
                   "required": [
                     "type",
+                    "version",
+                    "updated_at",
                     "features"
                   ],
                   "properties": {
@@ -13914,6 +13916,14 @@
                       "enum": [
                         "FeatureCollection"
                       ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "description": "The copy's own version; older than the list's while KP Front is away."
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
                     },
                     "features": {
                       "type": "array",
@@ -41770,6 +41780,10 @@
             "type": "boolean",
             "title": "Reachable"
           },
+          "known": {
+            "type": "boolean",
+            "title": "Known"
+          },
           "utility_enabled": {
             "type": "boolean",
             "title": "Utility Enabled"
@@ -41786,6 +41800,7 @@
         "required": [
           "configured",
           "reachable",
+          "known",
           "utility_enabled",
           "layers"
         ],
@@ -43184,29 +43199,61 @@
         ],
         "title": "OldestWaitingFigure"
       },
+      "OwnMapCopyOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "bounds": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Bounds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "bounds"
+        ],
+        "title": "OwnMapCopyOut"
+      },
       "OwnMapOut": {
         "properties": {
           "base": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/OwnMapCopyOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Base"
+            ]
           },
           "photo": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/OwnMapCopyOut"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Photo"
+            ]
           }
         },
         "type": "object",
@@ -43215,7 +43262,7 @@
           "photo"
         ],
         "title": "OwnMapOut",
-        "description": "The versions of this server's own copy of the swisstopo map; None without one."
+        "description": "This server's own copies of the swisstopo map; None without one."
       },
       "Personnel": {
         "properties": {

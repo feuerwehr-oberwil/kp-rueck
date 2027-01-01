@@ -18,6 +18,7 @@ Everything works from the last copy while KP Front is away. A group that is not 
 import asyncio
 import contextlib
 import gzip
+import hashlib
 import json
 import math
 import os
@@ -25,10 +26,12 @@ import re
 import tempfile
 import time
 from collections import OrderedDict, defaultdict
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, Field, ValidationError
@@ -56,14 +59,16 @@ TILE_TTL_SECONDS = 6 * 3600.0
 #: 6 decimals of a degree are 11 cm.
 COORDINATE_DIGITS = 6
 
-_DATASET = re.compile(r"(geo|map):[A-Za-z0-9_.-]+")
+#: A longer name, percent-encoded, is stored under its hash: file systems end at 255 bytes.
+MAX_STEM = 150
 _LIST_FILE = "list.json"
 
 type MapKind = Literal["base", "photo"]
 
 
 class FrontFile(BaseModel):
-    dataset_id: str
+    #: KP Front's own rule (app/api/integrations.py there): any character that a path part can hold.
+    dataset_id: str = Field(pattern=r"^(geo|map):[^/?#\x00-\x1f]+$")
     version: int
     updated_at: datetime
     size: int | None = None
@@ -100,8 +105,31 @@ class FrontList(BaseModel):
     maps: list[FrontFile] = []
 
 
+def _valid[M: BaseModel](model: type[M], entries: object) -> list[M]:
+    """The entries that are what we know; one KP Front writes in another way costs itself, not the map."""
+    found: list[M] = []
+    for entry in entries if isinstance(entries, list) else []:
+        try:
+            found.append(model.model_validate(entry))
+        except ValidationError:
+            logger.warning("Map layers: one %s of KP Front's list cannot be read", model.__name__)
+    return found
+
+
+def read_list(raw: bytes) -> FrontList:
+    """KP Front's answer. ValueError when it is no list at all."""
+    answer = json.loads(raw)
+    if not isinstance(answer, dict) or not isinstance(answer.get("layers"), list):
+        raise ValueError("no list of layers")
+    return FrontList(layers=_valid(FrontLayer, answer["layers"]), maps=_valid(FrontFile, answer.get("maps")))
+
+
 class LayerUnavailableError(Exception):
     """KP Front or the Kanton's map service did not answer, and there is no copy."""
+
+
+class LayersSwitchedOffError(Exception):
+    """The station's switch went off while the file was on its way."""
 
 
 def _front() -> httpx.AsyncClient:
@@ -141,7 +169,11 @@ def _write(path: Path, data: bytes) -> None:
 
 def _file_name(file: FrontFile) -> str:
     suffix = "slice" if file.dataset_id.startswith("map:") else "json.gz"
-    return f"{file.dataset_id.replace(':', '-')}-v{file.version}.{suffix}"
+    store, _, name = file.dataset_id.partition(":")
+    safe = quote(name, safe="")
+    if len(safe) > MAX_STEM:
+        safe = hashlib.sha256(name.encode()).hexdigest()
+    return f"{store}-{safe}-v{file.version}.{suffix}"
 
 
 class _State:
@@ -153,6 +185,9 @@ class _State:
         self.reachable = True
         self.refreshing: asyncio.Task[None] | None = None
         self.locks: defaultdict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+        #: After a failed download: when KP Front is asked for that file again.
+        self.file_retry: dict[str, float] = {}
+        self.tile_requests: dict[tuple[str, int, int, int], asyncio.Task[tuple[bytes, str]]] = {}
         self.tiles: OrderedDict[tuple[str, int, int, int], tuple[float, bytes, str]] = OrderedDict()
 
 
@@ -166,11 +201,8 @@ async def _refresh_list() -> None:
         async with _front() as client:
             answer = await client.get(settings.kp_front_layers_url.strip())
         answer.raise_for_status()
-        listed = FrontList.model_validate_json(answer.content)
-        files = [layer.file for layer in listed.layers if layer.file] + listed.maps
-        if any(not _DATASET.fullmatch(file.dataset_id) for file in files):
-            raise ValueError("unknown dataset id")
-    except (httpx.HTTPError, ValidationError, ValueError) as exc:
+        listed = read_list(answer.content)
+    except (httpx.HTTPError, ValueError) as exc:
         # The type only: the message can carry the address with its query.
         status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else ""
         logger.warning("Map layers: KP Front gave no list (%s %s)", type(exc).__name__, status)
@@ -184,8 +216,8 @@ async def _refresh_list() -> None:
 
 def _stored_list() -> FrontList | None:
     try:
-        return FrontList.model_validate_json((root() / _LIST_FILE).read_bytes())
-    except (OSError, ValidationError, LayerUnavailableError):
+        return read_list((root() / _LIST_FILE).read_bytes())
+    except (OSError, ValueError, LayerUnavailableError):
         return None
 
 
@@ -214,7 +246,7 @@ async def find_layer(layer_id: str) -> FrontLayer | None:
 
 async def _download(file: FrontFile) -> bytes:
     """One file from KP Front, whole."""
-    url = f"{settings.kp_front_layers_url.strip().rstrip('/')}/files/{file.dataset_id}"
+    url = f"{settings.kp_front_layers_url.strip().rstrip('/')}/files/{quote(file.dataset_id, safe=':')}"
     parts, size = [], 0
     try:
         async with (
@@ -241,8 +273,9 @@ def _rounded(value: Any) -> Any:
     return value
 
 
-def geometry_only(raw: bytes) -> bytes:
-    """The GeoJSON with its geometries alone, gzipped: no attribute of the cadastre is copied."""
+def geometry_only(raw: bytes, file: FrontFile) -> bytes:
+    """The GeoJSON with its geometries alone, gzipped: no attribute of the cadastre is copied. The copy
+    says its version and date, so that a map showing an older one names the right day."""
     try:
         features = json.loads(raw)["features"]
         kept = [
@@ -256,7 +289,8 @@ def geometry_only(raw: bytes) -> bytes:
         ]
     except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise LayerUnavailableError("KP Front sent no GeoJSON") from exc
-    body = json.dumps({"type": "FeatureCollection", "features": kept}, separators=(",", ":"))
+    about = {"version": file.version, "updated_at": file.updated_at.isoformat()}
+    body = json.dumps({"type": "FeatureCollection", **about, "features": kept}, separators=(",", ":"))
     return gzip.compress(body.encode(), 6)
 
 
@@ -269,19 +303,30 @@ def _copies_of(file: FrontFile) -> list[Path]:
     return [path for path, match in sorted(((p, int(m[1])) for p, m in found if m), key=lambda pair: -pair[1])]
 
 
-async def copy_of(file: FrontFile) -> Path:
+async def _always() -> bool:
+    return True
+
+
+async def copy_of(file: FrontFile, allowed: Callable[[], Awaitable[bool]] = _always) -> Path:
     """This server's copy of a file, fetched when it is not there yet. An older version stands in while
-    KP Front is away."""
+    KP Front is away, and the newer one is asked for again after `RETRY_SECONDS`. `allowed` is asked
+    once more before a download is kept: the switch may have gone off meanwhile."""
     path = root() / _file_name(file)
     async with state.locks[file.dataset_id]:
         if path.exists():
             return path
         try:
+            if time.monotonic() < state.file_retry.get(file.dataset_id, 0.0):
+                raise LayerUnavailableError("asked a moment ago")
             raw = await _download(file)
-            data = raw if file.dataset_id.startswith("map:") else await asyncio.to_thread(geometry_only, raw)
+            data = raw if file.dataset_id.startswith("map:") else await asyncio.to_thread(geometry_only, raw, file)
+            if not await allowed():
+                raise LayersSwitchedOffError(file.dataset_id)
             await asyncio.to_thread(_write, path, data)
         except (LayerUnavailableError, OSError) as exc:
-            logger.warning("Map layers: no copy of %s (%s)", file.dataset_id, exc)
+            if time.monotonic() >= state.file_retry.get(file.dataset_id, 0.0):
+                logger.warning("Map layers: no copy of %s (%s)", file.dataset_id, exc)
+                state.file_retry[file.dataset_id] = time.monotonic() + RETRY_SECONDS
             older = await asyncio.to_thread(_copies_of, file)
             if older:
                 return older[0]
@@ -314,30 +359,45 @@ def tile_url(template: str, z: int, x: int, y: int) -> str:
     return filled.replace("{z}", str(z)).replace("{x}", str(x)).replace("{y}", str(y))
 
 
+async def _fetch_tile(layer: FrontLayer, z: int, x: int, y: int) -> tuple[bytes, str]:
+    """One tile from the Kanton, read up to `MAX_TILE_BYTES`. An answer that is no picture is a failure:
+    a WMS reports its errors as XML with HTTP 200."""
+    url = tile_url((layer.tiles or [""])[0], z, x, y)
+    if not url.startswith("https://"):
+        raise LayerUnavailableError(f"{layer.id} has no https address")
+    body = bytearray()
+    try:
+        async with _tile_client() as client, client.stream("GET", url) as answer:
+            answer.raise_for_status()
+            media_type = answer.headers.get("content-type", "").partition(";")[0].strip()
+            if media_type not in ("image/png", "image/jpeg", "image/webp"):
+                raise LayerUnavailableError(f"{layer.id} answered no picture")
+            async for part in answer.aiter_bytes():
+                body += part
+                if len(body) > MAX_TILE_BYTES:
+                    raise LayerUnavailableError(f"{layer.id} answered a picture that is too big")
+    except httpx.HTTPError as exc:
+        raise LayerUnavailableError(f"{layer.id}: {type(exc).__name__}") from exc
+    return bytes(body), media_type
+
+
 async def hazard_tile(layer: FrontLayer, z: int, x: int, y: int) -> tuple[bytes, str]:
-    """One picture tile with its media type. An answer that is no picture is a failure: a WMS reports
-    its errors as XML with HTTP 200."""
+    """One picture tile with its media type, from memory or from the Kanton. Many who ask for the same
+    tile at once share one request."""
     key = (layer.id, z, x, y)
     known = state.tiles.get(key)
     if known and known[0] > time.monotonic():
         state.tiles.move_to_end(key)
         return known[1], known[2]
-    url = tile_url((layer.tiles or [""])[0], z, x, y)
-    if not url.startswith("https://"):
-        raise LayerUnavailableError(f"{layer.id} has no https address")
-    try:
-        async with _tile_client() as client:
-            answer = await client.get(url)
-        answer.raise_for_status()
-    except httpx.HTTPError as exc:
-        raise LayerUnavailableError(f"{layer.id}: {type(exc).__name__}") from exc
-    media_type = answer.headers.get("content-type", "").partition(";")[0].strip()
-    if media_type not in ("image/png", "image/jpeg", "image/webp") or len(answer.content) > MAX_TILE_BYTES:
-        raise LayerUnavailableError(f"{layer.id} answered no picture")
-    state.tiles[key] = (time.monotonic() + TILE_TTL_SECONDS, answer.content, media_type)
+    request = state.tile_requests.get(key)
+    if request is None:
+        request = state.tile_requests[key] = asyncio.create_task(_fetch_tile(layer, z, x, y))
+        request.add_done_callback(lambda _: state.tile_requests.pop(key, None))
+    body, media_type = await asyncio.shield(request)
+    state.tiles[key] = (time.monotonic() + TILE_TTL_SECONDS, body, media_type)
     while len(state.tiles) > MAX_TILES:
         state.tiles.popitem(last=False)
-    return answer.content, media_type
+    return body, media_type
 
 
 # --- the offline map ----------------------------------------------------------------------------
@@ -358,6 +418,22 @@ class OwnMap:
         for z, x, y, size in index:
             self.tiles[(z, x, y)] = (offset, size)
             offset += size
+        self.bounds = self._bounds()
+
+    def _bounds(self) -> tuple[float, float, float, float]:
+        """West, south, east, north of the deepest zoom: the coarser tiles reach further, the map does not."""
+        deepest = max(z for z, _, _ in self.tiles)
+        count = 1 << deepest
+        columns = [x for z, x, _ in self.tiles if z == deepest]
+        rows = [y for z, _, y in self.tiles if z == deepest]
+
+        def longitude(x: int) -> float:
+            return x / count * 360 - 180
+
+        def latitude(y: int) -> float:
+            return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * y / count))))
+
+        return longitude(min(columns)), latitude(max(rows) + 1), longitude(max(columns) + 1), latitude(min(rows))
 
     def tile(self, z: int, x: int, y: int) -> bytes | None:
         at = self.tiles.get((z, x, y))
@@ -383,11 +459,6 @@ def own_map(kind: MapKind) -> OwnMap | None:
     except (OSError, ValueError, KeyError, LayerUnavailableError):
         logger.warning("Map layers: the offline map (%s) cannot be read", kind)
         return None
-
-
-def own_map_version(kind: MapKind) -> str | None:
-    found = own_map(kind)
-    return None if found is None else found.path.stem.rpartition("-")[2]
 
 
 async def fetch_own_maps() -> None:

@@ -3,6 +3,7 @@
 KP Front and the Kanton's map service are stood in by a MockTransport; the geometry is invented.
 """
 
+import asyncio
 import gzip
 import json
 from collections.abc import Callable
@@ -45,6 +46,7 @@ class Front:
         self.away = False
         self.pipes_version = 1
         self.asked: list[str] = []
+        self.extra: list[object] = []
         self.hazard = httpx.Response(200, content=b"png", headers={"content-type": "image/png"})
 
     def answer(self, request: httpx.Request) -> httpx.Response:
@@ -54,6 +56,7 @@ class Front:
         self.asked.append(request.url.path.rpartition("/")[2])
         files = {
             "geo:pipes": json.dumps(PIPES).encode(),
+            "geo:schächte+süd": json.dumps(PIPES).encode(),
             "map:base": _slice({(1, 0, 0): b"first", (1, 1, 0): b"second"}),
         }
         if (name := self.asked[-1]) in files:
@@ -67,7 +70,7 @@ class Front:
             {"id": "flood", "group": "Gefahren", "label": "Hochwasser", "opacity": 65}
             | {"tiles": ["https://maps.example.org/wms?bbox={bbox-epsg-3857}"]},
         ]
-        return httpx.Response(200, json={"layers": layers, "maps": [_file("map:base")]})
+        return httpx.Response(200, json={"layers": [*layers, *self.extra], "maps": [_file("map:base")]})
 
     def tile(self, request: httpx.Request) -> httpx.Response:
         self.asked.append(str(request.url))
@@ -101,6 +104,7 @@ async def test_without_kp_front_there_is_no_layer(editor_client):
     assert (await editor_client.get("/api/map-layers/")).json() == {
         "configured": False,
         "reachable": False,
+        "known": False,
         "utility_enabled": False,
         "layers": [],
     }
@@ -151,8 +155,15 @@ async def test_the_old_copy_stands_in_while_kp_front_is_away(switched_on, front)
     front.away = True
     await map_layers.refresh()
     assert (await switched_on.get("/api/map-layers/")).json()["reachable"] is False
-    assert (await switched_on.get("/api/map-layers/pipes/data")).status_code == 200
+    old = await switched_on.get("/api/map-layers/pipes/data")
+    assert (old.json()["version"], old.json()["updated_at"]) == (1, "2026-12-01T00:00:00+00:00")
     assert (await switched_on.get("/api/map-layers/sewer/data")).status_code == 502
+    # KP Front is back: the newer one is asked for again, though not with every request.
+    front.away = False
+    assert (await switched_on.get("/api/map-layers/pipes/data")).json()["version"] == 1
+    map_layers.state.file_retry.clear()
+    assert (await switched_on.get("/api/map-layers/pipes/data")).json()["version"] == 2
+    front.away = True
     # A restart without KP Front reads the list from the disk.
     map_layers.state.listed = None
     assert len((await switched_on.get("/api/map-layers/")).json()["layers"]) == 3
@@ -181,15 +192,112 @@ async def test_the_own_map_is_open_and_read_from_the_disk(client, front):
     assert (await client.get("/api/map-layers/own-map/")).json()["base"] is None
     await map_layers.fetch_own_maps()
     front.away = True
-    assert (await client.get("/api/map-layers/own-map/")).json() == {"base": "v1", "photo": None}
+    assert (await client.get("/api/map-layers/own-map/")).json() == {
+        "base": {"version": "v1", "bounds": [-180.0, pytest.approx(0.0), 180.0, pytest.approx(85.0511, abs=1e-4)]},
+        "photo": None,
+    }
     assert (await client.get("/api/map-layers/own-map/base/1/1/0")).content == b"second"
     assert (await client.get("/api/map-layers/own-map/base/2/0/0")).status_code == 404
 
 
+async def _switch(client: httpx.AsyncClient, on: bool) -> None:
+    answer = await client.patch("/api/settings/map.utility_layers", json={"value": str(on).lower()})
+    assert answer.status_code == 200
+
+
+async def test_a_download_that_ends_after_the_switch_went_off_is_neither_kept_nor_sent(switched_on, front, monkeypatch):
+    download = map_layers._download
+
+    async def slow(file):
+        raw = await download(file)
+        await _switch(switched_on, False)
+        return raw
+
+    monkeypatch.setattr(map_layers, "_download", slow)
+    assert (await switched_on.get("/api/map-layers/pipes/data")).status_code == 403
+    assert not list(map_layers.root().glob("geo-*"))
+
+
+async def test_a_copy_written_as_the_switch_goes_off_is_deleted_again(switched_on, front, monkeypatch):
+    copy_of = map_layers.copy_of
+
+    async def late(file, allowed):
+        path = await copy_of(file, allowed)
+        data = path.read_bytes()
+        await _switch(switched_on, False)
+        path.write_bytes(data)
+        return path
+
+    monkeypatch.setattr(map_layers, "copy_of", late)
+    assert (await switched_on.get("/api/map-layers/pipes/data")).status_code == 403
+    assert not list(map_layers.root().glob("geo-*"))
+
+
+async def test_no_connection_is_held_while_another_server_is_asked(switched_on, front, monkeypatch, db_session):
+    held: list[bool] = []
+
+    def watch(name):
+        wait = getattr(map_layers, name)
+
+        async def watched(*args):
+            held.append(db_session.in_transaction())
+            return await wait(*args)
+
+        monkeypatch.setattr(map_layers, name, watched)
+
+    for name in ("front_list", "_download", "_fetch_tile"):
+        watch(name)
+    for path in ("", "pipes/data", "flood/tiles/1/0/0"):
+        assert (await switched_on.get(f"/api/map-layers/{path}")).status_code == 200
+    assert len(held) >= 5 and not any(held)
+
+
+async def test_one_entry_kp_front_writes_in_another_way_costs_only_itself(switched_on, front):
+    front.extra = [
+        {"id": "named", "group": "Abwasser", "label": "Schächte", "file": _file("geo:schächte+süd")},
+        {"id": "odd", "group": "Gas", "label": "Gas", "file": _file("geo:../list")},
+        {"label": "no id"},
+    ]
+    listed = (await switched_on.get("/api/map-layers/")).json()["layers"]
+    assert [layer["id"] for layer in listed] == ["pipes", "sewer", "flood", "named"]
+    assert (await switched_on.get("/api/map-layers/named/data")).status_code == 200
+    assert "geo-sch%C3%A4chte%2Bs%C3%BCd-v1.json.gz" in [path.name for path in map_layers.root().iterdir()]
+
+
+def test_a_long_name_gets_a_file_name_the_disk_can_hold():
+    file = map_layers.FrontFile.model_validate(_file("geo:" + "ä" * 200))
+    assert len(map_layers._file_name(file)) < 100
+
+
+async def test_many_who_ask_for_one_tile_share_one_request(front):
+    flood = map_layers.FrontLayer(id="flood", group="Gefahren", tiles=["https://maps.example.org/{z}/{x}/{y}"])
+    got = await asyncio.gather(*(map_layers.hazard_tile(flood, 1, 0, 0) for _ in range(5)))
+    assert set(got) == {(b"png", "image/png")} and len(front.asked) == 1
+
+
+async def test_a_tile_is_read_only_up_to_the_limit(front):
+    sent = 0
+
+    async def endless():
+        nonlocal sent
+        while True:
+            sent += 1
+            yield b"x" * 100_000
+
+    front.hazard = httpx.Response(200, content=endless(), headers={"content-type": "image/png"})
+    flood = map_layers.FrontLayer(id="flood", group="Gefahren", tiles=["https://maps.example.org/{z}/{x}/{y}"])
+    with pytest.raises(map_layers.LayerUnavailableError):
+        await map_layers.hazard_tile(flood, 1, 0, 0)
+    assert sent <= map_layers.MAX_TILE_BYTES // 100_000 + 1
+
+
+FILE = map_layers.FrontFile.model_validate(_file("geo:pipes"))
+
+
 def test_geometry_only_refuses_what_is_no_geojson():
     with pytest.raises(map_layers.LayerUnavailableError):
-        map_layers.geometry_only(b"<html>")
-    assert json.loads(gzip.decompress(map_layers.geometry_only(b'{"features":[]}')))["features"] == []
+        map_layers.geometry_only(b"<html>", FILE)
+    assert json.loads(gzip.decompress(map_layers.geometry_only(b'{"features":[]}', FILE)))["features"] == []
 
 
 @pytest.mark.parametrize(

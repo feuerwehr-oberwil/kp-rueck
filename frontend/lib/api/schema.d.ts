@@ -11282,6 +11282,8 @@ export interface components {
             configured: boolean;
             /** Reachable */
             reachable: boolean;
+            /** Known */
+            known: boolean;
             /** Utility Enabled */
             utility_enabled: boolean;
             /** Layers */
@@ -11953,15 +11955,25 @@ export interface components {
              */
             created_at: string;
         };
+        /** OwnMapCopyOut */
+        OwnMapCopyOut: {
+            /** Version */
+            version: string;
+            /** Bounds */
+            bounds: [
+                number,
+                number,
+                number,
+                number
+            ];
+        };
         /**
          * OwnMapOut
-         * @description The versions of this server's own copy of the swisstopo map; None without one.
+         * @description This server's own copies of the swisstopo map; None without one.
          */
         OwnMapOut: {
-            /** Base */
-            base: string | null;
-            /** Photo */
-            photo: string | null;
+            base: components["schemas"]["OwnMapCopyOut"] | null;
+            photo: components["schemas"]["OwnMapCopyOut"] | null;
         };
         /**
          * Personnel
@@ -25010,6 +25022,10 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         type: "FeatureCollection";
+                        /** @description The copy's own version; older than the list's while KP Front is away. */
+                        version: number;
+                        /** Format: date-time */
+                        updated_at: string;
                         features: {
                             [key: string]: unknown;
                         }[];

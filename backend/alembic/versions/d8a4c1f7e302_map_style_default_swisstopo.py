@@ -27,4 +27,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("UPDATE settings SET value = 'osm' WHERE key = 'map_style' AND value = 'swisstopo'")
+    op.execute(
+        "UPDATE settings SET value = 'osm' WHERE key = 'map_style' AND value = 'swisstopo' AND updated_by IS NULL"
+    )
