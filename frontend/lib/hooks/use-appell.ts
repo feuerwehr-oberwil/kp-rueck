@@ -13,7 +13,8 @@
  * - Leaving the page reads the board and the roster once when the visit SENT a write, answered
  *   or not, because those echoes were skipped.
  * - A tab that closes while a write is on its way asks first.
- * - ⌘Z / Ctrl+Z takes a step back, with Shift it redoes one. A text field keeps its own undo.
+ * - ⌘Z / Ctrl+Z takes a step back, with Shift it redoes one. A text field keeps its own undo,
+ *   and with no step to take the chord stays the app's.
  */
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -37,8 +38,13 @@ export interface Appell extends AppellSnapshot {
   reload: () => Promise<void>
 }
 
-/** `says`: what the page tells the operator about a «no» and about a write without an answer. */
-export function useAppell(eventId: string, eventStart: string | null, says: Omit<AppellHooks, 'reload'>): Appell {
+/** What the page tells the operator about a «no» and about a write without an answer. `left`:
+ *  the page is gone, so only a toast still reaches them. */
+export type AppellSays = Pick<AppellHooks, 'onUnsaved' | 'onPartial'> & {
+  onRefused(...args: [...Parameters<AppellHooks['onRefused']>, left: boolean]): void
+}
+
+export function useAppell(eventId: string, eventStart: string | null, says: AppellSays): Appell {
   const queryClient = useQueryClient()
   const { refreshOperations } = useOperations()
   const queryKey = queryKeys.eventRoster.of(useReader(), eventId)
@@ -72,6 +78,7 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
   useEffect(() => {
     store.hooks = {
       ...says,
+      onRefused: (people, why) => says.onRefused(people, why, store.closed),
       onUnsaved: (people) => {
         skipOwnEcho(false)
         says.onUnsaved(people)
@@ -94,9 +101,9 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
     store.closed = false
     skipOwnEcho(true)
     return () => {
-      window.removeEventListener('beforeunload', guard)
       store.closed = true
       void store.settled().then(() => {
+        window.removeEventListener('beforeunload', guard)
         if (store.writes !== writesAtOpen) catchUp()
       })
     }
@@ -106,12 +113,16 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
     const onKey = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'z' || !(event.metaKey || event.ctrlKey) || event.altKey) return
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable="true"]')) return
+      const { canUndo, canRedo } = store.getSnapshot()
+      // With no step of its own the chord is the app's (`useUndoShortcut`): the newest undo toast.
+      if (!(event.shiftKey ? canRedo : canUndo)) return
       event.preventDefault()
       if (event.shiftKey) store.redo()
       else store.undo()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    // Capture: before the app's listener, which stands down for a chord that is taken.
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [store])
 
   return {

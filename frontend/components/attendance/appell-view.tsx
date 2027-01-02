@@ -39,10 +39,10 @@ import { LoadingStatus } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
-import { neverHere, type AppellHooks } from '@/lib/appell-store'
+import { neverHere } from '@/lib/appell-store'
 import { attendanceState, summarizeAttendance } from '@/lib/attendance'
 import { useOperations } from '@/lib/contexts/operations-context'
-import { useAppell } from '@/lib/hooks/use-appell'
+import { useAppell, type AppellSays } from '@/lib/hooks/use-appell'
 import { usePersonHeldLabels } from '@/lib/hooks/use-person-held-labels'
 import { usePersonMatcher } from '@/lib/hooks/use-person-matcher'
 
@@ -64,18 +64,18 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   const tDash = useTranslations('kanban.dashboard')
   const isMobile = useIsMobile()
   const [confirmOut, setConfirmOut] = useState<PendingOut | null>(null)
-  const says = useMemo<Omit<AppellHooks, 'reload'>>(() => {
+  const says = useMemo<AppellSays>(() => {
     const names = (people: ApiPersonnelListItem[]) => people.map((person) => person.name).join(', ')
     // A toast names a few people; «Alle auschecken» is the whole crew.
     const few = (people: ApiPersonnelListItem[]) => people.length > 0 && people.length <= 3 && people.every((person) => person.name)
     return {
-      onRefused: (people, why) => {
+      onRefused: (people, why, left) => {
         if (why === 'changed') toast.error(few(people) ? t('changed', { names: names(people) }) : t('changedStep'))
-        // Shown free, bound after all: the server refused, the Appell asks.
-        else if (why.code === 'person_still_assigned' && people.length === 1) setConfirmOut({ person: people[0], where: '' })
+        // Shown free, bound after all: the server refused, the Appell asks – while it is open.
+        else if (why.code === 'person_still_assigned' && people.length === 1 && !left) setConfirmOut({ person: people[0], where: '' })
         else toast.error(t('writeFailed'), { description: ApiError.archivedReason(why) ?? why.message })
       },
-      onUnsaved: (people) => toast.error(few(people) ? t('notSaved', { names: names(people) }) : t('notSavedStep')),
+      onUnsaved: (people) => (few(people) ? toast.error(t('notSaved', { names: names(people) })) : toast.error(t('notSavedStep'), { description: t('notSavedStepHint') })),
       onPartial: (done, skipped) => toast.warning(t('partial', { count: done.length, names: names(skipped) })),
     }
   }, [t])
@@ -135,7 +135,8 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
    *  opened. A «Bis» on the running stretch is a check-out: it asks like one. */
   const setStints = (seen: ApiPersonnelListItem, stints: ApiAttendanceTimes[]) => {
     const where = held.get(seen.id)
-    const leaves = seen.checked_in && stints.at(-1)?.checked_out_at != null
+    // No open stretch left – closed, or removed – is leaving.
+    const leaves = seen.checked_in && stints.at(-1)?.checked_out_at !== null
     if (!leaves || !where) return store.act(seen, { kind: 'set', stints })
     setConfirmOut({ person: seen, where, stints })
     return true

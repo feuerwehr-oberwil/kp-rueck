@@ -332,7 +332,8 @@ function visits(links) {
     { id: 'appell', path: '/appell' },
     // Every stretch of one person, and the time wheel on its «Von».
     { id: 'appell-times', path: '/appell', act: async (p) => { await p.getByRole('button', { name: /^Zeiten von/ }).first().click({ timeout: 20000 }); await p.waitForTimeout(800) } },
-    { id: 'appell-wheel', path: '/appell', act: async (p) => { await p.getByRole('button', { name: /^Zeiten von/ }).first().click({ timeout: 20000 }); await click(p, /^Von /, { wait: 800 }) } },
+    // Somebody with a stretch: only they have a «Von».
+    { id: 'appell-wheel', path: '/appell', act: async (p) => { await p.locator('[data-person]:not([data-state="absent"])').first().getByRole('button', { name: /^Zeiten von/ }).click({ timeout: 20000 }); await click(p, /^Von /, { wait: 800 }) } },
     { id: 'auftraege', path: '/', desktopOnly: true, act: (p) => click(p, /Aufträge/) },
     // An Auftrag opened: its stop rows with the status menu button (as wide as the longest status) and the ⋮.
     { id: 'auftraege-stops', path: '/', desktopOnly: true, act: async (p) => { await click(p, /Aufträge/); await p.getByRole('dialog').locator('[aria-expanded=false]').first().click({ timeout: 6000 }); await p.waitForTimeout(900) } },

@@ -1286,9 +1286,10 @@
         "afterEnd": "Die Zeit liegt nach dem Ereignisende."
       },
       "changed": "Inzwischen von jemand anderem geändert – nichts gespeichert: {names}",
-      "changedStep": "Inzwischen von jemand anderem geändert – nichts gespeichert.",
+      "changedStep": "Inzwischen von jemand anderem geändert – nichts gespeichert",
       "notSaved": "Nicht gespeichert: {names}",
-      "notSavedStep": "Nicht gespeichert. Bitte nochmals versuchen.",
+      "notSavedStep": "Nicht gespeichert",
+      "notSavedStepHint": "Bitte nochmals versuchen.",
       "savingRow": "speichert …",
       "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}"
     },
@@ -4299,6 +4300,7 @@
       "driver_moved": "Die Person fährt das andere Fahrzeug nicht mehr. Bitte neu wählen.",
       "person_unavailable": "Diese Person ist als nicht verfügbar gemeldet.",
       "person_still_assigned": "Die Person ist noch zugewiesen.",
+      "guest_check_in_needs_event": "Einchecken beim Erfassen geht nur für einen Gast eines Ereignisses.",
       "attendance_changed": "Jemand hat diese Anwesenheit inzwischen geändert – nichts gespeichert.",
       "incident_not_on_board": "Dieser Einsatz ist nicht mehr auf dem Board (gelöscht oder zusammengeführt).",
       "event_not_archived": "Das Ereignis muss vor dem Löschen archiviert werden.",

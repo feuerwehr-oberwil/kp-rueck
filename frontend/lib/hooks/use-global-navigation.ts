@@ -88,7 +88,8 @@ export function useUndoShortcut() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const undoChord = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "z" || e.key === "Z")
-      if (!undoChord || isTypingTarget(e.target) || isMenuOpen()) return
+      // `defaultPrevented`: a page with its own undo (the Appell) took the chord.
+      if (!undoChord || e.defaultPrevented || isTypingTarget(e.target) || isMenuOpen()) return
       if (undoNewest()) e.preventDefault()
     }
     window.addEventListener("keydown", handleKeyDown)

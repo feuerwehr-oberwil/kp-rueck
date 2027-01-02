@@ -14,6 +14,7 @@ from ..crud import personnel_checkin as checkin_crud
 from ..database import get_db
 from ..models import Event, EventAttendance, Personnel
 from ..utils.answers import NO_EVENT, refusals
+from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_personnel_update
 
@@ -78,7 +79,11 @@ async def create_personnel(
     if personnel.guest_event_id is not None and await db.get(Event, personnel.guest_event_id) is None:
         raise HTTPException(status_code=404, detail=ErrorMessages.EVENT_NOT_FOUND)
     if check_in and personnel.guest_event_id is None:
-        raise HTTPException(status_code=422, detail="check_in needs guest_event_id")
+        raise CodedHTTPException(
+            422,
+            ErrorCode.GUEST_CHECK_IN_NEEDS_EVENT,
+            "Einchecken beim Erfassen geht nur für einen Gast eines Ereignisses.",
+        )
     try:
         new_personnel = await crud.create_personnel(db, personnel, current_user, request)
     except crud.PersonnelNameTakenError as exc:

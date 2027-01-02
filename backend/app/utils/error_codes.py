@@ -157,6 +157,8 @@ class ErrorCode(StrEnum):
     PERSON_STILL_ASSIGNED = "person_still_assigned"
     # A guarded attendance write whose record is not the one its surface showed (409).
     ATTENDANCE_CHANGED = "attendance_changed"
+    # `check_in` on a new person who is no guest of an Ereignis (422).
+    GUEST_CHECK_IN_NEEDS_EVENT = "guest_check_in_needs_event"
     # An assign onto an Einsatz that was deleted or merged meanwhile (409).
     INCIDENT_NOT_ON_BOARD = "incident_not_on_board"
     # Delete before archive (409).

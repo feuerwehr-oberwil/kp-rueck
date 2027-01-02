@@ -55,6 +55,7 @@ from app.models import (
     AuftragTemplateResource,
     DiveraEmergency,
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -317,7 +318,15 @@ async def test_personnel_delete_locks_the_incidents_it_nulls_before_the_person(b
 
 async def test_a_plan_write_waits_for_the_person_lock(board: Board):
     # A check-in holds the person while it writes the row; «geht um» must queue behind it and
-    # then read the row fresh, not merge its plan into the row it saw before.
+    # then read the row fresh, not merge its plan into the row it saw before. The row exists
+    # already: an insert would wait on the person through its foreign key, lock or no lock.
+    async with board.sessions() as db:
+        db.add(
+            EventAttendance(
+                event_id=board.event_id, personnel_id=board.person_id, checked_in=True, checked_in_at=datetime.now(UTC)
+            )
+        )
+        await db.commit()
     async with board.sessions() as holding, board.sessions() as planning:
         await lock_resource(holding, "personnel", board.person_id)
         plan = asyncio.create_task(

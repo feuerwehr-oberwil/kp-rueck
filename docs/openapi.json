@@ -34479,6 +34479,7 @@
           "person_unavailable",
           "person_still_assigned",
           "attendance_changed",
+          "guest_check_in_needs_event",
           "incident_not_on_board",
           "event_not_archived",
           "notification_changed",

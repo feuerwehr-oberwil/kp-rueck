@@ -269,7 +269,7 @@ describe('the Appell page', () => {
     api.createPersonnel.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     await user.click(screen.getByRole('button', { name: ADD }))
     await user.type(screen.getByPlaceholderText(NAME), 'Gast Muster{Enter}')
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nicht gespeichert. Bitte nochmals versuchen.'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nicht gespeichert', { description: 'Bitte nochmals versuchen.' }))
     expect(document.querySelectorAll('[data-person]')).toHaveLength(1)
     expect(screen.getByPlaceholderText(NAME)).toHaveValue('Gast Muster')
 
@@ -297,6 +297,27 @@ describe('the Appell page', () => {
     await waitFor(() => expect(api.getEventCheckInList).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(rowOf('p-01').dataset.state).toBe('left'))
     expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeDisabled()
+  })
+
+  it('removing the only open stretch of somebody still assigned asks like a check-out', async () => {
+    const user = userEvent.setup()
+    await openAppell([person(3, here)])
+    await user.click(screen.getByRole('button', { name: 'Zeiten von Person 03' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Aufenthalt .* löschen$/ }))
+    expect(await screen.findByText(/ist noch «12 · Ringstrasse 4» zugewiesen/)).toBeInTheDocument()
+    expect(api.correctAttendanceTimes).not.toHaveBeenCalled()
+  })
+
+  it('«Jetzt» after the Ereignisende is refused in words, like «OK»', async () => {
+    const user = userEvent.setup()
+    api.getEventCheckInList.mockResolvedValue({ personnel: [person(1, here)] })
+    renderWithIntl(<AppellView eventId={`ev-${++events}`} eventStart={START} eventEnd="2027-01-01T19:00:00.000Z" />)
+    await screen.findByTestId('appell-list')
+    await user.click(screen.getByRole('button', { name: 'Zeiten von Person 01' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Bis / }))
+    await user.click(await screen.findByRole('button', { name: 'Jetzt' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Zeit liegt nach dem Ereignisende.')
+    expect(api.correctAttendanceTimes).not.toHaveBeenCalled()
   })
 
   it('a time in the future is said in the wheel and never sent', async () => {

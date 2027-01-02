@@ -3,9 +3,16 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { ApiPersonnelListItem } from '@/lib/api-client'
+import { ApiError } from '@/lib/api/types'
 import { makeQueryClient } from '@/lib/query/client'
 
-const api = vi.hoisted(() => ({ getEventCheckInList: vi.fn(), correctAttendanceTimes: vi.fn(), createPersonnel: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getEventCheckInList: vi.fn(),
+  correctAttendanceTimes: vi.fn(),
+  correctAttendanceTimesOfMany: vi.fn(),
+  checkOutPersonnelForEvent: vi.fn(),
+  createPersonnel: vi.fn(),
+}))
 const refreshOperations = vi.hoisted(() => vi.fn(async () => true))
 vi.mock('@/lib/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-client')>()),
@@ -83,6 +90,39 @@ describe('useAppell', () => {
     const { result } = renderHook(() => useAppell('ev-1', START, says), { wrapper })
     expect(result.current.rows).toHaveLength(1)
     expect(result.current.loading).toBe(false)
+  })
+
+  it('⌘Z is the Appell’s only with a step to take back; else the app’s listener gets it', async () => {
+    const { result } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, cancelable: true, bubbles: true })
+      document.body.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(press()).toBe(false)
+
+    const until = '2027-01-01T22:00:00.000Z'
+    api.correctAttendanceTimes.mockResolvedValue({ ...anna, planned_until: until, changed: true })
+    api.correctAttendanceTimesOfMany = vi.fn(() => new Promise(() => {}))
+    act(() => void result.current.store.act(result.current.rows[0], { kind: 'set', planned_until: until }))
+    await waitFor(() => expect(result.current.canUndo).toBe(true))
+    let taken = false
+    act(() => void (taken = press()))
+    expect(taken).toBe(true)
+    expect(api.correctAttendanceTimesOfMany).toHaveBeenCalledTimes(1)
+  })
+
+  it('a «no» that comes after the page was left says so: the page can ask nothing any more', async () => {
+    const { result, unmount } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    let refuse: (error: unknown) => void = () => {}
+    api.checkOutPersonnelForEvent = vi.fn(() => new Promise((_, reject) => (refuse = reject)))
+    act(() => void result.current.store.act(result.current.rows[0], { kind: 'out', at: START, onlyIfFree: true }))
+    unmount()
+    const bound = new ApiError('Die Person ist noch zugewiesen.', 409, true, 'person_still_assigned')
+    refuse(bound)
+    await waitFor(() => expect(says.onRefused).toHaveBeenCalledWith([expect.objectContaining({ id: 'anna' })], bound, true))
   })
 
   it('leaving with a guest on its way: the board is read after the answer, not before', async () => {
