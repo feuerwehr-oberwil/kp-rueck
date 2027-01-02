@@ -59,7 +59,7 @@ a ~12 MB file.
 
 So on a small box, do not build tiles on the box. Run the script on a laptop and copy the
 finished `.mbtiles` into the tileserver volume (see [`OFFLINE_MAPS.md`](OFFLINE_MAPS.md)).
-Tiles are optional in any case; without them the map uses online OpenStreetMap.
+Tiles are optional in any case; without them the map uses the online base map.
 
 ### Storage endurance matters more than storage speed
 
@@ -139,6 +139,19 @@ Einsatz of its own from it. It is off unless both are set:
 One without the other stops the boot. The action is switched off in the demo, in an Übung and on
 `DEPLOYMENT_ROLE=staging`. A standby box hands over only an Ereignis it leads; give it the same two
 values. What is sent and what stays: [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md#an-kp-front-übergeben).
+
+### KP Front map layers
+
+Hydrants, pipes, flood areas and an offline copy of the swisstopo map on the Lagekarte. Off unless
+both are set; one without the other stops the boot. Steps, the data agreement and who sees what:
+[`MAP-LAYERS.md`](MAP-LAYERS.md).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `KP_FRONT_LAYERS_URL` | empty | KP Front's list in full, e.g. `https://front.example.org/api/integrations/map-layers`. |
+| `KP_FRONT_LAYERS_KEY` | empty | **Secret.** KP Front's read key for its map layers (`/admin` → Verbindungen › Kartenebenen für KP Rück, or its `MAP_LAYERS_READ_KEY`). |
+
+The copies are in the volume `map_layers` and need no backup.
 
 ### Weather layer
 

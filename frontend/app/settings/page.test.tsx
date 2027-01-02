@@ -66,14 +66,16 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), succe
 vi.mock('@/components/protected-route', () => ({
   ProtectedRoute: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
+const offlineMap = vi.hoisted((): { tiles: string; own: { base: object | null; photo: null } | null } => ({ tiles: 'checking', own: null }))
 const phone = vi.hoisted(() => ({ current: false }))
 vi.mock('@/components/ui/use-mobile', () => ({ useIsMobile: () => phone.current }))
 vi.mock('@/components/page-navigation', () => ({ PageNavigation: () => null }))
 vi.mock('@/components/mobile-bottom-navigation', () => ({ MobileBottomNavigation: () => null }))
 vi.mock('@/components/settings/branding-settings', () => ({ BrandingSettings: () => null }))
 vi.mock('@/lib/hooks/use-tile-availability', () => ({
-  useTileAvailability: () => ({ availability: { status: 'checking' }, recheck: vi.fn() }),
+  useTileAvailability: () => ({ availability: { status: offlineMap.tiles }, recheck: vi.fn() }),
 }))
+vi.mock('@/lib/hooks/use-own-map', () => ({ useOwnMap: () => offlineMap.own }))
 
 import SettingsPage from '@/app/settings/page'
 
@@ -85,6 +87,7 @@ function openSection(section: string) {
 beforeEach(() => {
   role.isAdmin = true
   phone.current = false
+  Object.assign(offlineMap, { tiles: 'checking', own: null })
   params.current = new URLSearchParams()
   push.mockReset()
   api.getDemoStatus.mockReset().mockResolvedValue(null)
@@ -183,6 +186,22 @@ async function chooseFile(user: ReturnType<typeof userEvent.setup>) {
   await user.upload(input, new File(['x'], 'roster.xlsx'))
   expect(await screen.findByText('roster.xlsx')).toBeInTheDocument()
 }
+
+describe('Einstellungen › Allgemein — «Nur Offline»', () => {
+  it.each([
+    { own: null, offered: true },
+    { own: { base: {}, photo: null }, offered: true },
+    { own: { base: null, photo: null }, offered: false },
+  ])('without the tile server it is offered unless the own copy is known to be missing ($offered)', async ({ own, offered }) => {
+    Object.assign(offlineMap, { tiles: 'missing', own })
+    openSection('general')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Karten-Modus' }))
+    const option = await screen.findByRole('option', { name: /Nur Offline/ })
+    if (offered) expect(option).not.toHaveAttribute('aria-disabled')
+    else expect(option).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.queryByText(/Kartenkopie auf diesem Server/) !== null).toBe(own?.base != null)
+  })
+})
 
 describe('Einstellungen › Telefon — nur Ansicht, ausser «Dieses Gerät»', () => {
   it('shows a station section with its values, every control disabled, under one line', async () => {

@@ -126,9 +126,9 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
 - **The phone Lagekarte is the map, full screen (owner pick 3A, 24.11.2026)**: from under the
   pill to the bottom nav, edge to edge – no second Einsätze list (that is the Einsätze tab).
   MapView's `floating` prop carries it: the search row (field + «Ansicht») floats on top, with
-  the hits under it; the count chip («18 Einsätze · 1 Abholung», a tap goes to the next
+  the hits under it (Einsätze, then addresses); the count chip («18 Einsätze · 1 Abholung», a tap goes to the next
   Abholung) under it on the left. The map's own controls are ONE floating family – 44px, one
-  corner (`rounded-md`), the card surface: zoom + fit-all on the right under the search row,
+  corner (`rounded-md`), the card surface: zoom, fit-all, «Messen» and «Ebenen» on the right under the search row,
   Legende above the ⓘ bottom-right. «Ansicht» also holds the status groups there (the desk's
   are the rail's headings). A marker tap selects and opens the peek
   (`components/mobile/map-incident-peek.tsx`, MapView's `floating.foot`): number, address,
@@ -460,12 +460,33 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   Without it, MapLibre 6 under webpack spawns the page as its worker. The basemap still draws,
   but no GeoJSON layer loads and `load` never fires (no fit, pan, routes, lines, trails).
 - **Map mode** (`auto` | `online` | `offline`, a database setting chosen in Settings):
-  `lib/hooks/use-map-mode.ts` and `getTileBaseUrl()` in `lib/env.ts`. Auto tries online OSM
-  first and falls back to the offline tiles on a network error. The map view shows which mode is
-  live.
+  `lib/hooks/use-map-mode.ts` and `getTileBaseUrl()` in `lib/env.ts`. Auto tries the online map
+  first and falls back on a network error: to our backend's copy of the swisstopo map
+  (`use-own-map.ts`), else to the offline tiles.
+- **Map tools** ([`MAP-LAYERS.md`](MAP-LAYERS.md)): MapView's `tools` prop brings «Ebenen», the
+  address search, «Messen» and the notices, each a component of its own. What lies ON the map is
+  switched in «Ebenen»; «Ansicht» decides how the Einsätze look. KP Front's layers mount before
+  `LayerAnchor`, whenever they arrive, so lines and routes stay above them.
+- **The map moves only when it must**: a selected pin that is in view stays where it is
+  (`usePanToSelected`, `inView`); «n Einsätze ausserhalb» counts the ones that are not.
 - **Lagekarte labels on a phone** (`lib/map-labels.ts`, ≤767px or coarse pointer): no permanent
   labels below zoom 16 – a tap shows the selected marker's label/card. From 16 on, only labels
   that collide with no other label or dot show. Desktop keeps every label.
+- **The Lagekarte remembers its view** (`lib/map-memory.ts`, hooks in
+  `lib/hooks/use-map-memory.ts`), so board → map returns to what the operator left. Per device:
+  the «Ansicht» switches (`app/map/map-view-options.ts`) and the legend open or closed. Per device
+  and Ereignis: zoom and position – the first visit fits all Einsätze, later ones open on the
+  remembered view and do not fit again (`useRememberCamera`). Per browser session and Ereignis:
+  which rail editor is open (without its Auftrag or Reko person) and the search text. Not
+  remembered: the automatic colourings. «Ebenen» is kept per browser tab and Ereignis. The legend opens by itself
+  only for a colouring the operator changes live: while the page restores (`viewRestored` false
+  – the options, then the session of the painted Ereignis) no colouring opens it. A new thing
+  the page restores belongs into that one value. The address of each
+  navigation says what the camera does (`useMapSelection`): the header link «Karte» and `G M` go
+  to `mapHrefKeepingView()` (`?highlight=<id>&view=keep`) – the Einsatz is selected, the map does
+  not move. A plain `/map?highlight=<id>` is «auf Karte» on one Einsatz and brings it into view, also
+  after a reload; a pin in view stays where it is – use that for a link that means «show me this one». `/display/map` remembers
+  nothing.
 - **Search fields**: every «type to narrow this list» is `components/ui/search-input.tsx`. Its
   ✕ is «Suche leeren» and keeps focus. It is ≥44px with 16px text on a phone or coarse pointer,
   whatever `className` says. Focus is the `Input` ring (no own ring). `count` is the optional

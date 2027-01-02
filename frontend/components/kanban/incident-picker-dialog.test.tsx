@@ -28,7 +28,7 @@ vi.mock("@/lib/hooks/use-map-mode", () => ({
     getOnlineRasterBasemap: () => ({ tiles: [], tileSize: 256, maxzoom: 19, attribution: "" }),
     handleTileError: () => {},
   }),
-  offlineBasemapFor: () => null,
+  offlineSources: () => ({ own: null, tileserver: null }),
 }))
 
 const maps = vi.hoisted(() => [] as { fitBounds: ReturnType<typeof vi.fn>; jumpTo: ReturnType<typeof vi.fn> }[])

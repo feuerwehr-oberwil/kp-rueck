@@ -4,7 +4,7 @@ One row per Einsatz of KP Front that knows this board (app/services/kp_front_lin
 while KP_FRONT_LINK is set.
 
 Revision ID: d8b3f6a1c9e2
-Revises: c6f2a9d4e7b1
+Revises: d8a4c1f7e302
 
 """
 
@@ -17,7 +17,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d8b3f6a1c9e2"
-down_revision: str | Sequence[str] | None = "c6f2a9d4e7b1"
+down_revision: str | Sequence[str] | None = "d8a4c1f7e302"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

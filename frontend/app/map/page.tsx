@@ -11,6 +11,8 @@
 
 import { PhoneEventHead } from '@/components/mobile/phone-event-pill'
 import { MapIncidentPeek } from '@/components/mobile/map-incident-peek'
+import { keepsMapView, type MapRailEditor } from '@/lib/map-memory'
+import { useMapSelection, useMapSession } from '@/lib/hooks/use-map-memory'
 import { nextPickupId, openPickups } from '@/lib/map-pickups'
 import { useState, useMemo, useEffect, useRef, useCallback, useReducer } from "react"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
@@ -53,6 +55,10 @@ import { PlanningAddConfirm, RekoOverwriteConfirm, type PlanningAddQuestion, typ
 import { MapIncidentRail } from "./incident-rail"
 import { ClosuresPanel, type ClosureDraft } from "@/components/map/closures-panel"
 import { useClosures } from "@/lib/hooks/use-closures"
+import { useMapLayers } from "@/lib/hooks/use-map-layers"
+import { SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import type { MapPlace } from "@/components/map/map-place"
+import type { MapTools } from "@/components/map/map-view"
 import { MapPageHeader } from "./map-page-header"
 import { useMapViewOptions } from "./map-view-options"
 import { PhoneMapCountChip, PhoneMapSearch } from "./phone-map-chrome"
@@ -88,9 +94,11 @@ export default function MapPage() {
     assignRekoPersonToOperation,
     deleteOperation,
     isLoaded: operationsLoaded,
+    paintedEventId,
     specialFunctions,
   } = useOperations()
   const { selectedEvent, isEventLoaded } = useEvent()
+  const otherEventPainted = paintedEventId !== null && paintedEventId !== selectedEvent?.id
   // A launch onto the Lagekarte stays behind the snail until the incidents are in AND the map
   // has drawn its first frame (`idle`: style, tiles and markers) — not an empty grey box.
   const [mapIdle, setMapIdle] = useState(false)
@@ -112,9 +120,9 @@ export default function MapPage() {
   const router = useRouter()
   const highlightParam = searchParams.get("highlight")
   const isMobile = useIsMobile()
-  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(
-    highlightParam
-  )
+  // The selection, and whether the map flies to it: «auf Karte» on one Einsatz flies, the header
+  // link «Karte» and `G M` keep the view the operator left (`useMapSelection`).
+  const { selectedIncidentId, setSelectedIncidentId, quietSelectionId, panTrigger, flyToSelected } = useMapSelection(searchParams)
   const [selectedOperationId, setSelectedOperationId] = useState<string | null>(null)
   // Sperrungen (block 31 B): the list, the one picked (panel row or map mark), «Sperrung
   // hinzufügen»'s step, and the Sperrungen editor – the rail's third mode. The marks show in
@@ -157,13 +165,12 @@ export default function MapPage() {
     return operations.find(op => op.id === selectedOperationId) || null
   }, [selectedOperationId, operations])
   const [resetZoomTrigger, setResetZoomTrigger] = useState(0)
-  // Flies the map to the selected Einsatz again although the selection did not change – the
-  // phone sheet's «Auf Karte anzeigen» after the map was panned away from it.
-  const [panTrigger, setPanTrigger] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
   // «Ansicht»: status groups, layers and «Färben nach» – one object, one change function.
-  const [view, changeView] = useMapViewOptions()
+  const [view, changeView, optionsRestored] = useMapViewOptions()
   const { statusFilters, colorBy } = view
+  const layers = useMapLayers(selectedEvent?.id ?? null, incidents)
+  const [place, setPlace] = useState<MapPlace | null>(null)
   // The board's numbering (display_order), so «3» is the same truck on both screens.
   const vehicleTypes = useVehicleShortcuts()
   // Zuweisungslinien and Distanz are drawn from vehicle GPS positions. Without
@@ -204,7 +211,7 @@ export default function MapPage() {
   const resetZoom = useCallback(() => {
     setResetZoomTrigger((prev) => prev + 1)
     setSelectedIncidentId(null)
-  }, [])
+  }, [setSelectedIncidentId])
 
   // Cross-window sync (bidirectional)
   const { broadcast } = useCrossWindowSync({
@@ -338,6 +345,42 @@ export default function MapPage() {
     enterRekoModeFromLink()
   }, [searchParams])
 
+  // Another Ereignis: what the one before had open on the rail goes with it, and so do its camera
+  // commands – a fit or a vehicle focus asked for there must not run again on the new map (`key`).
+  const eventId = selectedEvent?.id
+  const [railEventId, setRailEventId] = useState(eventId)
+  if (railEventId !== eventId) {
+    setRailEventId(eventId)
+    if (railEventId) {
+      changeEditor({ type: 'reset' })
+      if (rekoModeActive) exitRekoMode()
+      exitClosureMode()
+      setPlanningAddConfirm(null)
+      setRekoOverwrite(null)
+      setSearchQuery("")
+      setResetZoomTrigger(0)
+      setFocusVehicleTrigger(0)
+      setFocusVehicleName(null)
+    }
+  }
+
+  // Which rail editor is open and the search text come back for this browser session, per
+  // Ereignis (`lib/map-memory.ts`): board → map returns into the editor the operator left, without
+  // its Auftrag or Reko person. Read once the board shows this Ereignis. A link that opened the
+  // page on something of its own wins: «auf Karte» on one Einsatz, and `?mode=reko`.
+  const railEditor: MapRailEditor | null = planningActive ? 'planning' : rekoModeActive ? 'reko' : closureModeActive ? 'closures' : null
+  const sessionRestored = useMapSession(paintedEventId === eventId ? eventId : undefined, railEditor, searchQuery, (session, firstRead) => {
+    setSearchQuery(session.searchQuery)
+    const linkWins = firstRead && ((!!highlightParam && !keepsMapView(searchParams)) || searchParams.get('mode') === 'reko')
+    // The rail's tools are an editor's (`MapIncidentRail`).
+    if (!session.editor || !isEditor || linkWins) return
+    if (session.editor === 'planning') changeEditor({ type: 'open', firstGroupId: null })
+    else if (session.editor === 'reko') enterRekoMode()
+    else enterClosureMode()
+    // Entering an editor drops the selection; the Einsatz that «Karte» or `G M` brought stays.
+    setSelectedIncidentId(selectedIncidentId)
+  })
+
   // The phone has no Routenplanung, no Reko-Modus and no Sperrungen editor (owner, 24.11.2026):
   // all are KP-desk tools that swap the whole list for their panel. A `?mode=reko` link opened on a phone, or a
   // window narrowed below `md` mid-mode, leaves them – set during render, React's pattern for
@@ -404,7 +447,7 @@ export default function MapPage() {
       setPhoneDetailId(target.incidentId)
       setPhoneDetailTarget(detailTarget)
     } else router.push(target.href)
-  }, [router, isMobile])
+  }, [router, isMobile, setSelectedIncidentId])
   // The phone sheet's «Auf Karte anzeigen» from here: the Lagekarte is this page, so it closes
   // the sheet and flies to the marker instead of loading `/map?highlight=` over itself.
   // It also rides the filter exception below, so an Einsatz that turned «Beendet» while the
@@ -414,8 +457,8 @@ export default function MapPage() {
     setPhoneDetailId(null)
     setSelectedIncidentId(incidentId)
     setShowOnMapId(incidentId)
-    setPanTrigger((n) => n + 1)
-  }, [])
+    flyToSelected()
+  }, [setSelectedIncidentId, flyToSelected])
   // The phone's other ways to an Einsatz on the map – a search hit, the Abholung chip: select it
   // (its peek opens), fly there although it may be selected already, show it whatever the status
   // filters say, and tell the other windows, as a marker tap does.
@@ -497,12 +540,6 @@ export default function MapPage() {
     void refreshOnMount()
   }, [])
 
-  useEffect(() => {
-    if (highlightParam) {
-      setSelectedIncidentId(highlightParam)
-    }
-  }, [highlightParam])
-
   // Redirect to events page if no event is selected (only after event is loaded from localStorage).
   // Not for an ended session: that one goes to the login, which comes back to this page.
   useEffect(() => {
@@ -527,20 +564,35 @@ export default function MapPage() {
   const viewMenu = (
     <MapViewMenu
       options={view}
-      changeView={(change) => {
-        // The phone's Einsatz peek covers the legend, which opens with the surface-water layer.
-        const waterOn = change.type === 'toggle' && change.option === 'showSurfaceWater' && !view.showSurfaceWater
-        if (isMobile && waterOn) setSelectedIncidentId(null)
-        changeView(change)
-      }}
+      changeView={changeView}
       gpsAvailable={gpsAvailable}
-      hasClosures={closureList.closures.length > 0}
       weatherAvailable={weatherAvailable}
       isMobile={isMobile}
       statusGroupCounts={statusGroupCounts}
       colorLegend={colorLegend}
     />
   )
+  const tools: MapTools = {
+    layers: {
+      ...layers,
+      toggle: (id) => {
+        // The phone's Einsatz peek covers the legend, which opens with the surface-water layer.
+        if (isMobile && id === SURFACE_WATER_ID && !layers.surfaceWater) setSelectedIncidentId(null)
+        layers.toggle(id)
+      },
+    },
+    // Offered only while there is something to switch: a Sperrung, a vehicle with GPS.
+    situation: [
+      ...(closureList.closures.length > 0
+        ? [{ key: 'closures', label: t('page.closures'), on: view.showClosures, toggle: () => changeView({ type: 'toggle', option: 'showClosures' }) }]
+        : []),
+      ...(gpsAvailable
+        ? [{ key: 'vehicles', label: t('legend.vehiclesGps'), on: view.showVehicles, toggle: () => changeView({ type: 'toggle', option: 'showVehicles' }) }]
+        : []),
+    ],
+    place,
+    onPlaceChange: setPlace,
+  }
   // The phone Lagekarte's floating chrome (owner pick 3A, 24.11.2026; MapView `floating`).
   const phoneSearchRow = (
     <PhoneMapSearch
@@ -550,6 +602,7 @@ export default function MapPage() {
       onHitsOpenChange={setSearchHitsOpen}
       hits={searchHits}
       onPick={focusOnPhoneMap}
+      onPickPlace={setPlace}
       viewMenu={viewMenu}
       formatLocation={formatLocation}
     />
@@ -598,7 +651,14 @@ export default function MapPage() {
               Ereignis pill to the bottom nav (`--nav-reserve`), edge to edge, with its controls
               floating on it (owner pick 3A, 24.11.2026) – the Einsätze list is the Einsätze tab. */}
           <main className={isMobile ? 'min-h-0 flex-1 pb-(--nav-reserve)' : 'flex-1 p-4'}>
-            <MapView
+            {/* Once the Ereignis is known, and anew for each: the map reads its remembered zoom and
+                position when it mounts (`cameraKey`). Not while the board still holds the Ereignis
+                before: the new map would open centred on those Einsätze. */}
+            {isEventLoaded && !otherEventPainted && <MapView
+              key={eventId}
+              cameraKey={eventId}
+              quietSelectionId={quietSelectionId}
+              viewRestored={optionsRestored && sessionRestored}
               onFirstIdle={() => setMapIdle(true)}
               selectedIncidentId={selectedIncidentId}
               panTrigger={panTrigger}
@@ -633,7 +693,7 @@ export default function MapPage() {
               hoverCardsDisabled={isMobile || planningActive || rekoModeActive}
               onGpsAvailabilityChange={setGpsAvailable}
               showWeather={view.showWeather}
-              showSurfaceWater={view.showSurfaceWater}
+              tools={tools}
               onWeatherAvailabilityChange={setWeatherAvailable}
               // The phone: a tap on empty map closes the peek and the search hits.
               onMapClick={
@@ -663,7 +723,7 @@ export default function MapPage() {
               draftClosure={closureDraft.kind === "naming" ? closureDraft : null}
               topRightControls={isMobile ? phoneCountChip : undefined}
               floating={isMobile ? { top: phoneSearchRow, foot: phonePeek } : undefined}
-            />
+            />}
           </main>
 
           {/* Active Emergencies - sidebar on desktop, bottom section on mobile.

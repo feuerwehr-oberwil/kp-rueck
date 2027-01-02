@@ -100,6 +100,13 @@ is logged and not retried: the demo then keeps the earlier data until the next r
 - **Online maps:** the selected tile provider receives tile coordinates and request metadata.
   Tile coordinates identify the area being viewed. Locally hosted offline tiles avoid these
   external map requests when used without an online layer.
+- **swisstopo base map (the default style):** the browser loads the map from `vectortiles.geo.admin.ch` and the
+  aerial photo from `wmts.geo.admin.ch`, with tile coordinates and request metadata as above.
+- **Map layers from KP Front** (only with `KP_FRONT_LAYERS_URL` set): the backend reads the station's KP Front with a key and
+  keeps a copy of the layers on its disk – for hydrants and pipes only after an admin switched them on,
+  and only the geometry. Nothing about an Einsatz or a person goes to KP Front. While a flood layer is on,
+  the backend asks the map service named in KP Front (the Kanton's) for picture tiles: that service sees
+  tile coordinates and the backend's address, not the user's. Only signed-in users get these layers.
 - **Surface-water layer:** off on every load. While somebody has «Oberflächenabfluss» switched on, the
   browser loads the federal map from `wmts.geo.admin.ch` (swisstopo), which receives tile coordinates
   and request metadata like an online map provider. KP Rück Offline does not offer it.

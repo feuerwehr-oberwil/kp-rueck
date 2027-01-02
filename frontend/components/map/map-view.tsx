@@ -23,12 +23,15 @@ import { isLocatedIncident, shortAddressOf, type MapIncident } from "@/lib/map-i
 import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import { STATUS_TO_GROUP } from "@/lib/types/incidents"
 import type { ApiVehiclePosition, ApiVehicle } from "@/lib/api-client"
-import type { ApiClosure } from "@/lib/api/types"
+import type { ApiClosure, ApiMapLayer } from "@/lib/api/types"
 import { MapLegend } from "@/components/map-legend"
 import { GpsSimBanner } from "@/components/gps-sim-banner"
 import { colorAccent, type ColorByDimension, type ColorGroup } from "@/lib/kanban-utils"
 import { incidentPinSize } from "@/lib/map-colors"
 import { boxInside, chromeFitPadding, DEFAULT_CENTER_LATLNG, type LatLngPoint } from "@/lib/map-view"
+import { isFloodMap, STREET_ZOOM, SURFACE_WATER_ID } from "@/lib/map-layers/layers"
+import type { TilesState } from "@/lib/hooks/use-tiles-state"
+import { useZoomedIn } from "@/lib/hooks/use-zoomed-in"
 import { groupSpots, spotNumberText } from "@/lib/map-spots"
 import { Warehouse } from "lucide-react"
 import { usePathname } from "next/navigation"
@@ -37,9 +40,14 @@ import { isDisplayPath } from "@/lib/utils/display-retry"
 import { useTranslations } from "next-intl"
 import { useInitialStationView } from "@/lib/hooks/use-initial-station-view"
 import { useEaseIntoView } from "@/lib/hooks/use-ease-into-view"
+import type { MapLayers as MapLayersState } from "@/lib/hooks/use-map-layers"
+import { useMeasuring } from "@/lib/hooks/use-measuring"
+import { useNightTheme } from "@/lib/hooks/use-night-theme"
 import { useCompactMap } from "@/lib/hooks/use-compact-map"
+import { useRememberCamera } from "@/lib/hooks/use-map-memory"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { labelMode, pickVisibleLabels, placeLabelSides } from "@/lib/map-labels"
+import { readMapCamera } from "@/lib/map-memory"
 import { useWeather } from "@/lib/hooks/use-weather"
 import { activeWarnings, radarIsStale } from "@/lib/weather"
 import { stationPoint } from "@/lib/station-point"
@@ -59,6 +67,12 @@ import { usePinClusters } from "./use-pin-clusters"
 import { useVehicleMarks } from "./use-vehicle-marks"
 import { mapChromeBoxes, useVehiclePlacement } from "./use-vehicle-placement"
 import { VehicleSpotMarker } from "./vehicle-marker"
+import { LayerPanel, useDataDate, type SituationRow } from "./layer-panel"
+import { LayerAnchor, MapLayers } from "./map-layers"
+import { MeasureButton, MeasureLine } from "./map-measure"
+import { LayersFailedChip, LayersLoadingChip, OutsideChip } from "./map-notices"
+import { PlaceSearch, type MapPlace } from "./map-place"
+import { PlaceMark } from "./place-mark"
 import { SurfaceWaterLayer } from "./surface-water"
 import { VehicleTrails } from "./vehicle-trails"
 import { WeatherRadarLayer } from "./weather-radar"
@@ -87,7 +101,7 @@ const NO_OPERATIONS = new Map<string, Operation>()
  * ring stays the border, under the family's `shadow-md`.
  */
 const FLOATING_FAMILY =
-  '[&_.maplibregl-ctrl-top-right]:top-[52px]! ' +
+  '[&_[data-map-source]]:right-16 [&_.maplibregl-ctrl-top-right]:top-[52px]! ' +
   '[&_.maplibregl-ctrl-top-right_.maplibregl-ctrl-group]:rounded-md! ' +
   '[&_.maplibregl-ctrl-top-right_.maplibregl-ctrl-group]:shadow-[0_0_0_1px_var(--border),0_4px_6px_-1px_rgb(0_0_0/0.1),0_2px_4px_-2px_rgb(0_0_0/0.1)]! ' +
   '[&_.maplibregl-ctrl-top-right_.maplibregl-ctrl-group_button]:size-11! ' +
@@ -97,6 +111,15 @@ const FLOATING_FAMILY =
   '[&_.maplibregl-ctrl-bottom-right_.maplibregl-ctrl-attrib.maplibregl-compact]:shadow-[0_0_0_1px_var(--border),0_4px_6px_-1px_rgb(0_0_0/0.1),0_2px_4px_-2px_rgb(0_0_0/0.1)]! ' +
   '[&_.maplibregl-ctrl-bottom-right_.maplibregl-ctrl-attrib-button]:size-11! ' +
   '[&_.maplibregl-ctrl-bottom-right_.maplibregl-ctrl-attrib-button]:rounded-md!'
+
+export interface MapTools {
+  layers: MapLayersState
+  /** The page's own marks that «Ebenen» switches: Sperrungen, vehicles. */
+  situation: readonly SituationRow[]
+  /** The picked address. The desk's search field is the map's own; the phone's is in `floating`. */
+  place: MapPlace | null
+  onPlaceChange: (place: MapPlace | null) => void
+}
 
 interface MapViewProps {
   /** The wall map (`useWallScale`): the whole map – pins, labels, vehicles, lines, legend – is
@@ -180,14 +203,27 @@ interface MapViewProps {
   showWeather?: boolean
   /** The «Oberflächenabfluss» layer: the federal surface-water map, explained in the legend. */
   showSurfaceWater?: boolean
+  /** The map's tools for a signed-in operator: «Ebenen», the address search and «Messen». A link
+   *  page (wall display) gets none of them, and so none of KP Front's layers. */
+  tools?: MapTools
   /** Whether this deployment serves weather at all (WEATHER_ENABLED) – the page offers the
    *  «Wetter» switch only then. */
   onWeatherAvailabilityChange?: (available: boolean) => void
   /** Token mode: the viewer token that lets the wall display read the weather. */
   viewerToken?: string
+  /** `/map`: the Ereignis whose zoom and position this device remembers (`lib/map-memory.ts`).
+   *  Read once at mount – the page remounts the map per Ereignis. Without it (the wall screen)
+   *  every mount fits all Einsätze. */
+  cameraKey?: string
+  /** The Einsatz that arrived selected with the header link «Karte» or `G M`: selected, no flight. */
+  quietSelectionId?: string | null
+  /** `/map`: false while the page still restores its remembered view – a colouring that arrives
+   *  with it does not open the legend (`useLegendOpen`). */
+  viewRestored?: boolean
 }
 
 const NO_SETTINGS: Record<string, string> = {}
+const NO_LAYERS: readonly ApiMapLayer[] = []
 const NO_CLOSURES: readonly ApiClosure[] = []
 const NO_VEHICLES: ApiVehicle[] = []
 
@@ -234,12 +270,18 @@ export default function MapView({
   floating,
   onFirstIdle,
   showWeather = false,
-  showSurfaceWater = false,
+  showSurfaceWater: surfaceWaterOption = false,
+  tools,
   onWeatherAvailabilityChange,
   viewerToken,
+  cameraKey,
+  quietSelectionId = null,
+  viewRestored = true,
 }: MapViewProps) {
   const t = useTranslations('map')
   const tokenMode = incidentsOverride !== undefined
+  const layers = tools?.layers
+  const showSurfaceWater = layers?.surfaceWater ?? surfaceWaterOption
   const { incidents: contextIncidents } = useIncidents()
   const incidents = incidentsOverride ?? contextIncidents
   // Station, Magazin and fleet come off the board sync (`useOperations()`), which
@@ -468,10 +510,13 @@ export default function MapView({
       .map((group) => ({ key: group.id, label: group.name, color: colorAccent(group.id, "auftrag", groups) }))
   }, [routeAccents, groups])
 
-  // The opening view: the average of the located incidents, or the firestation. Read ONCE (as
-  // Leaflet's `center` was — `MapContainer` ignored every later change) and then owned by
-  // `useFitBoundsOnce`, which frames the incidents the moment the first one arrives.
+  // The opening view: the one this device remembers for the Ereignis, else the average of the
+  // located incidents, or the firestation. Read ONCE (as Leaflet's `center` was — `MapContainer`
+  // ignored every later change). Without a remembered view it is then owned by `useFitBoundsOnce`,
+  // which frames the incidents the moment the first one arrives.
+  const [rememberedCamera] = useState(() => (cameraKey ? readMapCamera(cameraKey) : null))
   const [initialViewState] = useState(() => {
+    if (rememberedCamera) return rememberedCamera
     const [latitude, longitude] = mappableIncidents.length > 0
       ? [
           mappableIncidents.reduce((sum, inc) => sum + inc.location_lat, 0) / mappableIncidents.length,
@@ -481,26 +526,42 @@ export default function MapView({
     return { longitude, latitude, zoom: 13 }
   })
 
-  useInitialStationView(map, firestationCoords, tokenMode || firestationSettingsReady, mappableIncidents.length > 0)
+  useInitialStationView(map, firestationCoords, tokenMode || firestationSettingsReady, mappableIncidents.length > 0 || !!rememberedCamera)
   // Every fit of the Lagekarte keeps its points out from under the map's own chrome: the
   // open legend (right) and the top-right chip row (top), measured when the fit happens.
   const rootRef = useRef<HTMLDivElement>(null)
   const topRowRef = useRef<HTMLDivElement>(null)
-  const fitPadding = useCallback<FitPadding>((base) => {
-    const root = rootRef.current
-    if (!root) return pad(base)
+  const chrome = useCallback((root: HTMLElement) => {
     // The phone: the chip row stands under the floating search row – the lower of the two that
     // holds anything is the top cover.
     const box = (element: Element | null) => element && boxInside(root, element)
     const chipRow = box(topRowRef.current)
-    return chromeFitPadding(base, boxInside(root, root), {
+    return {
       legend: box(root.querySelector("[data-map-legend-panel]")),
       topRow: chipRow && chipRow.height > 0 ? chipRow : box(root.querySelector("[data-map-float-top]")),
       foot: box(root.querySelector("[data-map-foot]")),
-    })
+    }
   }, [])
-  useFitBoundsOnce(map, mappableIncidents, fitPadding)
-  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding)
+  const fitPadding = useCallback<FitPadding>((base) => {
+    const root = rootRef.current
+    return root ? chromeFitPadding(base, boxInside(root, root), chrome(root)) : pad(base)
+  }, [chrome])
+  const [layersOpen, setLayersOpen] = useState(false)
+  // What really hides a pin: the single boxes of the chip row, not the strip they stand in, and the
+  // open «Ebenen» list, which hangs outside `root`. Another function when it opens or closes: the
+  // count starts again.
+  const covers = useCallback(() => {
+    const root = rootRef.current
+    if (!root) return []
+    const boxes = [...(topRowRef.current?.children ?? []), ...root.querySelectorAll("[data-map-legend-panel], [data-map-chrome]")]
+    if (layersOpen) boxes.push(...document.querySelectorAll("[data-map-layers-panel]"))
+    return boxes.map((element) => boxInside(root, element))
+  }, [layersOpen])
+  // The listener first: it has to hear the fit's own `moveend`.
+  const openingViewSettled = useRef(!!rememberedCamera)
+  useRememberCamera(map, cameraKey, openingViewSettled)
+  useFitBoundsOnce(map, mappableIncidents, fitPadding, openingViewSettled)
+  usePanToSelected(map, selectedIncidentId ?? null, mappableIncidents, panTrigger, compactMap, fitPadding, covers, quietSelectionId, cameraKey !== undefined)
   usePanToVehicle(map, focusVehicleName, focusVehicleTrigger, mappedVehiclePositions)
   useResetZoom(map, resetZoomTrigger, mappableIncidents, fitPadding)
   // A Sperrung picked in the side list that lies off screen comes into view; one on screen stays put.
@@ -554,6 +615,19 @@ export default function MapView({
   const warnings = useMemo(() => (weatherAvailable ? activeWarnings(weather, now) : []), [weatherAvailable, weather, now])
 
   const [surfaceWaterFailed, setSurfaceWaterFailed] = useState(false)
+  const reportTiles = layers?.reportTiles
+  const reportSurfaceWater = useCallback((state: TilesState) => {
+    setSurfaceWaterFailed(state === "failed")
+    reportTiles?.(SURFACE_WATER_ID, state)
+  }, [reportTiles])
+
+  const measuring = useMeasuring(map)
+  const night = useNightTheme()
+  const shownUtilities = useMemo(
+    () => layers?.layers.filter((layer) => layer.kind !== "raster" && layers.on.has(layer.id)) ?? NO_LAYERS,
+    [layers],
+  )
+  const utilityDate = useDataDate(shownUtilities)
 
   // The «n ohne Koordinaten» list; open only while there is something in it.
   const [missingOpen, setMissingOpen] = useState(false)
@@ -568,6 +642,19 @@ export default function MapView({
   }
   const missingListOpen = missingOpen && incidentsWithoutLocation.length > 0
 
+  const zoomedIn = useZoomedIn(tools ? map : null, STREET_ZOOM)
+  const layerPanel = tools && (
+    <LayerPanel
+      layers={tools.layers}
+      situation={tools.situation}
+      iconOnly={!!floating}
+      zoomedIn={zoomedIn}
+      open={layersOpen}
+      onOpenChange={setLayersOpen}
+    />
+  )
+  const flood = layers?.layers.find((layer) => isFloodMap(layer) && layers.on.has(layer.id))
+
   return (
     // `isolate`: the fit-all button (`z-map-control`), the hint chip and the legend are map chrome and
     // stay inside the map's layer — see MAP_STACKING in base-map.tsx. No overlay is ever below.
@@ -575,7 +662,7 @@ export default function MapView({
       ref={rootRef}
       // The legend keeps clear of the top-right chip row while that row holds anything – on the
       // phone Lagekarte of the zoom buttons and fit-all on its own right edge.
-      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} [--legend-top:17rem]` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
+      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:23.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
       // One transform for the wall instead of a larger size for each mark: MapLibre and every
       // placement pass keep working in the map's own px (`boxInside`).
       style={
@@ -588,7 +675,9 @@ export default function MapView({
     >
       <BaseMap
         enlarged={wallScale}
-        trueColors={showSurfaceWater}
+        trueColors={showSurfaceWater || (layers !== undefined && layers.on.size > 0)}
+        photo={layers?.photo}
+        sourceNote={utilityDate && t("layers.dataDate", { date: utilityDate })}
         initialViewState={initialViewState}
         onLoad={setMap}
         onClick={onMapClick ? handleMapClick : undefined}
@@ -598,7 +687,9 @@ export default function MapView({
         <NavigationControl position={floating ? "top-right" : "top-left"} showCompass={false} />
 
         {/* Overlay layers, bottom to top — the mount order IS the draw order. */}
-        <SurfaceWaterLayer visible={showSurfaceWater} onFailedChange={setSurfaceWaterFailed} />
+        <SurfaceWaterLayer visible={showSurfaceWater && (layers?.started ?? true)} onStateChange={reportSurfaceWater} />
+        <LayerAnchor />
+        {layers && <MapLayers layers={layers} dark={night || layers.photo} />}
         {/* Then the radar: weather lies under every line, route and marker. Always mounted (a
             transparent pixel until the first frame) so its place in the order is fixed. */}
         <WeatherRadarLayer
@@ -732,10 +823,20 @@ export default function MapView({
             />
           ),
         )}
+
+        {tools && <PlaceMark map={map} place={tools.place} onClear={() => tools.onPlaceChange(null)} />}
+        {tools && <MeasureLine measuring={measuring} />}
       </BaseMap>
 
       {/* Fit-all sits over the map, not inside it — the map's own children are markers. */}
       <FitAllButton map={map} incidents={mappableIncidents} padding={fitPadding} floating={!!floating} />
+      {tools && <MeasureButton measuring={measuring} floating={!!floating} />}
+      {tools && floating && (
+        <div data-map-chrome className="absolute top-[262px] right-2.5 z-map-control">
+          {layerPanel}
+        </div>
+      )}
+      {tools && <OutsideChip map={map} incidents={mappableIncidents} padding={fitPadding} root={rootRef} covers={covers} floating={!!floating} />}
 
       {/* The phone Lagekarte's search row (see `floating`). Chrome: vehicle pills keep clear of it. */}
       {floating && (
@@ -754,7 +855,10 @@ export default function MapView({
           floating ? 'top-[62px] left-2.5 right-16 justify-start' : 'top-2.5 right-2.5 left-16 justify-end'
         }`}
       >
+        {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}
         {topRightControls}
+        {layers && <LayersLoadingChip layers={layers} />}
+        {layers && <LayersFailedChip layers={layers} />}
         {weather && <WeatherWarningChip weather={weather} warnings={warnings} now={now} />}
         <MissingLocationsWarning
           incidents={incidentsWithoutLocation}
@@ -763,6 +867,7 @@ export default function MapView({
           setIsExpanded={setMissingOpen}
           alignStart={!!floating}
         />
+        {!floating && layerPanel}
       </div>
 
       {/* Map Legend */}
@@ -776,11 +881,17 @@ export default function MapView({
         showClosures={closures.length > 0}
         surfaceWater={showSurfaceWater ? (surfaceWaterFailed ? "failed" : "on") : null}
         staleMinutes={staleMinutes}
-        // Both live on the map's right edge: while the «ohne Koordinaten» list is open the legend
-        // folds to its pill, and comes back as it was when the list closes. Its pill closes the list.
-        folded={missingListOpen}
-        onUnfold={() => setMissingOpen(false)}
+        flood={flood?.label ?? null}
+        // All three live on the map's right edge: while the «ohne Koordinaten» list or «Ebenen» is
+        // open the legend folds to its pill, and comes back as it was afterwards. Its pill closes them.
+        folded={missingListOpen || layersOpen}
+        onUnfold={() => {
+          setMissingOpen(false)
+          setLayersOpen(false)
+        }}
         floating={!!floating}
+        remember={!unattended}
+        viewRestored={viewRestored}
       />
 
       {/* Phone: the tapped same-address pin's list, docked along the map's foot – after the

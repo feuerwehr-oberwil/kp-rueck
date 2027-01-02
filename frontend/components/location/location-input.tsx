@@ -151,6 +151,8 @@ export function LocationInput({
   // Which row the keyboard is on: a hit, or – one past the hits – the freetext row. -1 = none,
   // and Enter then commits the typed text as freetext – the board is operated at speed, and
   // reaching for the mouse to confirm an address the geocoder does not know is the slow path.
+  // The mouse never sets it: the list opens under a pointer that lies still over the next field, and
+  // Enter would take the street it happens to cover. Hover has its own wash, a click picks.
   const [activeIndex, setActiveIndex] = useState(-1)
 
   const searchTimeoutRef = useRef<NodeJS.Timeout | undefined>(undefined)
@@ -739,7 +741,6 @@ export function LocationInput({
                            */
                           onMouseDown={(e) => e.preventDefault()}
                           onClick={() => handleAddressSelect(result)}
-                          onMouseEnter={() => setActiveIndex(index)}
                           aria-selected={index === activeIndex}
                           className={cn(
                             "w-full flex items-start gap-2 px-3 py-2 text-left transition-colors cursor-pointer hover:bg-muted",
@@ -777,7 +778,6 @@ export function LocationInput({
                     // Picking must not blur the input first – see the note on the result rows.
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => commitFreetext(addressSearchQuery, false)}
-                    onMouseEnter={() => setActiveIndex(addressResults.length)}
                     aria-selected={activeIndex === addressResults.length}
                     className={cn(
                       "w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-muted transition-colors cursor-pointer border-t",

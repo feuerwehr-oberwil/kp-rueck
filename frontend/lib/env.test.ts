@@ -230,7 +230,7 @@ describe('the Content-Security-Policy header', () => {
     })
     expect(directive(csp, 'connect-src')).toBe(
       "connect-src 'self' https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com " +
-        'https://server.arcgisonline.com https://wmts.geo.admin.ch',
+        'https://server.arcgisonline.com https://wmts.geo.admin.ch https://vectortiles.geo.admin.ch',
     )
     expect(csp).not.toContain('localhost')
     expect(csp).not.toContain('railway.app')
@@ -245,7 +245,7 @@ describe('the Content-Security-Policy header', () => {
     expect(directive(csp, 'connect-src')).toBe(
       "connect-src 'self' https://kp-rueck-api.up.railway.app wss://kp-rueck-api.up.railway.app " +
         'https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com ' +
-        'https://server.arcgisonline.com https://wmts.geo.admin.ch',
+        'https://server.arcgisonline.com https://wmts.geo.admin.ch https://vectortiles.geo.admin.ch',
     )
     expect(csp).not.toContain('localhost')
     expect(csp).not.toContain('*.railway.app')
