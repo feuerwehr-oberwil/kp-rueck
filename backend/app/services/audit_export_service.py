@@ -59,8 +59,12 @@ class EventReportData:
     # The Einsatztagebuch: the Ereignis' journal log (`journal_entries`), oldest seq first,
     # read through the same function as the board's journal drawer.
     journal: list[JournalEntryOut] = field(default_factory=list)
-    # «Notizen» per Einsatz, newest first (`services/incident_notes.py`).
+    # «Notizen» per Einsatz, newest first (`services/incident_notes.py`); also those of
+    # `deleted_incidents`.
     notes: dict[uuid.UUID, list[IncidentNote]] = field(default_factory=dict)
+    # Einsätze somebody deleted (not the cards merged into another one), oldest first. The
+    # Einsatztagebuch lists each as one grey row; nothing else counts them.
+    deleted_incidents: list[Incident] = field(default_factory=list)
     # Schadenplatz-Rapporte (plan 25), at most one per incident. Drafts included:
     # a half-filled rapport is still what the crew said, and the outputs mark it.
     schadenplatz_reports: list[SchadenplatzReport] = field(default_factory=list)
@@ -155,6 +159,14 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
         .order_by(Incident.created_at.asc())
     )
     incidents = list(incidents_result.scalars().all())
+    deleted_result = await db.execute(
+        select(Incident)
+        .where(Incident.event_id == event_id)
+        .where(Incident.deleted_at.is_not(None))
+        .where(Incident.merged_into_id.is_(None))
+        .order_by(Incident.created_at.asc())
+    )
+    deleted_incidents = list(deleted_result.scalars().all())
 
     # ========== 3. Collect all incident IDs ==========
     incident_ids = [inc.id for inc in incidents]
@@ -299,7 +311,7 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
 
     # The Einsatztagebuch — one read, shared with the journal drawer (single source).
     journal = await journal_rows(db, event_id)
-    notes = await notes_for_incidents(db, [incident.id for incident in incidents])
+    notes = await notes_for_incidents(db, [incident.id for incident in [*incidents, *deleted_incidents]])
 
     # ========== 6. Batch load resources and users ==========
     personnel_map: dict[uuid.UUID, Personnel] = {}
@@ -330,6 +342,7 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
         reko_reports=reko_reports,
         journal=journal,
         notes=notes,
+        deleted_incidents=deleted_incidents,
         schadenplatz_reports=schadenplatz_reports,
         merged_rapports=merged_rapports,
         merged_cards=merged_cards,

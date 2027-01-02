@@ -4699,7 +4699,7 @@
           "events"
         ],
         "summary": "Update Event",
-        "description": "Update an event (editor only).",
+        "description": "Update an event (editor only). An Einsatzende before the Ereignis began is refused (422).",
         "operationId": "update_event_api_events__event_id__put",
         "security": [
           {
@@ -4790,16 +4790,16 @@
             }
           },
           "422": {
-            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "description": "The Einsatzende is earlier than the Ereignis began. A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
               "application/json": {
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/HTTPValidationError"
+                      "$ref": "#/components/schemas/Refusal"
                     },
                     {
-                      "$ref": "#/components/schemas/Refusal"
+                      "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
                 }
@@ -35546,6 +35546,7 @@
           "station_device_no_account",
           "event_archived_no_new",
           "event_archive_check_changed",
+          "einsatzende_before_begin",
           "person_guest_elsewhere",
           "incident_closed",
           "auftrag_closed",
@@ -35833,6 +35834,62 @@
             "type": "boolean",
             "title": "Start Panel Closed",
             "default": false
+          },
+          "einsatzleiter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzleiter"
+          },
+          "rueckmeldung_elz": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rueckmeldung Elz"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner"
+          },
+          "kurzbericht": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kurzbericht"
+          },
+          "einsatzende": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzende"
           },
           "active_until": {
             "type": "string",
@@ -36127,6 +36184,66 @@
           "start_panel_closed": {
             "type": "boolean",
             "title": "Start Panel Closed"
+          },
+          "einsatzleiter": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzleiter"
+          },
+          "rueckmeldung_elz": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rueckmeldung Elz"
+          },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner"
+          },
+          "kurzbericht": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kurzbericht"
+          },
+          "einsatzende": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzende"
           }
         },
         "type": "object",

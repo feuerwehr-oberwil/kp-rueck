@@ -409,8 +409,8 @@ class TestOneLeaderOnEveryPaper:
     def _order_in_the_report(self, data) -> list[str]:
         pdf = PdfReader(BytesIO(build_event_report_pdf(data, "editor")))
         text = "\n".join(page.extract_text() for page in pdf.pages)
-        # With the time of the assignment, so not the overview table.
-        return re.findall(rf"({'|'.join(self.CREW)}) \((?:Auftrag «Nord», )?(?:seit|\d)", text)
+        # With the time on the Einsatz, so the crew of its block.
+        return re.findall(rf"({'|'.join(self.CREW)}) (?:ab )?\d\d:\d\d", text)
 
     @pytest.mark.parametrize(
         ("on_the_einsatz", "leads_the_auftrag", "leader", "other"),

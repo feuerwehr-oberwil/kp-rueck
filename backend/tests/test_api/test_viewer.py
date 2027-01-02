@@ -146,6 +146,26 @@ async def test_viewer_data_says_archived_but_not_who(client: AsyncClient, db_ses
 
 
 @pytest.mark.asyncio
+async def test_viewer_data_omits_the_values_typed_for_the_einsatztagebuch(
+    client: AsyncClient, db_session, test_event: Event
+):
+    """They name people (Einsatzleiter, partners): not for a forwarded link."""
+    typed = {
+        "einsatzleiter": "Beispiel Bea",
+        "rueckmeldung_elz": "gemeldet",
+        "partner": "Förster",
+        "kurzbericht": "Text",
+    }
+    for key, value in typed.items():
+        setattr(test_event, key, value)
+    await db_session.commit()
+
+    token = generate_link_token("viewer", test_event.id)
+    event = (await client.get(f"/api/viewer/data?token={token}")).json()["event"]
+    assert [event[key] for key in typed] == [None] * 4
+
+
+@pytest.mark.asyncio
 @pytest.mark.api
 async def test_viewer_data_keeps_the_situation(
     client: AsyncClient,

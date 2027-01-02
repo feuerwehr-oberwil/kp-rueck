@@ -592,9 +592,10 @@ async def test_pdf_marks_merged_and_deleted_lines(db_session: AsyncSession, test
 
     data = await collect_event_report_data(db_session, event.id)
     refs = {e.incident_ref for e in build_journal_entries(data)}
-    assert "Meldung Gartenweg (zusammengeführt in «Kellerbrand Gartenweg»)" in refs
-    assert "Fehlalarm Schulhaus (gelöscht)" in refs
-    assert "#1 Kellerbrand Gartenweg" in refs
+    # Number and place; a card without an address is named by its title.
+    assert "2 · Meldung Gartenweg (zusammengeführt in «Kellerbrand Gartenweg»)" in refs
+    assert "3 · Fehlalarm Schulhaus (gelöscht)" in refs
+    assert "1 · Kellerbrand Gartenweg" in refs
     texts = {e.text for e in build_journal_entries(data)}
     assert "Meldung «Meldung Gartenweg» zusammengeführt" in texts
     assert "Vor Ort gemeldet" in texts

@@ -104,8 +104,8 @@ class Route:
         return re.sub(r"\s+", " ", " ".join(page.extract_text() for page in reader.pages))
 
     def crew_lines(self) -> list[str]:
-        """What the stop's block says about the one person of this test."""
-        return re.findall(r"Muster Anna \([^)]*\)", self.pdf())
+        """What the stop's block says about the one person of this test: one entry for each time."""
+        return re.findall(r"(?:Auftrag «Nord»: )?Muster Anna \d\d:\d\d–\d\d:\d\d", self.pdf())
 
 
 @pytest.fixture
@@ -121,9 +121,10 @@ def test_the_einsatztagebuch_names_and_counts_what_the_auftrag_held(route: Route
     text = route.pdf()
     for name in ("Muster Anna", "PIF", "Motorsäge"):
         # Local time: 09:00 UTC is 11:00 in June.
-        assert f"{name} (Auftrag «Nord», 01.06.2026 11:00 bis 01.06.2026 14:00)" in text
-    for label in ("Eingesetztes Personal", "Fahrzeuge", "Material"):
-        assert f"{label} 1" in text
+        assert f"Auftrag «Nord»: {name} 11:00–14:00" in text
+    # The tables of the whole Ereignis list them too.
+    for name in ("PIF", "Motorsäge"):
+        assert f"{name} Auftrag «Nord» (Nr 1) 11:00 14:00" in text
 
 
 @pytest.mark.parametrize(
@@ -131,12 +132,12 @@ def test_the_einsatztagebuch_names_and_counts_what_the_auftrag_held(route: Route
     [
         # «Wir übernehmen» on /feld writes both rows for one person: one line. The stop's row ends
         # with the stop, the route's with the last stop.
-        ((_at(9, 20), _at(11)), (_at(9, 20), _at(12)), ["01.06.2026 11:20 bis 01.06.2026 13:00"]),
+        ((_at(9, 20), _at(11)), (_at(9, 20), _at(12)), ["Muster Anna 11:20–13:00"]),
         # «Übertragen»: first on the Einsatz, then on the Auftrag. Two lines, or the second half is gone.
         (
             (_at(9, 20), _at(10)),
             (_at(10), _at(12)),
-            ["01.06.2026 11:20 bis 01.06.2026 12:00", "Auftrag «Nord», 01.06.2026 12:00 bis 01.06.2026 14:00"],
+            ["Muster Anna 11:20–12:00", "Auftrag «Nord»: Muster Anna 12:00–14:00"],
         ),
         # Left the Auftrag before this Einsatz existed, or came after it was over: never here.
         (None, (_at(8), _at(9)), []),
@@ -148,7 +149,7 @@ def test_one_person_gets_one_line_for_each_time_on_the_einsatz(route: Route, own
     if own:
         route.on_stop(*own)
     route.on_route("personnel", route.person.id, *on_route)
-    assert route.crew_lines() == [f"Muster Anna ({line})" for line in lines]
+    assert route.crew_lines() == lines
 
 
 def test_who_left_the_auftrag_before_the_einsatz_went_out_was_never_there(route: Route):

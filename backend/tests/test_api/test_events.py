@@ -8,7 +8,7 @@ Tests cover:
 - Incident count tracking
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -1138,3 +1138,139 @@ async def test_archived_event_unmerges_no_card(
     refused = await editor_client.post(f"/api/incidents/{report.id}/unmerge")
 
     assert (refused.status_code, refused.json()["code"]) == (409, "event_archived_no_new"), refused.text
+
+
+_TYPED = {
+    "einsatzleiter": "Beispiel Bea",
+    "rueckmeldung_elz": "21:40 per Telefon",
+    "partner": "Förster",
+    "kurzbericht": "Drei Bäume entfernt.\nKeine Verletzten.",
+}
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_values_for_the_einsatztagebuch_are_typed_and_emptied(editor_client: AsyncClient, test_event: Event):
+    """An editor types the four values; "" empties one, and a field that was not sent stays."""
+    url = f"/api/events/{test_event.id}"
+    typed = await editor_client.put(url, json=_TYPED | {"einsatzleiter": "  Beispiel Bea  "})
+    assert typed.status_code == 200, typed.text
+    assert {key: typed.json()[key] for key in _TYPED} == _TYPED
+
+    emptied = await editor_client.put(url, json={"partner": ""})
+    assert emptied.json()["partner"] is None
+    assert emptied.json()["einsatzleiter"] == "Beispiel Bea"
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_viewer_reads_none_of_the_values_for_the_einsatztagebuch(
+    viewer_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """They name people: the signed-in wall gets them as little as a share link."""
+    for key, value in _TYPED.items():
+        setattr(test_event, key, value)
+    await db_session.commit()
+
+    detail = (await viewer_client.get(f"/api/events/{test_event.id}")).json()
+    assert [detail[key] for key in _TYPED] == [None] * 4
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+@pytest.mark.parametrize(("field", "limit"), [("einsatzleiter", 100), ("rueckmeldung_elz", 255), ("kurzbericht", 2000)])
+async def test_a_value_for_the_einsatztagebuch_has_a_length_limit(
+    editor_client: AsyncClient, test_event: Event, field: str, limit: int
+):
+    url = f"/api/events/{test_event.id}"
+    assert (await editor_client.put(url, json={field: "x" * limit})).status_code == 200
+    assert (await editor_client.put(url, json={field: "x" * (limit + 1)})).status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_values_for_the_einsatztagebuch_save_on_an_archived_ereignis(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """The paper is often made after the Ereignis was archived; typing does not reopen it."""
+    test_event.archived_at = datetime(2026, 3, 1, 22, 0, tzinfo=UTC)
+    await db_session.commit()
+
+    typed = await editor_client.put(f"/api/events/{test_event.id}", json={"einsatzleiter": "Beispiel Bea"})
+    assert typed.status_code == 200, typed.text
+    assert typed.json()["einsatzleiter"] == "Beispiel Bea"
+    assert typed.json()["archived_at"] is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_character_no_database_stores_does_not_cost_a_typed_value(
+    editor_client: AsyncClient, test_event: Event
+):
+    """A zero byte or half an emoji from a paste is dropped; the rest is saved."""
+    typed = await editor_client.put(
+        f"/api/events/{test_event.id}",
+        content=b'{"kurzbericht": "Baum\\u0000 entfernt \\ud83d", "partner": "\\u0000"}',
+        headers={"content-type": "application/json"},
+    )
+    assert typed.status_code == 200, typed.text
+    assert typed.json()["kurzbericht"] == "Baum entfernt"
+    assert typed.json()["partner"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_one_line_value_for_the_einsatztagebuch_is_stored_on_one_line(
+    editor_client: AsyncClient, test_event: Event
+):
+    """Line breaks and runs of white space become one space; the Kurzbericht keeps its lines."""
+    typed = await editor_client.put(
+        f"/api/events/{test_event.id}",
+        json={
+            "einsatzleiter": "Beispiel\n\n  Bea",
+            "rueckmeldung_elz": "21:40\tper  Telefon\n",
+            "kurzbericht": "Erste Zeile\nZweite Zeile",
+        },
+    )
+    assert typed.status_code == 200, typed.text
+    assert typed.json()["einsatzleiter"] == "Beispiel Bea"
+    assert typed.json()["rueckmeldung_elz"] == "21:40 per Telefon"
+    assert typed.json()["kurzbericht"] == "Erste Zeile\nZweite Zeile"
+    # A value of nothing but line breaks is empty.
+    assert (await editor_client.put(f"/api/events/{test_event.id}", json={"partner": "\n" * 100})).json()[
+        "partner"
+    ] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_einsatzende_is_typed_later_than_the_archive_time_and_taken_away(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Cleaning up goes on after the Ereignis was archived: a later Einsatzende is stored."""
+    test_event.archived_at = test_event.created_at + timedelta(hours=3)
+    await db_session.commit()
+    url = f"/api/events/{test_event.id}"
+    later = test_event.archived_at + timedelta(hours=2)
+
+    typed = await editor_client.put(url, json={"einsatzende": later.isoformat()})
+    assert typed.status_code == 200, typed.text
+    assert datetime.fromisoformat(typed.json()["einsatzende"]) == later
+    # Another value saved alone leaves it.
+    assert (await editor_client.put(url, json={"partner": "Förster"})).json()["einsatzende"] is not None
+    assert (await editor_client.put(url, json={"einsatzende": None})).json()["einsatzende"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_an_einsatzende_before_the_ereignis_began_is_refused(editor_client: AsyncClient, test_event: Event):
+    url = f"/api/events/{test_event.id}"
+    refused = await editor_client.put(
+        url, json={"einsatzende": (test_event.created_at - timedelta(minutes=1)).isoformat(), "partner": "Förster"}
+    )
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "einsatzende_before_begin"
+    # Nothing of the refused request is stored.
+    assert (await editor_client.get(url)).json()["partner"] is None
+    # A time without a zone has two readings: refused too.
+    assert (await editor_client.put(url, json={"einsatzende": "2026-06-01T10:00:00"})).status_code == 422
