@@ -13,7 +13,6 @@
  */
 
 import { useCallback, useMemo, useRef, useState } from "react"
-import dynamic from "next/dynamic"
 import { useIncidentTimeline } from "@/lib/hooks/use-incident-timeline"
 import { useScrollBlockIntoView } from "@/lib/hooks/use-scroll-block-into-view"
 import { vehicleLabel } from "@/lib/vehicle-label"
@@ -57,13 +56,11 @@ import RekoReportSection from "@/components/reko/reko-report-section"
 import { PhotoViewerProvider } from "@/components/photos/photo-viewer"
 import { getIncidentRefParts } from "@/lib/incident-types"
 import { PersonName } from "@/components/person-name"
+import { KpFrontLinkBlock } from "@/components/kanban/kp-front-link"
 import { ResourceSourceBlock } from "@/components/kanban/route-resource-sections"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useHistoryLevel } from "@/lib/hooks/use-history-level"
 import { cn } from "@/lib/utils"
-
-/** Loaded with the first linked card that is opened: the list is a first screen. */
-const KpFrontLinkBlock = dynamic(() => import("@/components/kanban/kp-front-link").then((m) => m.KpFrontLinkBlock))
 
 /** One resource of a phone section – the incident's own or its Auftrag's, in one shape. */
 interface PhoneVehicle { key: string; vehicleId: string; name: string; callsign?: string | null; driverStay?: boolean }
