@@ -504,6 +504,9 @@ rapport_open  # unused variable (app/schemas/kp_front_link.py)
 rapport_done  # unused variable (app/schemas/kp_front_link.py)
 offer_own_rapport  # unused variable (app/schemas/kp_front_link.py)
 ask_end  # unused variable (app/schemas/kp_front_link.py)
+open_there  # unused variable (app/schemas/kp_front_link.py)
+contact_none  # unused variable (app/schemas/kp_front_link.py)
+pin_differs_m  # unused variable (app/schemas/kp_front_link.py)
 
 # Station settings only the frontend reads: declared so DEFAULT_SETTINGS (collected from the
 # module in app/services/settings.py) seeds and admits them.
