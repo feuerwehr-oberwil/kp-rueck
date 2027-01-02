@@ -481,5 +481,25 @@ describe('the Appell page', () => {
         { origin: expect.any(String) },
       )
     })
+
+    it('«OK» takes what the line said: a time that was still to come is refused, also once the clock has passed it', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await openAppell(crew())
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      tick('p-01')
+      await user.click(screen.getByRole('button', { name: 'Bis setzen' }))
+      const typed = await screen.findByTestId('wheel-typed')
+      // One minute after now.
+      const soon = new Date(new Date(NOW).getTime() + 60_000)
+      await user.clear(typed)
+      await user.type(typed, clock(soon.toISOString()).replace(':', ''))
+      expect(screen.getByTestId('several-preview')).toHaveTextContent('0 Personen erhalten')
+
+      // The clock passes the minute; nothing renders.
+      vi.setSystemTime(new Date(soon.getTime() + 30_000))
+      fireEvent.click(screen.getByTestId('wheel-ok'))
+      expect(api.correctAttendanceTimesOfMany).not.toHaveBeenCalled()
+      expect(screen.getByRole('alert')).toHaveTextContent('Keine der ausgewählten Personen kann diese Zeit erhalten.')
+    })
   })
 })
