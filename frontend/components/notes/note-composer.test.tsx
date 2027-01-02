@@ -10,11 +10,10 @@ const api = vi.hoisted(() => {
       super(message)
     }
   }
-  return { ApiError, appendJournal: vi.fn(), refreshOperations: vi.fn(), requestCompletion: vi.fn(), board: { operations: [] as object[], eventId: 'e1', userId: 'u1' } }
+  return { ApiError, appendJournal: vi.fn(), refreshOperations: vi.fn(), requestCompletion: vi.fn(), board: { operations: [] as object[], eventId: 'e1' } }
 })
 vi.mock('@/lib/api-client', () => ({ apiClient: { appendJournal: api.appendJournal }, ApiError: api.ApiError }))
 vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: { id: api.board.eventId } }) }))
-vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { id: api.board.userId } }) }))
 vi.mock('@/lib/contexts/operations-context', () => ({
   useOperations: () => ({ settings: {}, operations: api.board.operations, refreshOperations: api.refreshOperations }),
 }))
@@ -59,10 +58,9 @@ function heldWrite() {
 beforeEach(() => {
   api.appendJournal.mockReset().mockImplementation(async (_event: string, body: { text: string }) => saved(body.text))
   api.refreshOperations.mockReset()
-  api.requestCompletion.mockReset()
+  api.requestCompletion.mockReset().mockReturnValue(true)
   api.board.operations = [EINSATZ]
   api.board.eventId = 'e1'
-  api.board.userId = 'u1'
   act(() => closeNoteCompose())
 })
 
@@ -187,6 +185,21 @@ describe('the offer to close the Einsatz', () => {
     expect(api.appendJournal).toHaveBeenCalledTimes(1)
   })
 
+  it('goes when another Ereignis is on screen, and the list closes only when the board took the request', async () => {
+    api.requestCompletion.mockReturnValueOnce(false)
+    const { rerender } = await openWithE()
+    await userEvent.keyboard('1{Enter}')
+    await userEvent.click(await closeOffer())
+    expect(list()).toBeInTheDocument()
+
+    api.board.eventId = 'e2'
+    rerender(<Board />)
+    expect(screen.queryByRole('button', { name: /Einsatz abschliessen/ })).not.toBeInTheDocument()
+    await userEvent.keyboard('{Enter}')
+    expect(api.requestCompletion).toHaveBeenCalledTimes(1)
+    expect(list()).toBeInTheDocument()
+  })
+
   it('a held Enter and a second Enter in the same moment save once and close once', async () => {
     const write = heldWrite()
     const { line } = await openWithE()
@@ -255,16 +268,18 @@ describe('a Notiz the server does not have yet', () => {
     expect(api.requestCompletion).not.toHaveBeenCalled()
   })
 
-  it('a lost login keeps «Erneut senden»; another user at the desk starts with an empty list', async () => {
+  it('a lost login keeps «Erneut senden», and the list stays through the new login', async () => {
     api.appendJournal.mockRejectedValueOnce(new api.ApiError('Nicht angemeldet', 401))
-    const { rerender } = await openWithE()
+    const { line, rerender } = await openWithE()
     await userEvent.keyboard('Strom aus{Enter}')
-    expect(await screen.findByRole('button', { name: 'Erneut senden' })).toBeInTheDocument()
+    await screen.findByRole('button', { name: 'Erneut senden' })
 
-    api.board.userId = 'u2'
-    rerender(<Board />)
-    expect(await screen.findByRole('textbox', { name: 'Notiz schreiben' })).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Erneut senden' })).not.toBeInTheDocument()
+    api.board.operations = []
+    rerender(<Board cards={[]} />)
+    expect(line).toHaveValue('Strom aus')
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut senden' }))
+    await waitFor(() => expect(list()).not.toBeInTheDocument())
+    expect(api.appendJournal).toHaveBeenCalledTimes(2)
   })
 
   it('holds the list open while it saves: no Esc, no click beside it, no second list', async () => {

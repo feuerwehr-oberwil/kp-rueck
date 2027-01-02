@@ -69,11 +69,7 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
   const [eventId] = useState(selectedEvent?.id)
   const { operations, settings, refreshOperations } = useOperations()
   const texts = parseNoteTexts(settings[NOTE_TEXTS_KEY])
-  const [anchor] = useState(() => {
-    // A list that starts over (another user) holds nothing.
-    setNoteHeld(false)
-    return { current: anchorOf(request) }
-  })
+  const [anchor] = useState(() => ({ current: anchorOf(request) }))
 
   // The Einsatz as the board has it; the list keeps naming it after it left the board.
   const live = operations.find((operation) => operation.id === request.incidentId)
@@ -135,10 +131,12 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
   }
   const start = (note: NoteText) => void write({ ...note, clientId: newClientId() })
 
+  // The offer stands while the Ereignis of this Einsatz is on screen, and the list closes for
+  // it only when the board took the request.
+  const offersClose = written !== null && selectedEvent?.id === eventId
   const takeOffer = () => {
-    if (answered.current) return
+    if (answered.current || !offersClose || !requestCompletion(request.incidentId)) return
     answered.current = true
-    requestCompletion(request.incidentId)
     closeNoteCompose()
   }
 
@@ -158,7 +156,7 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
     const text = line.trim()
     if (offered) start(offered)
     else if (text) start({ text, closes: picked !== null && picked.closes && text.startsWith(picked.text) })
-    else if (written) takeOffer()
+    else takeOffer()
   }
 
   return (
@@ -194,7 +192,7 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
           <span className="truncate font-semibold text-foreground">{named?.locationDisplay ?? named?.location}</span>
         </div>
 
-        {written && (
+        {offersClose && (
           <>
             <p className="flex gap-2 text-sm text-success" role="status">
               <span className="font-mono text-xs leading-5 tabular-nums">{formatTime(written.at, locale)}</span>
