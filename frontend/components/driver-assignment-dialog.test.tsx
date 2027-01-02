@@ -97,6 +97,17 @@ beforeEach(() => {
 describe("DriverAssignmentDialog «Nicht eingecheckt»", () => {
   const absent = (id: string, name: string): Person => ({ ...person(id, name), notCheckedIn: true })
 
+  it("promises no check-in on the Fahrer the vehicle already has", () => {
+    const current = absent("p-max", "Muster Max")
+    roster.notCheckedIn = [current, absent("p-eva", "Keller Eva")]
+    renderDialog([], current)
+
+    const tile = screen.getByRole("radio", { name: /Muster Max/ })
+    expect(tile).toHaveTextContent("nicht eingecheckt")
+    expect(tile).not.toHaveTextContent("wird eingecheckt")
+    expect(screen.getByRole("radio", { name: /Keller Eva/ })).toHaveTextContent("wird eingecheckt")
+  })
+
   it("lists the rest of the roster under its own heading, and the search covers both groups", async () => {
     roster.notCheckedIn = [absent("p-max", "Muster Max"), absent("p-eva", "Keller Eva")]
     renderDialog([person("p-here", "Brunner Marco")])

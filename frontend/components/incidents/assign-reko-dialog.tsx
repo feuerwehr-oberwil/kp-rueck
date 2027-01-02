@@ -492,7 +492,10 @@ export function AssignRekoDialog({
         badge={person.personnel_id === recommendedId && (
           <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs">{t('recommended')}</Badge>
         )}
-        aside={!isCurrent && (
+        aside={isCurrent ? absentIds.has(person.personnel_id) && (
+          // Keeping the Reko the Einsatz has sends nothing: no check-in is promised.
+          <span className="whitespace-nowrap text-muted-foreground">{tPick('notCheckedIn')}</span>
+        ) : (
           <>
             {absentIds.has(person.personnel_id) && (
               <span className="whitespace-nowrap text-muted-foreground">{tPick('checksIn')}</span>

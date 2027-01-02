@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { makeOperation } from "@/test-utils/operation-fixtures"
 import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ComponentProps } from "react"
@@ -267,5 +268,17 @@ describe("crew: the people who are not checked in", () => {
     await user.click(screen.getByRole("button", { name: /1 Änderung übernehmen/ }))
     expect(props.onAssignPerson).toHaveBeenCalledWith("Muster Max", "Muster Max", "incident-1", true)
     operationsState.notCheckedIn = []
+  })
+
+  it("does not offer somebody who went home while on this Einsatz as an addition", () => {
+    operationsState.notCheckedIn = [person("Muster Max", { notCheckedIn: true }), person("Keller Eva", { notCheckedIn: true })]
+    operationsState.operations = [makeOperation({ id: "incident-1", checkedOutCrew: [{ personnelId: "Keller Eva", assignmentId: "a1", isLeader: false, name: "Keller Eva", checkedOutAt: null, wentHome: true }] })]
+    renderDialog({ resourceType: "crew", personnel: [person("Brunner Marco")] })
+
+    expect(screen.getByText("Nicht eingecheckt · 1")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Muster Max/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Keller Eva/ })).not.toBeInTheDocument()
+    operationsState.notCheckedIn = []
+    operationsState.operations = []
   })
 })

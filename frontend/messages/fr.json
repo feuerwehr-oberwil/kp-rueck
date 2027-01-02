@@ -326,6 +326,7 @@
       "leftAlready": "Voulait partir à {time}. L’attribution reste possible.",
       "notCheckedInSection": "Arrivée non enregistrée · {count}",
       "checksIn": "sera enregistré",
+      "notCheckedIn": "arrivée non enregistrée",
       "checksInFull": "Arrivée non enregistrée – elle le sera avec l’attribution.",
       "checkedInAndAssigned": "{name} enregistré et attribué",
       "alreadyKnown": "{name} existe déjà et est maintenant choisi. «Valider» l’attribue.",

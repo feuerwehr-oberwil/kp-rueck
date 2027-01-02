@@ -217,6 +217,7 @@
       "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem.",
       "notCheckedInSection": "Nicht eingecheckt · {count}",
       "checksIn": "wird eingecheckt",
+      "notCheckedIn": "nicht eingecheckt",
       "checksInFull": "Nicht eingecheckt – wird beim Zuweisen eingecheckt.",
       "checkedInAndAssigned": "{name} eingecheckt und zugewiesen",
       "alreadyKnown": "{name} ist schon erfasst und jetzt gewählt. «Übernehmen» weist zu.",

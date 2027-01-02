@@ -18,7 +18,7 @@ import { createResourceActions } from "./operations/resource-actions"
 import { PersonNamingProvider } from "@/components/person-name"
 import { createIncidentActions } from "./operations/incident-actions"
 import { createGroupActions } from "./operations/group-actions"
-import { deriveAuftragState, withAuftragCrew, withAuftragResources } from "./operations/reconcile"
+import { deriveAuftragState, functionFlags, withAuftragCrew, withAuftragResources } from "./operations/reconcile"
 import type {
   BoardActions,
   BoardSyncStatus,
@@ -249,13 +249,13 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   })
 
   // A person picked a moment ago is on the roster already (`checkedInNow`), ahead of the next read.
-  // Somebody who holds the Reko function keeps it while they are not checked in.
+  // Somebody who holds a function keeps it while they are not checked in (`functionFlags`).
   const notCheckedIn = useMemo(() => {
     const here = new Set(personnel.map((person) => person.id))
-    const reko = new Set(specialFunctions.filter((held) => held.function_type === "reko").map((held) => held.personnel_id))
+    const flagsOf = functionFlags(specialFunctions)
     return rosterNotCheckedIn
       .filter((person) => !here.has(person.id))
-      .map((person) => (reko.has(person.id) ? { ...person, isReko: true } : person))
+      .map((person) => ({ ...person, ...flagsOf(person.id) }))
   }, [rosterNotCheckedIn, personnel, specialFunctions])
   const namingRoster = useMemo(() => [...personnel, ...notCheckedIn], [personnel, notCheckedIn])
 

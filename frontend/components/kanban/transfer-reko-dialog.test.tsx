@@ -301,6 +301,21 @@ describe("AssignRekoDialog", () => {
     expect(screen.getAllByRole("radio").map((tile) => tile.textContent)).toEqual([expect.stringContaining("Reko Alt")])
   })
 
+  it("promises no check-in on the Reko the Einsatz already has", async () => {
+    state.personnel = []
+    state.notCheckedIn = [{ ...person("current", "Reko Jetzt", true), notCheckedIn: true }, { ...person("gone", "Reko Weg", true), notCheckedIn: true }]
+    getAvailableRekoPersonnel.mockResolvedValue({
+      personnel: [rekoRow("current", "Reko Jetzt", 1), rekoRow("gone", "Reko Weg")],
+      currently_assigned_id: "current",
+    })
+    renderWithIntl(<AssignRekoDialog open onOpenChange={vi.fn()} incidentId="incident-1" incidentTitle="Hauptstrasse 1" />)
+
+    const current = await screen.findByRole("radio", { name: /Reko Jetzt/ })
+    expect(current).toHaveTextContent("nicht eingecheckt")
+    expect(current).not.toHaveTextContent("wird eingecheckt")
+    expect(screen.getByRole("radio", { name: /Reko Weg/ })).toHaveTextContent("wird eingecheckt")
+  })
+
   it("finds a Reko person who is not checked in by their tag", async () => {
     const user = userEvent.setup()
     state.personnel = [person("here", "Reko Hier", true)]

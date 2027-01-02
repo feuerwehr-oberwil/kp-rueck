@@ -154,8 +154,13 @@ export function ResourceAssignmentDialog({
   // Everyone of the Ereignis is selectable. People bound to another incident/Auftrag
   // or holding a special function sink into the «Gebunden» block below
   // (amber-flagged, confirm-guarded) instead of being hidden; the people who are not
-  // checked in come last, in «Nicht eingecheckt».
-  const selectablePersonnel = useMemo(() => withNotCheckedIn(personnel, notCheckedIn), [personnel, notCheckedIn])
+  // checked in come last, in «Nicht eingecheckt» – but not somebody who went home while on THIS
+  // Einsatz: they hold their row on it still (`checkedOutCrew`), so they are no addition.
+  const selectablePersonnel = useMemo(() => {
+    const retained = assignTarget === 'route' ? undefined : operations.find((op) => op.id === operationId)?.checkedOutCrew
+    const onItStill = new Set(retained?.map((member) => member.personnelId))
+    return withNotCheckedIn(personnel, notCheckedIn.filter((person) => !onItStill.has(person.id)))
+  }, [personnel, notCheckedIn, operations, operationId, assignTarget])
 
   /**
    * Every role this person holds in the Ereignis — not just the first one.
