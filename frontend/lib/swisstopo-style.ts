@@ -20,16 +20,14 @@ import { SWISSTOPO_TILE_HOST } from '@/lib/swisstopo-host'
 
 const TILES = `${SWISSTOPO_TILE_HOST}/tiles/ch.swisstopo.base.vt/v1.0.0/{z}/{x}/{y}.pbf`
 /** The deepest tiles swisstopo makes; they draw sharp at every closer zoom. */
-export const TILES_MAX_ZOOM = 14
+const TILES_MAX_ZOOM = 14
 const GLYPHS = '/fonts/{fontstack}/{range}.pbf'
 export const SWISSTOPO_ATTRIBUTION = '© <a href="https://www.swisstopo.admin.ch/">swisstopo</a>'
 
-/** swisstopo's aerial photo. Its own copy on this server has zooms 8 to 17, a metre per pixel. */
+/** swisstopo's aerial photo. */
 export const AERIAL_PHOTO = {
   tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'],
   maxzoom: 20,
-  ownMinzoom: 8,
-  ownMaxzoom: 17,
   /** What the service covers; outside it every tile is an error. */
   bounds: [5.140242, 45.398181, 11.47757, 48.230651] as [number, number, number, number],
 }
@@ -148,13 +146,13 @@ function rules(c: typeof DAY) {
 export function swisstopoStyle(
   source: string,
   night: boolean,
-  own?: { tiles: string; bounds: [number, number, number, number] },
+  own?: { tiles: string; bounds: [number, number, number, number]; maxzoom: number },
 ): StyleSpecification {
   const c = night ? NIGHT : DAY
   return {
     version: 8,
     glyphs: GLYPHS,
-    sources: { [source]: { type: 'vector', tiles: [own?.tiles ?? TILES], ...(own && { bounds: own.bounds }), maxzoom: TILES_MAX_ZOOM, attribution: SWISSTOPO_ATTRIBUTION } },
+    sources: { [source]: { type: 'vector', tiles: [own?.tiles ?? TILES], ...(own && { bounds: own.bounds }), maxzoom: own?.maxzoom ?? TILES_MAX_ZOOM, attribution: SWISSTOPO_ATTRIBUTION } },
     layers: [
       { id: 'swisstopo-abroad', type: 'background', paint: { 'background-color': c.abroad } },
       ...rules(c).map(

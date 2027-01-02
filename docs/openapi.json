@@ -43340,12 +43340,22 @@
             "maxItems": 4,
             "minItems": 4,
             "title": "Bounds"
+          },
+          "min_zoom": {
+            "type": "integer",
+            "title": "Min Zoom"
+          },
+          "max_zoom": {
+            "type": "integer",
+            "title": "Max Zoom"
           }
         },
         "type": "object",
         "required": [
           "version",
-          "bounds"
+          "bounds",
+          "min_zoom",
+          "max_zoom"
         ],
         "title": "OwnMapCopyOut"
       },

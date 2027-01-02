@@ -550,12 +550,9 @@ export default function MapView({
   const covers = useCallback(() => {
     const root = rootRef.current
     if (!root) return []
-    const { legend, foot } = chrome(root)
-    const boxes = [...(topRowRef.current?.children ?? []), ...root.querySelectorAll("[data-map-float-top]")]
-      .filter((element) => !element.hasAttribute("data-outside-chip"))
-      .map((element) => boxInside(root, element))
-    return [legend, foot, ...boxes].filter((box) => box !== null)
-  }, [chrome])
+    const boxes = [...(topRowRef.current?.children ?? []), ...root.querySelectorAll("[data-map-legend-panel], [data-map-chrome]")]
+    return boxes.map((element) => boxInside(root, element))
+  }, [])
   // The listener first: it has to hear the fit's own `moveend`.
   const openingViewSettled = useRef(!!rememberedCamera)
   useRememberCamera(map, cameraKey, openingViewSettled)
@@ -832,10 +829,11 @@ export default function MapView({
       <FitAllButton map={map} incidents={mappableIncidents} padding={fitPadding} floating={!!floating} />
       {tools && <MeasureButton measuring={measuring} floating={!!floating} />}
       {tools && floating && (
-        <div className="absolute top-[262px] right-2.5 z-map-control">
+        <div data-map-chrome className="absolute top-[262px] right-2.5 z-map-control">
           {layerPanel}
         </div>
       )}
+      {tools && <OutsideChip map={map} incidents={mappableIncidents} padding={fitPadding} root={rootRef} covers={covers} floating={!!floating} />}
 
       {/* The phone Lagekarte's search row (see `floating`). Chrome: vehicle pills keep clear of it. */}
       {floating && (
@@ -856,7 +854,6 @@ export default function MapView({
       >
         {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}
         {topRightControls}
-        {tools && <OutsideChip map={map} incidents={mappableIncidents} padding={fitPadding} root={rootRef} covers={covers} />}
         {layers && <LayersLoadingChip layers={layers} />}
         {layers && <LayersFailedChip layers={layers} />}
         {weather && <WeatherWarningChip weather={weather} warnings={warnings} now={now} />}

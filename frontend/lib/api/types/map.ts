@@ -17,3 +17,4 @@ export type ApiMapLayer = Out<'MapLayerOut'>
 export type ApiMapLayerData = FeatureCollectionData & { version: number; updated_at: string }
 /** This server's own copy of the swisstopo map. */
 export type ApiOwnMap = Out<'OwnMapOut'>
+export type ApiOwnMapCopy = Out<'OwnMapCopyOut'>

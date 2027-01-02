@@ -12009,6 +12009,10 @@ export interface components {
                 number,
                 number
             ];
+            /** Min Zoom */
+            min_zoom: number;
+            /** Max Zoom */
+            max_zoom: number;
         };
         /**
          * OwnMapOut

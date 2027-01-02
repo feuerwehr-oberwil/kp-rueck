@@ -115,7 +115,7 @@ it("goes to a picked address, near enough to read its houses", () => {
 const place = { lat: 47.5, lon: 7.5 }
 
 it("knows of no own map until the server has answered, so that the map in view stays", async () => {
-  const copy = { base: { version: "2026-09-01", bounds: [7.4, 47.4, 7.6, 47.6] }, photo: null }
+  const copy = { base: { version: "2026-09-01", bounds: [7.4, 47.4, 7.6, 47.6], min_zoom: 0, max_zoom: 14 }, photo: null }
   const fetched = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(copy))
   const { result } = renderHook(() => useOwnMap(true))
   expect(result.current).toBeNull()

@@ -2398,7 +2398,8 @@
           "recheck": "Neu prüfen",
           "optionUnavailable": "– keine Kacheln installiert",
           "hint": "Ohne Kacheln bleibt «Auto» online und fällt bei einem Ausfall auf nichts zurück. Die Kacheln lädt die Person herunter, die den Server betreut – einmalig, für das eigene Gebiet. Anleitung: Hilfe → Offline-Maps.",
-          "unreachableHint": "Der Kachel-Server antwortet gerade nicht – ob Offline-Kacheln installiert sind, lässt sich von hier aus nicht sagen. «Nur Offline» bleibt wählbar, könnte aber eine leere Karte ergeben."
+          "unreachableHint": "Der Kachel-Server antwortet gerade nicht – ob Offline-Kacheln installiert sind, lässt sich von hier aus nicht sagen. «Nur Offline» bleibt wählbar, könnte aber eine leere Karte ergeben.",
+          "ownMapHint": "Die Kartenkopie auf diesem Server ist da. «Auto» und «Nur Offline» zeigen sie ohne Internet, für das eigene Gebiet."
         }
       },
       "checklist": {

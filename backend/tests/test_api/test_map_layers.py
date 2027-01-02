@@ -6,7 +6,9 @@ KP Front and the Kanton's map service are stood in by a MockTransport; the geome
 import asyncio
 import gzip
 import json
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 import pytest
@@ -44,6 +46,7 @@ class Front:
 
     def __init__(self) -> None:
         self.away = False
+        self.replaced = False
         self.pipes_version = 1
         self.asked: list[str] = []
         self.extra: list[object] = []
@@ -60,6 +63,8 @@ class Front:
             "map:base": _slice({(1, 0, 0): b"first", (1, 1, 0): b"second"}),
         }
         if (name := self.asked[-1]) in files:
+            if self.replaced:
+                return httpx.Response(409)
             return httpx.Response(200, content=files[name])
         layers = [
             {"id": "pipes", "group": "Wasser", "label": "Leitungen", "vectorKind": "line", "nightColor": "#5b9bff"}
@@ -176,6 +181,36 @@ async def test_switching_off_deletes_the_copies(switched_on, front):
     assert (await switched_on.get("/api/map-layers/pipes/data")).status_code == 403
 
 
+async def test_a_clean_up_leaves_what_this_service_did_not_write(switched_on, front, monkeypatch):
+    await switched_on.get("/api/map-layers/pipes/data")
+    await map_layers.fetch_own_maps()
+    names = ["geo-notes.txt", "map-base.pdf", "backup.json", "list.json.bak"]
+    for name in names:
+        (map_layers.root() / name).write_text("foreign")
+    (map_layers.root() / "geo-pipes-v0.json.gz.part").write_text("half a download")
+    monkeypatch.setattr(settings, "kp_front_layers_key", "")
+    map_layers.tidy(keep_utility=False)
+    assert sorted(path.name for path in map_layers.root().iterdir()) == sorted(names)
+
+
+@pytest.mark.parametrize("empty", ["", "  "])
+def test_an_empty_folder_setting_is_not_the_working_directory(monkeypatch, tmp_path, empty):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(settings, "map_layers_dir", empty)
+    assert map_layers.root().resolve() == Path(tempfile.gettempdir()).resolve() / "kp-rueck-map-layers"
+
+
+async def test_a_file_replaced_since_the_list_makes_the_next_reader_ask_for_a_new_one(switched_on, front):
+    await map_layers.refresh()
+    front.replaced = True
+    assert (await switched_on.get("/api/map-layers/pipes/data")).status_code == 502
+    front.replaced, front.pipes_version = False, 2
+    await switched_on.get("/api/map-layers/")
+    await map_layers.state.refreshing  # started by the reader
+    map_layers.state.file_retry.clear()
+    assert (await switched_on.get("/api/map-layers/pipes/data")).json()["version"] == 2
+
+
 async def test_flood_tiles_come_from_the_address_kp_front_names(editor_client, front):
     got = await editor_client.get("/api/map-layers/flood/tiles/1/1/0")
     assert got.content == b"png" and got.headers["content-type"] == "image/png"
@@ -192,7 +227,8 @@ async def test_the_own_map_is_open_and_read_from_the_disk(client, front):
     await map_layers.fetch_own_maps()
     front.away = True
     assert (await client.get("/api/map-layers/own-map/")).json() == {
-        "base": {"version": "v1", "bounds": [-180.0, pytest.approx(0.0), 180.0, pytest.approx(85.0511, abs=1e-4)]},
+        "base": {"version": "v1", "bounds": [-180.0, pytest.approx(0.0), 180.0, pytest.approx(85.0511, abs=1e-4)]}
+        | {"min_zoom": 1, "max_zoom": 1},
         "photo": None,
     }
     assert (await client.get("/api/map-layers/own-map/base/1/1/0")).content == b"second"

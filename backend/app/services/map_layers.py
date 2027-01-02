@@ -62,6 +62,8 @@ COORDINATE_DIGITS = 6
 #: A longer name, percent-encoded, is stored under its hash: file systems end at 255 bytes.
 MAX_STEM = 150
 _LIST_FILE = "list.json"
+#: The names `_write` gives; a clean-up touches no other file (`_file_name`).
+_OWN_FILE = re.compile(r"(list\.json|geo-.+-v\d+\.json\.gz|map-.+-v\d+\.slice)(\.part)?")
 
 type MapKind = Literal["base", "photo"]
 
@@ -145,7 +147,12 @@ def _tile_client() -> httpx.AsyncClient:
 
 @lru_cache(maxsize=1)
 def _root_for(configured: str) -> Path:
-    for path in (Path(configured), Path(tempfile.gettempdir()) / "kp-rueck-map-layers"):
+    places = [Path(tempfile.gettempdir()) / "kp-rueck-map-layers"]
+    if configured.strip():
+        places.insert(0, Path(configured))
+    else:
+        logger.warning("Map layers: MAP_LAYERS_DIR is empty")  # as a path it would be the working directory
+    for path in places:
         try:
             path.mkdir(parents=True, exist_ok=True)
         except OSError:
@@ -157,7 +164,7 @@ def _root_for(configured: str) -> Path:
 
 
 def root() -> Path:
-    """Where the copies lie: `MAP_LAYERS_DIR`, or a temporary directory when that cannot be written."""
+    """Where the copies lie: `MAP_LAYERS_DIR`, or a temporary directory when that is empty or cannot be written."""
     return _root_for(settings.map_layers_dir)
 
 
@@ -260,6 +267,8 @@ async def _download(file: FrontFile) -> bytes:
                     raise LayerUnavailableError(f"{file.dataset_id} is too big")
                 parts.append(part)
     except httpx.HTTPError as exc:
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 409:
+            state.next_try = 0.0  # replaced since the list was read: the next reader asks for a new list
         raise LayerUnavailableError(f"{file.dataset_id}: {type(exc).__name__}") from exc
     return b"".join(parts)
 
@@ -339,9 +348,11 @@ async def copy_of(file: FrontFile, allowed: Callable[[], Awaitable[bool]] = _alw
 
 def tidy(*, keep_utility: bool) -> None:
     """Delete the copies nobody may read any more: the utility layers once they are switched off, and
-    everything once KP Front is not configured."""
+    everything once KP Front is not configured. Only files this service wrote."""
     with contextlib.suppress(LayerUnavailableError):
         for path in root().iterdir():
+            if not _OWN_FILE.fullmatch(path.name):
+                continue
             if not settings.kp_front_layers_configured or (path.name.startswith("geo-") and not keep_utility):
                 path.unlink(missing_ok=True)
 
@@ -418,11 +429,14 @@ class OwnMap:
         for z, x, y, size in index:
             self.tiles[(z, x, y)] = (offset, size)
             offset += size
+        #: KP Front cuts whole zoom levels, and ends sooner for a wide area.
+        self.min_zoom = min(z for z, _, _ in self.tiles)
+        self.max_zoom = max(z for z, _, _ in self.tiles)
         self.bounds = self._bounds()
 
     def _bounds(self) -> tuple[float, float, float, float]:
         """West, south, east, north of the deepest zoom: the coarser tiles reach further, the map does not."""
-        deepest = max(z for z, _, _ in self.tiles)
+        deepest = self.max_zoom
         count = 1 << deepest
         columns = [x for z, x, _ in self.tiles if z == deepest]
         rows = [y for z, _, y in self.tiles if z == deepest]

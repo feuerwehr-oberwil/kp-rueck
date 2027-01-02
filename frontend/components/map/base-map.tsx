@@ -37,7 +37,8 @@ import { useEnlargedCanvas } from '@/lib/hooks/use-enlarged-canvas'
 import { useGlRecovery } from '@/lib/hooks/use-gl-recovery'
 import { useNightTheme } from '@/lib/hooks/use-night-theme'
 import { reportClientError } from '@/lib/report-error'
-import { AERIAL_PHOTO, inSwitzerland, SWISSTOPO_ATTRIBUTION, swisstopoStyle, TILES_MAX_ZOOM } from '@/lib/swisstopo-style'
+import type { ApiOwnMapCopy } from '@/lib/api/types'
+import { AERIAL_PHOTO, inSwitzerland, SWISSTOPO_ATTRIBUTION, swisstopoStyle } from '@/lib/swisstopo-style'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { MapAttribution } from './map-attribution'
@@ -96,15 +97,20 @@ const transformRequest: RequestTransformFunction = (url) => {
 }
 
 /** The aerial photo as a raster basemap: swisstopo's, or this server's own copy. */
-const aerialPhoto = (own: { bounds: [number, number, number, number] } | null): RasterBasemap => ({
+export const aerialPhoto = (own: ApiOwnMapCopy | null): RasterBasemap => ({
   tiles: own ? [`${getApiUrl()}/api/map-layers/own-map/photo/{z}/{x}/{y}`] : AERIAL_PHOTO.tiles,
   tileSize: 256,
-  maxzoom: own ? AERIAL_PHOTO.ownMaxzoom : AERIAL_PHOTO.maxzoom,
-  ...(own && { minzoom: AERIAL_PHOTO.ownMinzoom }),
+  maxzoom: own ? own.max_zoom : AERIAL_PHOTO.maxzoom,
+  ...(own && { minzoom: own.min_zoom }),
   bounds: own ? own.bounds : AERIAL_PHOTO.bounds,
   attribution: SWISSTOPO_ATTRIBUTION,
   dark: false,
 })
+
+/** The zoom of the own copy's tiles that are on screen at the map's `zoom`: the photo's have 256 px,
+ *  one level deeper than the map's, and past the copy's deepest zoom its last tiles are stretched. */
+export const tileZoomAt = (zoom: number, own: ApiOwnMapCopy, photo: boolean) =>
+  Math.min(photo ? Math.round(zoom + 1) : Math.floor(zoom), own.max_zoom)
 
 /**
  * Muting for the offline VECTOR style, where the basemap is not ours to paint.
@@ -423,10 +429,8 @@ export function BaseMap({
   const ownPhoto = (photo && swiss && ownMap?.photo) || null
   const ownBase = (station === 'swisstopo' && swiss && ownMap?.base) || null
   const ownCopy = ownPhoto ?? ownBase
-  // The zoom whose tiles are on screen: the photo's have 256 px, one level deeper than the map's.
-  const tileZoom = view && (ownPhoto ? Math.min(Math.round(view.zoom + 1), AERIAL_PHOTO.ownMaxzoom) : Math.min(Math.floor(view.zoom), TILES_MAX_ZOOM))
   const ground = offlineGround(
-    ownCopy && (tileZoom === null ? ownCopy.bounds : tileExtent(ownCopy.bounds, tileZoom)),
+    ownCopy && (view ? tileExtent(ownCopy.bounds, tileZoomAt(view.zoom, ownCopy, ownPhoto !== null)) : ownCopy.bounds),
     offline && { bounds: availability.status === 'installed' ? availability.bounds : null },
     view?.bounds ?? null,
   )
@@ -440,7 +444,7 @@ export function BaseMap({
     if (photoRaster || station !== 'swisstopo' || !swiss) return null
     if (live) return swisstopoStyle(SWISS_SOURCE_ID, night)
     if (!ownBase || !fromOwn) return null
-    return swisstopoStyle(SWISS_SOURCE_ID, night, { tiles: `${getApiUrl()}/api/map-layers/own-map/base/{z}/{x}/{y}`, bounds: ownBase.bounds })
+    return swisstopoStyle(SWISS_SOURCE_ID, night, { tiles: `${getApiUrl()}/api/map-layers/own-map/base/{z}/{x}/{y}`, bounds: ownBase.bounds, maxzoom: ownBase.max_zoom })
   }, [photoRaster, station, swiss, live, night, ownBase, fromOwn])
   const tileserver = photoRaster || swissStyle ? null : offline
   const raster = photoRaster ?? (swissStyle ? null : tileserver?.kind === 'raster' ? tileserver.source : tileserver ? null : onlineRaster)

@@ -4425,7 +4425,8 @@
           "recheck": "Vérifier à nouveau",
           "optionUnavailable": "– aucune tuile installée",
           "hint": "Sans tuiles, « Auto » reste en ligne et n’a aucun repli en cas de panne. Les tuiles sont téléchargées une seule fois, pour la propre région, par la personne qui s’occupe du serveur. Marche à suivre : Aide → Cartes hors ligne.",
-          "unreachableHint": "Le serveur de tuiles ne répond pas pour l’instant – impossible de dire d’ici si des tuiles hors ligne sont installées. « Hors ligne uniquement » reste sélectionnable, mais pourrait donner une carte vide."
+          "unreachableHint": "Le serveur de tuiles ne répond pas pour l’instant – impossible de dire d’ici si des tuiles hors ligne sont installées. « Hors ligne uniquement » reste sélectionnable, mais pourrait donner une carte vide.",
+          "ownMapHint": "La copie de la carte sur ce serveur est là. « Auto » et « Hors ligne uniquement » l’affichent sans Internet, pour la propre région."
         }
       },
       "checklist": {

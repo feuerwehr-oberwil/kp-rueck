@@ -1,6 +1,6 @@
 "use client"
 
-/** What the Lagekarte says about itself, in its top-right row: Einsätze out of view, layers that are not there (yet). */
+/** What the Lagekarte says about itself: Einsätze out of view at its left edge, layers that are not there (yet) in its top-right row. */
 
 import { useMemo, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
@@ -19,8 +19,9 @@ const CHIP =
 
 /**
  * «1 Einsatz ausserhalb»: the located Einsätze outside the visible map (chrome over the map does
- * not count as visible). `root` holds the map and its chrome, `covers` measures the chrome without
- * this chip, which would else count itself. A click shows all Einsätze.
+ * not count as visible). `root` holds the map and its chrome, `covers` measures the chrome. The chip
+ * has a place of its own at the left edge and is not measured: coming and going, it moves nothing
+ * that is, else the count could flip on and off. A click shows all Einsätze.
  */
 export function OutsideChip({
   map,
@@ -28,12 +29,15 @@ export function OutsideChip({
   padding,
   root,
   covers,
+  floating,
 }: {
   map: MlMap | null
   incidents: MapIncident[]
   padding: FitPadding
   root: RefObject<HTMLElement | null>
   covers: () => ClientBox[]
+  /** The phone Lagekarte: level with «Ebenen»; on the desk under «Messen». */
+  floating: boolean
 }) {
   const t = useTranslations("map.outside")
   const points = useMemo(() => locatedPoints(incidents), [incidents])
@@ -43,10 +47,9 @@ export function OutsideChip({
     <button
       type="button"
       data-testid="outside-chip"
-      data-outside-chip
       title={t("show")}
       onClick={() => fitTo(map, points, { padding: padding(60), maxZoom: 16, duration: 600 })}
-      className={`${CHIP} whitespace-nowrap hover:bg-card`}
+      className={`${CHIP} absolute z-map-control whitespace-nowrap hover:bg-card ${floating ? "top-[266px] left-2.5" : "top-[176px] left-3 pointer-coarse:top-[210px]"}`}
     >
       <LocateFixed className="size-3.5 shrink-0" aria-hidden />
       <span className="tabular-nums">{t("count", { count })}</span>

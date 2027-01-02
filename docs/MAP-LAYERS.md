@@ -79,7 +79,7 @@ municipality and 350 m around it. For a view that reaches further, and without a
 tiles of the tile server take over where they cover it ([`OFFLINE_MAPS.md`](OFFLINE_MAPS.md)). Where
 neither does, the map says that its ground is missing.
 
-The copied aerial photo ends at zoom 17 (about one metre per pixel). Flood areas and
+The copied aerial photo ends at zoom 17 (about one metre per pixel), for a wide area sooner. Flood areas and
 «Oberflächenabfluss» have no copy; KP Rück Offline does not offer them, and says so in a storm.
 
 ## In the code

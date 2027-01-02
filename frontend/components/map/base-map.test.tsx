@@ -10,7 +10,8 @@
 import { describe, expect, it, vi, beforeEach } from "vitest"
 
 import { LAYER_ANCHOR_ID } from "@/lib/map-layers/layers"
-import { baseLayerMoves, reportMapError, type OrderedLayer } from "./base-map"
+import { swisstopoStyle } from "@/lib/swisstopo-style"
+import { aerialPhoto, baseLayerMoves, reportMapError, tileZoomAt, type OrderedLayer } from "./base-map"
 
 const reportClientError = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/report-error", () => ({ reportClientError }))
@@ -77,6 +78,21 @@ describe("baseLayerMoves", () => {
     expect(baseLayerMoves([base("background"), base("water")])).toEqual([])
     expect(baseLayerMoves([overlay("assignment-lines-line")])).toEqual([])
     expect(baseLayerMoves([])).toEqual([])
+  })
+})
+
+describe("the own copy of the map", () => {
+  const copy = { version: "v1", bounds: [7.4, 47.4, 7.6, 47.6] as [number, number, number, number], min_zoom: 9, max_zoom: 16 }
+
+  it("is asked only for the zooms it holds", () => {
+    expect(aerialPhoto(copy)).toMatchObject({ minzoom: 9, maxzoom: 16, bounds: copy.bounds })
+    expect(swisstopoStyle("map", false, { tiles: "/{z}", bounds: copy.bounds, maxzoom: 13 }).sources.map).toMatchObject({ maxzoom: 13 })
+  })
+
+  it("is checked for its cover at the zoom whose tiles are on screen", () => {
+    expect(tileZoomAt(18, copy, true)).toBe(16)
+    expect(tileZoomAt(12.2, copy, true)).toBe(13)
+    expect(tileZoomAt(18, { ...copy, max_zoom: 13 }, false)).toBe(13)
   })
 })
 

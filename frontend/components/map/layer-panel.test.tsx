@@ -79,6 +79,24 @@ describe("«Ebenen»", () => {
     expect(screen.getByRole("button", { name: "Alle Ebenen aus" })).toBeDisabled()
   })
 
+  it("keeps «Alle Ebenen aus» while another Ereignis is open, whatever is picked there", async () => {
+    offer([FLOOD])
+    const first = renderWithIntl(<Harness eventId="first" storm />)
+    await open()
+    await waitFor(() => expect(screen.getByRole("switch", { name: /Hochwasser/ })).toBeChecked())
+    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
+    first.unmount()
+    const other = renderWithIntl(<Harness eventId="other" storm />)
+    await open()
+    expect(await screen.findByRole("switch", { name: /Hochwasser/ })).toBeChecked()
+    await userEvent.click(screen.getByRole("button", { name: "Luftbild" }))
+    other.unmount()
+    renderWithIntl(<Harness eventId="first" storm />)
+    await open()
+    expect(await screen.findByRole("switch", { name: /Hochwasser/ })).not.toBeChecked()
+    expect(screen.getByRole("button", { name: "Luftbild" })).toHaveAttribute("aria-pressed", "false")
+  })
+
   it("keeps a storm layer off that arrives after «Alle Ebenen aus»", async () => {
     offer([FLOOD])
     vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)

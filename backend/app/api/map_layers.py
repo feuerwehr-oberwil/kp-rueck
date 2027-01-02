@@ -64,6 +64,9 @@ class OwnMapCopyOut(BaseModel):
     version: str
     #: West, south, east, north: outside it the copy has no tiles.
     bounds: tuple[float, float, float, float]
+    #: The zooms it has tiles for.
+    min_zoom: int
+    max_zoom: int
 
 
 class OwnMapOut(BaseModel):
@@ -208,7 +211,10 @@ async def get_own_map() -> OwnMapOut:
 
     def copy(kind: MapKind) -> OwnMapCopyOut | None:
         own = map_layers.own_map(kind)
-        return None if own is None else OwnMapCopyOut(version=own.path.stem.rpartition("-")[2], bounds=own.bounds)
+        if own is None:
+            return None
+        version = own.path.stem.rpartition("-")[2]
+        return OwnMapCopyOut(version=version, bounds=own.bounds, min_zoom=own.min_zoom, max_zoom=own.max_zoom)
 
     return OwnMapOut(base=copy("base"), photo=copy("photo"))
 
