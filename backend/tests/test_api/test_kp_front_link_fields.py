@@ -246,6 +246,18 @@ async def test_released_an_accepted_contact_stays_and_an_unconfirmed_one_goes(
     assert (await _contact(editor_client, card))[0] == ANNA["name"]
 
 
+async def test_released_a_contact_typed_over_the_one_from_kp_front_stays(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    assert (await _contact(editor_client, card))[0] == ANNA["name"]
+    await _type(editor_client, card, contact=BEAT["name"], contact_phone=BEAT["phone"])
+    said = await _said(db_session, front)
+    assert said.contact and said.contact.name == BEAT["name"]
+    await tap(editor_client, card, "release")
+    assert (await _contact(editor_client, card))[0] == BEAT["name"]
+
+
 async def test_after_a_restored_backup_a_value_that_differs_is_a_question(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):

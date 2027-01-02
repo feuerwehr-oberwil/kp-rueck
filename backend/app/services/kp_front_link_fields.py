@@ -415,7 +415,10 @@ def take_off(link: KpFrontLink, card: Incident, now: datetime) -> None:
     back to what stood there, and an open question is withdrawn. `card` is locked."""
     answers = answers_of(link)
     track, before = answers.tracks.get("contact"), answers.contact_before
-    stands = track is not None and live_link.same_value(track.value, contact_of(card, track))
+    # `taken_at`: the value is still the one the link wrote, not one somebody typed over it.
+    stands = (
+        track is not None and track.taken_at is not None and live_link.same_value(track.value, contact_of(card, track))
+    )
     if stands and before is not None and isinstance(before.value, Contact):
         _write_contact(card, before.value, now)
         answers.tracks["contact"] = before
