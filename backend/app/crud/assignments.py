@@ -166,7 +166,7 @@ async def open_event_for_check_in(db: AsyncSession, event_id: uuid.UUID) -> None
 
 
 async def check_in_assignee(
-    db: AsyncSession, event_id: uuid.UUID, personnel_id: uuid.UUID, current_user: User, request: Request
+    db: AsyncSession, event_id: uuid.UUID, personnel_id: uuid.UUID, current_user: User | None, request: Request | None
 ) -> None:
     """Second half of «assign and check in»: the operator picked a person who is not checked in,
     and knows they are there. The ordinary operator check-in (time = now, done by
