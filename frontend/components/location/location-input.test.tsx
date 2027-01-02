@@ -218,6 +218,27 @@ it("commits the typed text on Enter when no suggestion is highlighted", async ()
   expect(onAddressChange).toHaveBeenLastCalledWith("Bahnhofstrasse 22, 3904 Naters")
 })
 
+// The list opens under a mouse that lies still over the next field. The row it happens to cover is
+// not a choice: Enter took another street for the one typed.
+it("keeps the typed text on Enter while the mouse rests on a suggestion, and a click still picks it", async () => {
+  searchAddress.mockReset()
+  searchAddress.mockResolvedValue([{ id: "1", formattedAddress: "Kerngartenstrasse 12, 4104 Oberwil", lat: 47.51, lon: 7.56 }])
+  const onAddressChange = vi.fn()
+  const user = userEvent.setup()
+  renderWithIntl(<LocationInput address={null} latitude={null} longitude={null}
+    onAddressChange={onAddressChange} onCoordinatesChange={vi.fn()} />)
+  const field = screen.getByRole("combobox")
+  await user.type(field, "Musterweg 12")
+  await user.hover(await screen.findByText("Kerngartenstrasse 12, 4104 Oberwil"))
+  await user.keyboard("{Enter}")
+  expect(onAddressChange).toHaveBeenLastCalledWith("Musterweg 12")
+
+  await user.clear(field)
+  await user.type(field, "Musterweg 1")
+  await user.click(await screen.findByText("Kerngartenstrasse 12, 4104 Oberwil"))
+  expect(onAddressChange).toHaveBeenLastCalledWith("Kerngartenstrasse 12, 4104 Oberwil")
+})
+
 // /alarm answered 401 to every search and the field said «Keine Adressen gefunden.» – the
 // operator took the street for unknown (owner, 24.11.2026). A failed lookup says so.
 it("says the search is unreachable when the lookup failed, not that no address exists", async () => {

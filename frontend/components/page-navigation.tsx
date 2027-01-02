@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/button';
 import { ShortcutTooltip } from '@/components/ui/shortcut-tooltip';
 import { gPrefixHint } from '@/lib/hooks/use-g-prefix-navigation';
+import { mapHrefKeepingView } from '@/lib/map-memory';
 import { UserMenu } from '@/components/user-menu';
 import { NotificationBellTrigger } from '@/components/notifications/notification-bell-trigger';
 import { AlarmInboxButton } from '@/components/alarm-inbox/alarm-inbox-button';
@@ -169,7 +170,8 @@ export function PageNavigation({
           />
 
           <NavIcon
-            href={withSelection('/map')}
+            // The map keeps the view the operator left; the Einsatz is selected, not flown to.
+            href={mapHrefKeepingView(selectedIncidentId)}
             label={t('map')}
             icon={MapIcon}
             current={currentPage === 'map'}
