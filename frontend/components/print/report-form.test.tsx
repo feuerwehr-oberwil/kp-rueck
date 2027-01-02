@@ -21,7 +21,8 @@ vi.mock('@/lib/contexts/standby-context', () => ({
 }))
 vi.mock('./event-export', () => ({ downloadEventExport: mocks.download }))
 
-import { changedValues, useReportExport } from './report-form'
+import { changedValues } from './report-form'
+import { useReportExport } from './use-report-export'
 
 const EMPTY = { einsatzleiter: null, rueckmeldung_elz: null, partner: null, kurzbericht: null }
 

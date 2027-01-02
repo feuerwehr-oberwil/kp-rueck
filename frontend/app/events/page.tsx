@@ -58,7 +58,7 @@ import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warnin
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { RetryNotice } from '@/components/ui/retry-notice'
 import { slugifyEventName } from '@/components/print/event-export'
-import { useReportExport } from '@/components/print/report-form'
+import { useReportExport } from '@/components/print/use-report-export'
 import { OPEN_JOURNAL_PARAM, OPEN_RAPPORTE_PARAM } from '@/components/board/use-board-sheets'
 
 /**

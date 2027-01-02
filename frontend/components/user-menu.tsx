@@ -50,7 +50,7 @@ import {
 import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/components/ui/hover-card';
 import { onAppEvent, openCommandPalette } from '@/lib/app-events';
 import { localDay } from '@/lib/local-day';
-import { useReportExport } from '@/components/print/report-form';
+import { useReportExport } from '@/components/print/use-report-export';
 
 interface UserMenuProps {
   // Quick action callbacks (optional, for pages that support them)
