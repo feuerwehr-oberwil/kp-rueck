@@ -754,6 +754,7 @@
       "event_archived_editors_only": "Seuls les éditeurs et les administrateurs voient les événements archivés. Demande-leur, ou fais rouvrir l’événement.",
       "account_pending": "Ton compte n’est pas encore autorisé. Demande à un administrateur.",
       "event_archive_check_changed": "Quelque chose a changé depuis la vérification – merci de vérifier à nouveau.",
+      "einsatzende_before_begin": "La fin de l’intervention est avant le début de l’événement.",
       "person_guest_elsewhere": "« {name} » est invité dans un autre événement.",
       "incident_closed": "L’intervention est clôturée – plus rien ne peut être attribué.",
       "auftrag_closed": "Toutes les étapes de la mission sont clôturées – plus rien ne peut être attribué.",
@@ -3978,7 +3979,7 @@
     },
     "reportForm": {
       "title": "Journal d’intervention (PDF)",
-      "description": "{name} – ce que tu saisis ici est imprimé dans le journal d’intervention. Un champ vide reste une ligne à remplir à la main.",
+      "description": "{name} – ce que tu saisis ici est imprimé dans le journal d’intervention. Un champ vide reste une ligne à remplir à la main ; sans fin de l’intervention, l’heure de l’archivage est imprimée.",
       "fields": {
         "einsatzende": "Fin de l’intervention",
         "einsatzleiter": "Chef d’intervention",

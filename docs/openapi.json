@@ -4790,16 +4790,16 @@
             }
           },
           "422": {
-            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "description": "The Einsatzende is earlier than the Ereignis began. A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
             "content": {
               "application/json": {
                 "schema": {
                   "anyOf": [
                     {
-                      "$ref": "#/components/schemas/HTTPValidationError"
+                      "$ref": "#/components/schemas/Refusal"
                     },
                     {
-                      "$ref": "#/components/schemas/Refusal"
+                      "$ref": "#/components/schemas/HTTPValidationError"
                     }
                   ]
                 }
@@ -35238,6 +35238,7 @@
           "station_device_no_account",
           "event_archived_no_new",
           "event_archive_check_changed",
+          "einsatzende_before_begin",
           "person_guest_elsewhere",
           "incident_closed",
           "auftrag_closed",

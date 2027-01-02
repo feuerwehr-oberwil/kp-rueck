@@ -124,6 +124,8 @@ class ErrorCode(StrEnum):
     EVENT_ARCHIVED_NO_NEW = "event_archived_no_new"
     # The archive check the dialog showed is out of date (409): the dialog checks again.
     EVENT_ARCHIVE_CHECK_CHANGED = "event_archive_check_changed"
+    # The Einsatzende typed for the Einsatztagebuch is earlier than the Ereignis began (422).
+    EINSATZENDE_BEFORE_BEGIN = "einsatzende_before_begin"
     PERSON_GUEST_ELSEWHERE = "person_guest_elsewhere"
     INCIDENT_CLOSED = "incident_closed"
     AUFTRAG_CLOSED = "auftrag_closed"

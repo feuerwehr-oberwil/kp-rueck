@@ -1269,7 +1269,7 @@ async def test_an_einsatzende_before_the_ereignis_began_is_refused(editor_client
         url, json={"einsatzende": (test_event.created_at - timedelta(minutes=1)).isoformat(), "partner": "Förster"}
     )
     assert refused.status_code == 422
-    assert refused.json()["detail"] == "Das Einsatzende liegt vor dem Beginn des Ereignisses"
+    assert refused.json()["code"] == "einsatzende_before_begin"
     # Nothing of the refused request is stored.
     assert (await editor_client.get(url)).json()["partner"] is None
     # A time without a zone has two readings: refused too.
