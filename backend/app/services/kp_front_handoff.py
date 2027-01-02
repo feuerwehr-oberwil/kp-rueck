@@ -412,7 +412,7 @@ async def _alarms(db: AsyncSession, incident: Incident) -> list[DiveraEmergency]
     return list(alarms)
 
 
-async def _from_exercise(db: AsyncSession, incident: Incident) -> bool:
+async def from_exercise(db: AsyncSession, incident: Incident) -> bool:
     """Whether the Übungssteuerung made or played this card, or one merged into it: through a pool
     alarm, or straight onto the board, where only the bell's message names the card."""
     if any(alarm.is_training for alarm in await _alarms(db, incident)):
@@ -846,7 +846,7 @@ async def hand_over(
         return HandedOver(incident, None)
     event = await db.get(Event, incident.event_id)
     # The card counts too: the flag of the Ereignis can change after the exercise made its cards.
-    if (event is not None and event.training_flag) or await _from_exercise(db, incident):
+    if (event is not None and event.training_flag) or await from_exercise(db, incident):
         raise DomainError(ErrorCode.KP_FRONT_OFF, "In einer Übung wird nichts an KP Front übergeben.", status_code=403)
     if not (await system_leads(db))(incident.event_id):
         raise DomainError(

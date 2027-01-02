@@ -29,6 +29,7 @@ import { GroupsApi } from './api/resources/groups'
 import { JournalApi } from './api/resources/journal'
 import { AssignmentsApi } from './api/resources/assignments'
 import { ClosuresApi } from './api/resources/closures'
+import { MapLayersApi } from './api/resources/map-layers'
 import { PersonnelApi } from './api/resources/personnel'
 import { VehiclesApi } from './api/resources/vehicles'
 import { MaterialsApi } from './api/resources/materials'
@@ -53,6 +54,7 @@ const RESOURCES = [
   JournalApi,
   AssignmentsApi,
   ClosuresApi,
+  MapLayersApi,
   PersonnelApi,
   VehiclesApi,
   MaterialsApi,

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 import type { Material, Operation } from '@/lib/contexts/operations-context'
 
@@ -19,7 +20,7 @@ vi.mock('@/lib/contexts/materials-context', () => ({
 }))
 vi.mock('@/lib/contexts/operations-context', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/contexts/operations-context')>()),
-  useOperations: () => ({ materialOnSite: new Map() }),
+  useOperations: () => ({ materialOnSite: new Map(), refreshOperations: async () => {} }),
 }))
 // The one Auftrag the route cases below put the card on.
 const ROUTE = vi.hoisted(() => ({ id: 'auftrag-1', name: 'Sturmholz', color: null, stopIds: ['incident-1'] }))
@@ -27,7 +28,8 @@ vi.mock('@/lib/contexts/groups-context', () => ({
   useGroups: () => ({ groups: [ROUTE] }),
 }))
 vi.mock('@/lib/hooks/use-print-job-toast', () => ({ usePrintJobToast: () => vi.fn() }))
-vi.mock('@/lib/api-client', () => ({ apiClient: {} }))
+const answerNewAddress = vi.hoisted(() => vi.fn(async () => ({})))
+vi.mock('@/lib/api-client', () => ({ apiClient: { answerNewAddress } }))
 vi.mock('@atlaskit/pragmatic-drag-and-drop/element/adapter', () => ({
   draggable: () => () => {},
   dropTargetForElements: () => () => {},
@@ -149,6 +151,13 @@ describe('the card repaints when its content changes, not just its shape', () =>
       operation({ vehicles: [assignedVehicle('TLF Oberwil', { callsign: 'Florian 1' })] }),
     )
     expect(screen.getByTitle(/Florian 1/)).toBeInTheDocument()
+  })
+
+  it('answers for the newest place of an address, and not for the one it was drawn with', async () => {
+    const moved = (rev: string) => operation({ newAddress: { address: 'Teststrasse 82', label: 'Teststrasse 82', pin: true, rev } })
+    mountAndUpdate(moved('r1'), moved('r2'))
+    await userEvent.click(screen.getByRole('button', { name: 'Ändern' }))
+    expect(answerNewAddress).toHaveBeenCalledWith('incident-1', moved('r2').newAddress, true)
   })
 
   it('shows a new address, and the next one that replaces it', () => {

@@ -3,6 +3,7 @@ import { renderHook } from "@testing-library/react"
 import { useRef } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { MapIncident } from "@/lib/map-incident"
+import { inView, type ClientBox } from "@/lib/map-view"
 import { useRememberCamera } from "@/lib/hooks/use-map-memory"
 import { readMapCamera } from "@/lib/map-memory"
 import { pad, useFitBoundsOnce, usePanToSelected } from "./use-map-camera"
@@ -31,6 +32,9 @@ function fakeMap() {
     on: (_: string, listener: MoveEnd) => listeners.add(listener),
     off: (_: string, listener: MoveEnd) => listeners.delete(listener),
     once: (_: string, listener: MoveEnd) => once.add(listener),
+    // A flat map of 1000 × 800 px, 10 000 px per degree, around the view's centre.
+    getContainer: () => ({ clientWidth: 1000, clientHeight: 800 }),
+    project: ([lng, lat]: [number, number]) => ({ x: 500 + (lng - view.lng) * 10_000, y: 400 - (lat - view.lat) * 10_000 }),
   }
   return { map: map as unknown as MlMap, spies: map, move }
 }
@@ -78,17 +82,37 @@ describe("the map's opening view", () => {
 })
 
 describe("usePanToSelected", () => {
-  const select = ({ quietId = null as string | null, shown = incidents, waitForTarget = true } = {}) => {
-    const { map, spies } = fakeMap()
+  /** Opens on a view without a pin in it; `at`: on that Einsatz instead. */
+  const select = ({ quietId = null as string | null, shown = incidents, waitForTarget = true, at = null as MapIncident | null, covers = [] as ClientBox[] } = {}) => {
+    const { map, spies, move } = fakeMap()
+    move(at ? { lng: at.location_lng!, lat: at.location_lat! } : { lng: 7.9 })
     const hook = renderHook(
-      ({ selected, trigger, quiet, on }) => usePanToSelected(map, selected, on, trigger, false, pad, quiet, waitForTarget),
+      ({ selected, trigger, quiet, on }) => usePanToSelected(map, selected, on, trigger, false, pad, () => covers, quiet, waitForTarget),
       { initialProps: { selected: "a", trigger: 0, quiet: quietId, on: shown } },
     )
-    return { spies, ...hook }
+    return { spies, move, ...hook }
   }
 
   it("flies to an Einsatz opened with «auf Karte»", () => {
     expect(select().spies.flyTo).toHaveBeenCalledTimes(1)
+  })
+
+  it("leaves the map where it is for a pin in view, and moves for one under the chrome", () => {
+    expect(select({ at: incidents[0] }).spies.flyTo).not.toHaveBeenCalled()
+    const legend = { left: 450, right: 1000, top: 300, bottom: 800, width: 550, height: 500 } as ClientBox
+    expect(select({ at: incidents[0], covers: [legend] }).spies.flyTo).toHaveBeenCalledTimes(1)
+  })
+
+  it("counts a link as used when its pin was in view: a later pan away does not bring the map back", () => {
+    const { spies, move, rerender } = select({ at: incidents[0], shown: [] })
+    rerender({ selected: "a", trigger: 0, quiet: null, on: incidents })
+    move({ lng: 7.9 })
+    rerender({ selected: "a", trigger: 0, quiet: null, on: [] })
+    rerender({ selected: "a", trigger: 0, quiet: null, on: incidents })
+    expect(spies.flyTo).not.toHaveBeenCalled()
+    // «Auf Karte zeigen» again does.
+    rerender({ selected: "a", trigger: 1, quiet: null, on: incidents })
+    expect(spies.flyTo).toHaveBeenCalledTimes(1)
   })
 
   it("waits for an Einsatz that is selected before the Einsätze have loaded, then flies once", () => {
@@ -120,4 +144,15 @@ describe("usePanToSelected", () => {
     rerender({ selected: "a", trigger: 0, quiet: null, on: incidents })
     expect(spies.flyTo).toHaveBeenCalledTimes(2)
   })
+})
+
+it("a pin near the edge, or under the map's chrome, is not in view", () => {
+  // The view's centre [47.5, 7.5] stands at 500, 400; 0.01° is 100 px.
+  const { map } = fakeMap()
+  const legend: ClientBox = { left: 700, right: 1000, top: 200, bottom: 800, width: 300, height: 600 }
+  expect(inView(map, [47.5, 7.53], [])).toBe(true)
+  expect(inView(map, [47.5, 7.53], [legend])).toBe(false)
+  expect(inView(map, [47.53, 7.53], [legend])).toBe(true)
+  expect(inView(map, [47.5, 7.56], [])).toBe(false)
+  expect(inView(map, [47.5, 7.5495], [])).toBe(false)
 })

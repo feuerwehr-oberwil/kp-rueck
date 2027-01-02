@@ -81,6 +81,7 @@ import { MobileBottomNavigation } from '@/components/mobile-bottom-navigation';
 import { PhoneReadOnly } from './phone-read-only';
 import { NotificationSettingsCard } from '@/components/notifications/notification-settings';
 import { AlarmWebhookSecretCard } from '@/components/settings/alarm-webhook-secret-card';
+import { useLayerList } from '@/lib/hooks/use-map-layers';
 import { useAuditLog } from '@/components/settings/use-audit-log';
 import { useExcelImport } from '@/components/settings/use-excel-import';
 import { COORDINATE_DECIMALS, LATITUDE_RANGE, LONGITUDE_RANGE } from '@/components/settings/setting-validation';
@@ -115,6 +116,8 @@ import {
 import { useAfterFirstScreen } from '@/lib/first-screen';
 import { prefetchOn } from '@/lib/lazy-surface';
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability';
+import { offlineSources } from '@/lib/hooks/use-map-mode';
+import { useOwnMap } from '@/lib/hooks/use-own-map';
 import { ConnectionNotice } from '@/components/connection-notice';
 import { BrandingSettings } from '@/components/settings/branding-settings';
 import { useIsMobile } from '@/components/ui/use-mobile';
@@ -245,6 +248,8 @@ function resolveSection(param: string | null, visible: readonly Section[], fallb
 const GENERAL_GROUPS = ['station', 'map', 'rapport'] as const;
 type GeneralGroup = (typeof GENERAL_GROUPS)[number];
 
+const UTILITY_LAYERS_KEY = 'map.utility_layers';
+
 // Labels/descriptions/option labels come from settings.page.general.configs.*
 // Within a group, the order here is the order on the page.
 const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
@@ -311,7 +316,13 @@ const SETTING_CONFIGS: (SettingConfig & { group: GeneralGroup })[] = [
     key: 'map_style',
     group: 'map',
     type: 'select',
-    options: ['osm', 'topo', 'carto-light', 'carto-dark'],
+    options: ['swisstopo', 'osm', 'topo', 'carto-light', 'carto-dark'],
+  },
+  // Pipes and hydrants from KP Front: an admin's switch, shown only with KP Front configured.
+  {
+    key: UTILITY_LAYERS_KEY,
+    group: 'map',
+    type: 'boolean',
   },
   {
     key: 'incident_time_display',
@@ -359,7 +370,10 @@ export default function SettingsPage() {
   // A tile server that merely fails to answer right now must not lock an operator out
   // of a setting – and the option that is already stored stays selectable either way,
   // otherwise the select would show a disabled item as its own value.
-  const offlineTilesUnavailable = tiles.status === 'bootstrap' || tiles.status === 'missing';
+  const ownMap = useOwnMap(true); // null = not answered yet
+  const offline = offlineSources(ownMap, tiles);
+  const offlineTilesUnavailable =
+    (tiles.status === 'bootstrap' || tiles.status === 'missing') && ownMap !== null && !offline.own && !offline.tileserver;
 
   // Import/Export state and handlers — see use-excel-import. The «Ersetzen»
   // confirmation stays on the page (it renders outside the section).
@@ -384,6 +398,8 @@ export default function SettingsPage() {
   // Sections whose rows ARE these values: «off», an empty text or a default drawn before they are
   // read is wrong, and switches, notes and self-sizing fields then change the height of the page.
   const valuesPending = STATION_VALUE_SECTIONS.has(activeSection) && loading;
+
+  const { data: layerList } = useLayerList();
 
   useAfterFirstScreen(() => visibleSections.forEach((section) => void prefetchSection(section.id)));
 
@@ -440,9 +456,11 @@ export default function SettingsPage() {
         {!installed && (
           <SettingRowNote>
             {t(
-              tiles.status === 'unreachable'
-                ? 'page.general.tiles.unreachableHint'
-                : 'page.general.tiles.hint',
+              offline.own
+                ? 'page.general.tiles.ownMapHint'
+                : tiles.status === 'unreachable'
+                  ? 'page.general.tiles.unreachableHint'
+                  : 'page.general.tiles.hint',
             )}
           </SettingRowNote>
         )}
@@ -526,7 +544,7 @@ export default function SettingsPage() {
                   {GENERAL_GROUPS.map((group) => (
                     <SettingGroup key={group} title={t(`page.general.groups.${group}`)}>
                       <StationSettingsForm
-                        configs={SETTING_CONFIGS.filter((config) => config.group === group)}
+                        configs={SETTING_CONFIGS.filter((config) => config.group === group && (config.key !== UTILITY_LAYERS_KEY || (isAdmin && layerList?.configured)))}
                         store={stationSettings}
                         isEditor={isEditor}
                         extras={{

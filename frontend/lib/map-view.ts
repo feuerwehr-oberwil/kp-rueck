@@ -216,6 +216,22 @@ export function boxInside(container: HTMLElement, element: Element): ClientBox {
   }
 }
 
+/** So near to an edge or to the chrome a pin counts as out of view – for the camera and the count alike. */
+export const VIEW_MARGIN = 12
+
+/** Whether `point` is on the visible map: `VIEW_MARGIN` inside its edges and clear of `covers`, the
+ *  boxes that lie over it (the map's chrome, in the px of `boxInside`). */
+export function inView(map: MlMap, [lat, lng]: LatLngPoint, covers: readonly ClientBox[]): boolean {
+  const { clientWidth, clientHeight } = map.getContainer()
+  const { x, y } = map.project([lng, lat])
+  const within = (box: Pick<ClientBox, 'top' | 'right' | 'bottom' | 'left'>, grow: number) =>
+    x >= box.left - grow && x <= box.right + grow && y >= box.top - grow && y <= box.bottom + grow
+  return (
+    within({ top: 0, left: 0, right: clientWidth, bottom: clientHeight }, -VIEW_MARGIN) &&
+    !covers.some((cover) => cover.width > 0 && cover.height > 0 && within(cover, VIEW_MARGIN))
+  )
+}
+
 /** Clear space between map chrome and the nearest fitted point. */
 const CHROME_FIT_GAP = 16
 
@@ -271,6 +287,10 @@ export const NIGHT_BASE_PAINT: RasterLayerSpecification['paint'] = {
   'raster-brightness-max': 0.6,
   'raster-contrast': 0.1,
 }
+
+/** The aerial photo keeps its colours; at night it only gets darker, so the pins carry the eye. */
+export const PHOTO_PAINT: RasterLayerSpecification['paint'] = { 'raster-saturation': 0 }
+export const NIGHT_PHOTO_PAINT: RasterLayerSpecification['paint'] = { 'raster-brightness-max': 0.7 }
 
 /**
  * Raster paint for a basemap that is ALREADY dark (the `carto-dark` style option).

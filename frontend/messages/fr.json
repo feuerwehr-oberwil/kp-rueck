@@ -825,6 +825,7 @@
       "kp_front_off": "La transmission à KP Front est désactivée ici",
       "kp_front_not_leading": "Cet événement est conduit sur l’autre système – transmettre à KP Front depuis là-bas",
       "kp_front_changed": "L’intervention a été modifiée entre-temps – vérifier la nouvelle version, puis renvoyer",
+      "kp_front_link_changed": "Une autre réponse a été donnée entre-temps – vérifier le nouvel état.",
       "kp_front_unreachable": "Pas de réponse de KP Front. Renvoyer – KP Front ne crée pas de deuxième intervention",
       "kp_front_refused": "KP Front refuse le secret. Rien n’a été transmis",
       "kp_front_rejected": "KP Front n’a pas accepté l’intervention",
@@ -1204,7 +1205,9 @@
       "stateSubmitted": "clôturé",
       "stateMissing": "pas de rapport",
       "stateNotDispatched": "pas encore engagé",
+      "stateInFront": "dans KP Front",
       "notDispatched": "Un rapport ne se saisit qu’une fois la place sinistrée engagée.",
+      "inFront": "Le rapport est rédigé dans KP Front. Aucun rapport n’est nécessaire ici.",
       "sections": {
         "kurzbericht": "Rapport succinct",
         "owner": "Propriétaire / lésés",
@@ -1893,6 +1896,9 @@
       "take": "Modifier",
       "takeHint": "Reprendre l’adresse et déplacer le point sur la carte",
       "keep": "Garder l’ancienne adresse",
+      "pinTitle": "Point déplacé sur la carte",
+      "pinTakeHint": "Déplacer le point sur la carte",
+      "pinKeep": "Garder le point ici",
       "failed": "Pas enregistré"
     },
     "edgeTabs": {
@@ -2211,6 +2217,7 @@
         "tabOpen": "En attente ({count})",
         "tabFiled": "Clôturés ({count})",
         "draft": "Brouillon",
+        "inFront": "ouvert dans KP Front",
         "completedAt": "Intervention clôturée {time}",
         "changedAt": "Mis à jour {time}",
         "since": "depuis {duration}",
@@ -3004,6 +3011,67 @@
       "radioUnsaved": "Le message n’est pas synchronisé – synchroniser d’abord, puis lire à la radio.",
       "doneRadio": "Transmis à {time} et comparé par radio depuis."
     },
+    "kpFrontLink": {
+      "saving": "Enregistrement …",
+      "title": "De KP Front",
+      "asOf": "État {time}",
+      "silent": "pas de connexion · état {time}",
+      "silentHint": "Tout le reste fonctionne normalement. Les nouvelles de KP Front suivent dès que la connexion est rétablie.",
+      "present": "Présents · {count}",
+      "presentLeads": "{name} (CI)",
+      "photos": "Photos · {count}",
+      "photoAlt": "Photo {number} de KP Front",
+      "elsewhereTitle": "{name} est à deux endroits",
+      "elsewhereFront": "KP Front : présent ici depuis {time}.",
+      "elsewhereFrontNow": "KP Front : présent ici.",
+      "elsewhereHere": "KP Rück : affecté à {holder}.",
+      "elsewhereMove": "Affecter ici",
+      "elsewhereStay": "Laisser à {holder}",
+      "contactFrom": "de KP Front{time, select, none {} other { · {time}}}",
+      "contactTitle": "Contact modifié dans les deux apps",
+      "contactHere": "Ici",
+      "contactEmpty": "sans indication",
+      "contactTake": "Prendre celui de KP Front",
+      "contactKeep": "Garder celui-ci",
+      "contactNone": "Sans objet",
+      "contactDeleted": "effacé",
+      "contactClear": "Effacer ici aussi",
+      "contactNoneFrom": "Sans objet · de KP Front{time, select, none {} other { · {time}}}",
+      "contactDeletedFrom": "effacé dans KP Front{time, select, none {} other { · {time}}}",
+      "pinDiffers": "Même adresse, point sur la carte à {metres} m",
+      "contactDiffers": "Contact dans KP Front",
+      "takeTheirs": "Reprendre",
+      "addressDiffers": "Adresse dans KP Front",
+      "leader": "Chef d’intervention",
+      "onSite": "Sur place depuis",
+      "summary": "Rapport succinct",
+      "rapport": "Rapport",
+      "rapportDone": "Dans KP Front · complet",
+      "rapportOpen": "Dans KP Front · ouvert",
+      "rapportMissing": "Dans KP Front · {count, plural, =0 {toutes les données saisies} one {# donnée manquante} other {# données manquantes}}",
+      "noRapportHere": "Aucun rapport n’est nécessaire ici.",
+      "nothingYet": "Connecté. KP Front n’a encore rien saisi.",
+      "ownRapport": "Rédiger son propre rapport",
+      "endTitle": "KP Front a clôturé l’intervention à {time}",
+      "endBound": "Encore {count, plural, one {engagé} other {engagés}} ici : {what}.",
+      "openThere": "Dans KP Front, l’intervention est encore ouverte.",
+      "endOpen": "L’intervention est encore ouverte ici.",
+      "crew": "équipe",
+      "endClose": "Clôturer ici aussi",
+      "endKeep": "Laisser ouverte",
+      "sameTitle": "Même intervention dans KP Front ?",
+      "inFront": "Dans KP Front",
+      "sameConnect": "Connecter",
+      "sameOwn": "Intervention distincte",
+      "whichTitle": "Deux interventions dans KP Front : laquelle compte ?",
+      "whichThis": "La première",
+      "whichOther": "La seconde",
+      "release": "Supprimer la connexion",
+      "releaseHint": "Les valeurs de KP Front disparaissent ici. Ce que vous avez saisi ici reste.",
+      "released": "Connexion à KP Front supprimée.",
+      "reconnect": "Reconnecter",
+      "failed": "Non enregistré"
+    },
     "abschnitt": {
       "label": "Secteur",
       "placeholder": "p. ex. Nord",
@@ -3182,7 +3250,8 @@
       "spotAria": "{count} interventions : {numbers} – {address}",
       "spotAriaNoNumbers": "{count} interventions – {address}",
       "spotHint": "Clic : choisir l’intervention · double-clic : ouvrir",
-      "spotClose": "Fermer la liste"
+      "spotClose": "Fermer la liste",
+      "groundMissing": "Le fond de carte manque en tout ou en partie dans cette vue."
     },
     "legend": {
       "show": "Afficher la légende",
@@ -3426,6 +3495,52 @@
       "zoomOut": "Zoom arrière",
       "closePopup": "Fermer",
       "attribution": "Sources de la carte"
+    },
+    "layers": {
+      "open": "Couches",
+      "openWithCount": "Couches – {count} affichées",
+      "base": "Fond de carte",
+      "map": "Carte",
+      "photo": "Photo aérienne",
+      "situation": "Situation",
+      "allOff": "Masquer toutes les couches",
+      "dataDate": "Données des conduites du {date}",
+      "fromCopy": "KP Front ne répond pas – les couches viennent de la dernière copie.",
+      "status": {
+        "loading": "chargement …",
+        "empty": "aucune donnée",
+        "failed": "non chargé",
+        "tooFar": "visible seulement en zoomant"
+      },
+      "failed": "Non chargé : {names}",
+      "failedHazard": "Une carte vide ne veut pas dire «aucun danger».",
+      "flood": "Crues",
+      "unavailable": "Non disponible : {names}",
+      "loading": "Chargement : {names}"
+    },
+    "measure": {
+      "start": "Mesurer",
+      "end": "Terminer la mesure",
+      "undo": "Supprimer le dernier point",
+      "first": "Placer le premier point",
+      "next": "Placer le point suivant",
+      "total": "Mesuré : {distance}"
+    },
+    "place": {
+      "placeholder": "Chercher une adresse ou un lieu …",
+      "hits": "Adresses",
+      "showOnMap": "Montrer sur la carte",
+      "clear": "Retirer l’adresse de la carte"
+    },
+    "outside": {
+      "count": "{count, plural, one {# intervention} other {# interventions}} hors de la vue",
+      "show": "Montrer toutes les interventions"
+    },
+    "flood": {
+      "high": "danger élevé",
+      "medium": "danger moyen",
+      "low": "danger faible",
+      "residual": "danger résiduel"
     }
   },
   "nav": {
@@ -3959,7 +4074,13 @@
       "loading": "Chargement de la carte …",
       "legendHigh": "Haute",
       "legendMedium": "Moyenne",
-      "legendLow": "Basse"
+      "legendLow": "Basse",
+      "dataDate": "Données des conduites du {date}",
+      "failed": "Non chargé : {names}.",
+      "unavailable": "Non disponible : {names}.",
+      "emptyMeansNothing": "Une carte vide ne veut pas dire «aucun danger».",
+      "listMissing": "Les couches de KP Front n'étaient pas encore là à l'impression.",
+      "tooSmall": "Non dessiné à cette échelle : {names}"
     }
   },
   "reko": {
@@ -4324,7 +4445,8 @@
             "label": "Style de carte",
             "description": "Style visuel de la carte (uniquement en mode en ligne)",
             "options": {
-              "osm": "OpenStreetMap (standard)",
+              "swisstopo": "swisstopo (par défaut)",
+              "osm": "OpenStreetMap",
               "topo": "Topographique (Esri)",
               "carto-light": "Voyager / clair (CARTO)",
               "carto-dark": "Sombre (CARTO)"
@@ -4358,6 +4480,12 @@
           "weather_gauge_station": {
             "label": "Niveau d’eau (station OFEV)",
             "description": "Numéro de la station de mesure de l’OFEV dont le panneau Météo de la carte montre le niveau, p. ex. 2106 (Birse, Münchenstein). Les numéros figurent sur hydrodaten.admin.ch. Vide = pas de niveau."
+          },
+          "map": {
+            "utility_layers": {
+              "label": "Conduites et hydrants",
+              "description": "Eau, eaux usées et gaz de KP Front sur la carte de situation, seulement après connexion. À activer seulement si la convention avec les services couvre KP Rück."
+            }
           }
         },
         "logo": {
@@ -4385,7 +4513,8 @@
           "recheck": "Vérifier à nouveau",
           "optionUnavailable": "– aucune tuile installée",
           "hint": "Sans tuiles, « Auto » reste en ligne et n’a aucun repli en cas de panne. Les tuiles sont téléchargées une seule fois, pour la propre région, par la personne qui s’occupe du serveur. Marche à suivre : Aide → Cartes hors ligne.",
-          "unreachableHint": "Le serveur de tuiles ne répond pas pour l’instant – impossible de dire d’ici si des tuiles hors ligne sont installées. « Hors ligne uniquement » reste sélectionnable, mais pourrait donner une carte vide."
+          "unreachableHint": "Le serveur de tuiles ne répond pas pour l’instant – impossible de dire d’ici si des tuiles hors ligne sont installées. « Hors ligne uniquement » reste sélectionnable, mais pourrait donner une carte vide.",
+          "ownMapHint": "La copie de la carte sur ce serveur est là. « Auto » et « Hors ligne uniquement » l’affichent sans Internet, pour la propre région."
         }
       },
       "checklist": {
@@ -4644,6 +4773,8 @@
           "new_address_taken": "Nouvelle adresse reprise",
           "new_address_refused": "Nouvelle adresse refusée",
           "kp_front_radio_undone": "Transmission par radio annulée",
+          "kp_front_linked": "Connecté à KP Front",
+          "kp_front_link_released": "Connexion à KP Front supprimée",
           "situation_escalated": "Situation aggravée",
           "firehub_operation_end": "Intervention FireHub terminée",
           "post_request": "Requête : créer",
@@ -5444,6 +5575,9 @@
     "dismissFailed": "Impossible d’enregistrer",
     "card": {
       "flag": "Doublon possible de {label}",
+      "sameFlag": "Même intervention que {label} ?",
+      "sameConnect": "Connecter",
+      "sameOwn": "Intervention distincte",
       "flagUnknown": "Doublon possible",
       "flagTooltip": "Reçu automatiquement, près d’une intervention ouverte. « Fusionner » y ajoute ce message comme complément.",
       "merge": "Fusionner",
@@ -5558,6 +5692,8 @@
       "kpFrontHandoffKept": "Envoyé à KP Front, non confirmé – KP Front avait déjà l’intervention",
       "kpFrontRadio": "Comparé par radio avec KP Front",
       "kpFrontRadioUndone": "« Comparé par radio » annulé",
+      "kpFrontLinked": "Connecté à KP Front",
+      "kpFrontLinkReleased": "Connexion à KP Front supprimée",
       "newAddressTaken": "Nouvelle adresse reprise : {old} → {new}",
       "newAddressRefused": "Nouvelle adresse refusée : {new} (reste {old})",
       "kpFrontCorrection": "Correction envoyée à KP Front, non confirmée : {old} → {new}",
@@ -5764,6 +5900,7 @@
     "alt": "Photo {index} sur {count}",
     "groupReko": "Reco",
     "groupRapport": "Rapport",
+    "groupFront": "KP Front",
     "hintDesktop": "← → parcourir · Échap fermer",
     "hintPhone": "Balayer : parcourir · tirer vers le bas : fermer",
     "open": "Ouvrir la photo {number}"

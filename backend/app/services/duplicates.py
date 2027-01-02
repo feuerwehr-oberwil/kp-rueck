@@ -158,7 +158,7 @@ async def find_duplicate_candidates(
     address: str | None,
     exclude_ids: tuple[uuid.UUID, ...] = (),
     radius_m: int = DUPLICATE_RADIUS_M,
-    limit: int = MAX_CANDIDATES,
+    limit: int | None = MAX_CANDIDATES,
 ) -> list[DuplicateCandidate]:
     """Open incidents of this Ereignis that are probably the same Schadenplatz.
 
@@ -358,6 +358,22 @@ async def merge_report(
     request: Request | None = None,
     reporter_name: str | None = None,
 ) -> MergeResult:
+    """`_merge`, with the values of the live link taken off both cards meanwhile."""
+    from .kp_front_link import moving  # lazy: it reads this module
+
+    async with moving(db, report.id, target.id):
+        return await _merge(db, report=report, target=target, user=user, request=request, reporter_name=reporter_name)
+
+
+async def _merge(
+    db: AsyncSession,
+    *,
+    report: models.Incident,
+    target: models.Incident,
+    user: models.User | None,
+    request: Request | None = None,
+    reporter_name: str | None = None,
+) -> MergeResult:
     """Fold `report` into `target`. Flushes; the caller commits.
 
     `report` may be a row created a moment ago in the same transaction (the
@@ -517,6 +533,20 @@ class UnmergeResult:
 
 
 async def unmerge_report(
+    db: AsyncSession,
+    report: models.Incident,
+    *,
+    user: models.User | None,
+    request: Request | None = None,
+) -> UnmergeResult:
+    """`_unmerge`, with the values of the live link taken off both cards meanwhile."""
+    from .kp_front_link import moving  # lazy: it reads this module
+
+    async with moving(db, report.id, *filter(None, [report.merged_into_id])):
+        return await _unmerge(db, report, user=user, request=request)
+
+
+async def _unmerge(
     db: AsyncSession,
     report: models.Incident,
     *,

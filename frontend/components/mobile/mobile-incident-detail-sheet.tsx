@@ -56,6 +56,7 @@ import RekoReportSection from "@/components/reko/reko-report-section"
 import { PhotoViewerProvider } from "@/components/photos/photo-viewer"
 import { getIncidentRefParts } from "@/lib/incident-types"
 import { PersonName } from "@/components/person-name"
+import { KpFrontLinkBlock } from "@/components/kanban/kp-front-link"
 import { ResourceSourceBlock } from "@/components/kanban/route-resource-sections"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useHistoryLevel } from "@/lib/hooks/use-history-level"
@@ -512,6 +513,10 @@ export function MobileIncidentDetailSheet({
                 )}
               </div>
             </>
+          )}
+
+          {(operation.kpFrontLink || operation.kpFrontQuestion) && (
+            <KpFrontLinkBlock operation={operation} canEdit={false} />
           )}
 
           {/* While more waits below, the last 24px fade into the sheet above the foot's

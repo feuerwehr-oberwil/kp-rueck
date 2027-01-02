@@ -309,6 +309,8 @@ class FeldAssignment(BaseModel):
     # line in anybody's missing count. A crew that is standing at an address the
     # board never dispatched has nothing to file, and an empty form is noise.
     has_been_dispatched: bool = False
+    # KP Front writes the Rapport of this Einsatz (services/kp_front_link_view): none is due here.
+    rapport_in_front: bool = False
     arrived_at: datetime | None = None
     # True when the GPS automation stamped the arrival rather than the crew
     # (§18.24). `/feld` words the line accordingly instead of letting a crew

@@ -51,7 +51,9 @@ export function DuplicateFlag({ operationId, targetId, canEdit = true, className
   const target = operations.find((op) => op.id === targetId)
   const self = operations.find((op) => op.id === operationId)
   const label = target ? getIncidentLocationLabel(target) : null
-  const text = label ? t('card.flag', { label }) : t('card.flagUnknown')
+  // Opened by hand in both apps: the question of the live link, in its words.
+  const fromFront = self?.kpFrontLink?.status === 'linked'
+  const text = label ? t(fromFront ? 'card.sameFlag' : 'card.flag', { label }) : t('card.flagUnknown')
 
   // What moves with this card (owner decision 10.10.2026: any OPEN card can be
   // merged and takes its work along). A fresh report merges in one click; a card
@@ -121,12 +123,12 @@ export function DuplicateFlag({ operationId, targetId, canEdit = true, className
               onClick={() => (work.length > 0 ? setConfirming(true) : void merge())}
             >
               {busy === 'merge' ? <ShellLoader className="size-3.5" /> : <Combine className="size-3.5" />}
-              {t('card.merge')}
+              {t(fromFront ? 'card.sameConnect' : 'card.merge')}
             </Button>
           )}
           <Button type="button" size="xs" variant="ghost" disabled={busy !== null} onClick={() => void dismiss()}>
             {busy === 'dismiss' && <ShellLoader className="size-3.5" />}
-            {t('card.dismiss')}
+            {t(fromFront ? 'card.sameOwn' : 'card.dismiss')}
           </Button>
         </div>
       )}

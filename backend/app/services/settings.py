@@ -202,7 +202,10 @@ PERSONNEL_ROLE_ABBREVIATIONS = TextSetting("personnel.role_abbreviations")
 # only. "auto" behaves like "online" until the tiles fail, and the in-app help describes it as
 # the default. Only NEW installations get it: an existing station keeps its row.
 MAP_MODE = TextSetting("map_mode", "auto")
-MAP_STYLE = TextSetting("map_style", "osm")  # osm | topo | carto-light | carto-dark
+MAP_STYLE = TextSetting("map_style", "swisstopo")  # swisstopo | osm | topo | carto-light | carto-dark
+# The pipe and hydrant layers copied from KP Front (services/map_layers.py). Off until an admin
+# says that the station's data agreement covers this system; off also deletes the copies.
+MAP_UTILITY_LAYERS = BoolSetting("map.utility_layers", False)
 # Which time an incident chip shows everywhere (board, detail, map, wall display): start =
 # when it came in (HH:MM), column = time in the current status, total = since the alarm. The
 # station default; each device may override it locally.
@@ -539,6 +542,9 @@ GENERIC_WRITE_DENY_REASONS: dict[str, str] = {
 }
 
 GENERIC_WRITE_DENYLIST = frozenset(GENERIC_WRITE_DENY_REASONS)
+
+#: Written through the generic PATCH, by an admin only.
+ADMIN_WRITE_KEYS = frozenset({MAP_UTILITY_LAYERS.key})
 
 
 async def get_all_settings(db: AsyncSession, *, include_secrets: bool = False) -> dict[str, str]:

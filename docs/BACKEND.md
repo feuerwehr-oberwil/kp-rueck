@@ -98,7 +98,8 @@ checks with its own sentence is only stated in the schema (`Stated…` in `app/s
 Swagger UI while the backend runs:
 http://localhost:8000/docs
 
-**Integration seams** (provider-neutral, see [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md)):
+**Integration seams** (provider-neutral, see [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md); KP
+Front's map layers: [`MAP-LAYERS.md`](MAP-LAYERS.md)):
 - Inbound alarms funnel through `services/divera_intake.py` (shared inference) and `services/alarm_attach.py` (every attach: single, bulk, auto). The pool table carries `source`/`source_id` provenance; incidents carry `source`/`source_ref`.
 - Outbound alerting (Ausalarmierung) goes through the `AlarmProvider` protocol in `services/alerting/` (Divera = first adapter).
 - `services/roster_snapshot_sync.py` reads a published roster file (`STATION_INDEX_SOURCE` → `index.json`, fallback `ROSTER_SNAPSHOT_SOURCE`; [`ROSTER-SNAPSHOT.md`](ROSTER-SNAPSHOT.md)). The contracts and the reading rules (`app/roster_snapshot.py`, `app/roster_snapshot_ingest.py`, `app/station_index.py`, `scripts/roster_snapshot_from_csv.py`, `scripts/station_index_build.py`) are byte-identical with kp-front. Edit them THERE first. They are listed in `shared/MANIFEST.json` (see [`../AGENTS.md`](../AGENTS.md#shared-with-kp-front) «Shared with KP Front»).

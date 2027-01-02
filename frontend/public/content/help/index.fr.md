@@ -63,7 +63,7 @@ Vue principale au chargement de l’application. Affiche toutes les intervention
 Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs indiquent la priorité (gris/jaune/rouge).
 
 **Comportement au clic :**
-- **Marqueur / carte de la liste (simple clic)** : sélectionne l’intervention et zoome sur le marqueur
+- **Marqueur / carte de la liste (simple clic)** : sélectionne l’intervention et la met en évidence. La carte ne bouge que si le marqueur n’est pas visible
 - **Carte de la liste (double clic)** : ouvre la fenêtre de détail complète (modale)
 
 **Légende de la carte :**
@@ -81,7 +81,13 @@ Vue d’ensemble géographique de tous les lieux d’intervention. Les marqueurs
 
 **Météo.** Le commutateur « Météo » du menu « Vue » (sur `/map` et sur la carte murale `/display/map`) place le radar des précipitations de MétéoSuisse sous tous les marqueurs et lignes de mission. Le panneau en bas à gauche rejoue avec ▶ la dernière heure par pas de 5 minutes ; le curseur choisit une image et indique son âge (« il y a 40' »), avec l’opacité et l’échelle de couleurs. Les alertes officielles pour l’emplacement du corps – de MétéoSuisse et d’Alertswiss, p. ex. une interdiction cantonale de faire du feu – apparaissent comme pastille en haut à droite de la carte, même si le radar est éteint ; un toucher affiche le texte original avec la région, la validité et la source. Les données qui ne se mettent plus à jour apparaissent grisées avec leur heure (« Obsolète – état 17:05 ») au lieu de passer pour actuelles. La base est constituée des coordonnées sous Réglages → Général ; le serveur a besoin d’Internet pour cela.
 
-**Ruissellement.** Le commutateur « Ruissellement » du même menu place la carte de l’aléa de la Confédération (OFEV) sous les marqueurs : elle montre où l’eau s’accumule lors de fortes pluies rares et à quelle profondeur – jusqu’à 10 cm, 10–25 cm, plus de 25 cm. Les couleurs sont expliquées tout en haut de la légende. Le calcul ne tient pas compte des égouts, des passages d’eau ni des passages inférieurs, et les ruisseaux qui débordent n’y figurent pas : un endroit sans couleur n’est donc pas forcément sec. La carte est un aperçu général, pas pour des maisons isolées. Elle est éteinte après chaque chargement de la page et nécessite Internet ; sur KP Rück Offline, le commutateur n’existe pas.
+**Couches.** Le bouton « Couches » en haut à droite de la carte choisit ce qui s’y trouve : carte ou photo aérienne de swisstopo, eau, eaux usées, gaz et dangers de KP Front, ainsi que les fermetures et les véhicules. Tant qu’un événement naturel est ouvert, les eaux usées et les zones inondables s’affichent d’elles-mêmes. « Masquer toutes les couches » les retire en un clic, et l’événement naturel n’en affiche plus aucune ; les fermetures et les véhicules restent. Les marqueurs restent toujours au-dessus, et les noms de rues et de lieux au-dessus des couches. Les regards et les vannes n’apparaissent qu’en zoomant, les conduites sont pâles vues de loin. La légende explique les couleurs des crues. La carte et les marqueurs arrivent d’abord, puis les couches : d’ici là, la carte affiche « Chargement » avec leurs noms. La date des données des conduites figure en bas à droite. S’il manque une couche ou, lors d’un événement naturel, une carte des dangers (KP Rück Offline n’en a pas), la carte la nomme : une carte vide ne veut alors pas dire « aucun danger ». Ce qui est affiché s’imprime aussi sur l’A4. Les conduites et hydrants n’apparaissent que si un admin les active sous Réglages → Général, et seulement après connexion.
+
+**Chercher une adresse et mesurer.** Le champ « Chercher une adresse ou un lieu … » au-dessus de la carte place une épingle sur l’adresse ; il ne crée pas d’intervention. Sur le téléphone, les adresses figurent sous les interventions trouvées. « Mesurer » : cliquer des points, la ligne jaune indique la distance à vol d’oiseau en mètres ; `Esc` termine.
+
+**Interventions hors de la vue.** « 1 intervention hors de la vue » apparaît en haut quand une intervention n’est pas visible. Un clic les montre toutes.
+
+**Ruissellement.** Le commutateur « Ruissellement » dans « Couches » (sur la carte murale, dans le menu « Vue ») place la carte de l’aléa de la Confédération (OFEV) sous les marqueurs : elle montre où l’eau s’accumule lors de fortes pluies rares et à quelle profondeur – jusqu’à 10 cm, 10–25 cm, plus de 25 cm. Les couleurs sont expliquées tout en haut de la légende. Le calcul ne tient pas compte des égouts, des passages d’eau ni des passages inférieurs, et les ruisseaux qui débordent n’y figurent pas : un endroit sans couleur n’est donc pas forcément sec. La carte est un aperçu général, pas pour des maisons isolées. Elle ne s’affiche jamais d’elle-même et nécessite Internet ; sur KP Rück Offline, le commutateur n’existe pas.
 
 ### Panneau latéral (kanban)
 Sur les [écrans larges](#largeurs-décran), un panneau latéral apparaît à droite avec les **détails** de l’intervention sélectionnée (édition de l’intervention). Se replie et se déplie avec `I` ou `\`. Il n’y a plus de mini-carte dans le panneau – la carte est une page à part (`G M`), et `K` y ouvre l’intervention sélectionnée.
@@ -158,7 +164,7 @@ Dans les vues d’affichage, chaque section peut être repliée – colonnes du 
 Toutes les vues d’affichage se synchronisent avec la fenêtre de l’éditeur : lorsqu’une intervention est sélectionnée sur l’écran principal, la carte d’affichage saute au marqueur correspondant et le tableau d’affichage met la carte en évidence – et inversement.
 
 ### Style de carte
-Sous Réglages → Général, ligne « Style de carte », on peut passer d’un style à l’autre : OpenStreetMap (standard), topographique (Esri), Voyager/clair (CARTO) et sombre (CARTO).
+Sous Réglages → Général, ligne « Style de carte », on peut passer d’un style à l’autre : swisstopo (par défaut, la même carte que KP Front), OpenStreetMap, topographique (Esri), Voyager/clair (CARTO) et sombre (CARTO).
 
 ### Cartes hors ligne
 La carte va normalement chercher ses tuiles sur Internet. Si la connexion tombe, elle reste vide – précisément dans la situation où l’on en a besoin. C’est à cela que sert le serveur de tuiles fourni.

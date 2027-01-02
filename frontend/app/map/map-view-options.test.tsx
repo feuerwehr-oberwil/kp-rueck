@@ -83,7 +83,6 @@ describe("useMapViewOptions", () => {
     act(() => first.result.current[1]({ type: 'toggle', option: 'showVehicleTrails' }))
     act(() => first.result.current[1]({ type: 'toggle', option: 'showLabels' }))
     act(() => first.result.current[1]({ type: 'statusGroup', group: 'completed' }))
-    act(() => first.result.current[1]({ type: 'toggle', option: 'showSurfaceWater' }))
     first.unmount()
 
     const { result } = renderHook(() => useMapViewOptions())
@@ -91,9 +90,8 @@ describe("useMapViewOptions", () => {
       showVehicleTrails: false,
       showLabels: false,
       statusFilters: { open: true, active: true, completed: true },
-      // Untouched switches keep their defaults, and the surface-water layer always starts off.
+      // Untouched switches keep their defaults.
       showVehicles: true,
-      showSurfaceWater: false,
     })
   })
 

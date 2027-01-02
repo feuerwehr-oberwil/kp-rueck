@@ -20,6 +20,7 @@ from pydantic import (
 
 from .field_requests import FieldRequestResponse
 from .fields import STATES_NOT_NULL, Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle, reject_null
+from .kp_front_link import KpFrontLinkView
 
 # The provenances an editor may claim from the board (plan 26 §6, sweep 27 §P5b.3).
 # "operator" = typed in at the KP, "intake" = the operator took the call and
@@ -441,6 +442,10 @@ class IncidentResponse(IncidentBase):
     # When the KP last aligned the card with KP Front by radio. It counts only while the status is
     # `radio`: a card changed since, sent again or taken back keeps the time.
     kp_front_radio_at: datetime | None = None
+    # The live link (services/kp_front_link): what KP Front says about this Einsatz, and the question
+    # whether another Einsatz of KP Front is this one. Both None while the link is off.
+    kp_front_link: KpFrontLinkView | None = None
+    kp_front_question: KpFrontLinkView | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.
@@ -468,6 +473,10 @@ class IncidentResponse(IncidentBase):
     new_address_display: str | None = None
     # «Notizen», newest first (`services/incident_notes.py`). Filled by `incident_display`.
     notes: list[IncidentNote] = []
+    # `new_address` is the card's own address, and only the map point is another one.
+    new_address_pin: bool = False
+    # Names an address of KP Front with its position, for the answer.
+    new_address_rev: str | None = None
 
     # Only interesting inside a training Ereignis, where it is the one thing
     # about a single incident that deviates from the drill it sits in: its
@@ -531,9 +540,10 @@ class IncidentResponse(IncidentBase):
 
 class NewAddressAnswer(BaseModel):
     """«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board
-    showed: an answer to another one is refused (409 `new_address_changed`)."""
+    showed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`)."""
 
     address: str
+    rev: str | None = None
     take: bool
 
 

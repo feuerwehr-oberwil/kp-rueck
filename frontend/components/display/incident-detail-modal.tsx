@@ -28,7 +28,7 @@ import {
 } from "lucide-react"
 import { type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { rapportApplies } from "@/lib/rapport-visibility"
+import { rapportApplies, rapportIsInFront } from "@/lib/rapport-visibility"
 import { useIncidentTimeline, type IncidentTimelineState } from "@/lib/hooks/use-incident-timeline"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import RekoReportSection from "@/components/reko/reko-report-section"
@@ -590,12 +590,14 @@ export function IncidentDetailModal({
                   canEdit={false}
                   hasRapport={operation.hasSchadenplatzRapport}
                   activeAssignmentIds={[...operation.materialAssignments.values()]}
+                  inFront={rapportIsInFront(operation)}
                   applies={rapportApplies({
                     hasBeenDispatched: operation.hasBeenDispatched,
                     status: operation.status,
                     hasReport: operation.hasSchadenplatzRapport || operation.hasSchadenplatzRapportDraft,
                     // «Kein Einsatz nötig» + closed = no rapport is due (§P2.7).
                     rekoNotRelevant: operation.rekoSummary?.isRelevant === false,
+                    frontWrites: operation.kpFrontLink?.rapport_in_front,
                   })}
                 />
                 )}

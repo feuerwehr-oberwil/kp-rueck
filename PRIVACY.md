@@ -100,6 +100,13 @@ is logged and not retried: the demo then keeps the earlier data until the next r
 - **Online maps:** the selected tile provider receives tile coordinates and request metadata.
   Tile coordinates identify the area being viewed. Locally hosted offline tiles avoid these
   external map requests when used without an online layer.
+- **swisstopo base map (the default style):** the browser loads the map from `vectortiles.geo.admin.ch` and the
+  aerial photo from `wmts.geo.admin.ch`, with tile coordinates and request metadata as above.
+- **Map layers from KP Front** (only with `KP_FRONT_LAYERS_URL` set): the backend reads the station's KP Front with a key and
+  keeps a copy of the layers on its disk – for hydrants and pipes only after an admin switched them on,
+  and only the geometry. Nothing about an Einsatz or a person goes to KP Front. While a flood layer is on,
+  the backend asks the map service named in KP Front (the Kanton's) for picture tiles: that service sees
+  tile coordinates and the backend's address, not the user's. Only signed-in users get these layers.
 - **Surface-water layer:** off on every load. While somebody has «Oberflächenabfluss» switched on, the
   browser loads the federal map from `wmts.geo.admin.ch` (swisstopo), which receives tile coordinates
   and request metadata like an online map provider. KP Rück Offline does not offer it.
@@ -120,6 +127,15 @@ is logged and not retried: the demo then keeps the earlier data until the next r
   arrives here as an alarm: title, Alarmmeldung, address, coordinates, type, priority, alarm time and
   its id. KP Front sends no contact, phone number or notes, but the Alarmmeldung comes as written. It is
   kept like any other alarm.
+- **Live link with KP Front:** only with `KP_FRONT_LINK` set, and never on a standby box. For a card that is
+  connected to an Einsatz there, KP Rück sends until 30 days after both apps ended it and the Rapport is complete the card's number and its end, the
+  names of the crew with the ids external systems gave them, the names of the vehicles, the contact with the phone number, the
+  address, and the photos of sent Rekos and of the Rapport. It receives title, address, coordinates,
+  alarm time and alarm ids of every real Einsatz in KP Front, and of a connected one the Einsatzleiter's name with the ids
+  external systems gave that person, the arrival of the first vehicle, the Kurzbericht, the state of the Rapport and the end, everybody present by name with the same ids,
+  the Kontaktperson with the phone number, the address and the photos. «Verbindung
+  lösen» deletes the received state and photos. Title, address, coordinates and alarm time stay, so that the two can be joined
+  again; an Einsatz deleted with its Ereignis takes everything along.
 - **Heartbeat ping (optional):** with `HEALTHCHECK_PING_URL` set, the backend sends a GET
   request to that address about once a minute, so that a monitor you chose can alert when
   the pings stop. The request has no body, and the app adds no station data to it: the

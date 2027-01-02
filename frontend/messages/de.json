@@ -369,6 +369,9 @@
       "take": "Ändern",
       "takeHint": "Adresse übernehmen und den Punkt auf der Karte verschieben",
       "keep": "Alte Adresse behalten",
+      "pinTitle": "Kartenpunkt verschoben",
+      "pinTakeHint": "Den Punkt auf der Karte verschieben",
+      "pinKeep": "Punkt hier behalten",
       "failed": "Nicht gespeichert"
     },
     "edgeTabs": {
@@ -687,6 +690,7 @@
         "tabOpen": "Offen ({count})",
         "tabFiled": "Abgeschlossen ({count})",
         "draft": "Entwurf",
+        "inFront": "in KP Front offen",
         "completedAt": "Einsatz abgeschlossen {time}",
         "changedAt": "Stand {time}",
         "since": "seit {duration}",
@@ -1480,6 +1484,67 @@
       "radioUnsaved": "Die Meldung ist nicht synchronisiert – zuerst synchronisieren, dann vorlesen.",
       "doneRadio": "Übergeben um {time} und seither per Funk abgeglichen."
     },
+    "kpFrontLink": {
+      "saving": "Wird gespeichert …",
+      "title": "Aus KP Front",
+      "asOf": "Stand {time}",
+      "silent": "keine Verbindung · Stand {time}",
+      "silentHint": "Alles andere funktioniert normal. Neues aus KP Front kommt nach, sobald die Verbindung da ist.",
+      "present": "Anwesend · {count}",
+      "presentLeads": "{name} (EL)",
+      "photos": "Fotos · {count}",
+      "photoAlt": "Foto {number} aus KP Front",
+      "elsewhereTitle": "{name} steht an zwei Orten",
+      "elsewhereFront": "KP Front: hier anwesend seit {time}.",
+      "elsewhereFrontNow": "KP Front: hier anwesend.",
+      "elsewhereHere": "KP Rück: zugeteilt bei {holder}.",
+      "elsewhereMove": "Hierher umteilen",
+      "elsewhereStay": "Bei {holder} lassen",
+      "contactFrom": "aus KP Front{time, select, none {} other { · {time}}}",
+      "contactTitle": "Kontakt in beiden Apps geändert",
+      "contactHere": "Hier",
+      "contactEmpty": "ohne Angabe",
+      "contactTake": "Den aus KP Front nehmen",
+      "contactKeep": "Diesen behalten",
+      "contactNone": "Entfällt",
+      "contactDeleted": "gelöscht",
+      "contactClear": "Hier auch löschen",
+      "contactNoneFrom": "Entfällt · aus KP Front{time, select, none {} other { · {time}}}",
+      "contactDeletedFrom": "in KP Front gelöscht{time, select, none {} other { · {time}}}",
+      "pinDiffers": "Gleiche Adresse, Kartenpunkt {metres} m entfernt",
+      "contactDiffers": "Kontakt in KP Front",
+      "takeTheirs": "Übernehmen",
+      "addressDiffers": "Adresse in KP Front",
+      "leader": "Einsatzleiter",
+      "onSite": "Vor Ort seit",
+      "summary": "Kurzbericht",
+      "rapport": "Rapport",
+      "rapportDone": "In KP Front · vollständig",
+      "rapportOpen": "In KP Front · offen",
+      "rapportMissing": "In KP Front · {count, plural, =0 {alle Angaben da} one {# Angabe offen} other {# Angaben offen}}",
+      "noRapportHere": "Hier ist kein Rapport nötig.",
+      "nothingYet": "Verbunden. KP Front hat noch nichts eingetragen.",
+      "ownRapport": "Eigenen Rapport schreiben",
+      "endTitle": "KP Front hat den Einsatz um {time} abgeschlossen",
+      "endBound": "{what} {count, plural, one {ist hier} other {sind hier}} noch gebunden.",
+      "openThere": "In KP Front ist der Einsatz noch offen.",
+      "endOpen": "Hier ist der Einsatz noch offen.",
+      "crew": "Mannschaft",
+      "endClose": "Hier auch abschliessen",
+      "endKeep": "Noch offen lassen",
+      "sameTitle": "Gleicher Einsatz in KP Front?",
+      "inFront": "In KP Front",
+      "sameConnect": "Verbinden",
+      "sameOwn": "Eigener Einsatz",
+      "whichTitle": "Zwei Einsätze in KP Front: Welcher zählt?",
+      "whichThis": "Der erste",
+      "whichOther": "Der zweite",
+      "release": "Verbindung lösen",
+      "releaseHint": "Die Werte aus KP Front verschwinden hier. Was ihr hier erfasst habt, bleibt.",
+      "released": "Verbindung zu KP Front gelöst.",
+      "reconnect": "Wieder verbinden",
+      "failed": "Nicht gespeichert"
+    },
     "abschnitt": {
       "label": "Abschnitt",
       "placeholder": "z. B. Nord",
@@ -1869,7 +1934,8 @@
       "spotAria": "{count} Einsätze: {numbers} – {address}",
       "spotAriaNoNumbers": "{count} Einsätze – {address}",
       "spotHint": "Klick: Einsatz wählen · Doppelklick: öffnen",
-      "spotClose": "Liste schliessen"
+      "spotClose": "Liste schliessen",
+      "groundMissing": "Die Grundkarte fehlt in diesem Ausschnitt ganz oder teilweise."
     },
     "legend": {
       "show": "Legende anzeigen",
@@ -2113,6 +2179,52 @@
       "zoomOut": "Verkleinern",
       "closePopup": "Schliessen",
       "attribution": "Quellen der Karte"
+    },
+    "layers": {
+      "open": "Ebenen",
+      "openWithCount": "Ebenen – {count} an",
+      "base": "Grundkarte",
+      "map": "Karte",
+      "photo": "Luftbild",
+      "situation": "Lage",
+      "allOff": "Alle Ebenen aus",
+      "dataDate": "Leitungsdaten vom {date}",
+      "fromCopy": "KP Front antwortet nicht – die Ebenen sind die letzte Kopie.",
+      "status": {
+        "loading": "wird geladen …",
+        "empty": "keine Daten",
+        "failed": "nicht geladen",
+        "tooFar": "erst beim Hineinzoomen sichtbar"
+      },
+      "failed": "Nicht geladen: {names}",
+      "failedHazard": "Eine leere Karte heisst nicht «keine Gefahr».",
+      "flood": "Hochwasser",
+      "unavailable": "Nicht verfügbar: {names}",
+      "loading": "Wird geladen: {names}"
+    },
+    "measure": {
+      "start": "Messen",
+      "end": "Messen beenden",
+      "undo": "Letzten Punkt entfernen",
+      "first": "Ersten Punkt setzen",
+      "next": "Nächsten Punkt setzen",
+      "total": "Gemessen: {distance}"
+    },
+    "place": {
+      "placeholder": "Adresse oder Ort suchen …",
+      "hits": "Adressen",
+      "showOnMap": "Auf der Karte zeigen",
+      "clear": "Adresse von der Karte nehmen"
+    },
+    "outside": {
+      "count": "{count, plural, one {# Einsatz} other {# Einsätze}} ausserhalb",
+      "show": "Alle Einsätze zeigen"
+    },
+    "flood": {
+      "high": "erhebliche Gefährdung",
+      "medium": "mittlere Gefährdung",
+      "low": "geringe Gefährdung",
+      "residual": "Restgefährdung"
     }
   },
   "settings": {
@@ -2283,7 +2395,8 @@
             "label": "Kartenstil",
             "description": "Visueller Stil der Karte (nur im Online-Modus)",
             "options": {
-              "osm": "OpenStreetMap (Standard)",
+              "swisstopo": "swisstopo (Standard)",
+              "osm": "OpenStreetMap",
               "topo": "Topografisch (Esri)",
               "carto-light": "Voyager / Hell (CARTO)",
               "carto-dark": "Dunkel (CARTO)"
@@ -2317,6 +2430,12 @@
           "weather_gauge_station": {
             "label": "Pegel (BAFU-Station)",
             "description": "Nummer der BAFU-Messstation, deren Pegel das Wetter-Panel der Lagekarte zeigt, z. B. 2106 (Birs, Münchenstein). Die Nummern stehen auf hydrodaten.admin.ch. Leer = kein Pegel."
+          },
+          "map": {
+            "utility_layers": {
+              "label": "Leitungen und Hydranten",
+              "description": "Wasser, Abwasser und Gas aus KP Front auf der Lagekarte, nur nach der Anmeldung. Erst einschalten, wenn die Vereinbarung mit den Werken KP Rück abdeckt."
+            }
           }
         },
         "logo": {
@@ -2344,7 +2463,8 @@
           "recheck": "Neu prüfen",
           "optionUnavailable": "– keine Kacheln installiert",
           "hint": "Ohne Kacheln bleibt «Auto» online und fällt bei einem Ausfall auf nichts zurück. Die Kacheln lädt die Person herunter, die den Server betreut – einmalig, für das eigene Gebiet. Anleitung: Hilfe → Offline-Maps.",
-          "unreachableHint": "Der Kachel-Server antwortet gerade nicht – ob Offline-Kacheln installiert sind, lässt sich von hier aus nicht sagen. «Nur Offline» bleibt wählbar, könnte aber eine leere Karte ergeben."
+          "unreachableHint": "Der Kachel-Server antwortet gerade nicht – ob Offline-Kacheln installiert sind, lässt sich von hier aus nicht sagen. «Nur Offline» bleibt wählbar, könnte aber eine leere Karte ergeben.",
+          "ownMapHint": "Die Kartenkopie auf diesem Server ist da. «Auto» und «Nur Offline» zeigen sie ohne Internet, für das eigene Gebiet."
         }
       },
       "checklist": {
@@ -2603,6 +2723,8 @@
           "new_address_taken": "Neue Adresse übernommen",
           "new_address_refused": "Neue Adresse abgelehnt",
           "kp_front_radio_undone": "Übergabe per Funk zurückgenommen",
+          "kp_front_linked": "Mit KP Front verbunden",
+          "kp_front_link_released": "Verbindung zu KP Front gelöst",
           "situation_escalated": "Lage eskaliert",
           "firehub_operation_end": "FireHub-Einsatz beendet",
           "post_request": "Anfrage: anlegen",
@@ -3725,7 +3847,13 @@
       "loading": "Karte wird geladen …",
       "legendHigh": "Hoch",
       "legendMedium": "Mittel",
-      "legendLow": "Niedrig"
+      "legendLow": "Niedrig",
+      "dataDate": "Leitungsdaten vom {date}",
+      "failed": "Nicht geladen: {names}.",
+      "unavailable": "Nicht verfügbar: {names}.",
+      "emptyMeansNothing": "Eine leere Karte heisst nicht «keine Gefahr».",
+      "listMissing": "Die Ebenen von KP Front waren beim Drucken noch nicht da.",
+      "tooSmall": "In diesem Massstab nicht gezeichnet: {names}"
     }
   },
   "divera": {
@@ -4338,6 +4466,7 @@
       "kp_front_off": "Übergabe an KP Front ist hier aus",
       "kp_front_not_leading": "Dieses Ereignis wird auf dem anderen System geführt – dort an KP Front übergeben",
       "kp_front_changed": "Der Einsatz wurde inzwischen geändert – die neue Fassung prüfen, dann nochmals senden",
+      "kp_front_link_changed": "Das wurde inzwischen anders beantwortet – bitte den neuen Stand prüfen.",
       "kp_front_unreachable": "Keine Antwort von KP Front. Nochmals senden – KP Front legt keinen zweiten Einsatz an",
       "kp_front_refused": "KP Front lehnt das Secret ab. Nichts übergeben",
       "kp_front_rejected": "KP Front hat den Einsatz nicht angenommen",
@@ -5092,7 +5221,9 @@
       "stateSubmitted": "abgeschlossen",
       "stateMissing": "kein Rapport",
       "stateNotDispatched": "noch nicht disponiert",
+      "stateInFront": "in KP Front",
       "notDispatched": "Ein Rapport wird erst erfasst, wenn der Schadenplatz disponiert wurde.",
+      "inFront": "Der Rapport wird in KP Front geschrieben. Hier ist kein Rapport nötig.",
       "sections": {
         "kurzbericht": "Kurzbericht",
         "owner": "Eigentümer / Geschädigte",
@@ -5444,6 +5575,9 @@
     "dismissFailed": "Konnte nicht gespeichert werden",
     "card": {
       "flag": "Mögliches Duplikat von {label}",
+      "sameFlag": "Gleicher Einsatz wie {label}?",
+      "sameConnect": "Verbinden",
+      "sameOwn": "Eigener Einsatz",
       "flagUnknown": "Mögliches Duplikat",
       "flagTooltip": "Automatisch eingegangen, nahe bei einem offenen Einsatz. «Zusammenführen» hängt diese Meldung dort als Nachtrag an.",
       "merge": "Zusammenführen",
@@ -5558,6 +5692,8 @@
       "kpFrontHandoffKept": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
       "kpFrontRadio": "Per Funk mit KP Front abgeglichen",
       "kpFrontRadioUndone": "«Per Funk abgeglichen» zurückgenommen",
+      "kpFrontLinked": "Mit KP Front verbunden",
+      "kpFrontLinkReleased": "Verbindung zu KP Front gelöst",
       "newAddressTaken": "Neue Adresse übernommen: {old} → {new}",
       "newAddressRefused": "Neue Adresse abgelehnt: {new} (bleibt {old})",
       "kpFrontCorrection": "Korrektur an KP Front gesendet, nicht bestätigt: {old} → {new}",
@@ -5764,6 +5900,7 @@
     "alt": "Foto {index} von {count}",
     "groupReko": "Reko",
     "groupRapport": "Rapport",
+    "groupFront": "KP Front",
     "hintDesktop": "← → blättern · Esc schliessen",
     "hintPhone": "Wischen: blättern · nach unten ziehen: schliessen",
     "open": "Foto {number} öffnen"

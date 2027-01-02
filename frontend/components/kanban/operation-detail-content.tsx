@@ -40,6 +40,7 @@ import { isResourceDrag, type BoardDropTarget } from '@/lib/board-drag'
 import { detailTabLayout } from "@/components/kanban/operation-detail-tab-layout"
 import { OperationDetailHeader } from "@/components/kanban/operation-detail-header"
 import { OverviewFields, useOverviewFieldSaves } from "@/components/kanban/operation-detail-overview-fields"
+import { KpFrontLinkBlock } from "@/components/kanban/kp-front-link"
 import { OverviewForces } from "@/components/kanban/operation-detail-overview-forces"
 import { OwnResourceSections } from "@/components/kanban/operation-detail-own-resources"
 import { RekoTab } from "@/components/kanban/operation-detail-reko-tab"
@@ -538,6 +539,9 @@ export function OperationDetailContent({
                 onRemoveVehicle={onRemoveVehicle}
                 onRemoveMaterial={onRemoveMaterial}
               />
+            }
+            fromKpFront={
+              <KpFrontLinkBlock operation={operation} canEdit={canEdit} onRequestComplete={onRequestComplete} />
             }
             resourcesRef={resourcesRef}
             isResourceDropOver={isResourceDropOver}

@@ -5,7 +5,7 @@ import json
 import secrets
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import TYPE_CHECKING, Any, Literal, Optional, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, NotRequired, Optional, TypedDict
 from uuid import UUID, uuid4
 
 if TYPE_CHECKING:
@@ -697,6 +697,12 @@ class AddressOffer(TypedDict):
     revision: int | None  # the alarm's `ts_update` that named it; None: the delivery carried none
     # withdrawn: the alarm went back to the card's address.
     answer: Literal["taken", "refused", "withdrawn"] | None
+    # KP Front moved the pin of the card's own address (services/kp_front_link_fields).
+    pin: NotRequired[bool]
+    # It is KP Front's, and taken as it stands there.
+    front: NotRequired[bool]
+    # It was refused, and the link knows it.
+    kept: NotRequired[bool]
 
 
 class Incident(Base):
@@ -769,6 +775,9 @@ class Incident(Base):
     # FieldRequest rows. `Any`, not the class: SQLAlchemy resolves these
     # annotations at mapping time, and FieldRequest is defined further down.
     field_requests: list[Any]
+    # What KP Front says about this Einsatz (services/kp_front_link.attach).
+    kp_front_link: Any
+    kp_front_question: Any
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
 
@@ -803,6 +812,19 @@ class Incident(Base):
         if self.status == "complete" or self.deleted_at is not None or self.merged_into_id is not None:
             return None
         return self.address_offer["address"] if self.address_offer and self.address_offer["answer"] is None else None
+
+    @property
+    def new_address_pin(self) -> bool:
+        """Whether `new_address` is the card's own, and only its position is another one."""
+        return self.new_address is not None and bool(self.address_offer and self.address_offer.get("pin"))
+
+    @property
+    def new_address_rev(self) -> str | None:
+        """Names KP Front's `new_address` with its position: the answer says which one was seen."""
+        offer = self.address_offer
+        if self.new_address is None or offer is None or not offer.get("front"):
+            return None
+        return hashlib.sha256(f"{offer['address']}|{offer['lat']}|{offer['lng']}".encode()).hexdigest()[:16]
 
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="incoming")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -1055,6 +1077,65 @@ sa_event.listen(Incident.__table__, "after_create", _install_incident_number_tri
 # ============================================
 # INCIDENT GROUPS (Aufträge — multi-stop routes)
 # ============================================
+
+
+class KpFrontLink(Base):
+    """One Einsatz of KP Front that knows this board (services/kp_front_link.py, docs/LIVE-LINK.md)."""
+
+    __tablename__ = "kp_front_links"
+
+    #: KP Front's own id of its Einsatz: it belongs to one card at most.
+    front_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    #: The card it was connected to first; a merge moves nothing here (`merge_links`). None: no card yet.
+    incident_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    #: The card that is asked «Gleicher Einsatz?».
+    candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    #: Two Einsätze of KP Front on one merged card: the card this one was chosen for.
+    chosen_card: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    #: The decision about the connection (live_link.Decision): its steps, and what follows from them.
+    released: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+    withdrawn: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+    steps: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False, server_default="[]")
+    #: KP Front holds exactly this decision (live_link.heard).
+    told: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default="true")
+    #: What KP Front said about itself before the two were connected (live_link.Place).
+    place: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    #: What people answered here, so no question comes twice (services/kp_front_link.Answers).
+    answers: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False, server_default="{}")
+
+    in_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    in_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    in_digest: Mapped[str] = mapped_column(String(64), default="", nullable=False, server_default="")
+    in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: What the boards were last told about the connection, to redraw them when it breaks.
+    told_silent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+
+    out_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    #: The state KP Front confirmed last (live_link.digest).
+    sent_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class KpFrontPhoto(Base):
+    """A photo the live link read from KP Front; the file lies with the card's other photos."""
+
+    __tablename__ = "kp_front_photos"
+
+    photo_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    # The name of the file, a new one each time the photo is read: removing an old file never hits a new one.
+    file_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    front_id: Mapped[UUID] = mapped_column(
+        ForeignKey("kp_front_links.front_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    incident_id: Mapped[UUID] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False)
+    taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class IncidentGroup(Base):

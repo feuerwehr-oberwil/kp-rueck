@@ -106,6 +106,8 @@ class ViewerIncident(BaseModel):
     location_display: str | None = None
     # «Neue Adresse», to read: the place may be another one. The raw text stays behind.
     new_address_display: str | None = None
+    # The same address, and only its point on the map is another one.
+    new_address_pin: bool = False
     location_lat: str | Decimal | None = None
     location_lng: str | Decimal | None = None
     # "Meldung" — what came in. The situation, and the reason the link exists.
