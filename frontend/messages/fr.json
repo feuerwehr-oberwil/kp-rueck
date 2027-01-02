@@ -4054,7 +4054,7 @@
       "feldReported": "Annoncé depuis le terrain",
       "since": "depuis {time}",
       "meldung": "Annonce",
-      "interneNotizen": "Notes internes",
+      "interneNotizen": "Notes",
       "personalHeading": "PERSONNEL ({count} présents)",
       "statusCol": "Statut",
       "nameCol": "Nom",
@@ -5917,5 +5917,27 @@
     "hintDesktop": "← → parcourir · Échap fermer",
     "hintPhone": "Balayer : parcourir · tirer vers le bas : fermer",
     "open": "Ouvrir la photo {number}"
+  },
+  "notes": {
+    "title": "Notes",
+    "one": "Note",
+    "placeholder": "Note …",
+    "write": "Écrire une note",
+    "takenOver": "repris",
+    "corrected": "corrigé",
+    "none": "Aucune note",
+    "earlier": "{count, plural, =1 {1 plus ancienne} other {# plus anciennes}}",
+    "fewer": "Moins",
+    "textKey": "Touche {key} : {text}",
+    "offerSave": "enregistre",
+    "offerExtend": "compléter",
+    "closeOffer": "Clôturer l’intervention",
+    "closeHint": "Échap la laisse ouverte",
+    "notSaved": "Note non enregistrée",
+    "retry": "Renvoyer",
+    "saving": "Enregistrement …",
+    "discard": "Rejeter",
+    "fromKp": "Notes du PC",
+    "settingLabel": "Textes de note, un par ligne (« * » à la fin : proposer « Clôturer l’intervention »)"
   }
 }

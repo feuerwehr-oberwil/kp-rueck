@@ -3825,7 +3825,7 @@
       "feldReported": "Vom Feld gemeldet",
       "since": "seit {time}",
       "meldung": "Meldung",
-      "interneNotizen": "Interne Notizen",
+      "interneNotizen": "Notizen",
       "personalHeading": "PERSONAL ({count} anwesend)",
       "statusCol": "Status",
       "nameCol": "Name",
@@ -5917,5 +5917,27 @@
     "hintDesktop": "← → blättern · Esc schliessen",
     "hintPhone": "Wischen: blättern · nach unten ziehen: schliessen",
     "open": "Foto {number} öffnen"
+  },
+  "notes": {
+    "title": "Notizen",
+    "one": "Notiz",
+    "placeholder": "Notiz …",
+    "write": "Notiz schreiben",
+    "takenOver": "übernommen",
+    "corrected": "korrigiert",
+    "none": "Keine Notizen",
+    "earlier": "{count, plural, =1 {1 frühere} other {# frühere}}",
+    "fewer": "Weniger",
+    "textKey": "Taste {key}: {text}",
+    "offerSave": "speichert",
+    "offerExtend": "ergänzen",
+    "closeOffer": "Einsatz abschliessen",
+    "closeHint": "Esc lässt ihn offen",
+    "notSaved": "Notiz nicht gespeichert",
+    "retry": "Erneut senden",
+    "saving": "Wird gespeichert …",
+    "discard": "Verwerfen",
+    "fromKp": "Notizen vom KP",
+    "settingLabel": "Notiz-Texte, einer pro Zeile (« *» am Ende: «Einsatz abschliessen» anbieten)"
   }
 }

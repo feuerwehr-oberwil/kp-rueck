@@ -51,7 +51,6 @@ function operationToIncidentCreate(
     description: operation.notes || null,
     contact: operation.contact || null,
     contact_phone: operation.contactPhone || null,
-    internal_notes: operation.internalNotes || null,
     // Attach to an Auftrag at creation when the caller preset a group
     // (streamlined "+ Stop" flow) — backend stamps group_position.
     group_id: operation.groupId ?? null,
@@ -247,7 +246,6 @@ export function createIncidentActions(board: BoardMutationContext) {
         if (batchedUpdates.notes !== undefined) apiUpdates.description = batchedUpdates.notes
         if (batchedUpdates.contact !== undefined) apiUpdates.contact = batchedUpdates.contact
         if (batchedUpdates.contactPhone !== undefined) apiUpdates.contact_phone = batchedUpdates.contactPhone
-        if (batchedUpdates.internalNotes !== undefined) apiUpdates.internal_notes = batchedUpdates.internalNotes
         if (batchedUpdates.nachbarhilfe !== undefined) apiUpdates.nachbarhilfe = batchedUpdates.nachbarhilfe
         if (batchedUpdates.nachbarhilfeNote !== undefined) apiUpdates.nachbarhilfe_note = batchedUpdates.nachbarhilfeNote
         if (batchedUpdates.amWarten !== undefined) apiUpdates.am_warten = batchedUpdates.amWarten

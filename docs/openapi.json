@@ -5487,7 +5487,7 @@
           "journal"
         ],
         "summary": "Append Journal Line",
-        "description": "A manual line — something that happened and belongs to no card, or one that the\noperator wants on record next to a card (`incident_id`). Idempotent on `client_id`.\nA Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409\n`event_archived_no_new`; a plain line stays allowed.",
+        "description": "A manual line — something that happened and belongs to no card, or a Notiz of one\nEinsatz (`incident_id`, `services/incident_notes.py`). Idempotent on `client_id`.\nA Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409\n`event_archived_no_new`; a plain line stays allowed.",
         "operationId": "append_journal_line_api_events__event_id__journal_post",
         "security": [
           {
@@ -5568,7 +5568,7 @@
             }
           },
           "409": {
-            "description": "The Ereignis is archived, or the client id belongs to another entry.",
+            "description": "The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry.",
             "content": {
               "application/json": {
                 "schema": {
@@ -36404,6 +36404,14 @@
             ],
             "title": "Contact Phone"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentNote"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          },
           "crew": {
             "items": {
               "type": "string"
@@ -39584,17 +39592,6 @@
             ],
             "title": "Contact Phone"
           },
-          "internal_notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Internal Notes"
-          },
           "nachbarhilfe": {
             "type": "boolean",
             "title": "Nachbarhilfe",
@@ -39945,6 +39942,65 @@
         "title": "IncidentGroupUpdate",
         "description": "Schema for updating an Auftrag (partial PATCH)."
       },
+      "IncidentNote": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Author"
+          },
+          "corrected": {
+            "type": "boolean",
+            "title": "Corrected",
+            "default": false
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "taken_over",
+                  "alarm",
+                  "field",
+                  "merge"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "text",
+          "at"
+        ],
+        "title": "IncidentNote",
+        "description": "One Notiz of an Einsatz: a manual line of the Verlauf that is linked to it, in its\nnewest wording (`services/incident_notes.py`)."
+      },
       "IncidentParticipant": {
         "properties": {
           "resource_type": {
@@ -40146,17 +40202,6 @@
               }
             ],
             "title": "Contact Phone"
-          },
-          "internal_notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Internal Notes"
           },
           "nachbarhilfe": {
             "type": "boolean",
@@ -40588,6 +40633,14 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentNote"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
           },
           "new_address_pin": {
             "type": "boolean",
@@ -40888,7 +40941,7 @@
           "timestamp"
         ],
         "title": "IncidentTimelineEvent",
-        "description": "A single event on the incident timeline.\n\nFlat shape with optional fields differentiated by `event_type`:\n- status_change → from_status, to_status, notes (+ seen_status, stale_seconds\n                  on a stale move the operator confirmed)\n- assignment    → assignment_action ('assigned' | 'unassigned'),\n                  resource_type, resource_name\n- field_message → message, source ('feld' | 'kp' — a crew's sentence, or an\n                  operator typing what came over the radio)\n- kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,\n                  going the OTHER way — sweep 27 §P3.2)\n- journal       → journal_kind ('field' | 'reko'), journal_data (the journal row's\n                  `data`: `type` + `source` for a field fact, `relevant` for a\n                  Reko report), message (its text), actor_name (who reported it).\n                  A fact a notification announced (`services/journal`).\n- reko_change   → reko_field, old_value, new_value, source ('feld' | 'kp'),\n                  actor_name: one saved change of the Reko report\n                  (`services/reko_history.py`)"
+        "description": "A single event on the incident timeline.\n\nFlat shape with optional fields differentiated by `event_type`:\n- status_change → from_status, to_status, notes (+ seen_status, stale_seconds\n                  on a stale move the operator confirmed)\n- assignment    → assignment_action ('assigned' | 'unassigned'),\n                  resource_type, resource_name\n- field_message → message, source ('feld' | 'kp' — a crew's sentence, or an\n                  operator typing what came over the radio)\n- kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,\n                  going the OTHER way — sweep 27 §P3.2)\n- journal       → journal_kind ('field' | 'reko' | 'manual' for a Notiz), journal_data (the journal row's\n                  `data`: `type` + `source` for a field fact, `relevant` for a\n                  Reko report), message (its text), actor_name (who reported it).\n                  A fact a notification announced (`services/journal`).\n- reko_change   → reko_field, old_value, new_value, source ('feld' | 'kp'),\n                  actor_name: one saved change of the Reko report\n                  (`services/reko_history.py`)"
       },
       "IncidentTimelineResponse": {
         "properties": {
@@ -41053,17 +41106,6 @@
             ],
             "title": "Contact Phone"
           },
-          "internal_notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Internal Notes"
-          },
           "nachbarhilfe": {
             "type": "boolean",
             "title": "Nachbarhilfe"
@@ -41143,7 +41185,6 @@
                     "description",
                     "contact",
                     "contact_phone",
-                    "internal_notes",
                     "nachbarhilfe_note",
                     "am_warten_note"
                   ]
@@ -41159,7 +41200,7 @@
         },
         "type": "object",
         "title": "IncidentUpdate",
-        "description": "Schema for updating incident: the create rules (`IncidentFields`), every field optional.\n\nThe free-text fields, the coordinates, `group_id` and the two move fields may be sent\nas null; the other columns cannot be emptied. `internal_notes` carries no length cap:\nmerges and `/feld` append to it on the server, so a note may already be past any\nlimit a form would set."
+        "description": "Schema for updating incident: the create rules (`IncidentFields`), every field optional.\n\nThe free-text fields, the coordinates, `group_id` and the two move fields may be sent\nas null; the other columns cannot be emptied."
       },
       "IncidentUpdateResponse": {
         "properties": {
@@ -41247,17 +41288,6 @@
               }
             ],
             "title": "Contact Phone"
-          },
-          "internal_notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Internal Notes"
           },
           "nachbarhilfe": {
             "type": "boolean",
@@ -41690,6 +41720,14 @@
             ],
             "title": "New Address Display"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentNote"
+            },
+            "type": "array",
+            "title": "Notes",
+            "default": []
+          },
           "new_address_pin": {
             "type": "boolean",
             "title": "New Address Pin",
@@ -41907,7 +41945,7 @@
         },
         "type": "object",
         "title": "IntakeAlarmUpdate",
-        "description": "A correction to an alarm that has not been disponiert yet.\n\nField-for-field ``FeldIncidentUpdate`` (`schemas/feld.py`), including its\nsemantics: every field is optional, ``None`` means *unchanged* rather than\n*clear it*, and clearing a text field is done with ``\"\"``. The phone sends\nthe whole form back and a Meldung whose Meldungstext was fixed must not lose\nits address to an omitted key.\n\nThe two coordinates cannot play by that rule — there is no ``\"\"`` for a\nNumeric column, so ``None`` has to carry both meanings and the payload's\n``model_fields_set`` tells them apart: a coordinate field *sent* as null\nclears it (the caller un-pins a wrong map pin), a field *omitted* leaves it\nuntouched.\n\n``internal_notes`` is the one exception to \"the field is the value\": it is\n*appended* to «Notizen» rather than assigned (see ``append_reporter_note``),\nbecause that column is shared with the operator and the read half does not\nhand it back.\n\nThe validators are ``PublicIncidentCreate``'s, not ``FeldIncidentUpdate``'s:\nthis is the same login-less door the create path is, so the same 2000-char\ncap on the two free-text columns applies on the way back in.\n\nNo ``status`` and no operator flags — this is the reporter's own words, not\na second way onto the board."
+        "description": "A correction to an alarm that has not been disponiert yet.\n\nField-for-field ``FeldIncidentUpdate`` (`schemas/feld.py`), including its\nsemantics: every field is optional, ``None`` means *unchanged* rather than\n*clear it*, and clearing a text field is done with ``\"\"``. The phone sends\nthe whole form back and a Meldung whose Meldungstext was fixed must not lose\nits address to an omitted key.\n\nThe two coordinates cannot play by that rule — there is no ``\"\"`` for a\nNumeric column, so ``None`` has to carry both meanings and the payload's\n``model_fields_set`` tells them apart: a coordinate field *sent* as null\nclears it (the caller un-pins a wrong map pin), a field *omitted* leaves it\nuntouched.\n\n``internal_notes`` is the one exception to \"the field is the value\": it is\nwritten as a new Notiz of the Einsatz (``services/incident_notes.add_note``),\nbecause the Notizen are the operator's too and the read half does not hand\nthem back.\n\nThe validators are ``PublicIncidentCreate``'s, not ``FeldIncidentUpdate``'s:\nthis is the same login-less door the create path is, so the same 2000-char\ncap on the two free-text columns applies on the way back in.\n\nNo ``status`` and no operator flags — this is the reporter's own words, not\na second way onto the board."
       },
       "IntakeContext": {
         "properties": {
@@ -46481,7 +46519,7 @@
           "priority"
         ],
         "title": "PublicIncidentCreate",
-        "description": "Lean schema for alarms created via the public token-gated intake form.\n\nThe two coordinates go together: both or none.\n\nIntentionally narrow: a phone operator / walk-in only provides the essentials.\nThe event comes from the token, status is forced to ``incoming`` and the\noperator-only flags (nachbarhilfe, am_warten, zu_fuss, the Auftrag, …) are set\nlater by an editor on the board. Validators mirror ``IncidentBase``.\n\nThe two free-text columns are NOT interchangeable, and the form's two text\nfields land in them the way the board reads them: ``description`` is what the\nboard labels «Meldung» — what the caller said the thing IS — and\n``internal_notes`` is «Notizen», the extra hints that came with the call.\nBefore this, the form's Meldung went into ``title``, which the board only ever\nshows as a fallback for a missing address, so the one sentence the caller\nactually gave was invisible on a card that had an address."
+        "description": "Lean schema for alarms created via the public token-gated intake form.\n\nThe two coordinates go together: both or none.\n\nIntentionally narrow: a phone operator / walk-in only provides the essentials.\nThe event comes from the token, status is forced to ``incoming`` and the\noperator-only flags (nachbarhilfe, am_warten, zu_fuss, the Auftrag, …) are set\nlater by an editor on the board. Validators mirror ``IncidentBase``.\n\nThe two free-text columns are NOT interchangeable, and the form's two text\nfields land in them the way the board reads them: ``description`` is what the\nboard labels «Meldung» — what the caller said the thing IS — and\n``internal_notes`` is «Weitere Hinweise», the extra hints that came with the call: it\nbecomes the first Notiz of the Einsatz (``services/incident_notes.py``).\nBefore this, the form's Meldung went into ``title``, which the board only ever\nshows as a fallback for a missing address, so the one sentence the caller\nactually gave was invisible on a card that had an address."
       },
       "RadarFrameOut": {
         "properties": {
@@ -52354,7 +52392,7 @@
           "updated_at"
         ],
         "title": "ViewerIncident",
-        "description": "One card on a shared board / map / status display.\n\nThe situation — where, what, how urgent, how far along — and nothing about\nthe person who reported it. See the module docstring for the full omission\nlist; the two that the audit found rendered are `contact`/`contact_phone`\n(the Melder block) and `internal_notes` (the detail dialog)."
+        "description": "One card on a shared board / map / status display.\n\nThe situation — where, what, how urgent, how far along — and nothing about\nthe person who reported it. See the module docstring for the full omission\nlist; the two that the audit found rendered are `contact`/`contact_phone`\n(the Melder block) and the Notizen (the detail dialog)."
       },
       "ViewerMaterial": {
         "properties": {

@@ -1477,8 +1477,8 @@ export interface paths {
         put?: never;
         /**
          * Append Journal Line
-         * @description A manual line — something that happened and belongs to no card, or one that the
-         *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         * @description A manual line — something that happened and belongs to no card, or a Notiz of one
+         *     Einsatz (`incident_id`, `services/incident_notes.py`). Idempotent on `client_id`.
          *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
          *     `event_archived_no_new`; a plain line stays allowed.
          */
@@ -9072,6 +9072,11 @@ export interface components {
             /** Contact Phone */
             contact_phone?: string | null;
             /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
              * Crew
              * @default []
              */
@@ -10419,8 +10424,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10562,6 +10565,34 @@ export interface components {
             notes?: string | null;
         };
         /**
+         * IncidentNote
+         * @description One Notiz of an Einsatz: a manual line of the Verlauf that is linked to it, in its
+         *     newest wording (`services/incident_notes.py`).
+         */
+        IncidentNote: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author?: string | null;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected?: boolean;
+            /** Origin */
+            origin?: ("taken_over" | "alarm" | "field" | "merge") | null;
+        };
+        /**
          * IncidentParticipant
          * @description One resource that was on an incident at some point — the "Beteiligt" roll-up.
          *
@@ -10658,8 +10689,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10810,6 +10839,11 @@ export interface components {
             /** New Address Display */
             new_address_display?: string | null;
             /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
              * New Address Pin
              * @default false
              */
@@ -10841,7 +10875,7 @@ export interface components {
          *                       operator typing what came over the radio)
          *     - kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,
          *                       going the OTHER way — sweep 27 §P3.2)
-         *     - journal       → journal_kind ('field' | 'reko'), journal_data (the journal row's
+         *     - journal       → journal_kind ('field' | 'reko' | 'manual' for a Notiz), journal_data (the journal row's
          *                       `data`: `type` + `source` for a field fact, `relevant` for a
          *                       Reko report), message (its text), actor_name (who reported it).
          *                       A fact a notification announced (`services/journal`).
@@ -10915,9 +10949,7 @@ export interface components {
          * @description Schema for updating incident: the create rules (`IncidentFields`), every field optional.
          *
          *     The free-text fields, the coordinates, `group_id` and the two move fields may be sent
-         *     as null; the other columns cannot be emptied. `internal_notes` carries no length cap:
-         *     merges and `/feld` append to it on the server, so a note may already be past any
-         *     limit a form would set.
+         *     as null; the other columns cannot be emptied.
          */
         IncidentUpdate: {
             /** Title */
@@ -10939,8 +10971,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /** Nachbarhilfe */
             nachbarhilfe?: boolean;
             /** Nachbarhilfe Note */
@@ -10991,8 +11021,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -11143,6 +11171,11 @@ export interface components {
             /** New Address Display */
             new_address_display?: string | null;
             /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
              * New Address Pin
              * @default false
              */
@@ -11198,9 +11231,9 @@ export interface components {
          *     untouched.
          *
          *     ``internal_notes`` is the one exception to "the field is the value": it is
-         *     *appended* to «Notizen» rather than assigned (see ``append_reporter_note``),
-         *     because that column is shared with the operator and the read half does not
-         *     hand it back.
+         *     written as a new Notiz of the Einsatz (``services/incident_notes.add_note``),
+         *     because the Notizen are the operator's too and the read half does not hand
+         *     them back.
          *
          *     The validators are ``PublicIncidentCreate``'s, not ``FeldIncidentUpdate``'s:
          *     this is the same login-less door the create path is, so the same 2000-char
@@ -13132,7 +13165,8 @@ export interface components {
          *     The two free-text columns are NOT interchangeable, and the form's two text
          *     fields land in them the way the board reads them: ``description`` is what the
          *     board labels «Meldung» — what the caller said the thing IS — and
-         *     ``internal_notes`` is «Notizen», the extra hints that came with the call.
+         *     ``internal_notes`` is «Weitere Hinweise», the extra hints that came with the call: it
+         *     becomes the first Notiz of the Einsatz (``services/incident_notes.py``).
          *     Before this, the form's Meldung went into ``title``, which the board only ever
          *     shows as a fallback for a missing address, so the one sentence the caller
          *     actually gave was invisible on a card that had an address.
@@ -15672,7 +15706,7 @@ export interface components {
          *     The situation — where, what, how urgent, how far along — and nothing about
          *     the person who reported it. See the module docstring for the full omission
          *     list; the two that the audit found rendered are `contact`/`contact_phone`
-         *     (the Melder block) and `internal_notes` (the detail dialog).
+         *     (the Melder block) and the Notizen (the detail dialog).
          */
         ViewerIncident: {
             /**
@@ -20006,7 +20040,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Ereignis is archived, or the client id belongs to another entry. */
+            /** @description The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry. */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -49,6 +49,7 @@ from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
 from .einsatz_resources import ResourceRow, leader_now, rows_ever
 from .incident_leader import effective_leader_ids
+from .incident_notes import TAKEN_OVER_LABEL
 from .journal import merged_into as journal_merged_into
 from .photo_storage import ExportPhoto
 from .rapport_rows import (
@@ -850,8 +851,8 @@ def _truncate(text: str, limit: int = 80) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def _row_incident_ref(row: JournalEntryOut, merged: dict[uuid.UUID, str]) -> str:
-    """The incident's short title for the journal's second column, or "" – an
+def _row_incident_ref(row: JournalEntryOut, merged: dict[uuid.UUID, str], numbers: dict[uuid.UUID, int]) -> str:
+    """The incident's number and short title for the journal's second column, or "" – an
     event-level entry belongs to no incident and an empty cell says so.
 
     An Einsatz that no longer stands on the board keeps its lines (the record is
@@ -860,6 +861,9 @@ def _row_incident_ref(row: JournalEntryOut, merged: dict[uuid.UUID, str]) -> str
     if not row.incident_title:
         return ""
     ref = _truncate(row.incident_title, 45)
+    number = numbers.get(row.incident_id) if row.incident_id is not None else None
+    if number:
+        ref = f"#{number} {ref}"
     if row.incident_id is not None and row.incident_id in merged:
         return LABELS["journal_ref_merged"].format(ref=ref, target=_truncate(merged[row.incident_id], 45))
     if row.incident_deleted:
@@ -983,6 +987,13 @@ def journal_row_text(row: JournalEntryOut) -> str:
     return row.text or ""
 
 
+def _manual_author(row: JournalEntryOut) -> str:
+    """Who wrote a manual line, for the end of its printed sentence; "" when nobody is named."""
+    if row.kind != "manual":
+        return ""
+    return row.author_name or (TAKEN_OVER_LABEL if (row.data or {}).get("origin") == "taken_over" else "")
+
+
 def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
     """The Einsatztagebuch chapter — the Ereignis' journal log, oldest first.
 
@@ -996,6 +1007,7 @@ def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
             corrections.setdefault(row.corrects_id, []).append(row)
 
     merged = journal_merged_into(data.journal)
+    numbers = {incident.id: incident.number for incident in data.incidents if incident.number}
     entries: list[JournalEntry] = []
     for row in data.journal:
         if row.corrects_id is not None:
@@ -1013,7 +1025,10 @@ def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
             text = LABELS["journal_due"].format(
                 text=text, time=_as_utc(row.due_at).astimezone(LOCAL_TZ).strftime("%H:%M")
             )
-        entries.append(JournalEntry(row.occurred_at, _row_incident_ref(row, merged), text))
+        author = _manual_author(row)
+        if author:
+            text = f"{text} ({author})"
+        entries.append(JournalEntry(row.occurred_at, _row_incident_ref(row, merged, numbers), text))
 
     entries.sort(key=lambda e: _as_utc(e.timestamp))
     return entries
@@ -1043,7 +1058,8 @@ def _journal_table(entries: list[JournalEntry], styles: dict[str, ParagraphStyle
         )
 
     col_widths = _widths(20 * mm, 44 * mm)
-    table = LongTable(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT")
+    # `splitInRow`: one long Notiz makes a row taller than a page, and it must run on overleaf.
+    table = LongTable(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT", splitInRow=1)
     table.setStyle(
         TableStyle(
             [

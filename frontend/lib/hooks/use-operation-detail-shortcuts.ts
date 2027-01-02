@@ -5,6 +5,7 @@ import { useEffect, type RefObject } from "react"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { readJson, writeJson } from "@/lib/utils/safe-storage"
 import { isTypingTarget } from "@/lib/typing-target"
+import { isNoteComposing } from "@/lib/note-compose"
 import { isBrowserCombo } from "@/lib/hooks/use-kanban-shortcuts"
 
 const SHIFT_PRIORITY_KEYS: Record<string, Operation["priority"]> = {
@@ -290,6 +291,7 @@ export function useOperationDetailShortcutTabs({
     if (!enabled) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (isNoteComposing()) return
       const tab = resolveShortcutTab(event, availableVehicleCount)
       if (tab) onFocusTab(tab)
     }

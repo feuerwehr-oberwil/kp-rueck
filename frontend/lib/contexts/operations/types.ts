@@ -18,6 +18,7 @@ import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import type { IncidentCoordinates } from "@/lib/coordinate-parser"
 import type { Person } from "../personnel-context"
 import type { Material, MaterialGroup } from "../materials-context"
+import type { NoteEntry } from "@/lib/notes"
 import type { Priority } from "@/lib/priority"
 
 export type PersonRole = string
@@ -121,7 +122,8 @@ export interface Operation {
   notes: string
   contact: string
   contactPhone: string
-  internalNotes: string
+  /** «Notizen», newest first (`lib/notes.ts`). Empty on a share link: its payload has none. */
+  noteEntries: NoteEntry[]
   nachbarhilfe: boolean
   nachbarhilfeNote: string
   amWarten: boolean

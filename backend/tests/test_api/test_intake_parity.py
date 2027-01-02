@@ -21,9 +21,8 @@ form cannot (the flags, the Auftrag) is left at its default in the comparison,
 and `created_by` is the audit trail — the one column that must differ, since a
 KP-typed card does have an author.
 
-`internal_notes` is compared rather than skipped since the phone desk's «Weitere
-Hinweise» writes it: the caller's extras are the board's «Notizen» on both sides
-of the door.
+«Weitere Hinweise» of the public form is not a column: it is the first Notiz of the
+card (`tests/test_api/test_intake.py`), and the board writes its Notizen on the card.
 """
 
 from uuid import uuid4
@@ -49,7 +48,6 @@ ALARM = {
     "description": "Baum liegt quer über beide Spuren",
     "contact": "Hans Muster",
     "contact_phone": "079 123 45 67",
-    "internal_notes": "Anwohner wartet vor dem Haus",
 }
 
 # Columns that carry the alarm itself. `created_by` is deliberately absent: it is
@@ -66,7 +64,6 @@ ALARM_COLUMNS = [
     "description",
     "contact",
     "contact_phone",
-    "internal_notes",
     "status",
     "source",
     "source_ref",

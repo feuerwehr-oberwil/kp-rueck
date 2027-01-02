@@ -43,6 +43,7 @@ const STATE: ApiFieldReportState = {
 function assignment(overrides: Partial<ApiFeldAssignment> = {}): ApiFeldAssignment {
   return {
     incident_id: 'inc-1',
+    notes: [],
     incident_title: 'Keller Wasser',
     incident_type: 'elementarereignis',
     incident_status: 'active',

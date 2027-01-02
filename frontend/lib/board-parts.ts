@@ -26,6 +26,8 @@ export type BoardPush =
   | "material_update"
   | "reko_update"
   | "settings_update"
+  /** A Notiz was written on an Einsatz: the push carries no text, the card is read again. */
+  | "journal_update"
 
 /** What the push says: `data` is unread by the socket's types, so it is checked here. */
 interface PushPayload {

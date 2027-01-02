@@ -277,7 +277,7 @@ test('server: build the Ereignis up, action by action, with every board open', a
     const inc = live[Math.floor(Math.random() * live.length)]
     const sent = performance.now()
     for (const d of devices) d.pending.set(token, sent)
-    const [, t] = await timed(async () => ok(await api.patch(`/api/incidents/${inc}`, { data: { internal_notes: token } }), 'probe'))
+    const [, t] = await timed(async () => ok(await api.patch(`/api/incidents/${inc}`, { data: { contact: token } }), 'probe'))
     writeMs.push(t)
     await sleep(Math.max(0, 1000 / perSecond - t) * (0.5 + Math.random()))
   }

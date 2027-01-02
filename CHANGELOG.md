@@ -39,6 +39,16 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **Notizen of an Einsatz are short entries with time and author.** Key `E` on a selected card, or the note sign on
+  the card, opens a small list: a line for free text and eight one-tap texts on the keys 1–8 («Kein Einsatz nötig»,
+  «Rückruf folgt», …; the texts are a setting). A number key offers its text: Enter saves it, Tab puts it into the line so a reason can
+  follow. After a picked text that settles the call the list offers «Einsatz abschliessen». The list stays open until the
+  Notiz is saved; one that failed stands in the line with «Erneut senden» and «Verwerfen». The card shows the newest Notiz, the detail all of them. Each one is a line of the Verlauf: it stands
+  in the Chronik and prints in the Einsatztagebuch and the Lageblatt. «Weitere Hinweise» of `/alarm`, a «Neue Meldung»
+  of `/feld` and the Nachtrag of a merged Meldung are entries of their own. Phone and Feld link read them; share links
+  show none. **Migration, runs on boot:** the text of the old field becomes the first entry of its Einsatz, marked
+  «übernommen», and the column `incidents.internal_notes` goes. The way back restores that text; Notizen written
+  since stay lines of the Verlauf. Update a standby notebook together with the server.
 - **The Lagekarte shows KP Front's map**: swisstopo's base map, dark at night, and the aerial photo. «Ebenen» switches
   hydrants, water pipes, valves, sewers, manholes, gas and the Kanton's flood areas, read from your KP Front. While an
   Elementarereignis is open, sewers, manholes and flood areas are on by themselves; one click switches everything off.
