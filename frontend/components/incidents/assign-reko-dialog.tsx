@@ -254,7 +254,6 @@ export function AssignRekoDialog({
   /** What the server knows about the Reko people: how busy, how far. Who IS one comes from the board. */
   const [loaded, setLoaded] = useState<ApiAvailableRekoPersonnel[]>([])
   /** The operator ticked a tile themselves – the tick the dialog opens with is not a pick. */
-  const [explicit, setExplicit] = useState(false)
   const [currentlyAssignedId, setCurrentlyAssignedId] = useState<string | null>(null)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [pickMessage, setPickMessage] = useState<string | null>(null)
@@ -331,7 +330,6 @@ export function AssignRekoDialog({
       setLoaded(response.personnel)
       setCurrentlyAssignedId(response.currently_assigned_id)
       setChosenId(response.currently_assigned_id)
-      setExplicit(false)
     } catch (err) {
       console.error('Failed to load Reko personnel:', err)
       if (load === newestLoad.current) setError(t('loadError'))
@@ -395,8 +393,7 @@ export function AssignRekoDialog({
     setBusy(true)
     try {
       if (candidate) await handleMarkAndAssign(candidate)
-      // The current Reko stays – and is checked in when the operator picked them while they are not.
-      else if (chosenRekoId && chosenRekoId === currentlyAssignedId && !(explicit && absentIds.has(chosenRekoId))) finishAssigned()
+      else if (chosenRekoId && chosenRekoId === currentlyAssignedId) finishAssigned()
       else if (chosenRekoId) await handleAssign(chosenRekoId)
     } finally {
       setBusy(false)
@@ -404,10 +401,7 @@ export function AssignRekoDialog({
   }
 
   const choose = (personnelId: string) => {
-    // A tap on the tile the dialog opened with confirms it; after that a tap toggles.
-    const confirms = !explicit && chosenId === personnelId
-    setChosenId((current) => (current === personnelId && !confirms ? null : personnelId))
-    setExplicit(true)
+    setChosenId((current) => (current === personnelId ? null : personnelId))
     mark.clearChoice()
     setPickMessage(null)
   }

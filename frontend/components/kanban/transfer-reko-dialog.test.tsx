@@ -301,27 +301,6 @@ describe("AssignRekoDialog", () => {
     expect(screen.getAllByRole("radio").map((tile) => tile.textContent)).toEqual([expect.stringContaining("Reko Alt")])
   })
 
-  it("checks the current Reko in when the operator picks them, not when the dialog only opened on them", async () => {
-    const user = userEvent.setup()
-    const onAssigned = vi.fn()
-    state.personnel = []
-    state.notCheckedIn = [{ ...person("current", "Reko Jetzt", true), notCheckedIn: true }]
-    getAvailableRekoPersonnel.mockResolvedValue({ personnel: [rekoRow("current", "Reko Jetzt", 1)], currently_assigned_id: "current" })
-    const dialog = <AssignRekoDialog open onOpenChange={vi.fn()} incidentId="incident-1" incidentTitle="Hauptstrasse 1" onAssigned={onAssigned} />
-    renderWithIntl(dialog)
-
-    const current = await screen.findByRole("radio", { name: /Reko Jetzt/ })
-    await user.click(screen.getByRole("button", { name: "Übernehmen" }))
-    expect(onAssigned).toHaveBeenCalledOnce()
-    expect(assignRekoPersonnel).not.toHaveBeenCalled()
-
-    await user.click(current)
-    expect(current).toHaveAttribute("aria-checked", "true")
-    await user.click(screen.getByRole("button", { name: "Übernehmen" }))
-    await waitFor(() => expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "current", { checkIn: true }))
-    expect(toastSuccess).toHaveBeenCalledWith("Reko Jetzt eingecheckt und zugewiesen")
-  })
-
   it("finds a Reko person who is not checked in by their tag", async () => {
     const user = userEvent.setup()
     state.personnel = [person("here", "Reko Hier", true)]

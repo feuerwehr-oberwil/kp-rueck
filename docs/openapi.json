@@ -20226,7 +20226,7 @@
           "reko"
         ],
         "summary": "Assign Reko Personnel",
-        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.\n\n`mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)\nhappen in the same transaction: a refusal leaves no function and no check-in behind. With\n`check_in`, a person who is on the Einsatz already is checked in and keeps their row.",
+        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.\n\n`mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)\nhappen in the same transaction: a refusal leaves no function and no check-in behind.",
         "operationId": "assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post",
         "security": [
           {
@@ -20267,7 +20267,7 @@
             }
           },
           "400": {
-            "description": "The person is on this Einsatz already, and the request has no `check_in`. The body cannot be read.",
+            "description": "The person is on this Einsatz already. The body cannot be read.",
             "content": {
               "application/json": {
                 "schema": {

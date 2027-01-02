@@ -1137,7 +1137,7 @@ async def _join_as_reko(
     status_code=status.HTTP_201_CREATED,
     responses=refusals(
         {
-            400: "The person is on this Einsatz already, and the request has no `check_in`.",
+            400: "The person is on this Einsatz already.",
             404: "The Einsatz or the person does not exist.",
             409: (
                 f"The Einsatz is not on the board any more. {NOT_ASSIGNABLE}"
@@ -1165,8 +1165,7 @@ async def assign_reko_personnel(
     already a 400.
 
     `mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)
-    happen in the same transaction: a refusal leaves no function and no check-in behind. With
-    `check_in`, a person who is on the Einsatz already is checked in and keeps their row.
+    happen in the same transaction: a refusal leaves no function and no check-in behind.
     """
     try:
         # With the crew: replacing a Reko on a crew row releases it, which can promote one of them.
@@ -1188,7 +1187,7 @@ async def assign_reko_personnel(
     # A person has one active row on an Einsatz: as its Reko, in its crew, or a Reko row of a
     # person who does not hold the Reko function (the card does not draw that one as the Reko).
     on_the_einsatz = await db.scalar(
-        select(IncidentAssignment).where(
+        select(IncidentAssignment.id).where(
             IncidentAssignment.incident_id == incident_id,
             IncidentAssignment.resource_type == "personnel",
             IncidentAssignment.resource_id == assignment.personnel_id,
@@ -1196,10 +1195,6 @@ async def assign_reko_personnel(
         )
     )
     if on_the_einsatz is not None:
-        if assignment.check_in:
-            # The operator picked the person who is on the Einsatz and not checked in: the
-            # check-in above is the whole pick, the row stays as it is.
-            return schemas.AssignmentResponse.model_validate(on_the_einsatz)
         raise HTTPException(status_code=400, detail="Person ist diesem Einsatz bereits zugewiesen")
 
     # The Reko that the card draws now: the new one takes their place.
