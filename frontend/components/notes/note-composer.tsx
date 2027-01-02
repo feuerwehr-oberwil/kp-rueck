@@ -33,7 +33,9 @@ function anchorOf(request: NoteRequest) {
   return {
     getBoundingClientRect: () => {
       const control = document.querySelector(`[data-note-anchor="${request.anchor}:${request.incidentId}"]`)
-      if (control) last = control.getBoundingClientRect()
+      // Beside the whole card, so the card stays readable.
+      const at = request.anchor === "card" ? (control?.closest('[data-testid="incident-card"]') ?? control) : control
+      if (at) last = at.getBoundingClientRect()
       return last
     },
   }
@@ -152,8 +154,7 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
       <PopoverContent
         side={request.anchor === "card" ? "right" : "bottom"}
         align={request.anchor === "card" ? "start" : "end"}
-        // Beside the card, past its padding – where the card's other popovers stand.
-        sideOffset={request.anchor === "card" ? 25 : 4}
+        sideOffset={8}
         updatePositionStrategy="always"
         className="flex w-72 flex-col gap-2 p-3"
         data-testid="note-composer"
@@ -211,8 +212,9 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
             onChange={(e) => {
               const next = e.target.value
               setLine(next)
-              if (next !== armed) setArmed(null)
-              if (picked && !next.startsWith(picked.text)) setPicked(null)
+              // By the state as it stands: the key that armed the offer may not be rendered yet.
+              setArmed((digit) => (digit === next ? digit : null))
+              setPicked((text) => (text && next.startsWith(text.text) ? text : null))
             }}
             onKeyDown={onKeyDown}
             className="pr-9"
@@ -230,16 +232,18 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
         )}
         {busy && <p className="text-xs text-muted-foreground" role="status">{t("saving")}</p>}
         {unsent?.failed && (
-          <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-destructive" role="alert">
-            <span className="mr-auto">{unsent.failed.message}</span>
-            {unsent.failed.again && (
-              <Button type="button" variant="outline" size="xs" onClick={() => void write(unsent)}>
-                {t("retry")}
+          <div className="flex flex-col gap-1.5 text-xs text-destructive" role="alert">
+            <span>{unsent.failed.message}</span>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" size="xs" onClick={closeNoteCompose}>
+                {t("discard")}
               </Button>
-            )}
-            <Button type="button" variant="ghost" size="xs" onClick={closeNoteCompose}>
-              {t("discard")}
-            </Button>
+              {unsent.failed.again && (
+                <Button type="button" variant="outline" size="xs" onClick={() => void write(unsent)}>
+                  {t("retry")}
+                </Button>
+              )}
+            </div>
           </div>
         )}
 
