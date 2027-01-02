@@ -15,6 +15,8 @@ from app.config import settings
 from tests.conftest import create_scratch_database, drop_scratch_database, worker_database_url
 
 BEFORE, ENTRIES = "c6f2a9d4e7b1", "d3a7c5e9b1f4"
+# The revision right below ENTRIES. The migrations between BEFORE and it leave `incidents` alone.
+PREVIOUS = "e5a9c3d7b1f4"
 LONG = "Hund im Haus\n\nWeitere Meldung #7 14:32 (Telefon): Wasser im Keller\nNachtrag Melder: Zufahrt frei"
 
 
@@ -93,7 +95,7 @@ def test_each_text_becomes_one_entry_and_comes_back_on_downgrade(monkeypatch):
         assert "internal_notes" not in {row.column_name for row in columns}
 
         # A second run of the data move (a standby box after the mirror delivered the rows) adds nothing.
-        command.stamp(cfg, BEFORE)
+        command.stamp(cfg, PREVIOUS)
         asyncio.run(_run(url, [("ALTER TABLE incidents ADD COLUMN internal_notes text", {})]))
         asyncio.run(_run(url, [("UPDATE incidents SET internal_notes = 'Strom aus' WHERE id = :id", {"id": filled})]))
         command.upgrade(cfg, ENTRIES)
@@ -132,7 +134,7 @@ def test_each_text_becomes_one_entry_and_comes_back_on_downgrade(monkeypatch):
                 ],
             )
         )
-        command.downgrade(cfg, BEFORE)
+        command.downgrade(cfg, PREVIOUS)
         texts = {
             row.id: row.internal_notes for row in asyncio.run(_all(url, "SELECT id, internal_notes FROM incidents"))
         }

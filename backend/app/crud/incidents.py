@@ -26,8 +26,7 @@ from ..models import (
     User,
     Vehicle,
 )
-from ..services import incident_notes
-from ..services import kp_front_link_view
+from ..services import incident_notes, kp_front_link_view
 from ..services.address_display import same_place
 from ..services.audit import calculate_changes, log_action
 from ..services.incident_dispatch import dispatched_incident_ids, is_dispatched
