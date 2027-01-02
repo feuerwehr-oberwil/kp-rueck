@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl"
 import { NoteList } from "@/components/notes/note-lines"
 import { Button } from "@/components/ui/button"
 import type { Operation } from "@/lib/contexts/operations-context"
-import { noteAnchorProps, openNoteCompose } from "@/lib/note-compose"
+import { openNoteCompose } from "@/lib/note-compose"
 
 /**
  * «Notizen» in the Einsatz detail: the entries to read, newest first, and for an editor a «+»
@@ -34,7 +34,7 @@ export function DetailNotes({ operation, canEdit }: { operation: Operation; canE
           aria-label={t("write")}
           data-testid="detail-note-add"
           onClick={() => openNoteCompose(operation.id, "detail")}
-          {...noteAnchorProps(operation.id, "detail")}
+          data-note-anchor={`detail:${operation.id}`}
         >
           <Plus className="size-3.5" />
         </Button>

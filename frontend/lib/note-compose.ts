@@ -17,10 +17,8 @@ export interface NoteRequest {
   anchor: NoteAnchor
 }
 
-/** On the control that opens the list at `anchor`: the list stands at it, and a click on it is
- *  the control's own, not a click beside the list. */
-export const noteAnchorProps = (incidentId: string, anchor: NoteAnchor) =>
-  ({ "data-note-anchor": `${anchor}:${incidentId}` }) as const
+/** The control that opens the list carries `data-note-anchor="<anchor>:<incidentId>"`: the list
+ *  stands at it, and a click on it is the control's own, not a click beside the list. */
 
 let request: NoteRequest | null = null
 /** A Notiz is on its way or its write failed: the list stays until it is saved or discarded. */

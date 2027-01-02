@@ -3,7 +3,7 @@
 import { MessageSquareText } from "lucide-react"
 import { useTranslations } from "next-intl"
 
-import { noteAnchorProps, openNoteCompose } from "@/lib/note-compose"
+import { openNoteCompose } from "@/lib/note-compose"
 import { cn } from "@/lib/utils"
 
 /** The note sign of a board card: it opens the Notiz list beside the card, as key `E` on the
@@ -18,13 +18,13 @@ export function CardNote({ incidentId, className }: { incidentId: string; classN
         e.stopPropagation()
         openNoteCompose(incidentId, "card")
       }}
-      className={cn(className, "hover:bg-muted/80 group/noteicon")}
+      className={cn(className, "hover:bg-muted/80")}
       title={t("write")}
       aria-label={t("write")}
       data-testid="card-note-button"
-      {...noteAnchorProps(incidentId, "card")}
+      data-note-anchor={`card:${incidentId}`}
     >
-      <MessageSquareText className="h-3.5 w-3.5 text-muted-foreground transition-colors group-hover/noteicon:text-foreground" />
+      <MessageSquareText className="h-3.5 w-3.5 text-muted-foreground" />
     </button>
   )
 }

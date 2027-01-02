@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 export function NewestNote({ note, className }: { note: NoteEntry; className?: string }) {
   const locale = useIntlLocale()
   return (
-    <p className={cn("flex min-w-0 items-baseline gap-1.5 text-xs", className)} title={note.text} data-testid="newest-note">
+    <p className={cn("flex min-w-0 items-baseline gap-1.5 text-xs", className)} title={note.text}>
       <span className="shrink-0 font-mono tabular-nums text-muted-foreground">{formatTime(note.at, locale)}</span>
       <span className="truncate font-semibold">{note.text}</span>
     </p>
