@@ -26,10 +26,16 @@ EVENT_ACTIVE_FOR = timedelta(hours=24)
 #: so only an editor or admin reads them (`EventResponse.for_reader`).
 REPORT_FIELDS = ("einsatzleiter", "rueckmeldung_elz", "partner", "kurzbericht")
 
+
 # Texts that people write: a character that no database stores (a zero byte, half an emoji from a
 # paste) is dropped, by the rule of `storable_body.py`, and the rest is saved.
-ReportName = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, max_length=100)]
-ReportLine = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, max_length=255)]
+def _one_line(value: object) -> object:
+    """A one-line value as it is stored: cleaned, every line break and run of white space one space."""
+    return " ".join(storable(value).split()) if isinstance(value, str) else value
+
+
+ReportName = Annotated[str, BeforeValidator(_one_line), StringConstraints(max_length=100)]
+ReportLine = Annotated[str, BeforeValidator(_one_line), StringConstraints(max_length=255)]
 ReportText = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, max_length=2000)]
 
 

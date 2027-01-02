@@ -122,6 +122,10 @@ describe('«Einsatztagebuch (PDF)»', () => {
     await user.type(await screen.findByLabelText('Kurzbericht'), 'Keller gepumpt')
     await user.click(screen.getByRole('button', { name: 'Speichern und PDF erstellen' }))
     await user.keyboard('{Escape}')
+    // A reload during the save asks first: the text is not saved yet.
+    const leaving = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(leaving)
+    expect(leaving.defaultPrevented).toBe(true)
     fail(new Error('Keine Verbindung'))
 
     expect(await screen.findByText(/nicht gespeichert – kein PDF erstellt/)).toBeInTheDocument()
@@ -132,6 +136,8 @@ describe('«Einsatztagebuch (PDF)»', () => {
 it('changedValues names only what differs, trimmed, and an emptied value as empty', () => {
   const saved = { einsatzleiter: 'Muster Anna', rueckmeldung_elz: '', partner: 'Polizei', kurzbericht: '' }
   expect(changedValues(saved, { ...saved, einsatzleiter: 'Muster Anna ' })).toBeNull()
+  // Line breaks in a one-line value are one space on the server.
+  expect(changedValues(saved, { ...saved, einsatzleiter: 'Muster\n  Anna' })).toBeNull()
   // A zero byte from a paste is not a change: the server drops it.
   expect(changedValues(saved, { ...saved, partner: 'Poli\0zei' })).toBeNull()
   expect(changedValues(saved, { ...saved, partner: '', kurzbericht: ' Keller gepumpt ' })).toEqual({

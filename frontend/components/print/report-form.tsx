@@ -49,10 +49,16 @@ const valuesOf = (event: Pick<ApiEvent, FieldKey>): Values => ({
 })
 
 /** What differs from `saved`, as the server stores it – trimmed, without the characters it
- *  drops (`storable`); null when nothing does. */
+ *  drops (`storable`), a one-line value with one space for every run of white space; null
+ *  when nothing does. */
 export function changedValues(saved: Values, typed: Values): Partial<Values> | null {
-  const stored = (key: FieldKey) => storable(typed[key]).trim()
-  const changed = FIELDS.filter(({ key }) => stored(key) !== saved[key]).map(({ key }) => [key, stored(key)] as const)
+  const stored = ({ key, lines }: (typeof FIELDS)[number]) => {
+    const text = storable(typed[key]).trim()
+    return lines === 1 ? text.replace(/\s+/g, " ") : text
+  }
+  const changed = FIELDS.filter((field) => stored(field) !== saved[field.key]).map(
+    (field) => [field.key, stored(field)] as const,
+  )
   return changed.length > 0 ? Object.fromEntries(changed) : null
 }
 
@@ -132,7 +138,8 @@ function ReportForm({ event, onClose }: { event: ReportEvent; onClose: () => voi
     kurzbericht: t("fields.kurzbericht"),
   }
   const changes = saved && typed ? changedValues(saved, typed) : null
-  const guard = useUnsavedChangesWarning({ isDirty: changes !== null && !busy, isOpen: true, onClose })
+  // Dirty until the save succeeded: a reload during a save that then fails would lose the text.
+  const guard = useUnsavedChangesWarning({ isDirty: changes !== null, isOpen: true, onClose })
 
   const submit = async () => {
     if (busy) return

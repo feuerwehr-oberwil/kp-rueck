@@ -11,7 +11,16 @@ from uuid import UUID, uuid4
 from pypdf import PdfReader
 from reportlab.platypus import Paragraph, Table
 
-from app.models import Event, EventAttendance, Incident, IncidentAssignment, Personnel, StatusTransition, Vehicle
+from app.models import (
+    Event,
+    EventAttendance,
+    Incident,
+    IncidentAssignment,
+    Material,
+    Personnel,
+    StatusTransition,
+    Vehicle,
+)
 from app.schemas.incidents import IncidentNote
 from app.schemas.journal import JournalEntryOut
 from app.services import report_paper as paper
@@ -347,13 +356,18 @@ class TestNothingIsLost:
                 _incident(event, "Gasse 2", at(9, 15), title="Gasse 2 – Explosionsgefahr"),
                 _incident(event, "Ulmenweg 9", at(9, 20), title="ulmenweg 9"),
                 _incident(event, "Gasse 2", at(9, 25), title=long_title),
+                # Nothing but the address, in another spelling of it.
+                _incident(event, "Im Garten 19", at(9, 30), title="Im Garten 19, Basel"),
+                _incident(event, "Im Hof 3", at(9, 35), title="Im Hof", location_address="Im Hof 3, 4104 Testdorf BL"),
+                _incident(event, "Ahornweg 1", at(9, 40), title="Sturmschaden, Ahornweg 1"),
             ],
         )
         text = _flat(build_event_report_pdf(data, "u"))
         assert "Titel Gasse 2 – Explosionsgefahr" in text
         assert f"Titel {long_title}" in text
-        # The same as the printed address: not said twice.
-        assert text.count("Titel ") == 2
+        assert "Titel Sturmschaden, Ahornweg 1" in text
+        # A title that holds nothing but the address is not said twice.
+        assert text.count("Titel ") == 3
 
     def test_a_vehicle_taken_off_before_disponiert_is_no_departure(self) -> None:
         event = _event()
@@ -397,6 +411,82 @@ class TestNothingIsLost:
         )
         text = _flat(build_event_report_pdf(data, "u"))
         assert "TLF (Testdorf 1) 10:00–10:10 (am Ort 10:05) · TLF (Testdorf 1) 10:30–10:40 (am Ort 10:35)" in text
+
+    def test_an_arrival_on_the_border_of_two_stretches_belongs_to_the_later_one(self) -> None:
+        event = _event()
+        inc = _incident(event, "Birkenweg 4", at(6, 55))
+        vehicle = Vehicle(id=uuid4(), name="TLF", type="TLF", status="available")
+        # A material of the same name: the arrival is the vehicle's.
+        material = Material(id=uuid4(), name="TLF", type="Gerät", status="available")
+        same_name = IncidentAssignment(
+            id=uuid4(),
+            incident_id=inc.id,
+            resource_type="material",
+            resource_id=material.id,
+            assigned_at=at(7),
+            unassigned_at=at(7, 30),
+        )
+        arrival = _journal_row(at(7, 10), inc, "TLF").model_copy(
+            update={"kind": "field", "data": {"type": "vehicle_on_site"}}
+        )
+        data = _data(
+            event,
+            [inc],
+            assignments=[_use(inc, vehicle, at(7), at(7, 10)), _use(inc, vehicle, at(7, 10), at(7, 30)), same_name],
+            journal=[arrival],
+            vehicle_map={vehicle.id: vehicle},
+            material_map={material.id: material},
+        )
+        text = _flat(build_event_report_pdf(data, "u"))
+        assert "Fahrzeuge TLF 09:00–09:10 · TLF 09:10–09:30 (am Ort 09:10)" in text
+        assert "Material TLF 09:00–09:30" in text
+        assert text.count("am Ort") == 1
+
+    def test_an_assignment_across_midnight_prints_every_time_with_its_date(self) -> None:
+        """Every other moment of the Ereignis is on 1 June; the vehicle came back a day later."""
+        event = _event()
+        inc = _incident(event, "Birkenweg 4", at(8, 55))
+        vehicle = Vehicle(id=uuid4(), name="TLF", type="TLF", status="available")
+        data = _data(
+            event,
+            [inc],
+            assignments=[_use(inc, vehicle, at(9), at(9, 30, day=1))],
+            vehicle_map={vehicle.id: vehicle},
+        )
+        assert "TLF 01.06. 11:00–02.06. 11:30" in _flat(build_event_report_pdf(data, "u"))
+
+    def test_a_dispatch_recorded_before_the_eingang_prints_at_the_eingang(self) -> None:
+        event = _event()
+        inc = _incident(event, "Birkenweg 4", at(9))
+        data = _data(event, [inc], transitions=[_step(inc, "incoming", "enroute", at(8, 58))])
+        assert "Eingang 11:00 · Ausgerückt 11:00" in _flat(build_event_report_pdf(data, "u"))
+
+    def test_the_box_prints_for_a_whole_fleet_and_the_longest_typed_values(self) -> None:
+        """30 vehicles with names of 30 characters, and each typed value at its maximum."""
+        typed = {
+            "einsatzleiter": _words("Name", 100),
+            "rueckmeldung_elz": _words("Elz", 255),
+            "partner": _words("Partner", 255),
+            "kurzbericht": _words("Bericht", 2000),
+        }
+        event = _event(**typed)
+        inc = _incident(event, "Birkenweg 4", at(9))
+        fleet = [
+            Vehicle(id=uuid4(), name=f"Tanklöschfahrzeug Magazin Nr{n:02d}", type="TLF", status="available")
+            for n in range(30)
+        ]
+        data = _data(
+            event,
+            [inc],
+            assignments=[_use(inc, vehicle, at(9), at(10)) for vehicle in fleet],
+            vehicle_map={vehicle.id: vehicle for vehicle in fleet},
+        )
+        text = _flat(build_event_report_pdf(data, "u"))
+        box = text[: text.index("Kurzbericht / durchgeführte Arbeiten")]
+        assert all(len(vehicle.name) == 30 for vehicle in fleet)
+        wanted = [*typed["einsatzleiter"].split(), *typed["rueckmeldung_elz"].split(), *(v.name[-4:] for v in fleet)]
+        assert [word for word in wanted if word not in box] == []
+        assert [word for value in typed.values() for word in value.split() if word not in text] == []
 
     def test_a_deleted_einsatz_keeps_its_whole_meldung_and_title(self) -> None:
         event = _event()

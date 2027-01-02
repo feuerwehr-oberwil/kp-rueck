@@ -1216,3 +1216,27 @@ async def test_a_character_no_database_stores_does_not_cost_a_typed_value(
     assert typed.status_code == 200, typed.text
     assert typed.json()["kurzbericht"] == "Baum entfernt"
     assert typed.json()["partner"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_one_line_value_for_the_einsatztagebuch_is_stored_on_one_line(
+    editor_client: AsyncClient, test_event: Event
+):
+    """Line breaks and runs of white space become one space; the Kurzbericht keeps its lines."""
+    typed = await editor_client.put(
+        f"/api/events/{test_event.id}",
+        json={
+            "einsatzleiter": "Beispiel\n\n  Bea",
+            "rueckmeldung_elz": "21:40\tper  Telefon\n",
+            "kurzbericht": "Erste Zeile\nZweite Zeile",
+        },
+    )
+    assert typed.status_code == 200, typed.text
+    assert typed.json()["einsatzleiter"] == "Beispiel Bea"
+    assert typed.json()["rueckmeldung_elz"] == "21:40 per Telefon"
+    assert typed.json()["kurzbericht"] == "Erste Zeile\nZweite Zeile"
+    # A value of nothing but line breaks is empty.
+    assert (await editor_client.put(f"/api/events/{test_event.id}", json={"partner": "\n" * 100})).json()[
+        "partner"
+    ] is None

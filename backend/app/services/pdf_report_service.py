@@ -82,14 +82,7 @@ from .rapport_rows import (
     reko_filing_lines,
     vehicle_present_names,
 )
-from .reaction_times import (
-    CORRECTION_WINDOW,
-    IN_PROGRESS_STATUSES,
-    WAITING_STATUSES,
-    Stage,
-    fold_merged,
-    stage_times,
-)
+from .reaction_times import Stage, fold_merged, stage_times
 
 _CONTENT_W = paper.CONTENT_W
 
@@ -527,8 +520,6 @@ class _Sheet:
     #: When each Einsatz first reached a stage (`reaction_times`), as a moment.
     reached: dict[uuid.UUID, dict[Stage, datetime]]
     seconds_to: dict[uuid.UUID, dict[Stage, float]]
-    #: When each Einsatz that went out first reached «Disponiert» (`_first_out`).
-    out_at: dict[uuid.UUID, datetime]
     vehicles: dict[uuid.UUID, list[_Use]]
     materials: dict[uuid.UUID, list[_Use]]
 
@@ -548,9 +539,10 @@ class _Sheet:
         return _place(incident, self.home_city)
 
     def went_out(self, incident: Incident) -> bool:
-        """«Ausgerückt»: the Einsatz reached «Disponiert», or was created so. The count in the
+        """«Ausgerückt»: the Einsatz reached «Disponiert» by the rule of the Reaktionszeiten (a
+        later working status counts, closing it from «Eingegangen» does not). The count in the
         box and the block of the Einsatz both ask here."""
-        return incident.id in self.out_at
+        return "dispatched" in self.reached.get(incident.id, {})
 
     def notes(self, incident: Incident) -> list[str]:
         """The Notizen of an Einsatz as lines, oldest first: its Kurzbericht. The text taken
@@ -573,10 +565,10 @@ def _gps_arrivals(data: EventReportData) -> dict[tuple[uuid.UUID, str], list[dat
 
 
 def _arrival_within(times: Sequence[datetime], von: datetime, bis: datetime | None) -> datetime | None:
-    """The first arrival between `von` and `bis` (open end: any after `von`): a vehicle that
-    came twice has an arrival for each stretch."""
+    """The first arrival from `von` to before `bis` (no `bis`: any from `von`). A stretch ends
+    where the next begins, so an arrival on the border belongs to the later one alone."""
     start, end = _as_utc(von), _as_utc(bis) if bis else None
-    return next((at for at in times if at >= start and (end is None or at <= end)), None)
+    return next((at for at in times if at >= start and (end is None or at < end)), None)
 
 
 def _uses(
@@ -613,26 +605,14 @@ def _uses(
                 row.assigned_at,
                 row.unassigned_at,
                 group.name if group else "",
-                _arrival_within(arrivals.get((incident.id, name), ()), row.assigned_at, row.unassigned_at),
+                # The journal names the vehicle that arrived: a material of the same name has none.
+                _arrival_within(arrivals.get((incident.id, name), ()), row.assigned_at, row.unassigned_at)
+                if vehicle
+                else None,
                 _text(vehicle.radio_call_sign) if vehicle else "",
             )
         )
     return sorted(uses, key=lambda use: _as_utc(use.von))
-
-
-def _first_out(begin: datetime, status_now: str, steps: Sequence[tuple[datetime, str, str | None]]) -> datetime | None:
-    """When an Einsatz first went out: it reached «Disponiert» or a later status of the work
-    (or was created so, at `begin`), and was not put back to waiting within the correction
-    window of the Kennzahlen. None: nobody went out – closing it from «Eingegangen» is no
-    departure. `steps`: (when, to, from) in order."""
-    created_in = (steps[0][2] or "incoming") if steps else status_now
-    path = [(begin, created_in), *((at, to) for at, to, _ in steps)]
-    for i, (at, status) in enumerate(path):
-        if status not in IN_PROGRESS_STATUSES or (i > 0 and path[i - 1][1] in IN_PROGRESS_STATUSES):
-            continue
-        if not any(later - at < CORRECTION_WINDOW and back in WAITING_STATUSES for later, back in path[i + 1 :]):
-            return at
-    return None
 
 
 def _sheet(data: EventReportData, home_city: str) -> _Sheet:
@@ -651,24 +631,20 @@ def _sheet(data: EventReportData, home_city: str) -> _Sheet:
         for inc_id, by_stage in seconds_to.items()
         if inc_id in begin
     }
-    timelines: dict[uuid.UUID, list[tuple[datetime, str, str | None]]] = {}
-    for step in steps:
-        if step.timestamp is not None:
-            timelines.setdefault(step.incident_id, []).append(
-                (_as_utc(step.timestamp), step.to_status, step.from_status)
-            )
-    for timeline in timelines.values():
-        timeline.sort(key=lambda row: row[0])
-    out_at = {
-        inc.id: out
-        for inc in folded
-        if inc.id in begin and (out := _first_out(begin[inc.id], inc.status, timelines.get(inc.id, []))) is not None
-    }
     arrivals = _gps_arrivals(data)
     moments: list[datetime | None] = [event.created_at, event.archived_at]
     moments += [at for inc in data.incidents for at in (inc.created_at, inc.completed_at)]
     moments += [row.occurred_at for row in data.journal]
     moments += [at for record in data.attendance for stint in record.stints() for at in stint]
+    moments += [at for inc in data.deleted_incidents for at in (inc.created_at, inc.deleted_at)]
+    moments += [step.timestamp for step in (*data.transitions, *data.merged_transitions)]
+    moments += [
+        at
+        for inc in data.incidents
+        for rows in data.rows_of(inc)
+        for row in rows
+        for at in (row.assigned_at, row.unassigned_at)
+    ]
     return _Sheet(
         data=data,
         st=paper.styles(),
@@ -678,7 +654,6 @@ def _sheet(data: EventReportData, home_city: str) -> _Sheet:
         refs=_incident_refs(data, home_city),
         reached=reached,
         seconds_to=seconds_to,
-        out_at=out_at,
         vehicles={inc.id: _uses(data, inc, "vehicle", arrivals) for inc in data.incidents},
         materials={inc.id: _uses(data, inc, "material", arrivals) for inc in data.incidents},
     )
@@ -1047,9 +1022,9 @@ def _times_line(sheet: _Sheet, inc: Incident) -> str:
     if not sheet.went_out(inc):
         bits.append(LABELS["no_dispatch"])
     else:
-        bits.append(f"{LABELS['dispatched']} {sheet.clock(sheet.out_at[inc.id])}")
-        if "on_scene" in reached:
-            bits.append(f"{LABELS['on_scene']} {sheet.clock(reached['on_scene'])}")
+        for label, stage in ((LABELS["dispatched"], "dispatched"), (LABELS["on_scene"], "on_scene")):
+            if stage in reached:
+                bits.append(f"{label} {sheet.clock(reached[stage])}")
     if inc.completed_at is not None:
         bits.append(f"{LABELS['col_completed']} {sheet.clock(inc.completed_at)}")
     else:
@@ -1065,12 +1040,13 @@ def _times_line(sheet: _Sheet, inc: Incident) -> str:
 
 
 def _title_beside_place(sheet: _Sheet, inc: Incident) -> str:
-    """The title of an Einsatz in full, or "" when it only repeats the address that names the
-    Einsatz on the paper."""
+    """The title of an Einsatz in full, or "" when it holds nothing but the address: every word
+    of it stands in the stored address or in the place the paper prints (street, with or
+    without house number, postal code, town, canton)."""
     title = _text(inc.title)
-    place = sheet.place(inc)
-    same = {place.casefold(), place.split(",")[0].strip().casefold()}
-    return "" if title.casefold() in same else title
+    address = f"{_text(inc.location_address)} {sheet.place(inc)}".casefold()
+    known = set(re.findall(r"\w+", address))
+    return "" if set(re.findall(r"\w+", title.casefold())) <= known else title
 
 
 def _use_line(sheet: _Sheet, use: _Use) -> str:
