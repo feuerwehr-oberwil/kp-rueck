@@ -3136,6 +3136,9 @@ export interface paths {
          *
          *     With `guest_event_id` the person is a guest of that Ereignis: listed there only, never in
          *     the roster (the walk-in «Person hinzufügen»). 404 when that Ereignis does not exist.
+         *     `check_in` checks the guest in at that Ereignis in the same transaction, at the clock, and
+         *     the answer carries the attendance: one step, so no guest is left added but absent. 409 when
+         *     that Ereignis is archived – nobody is created then.
          */
         post: operations["create_personnel_api_personnel__post"];
         delete?: never;
@@ -3288,7 +3291,7 @@ export interface paths {
          *     new stint, or answers 409 when the person was checked in or out again meanwhile.
          *     `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
          *     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
-         *     stints are not those any more.
+         *     record – stints and plan – is not that one any more.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_in_api_personnel_check_in__personnel_id__in_post"];
@@ -3318,7 +3321,7 @@ export interface paths {
          *     `only_if_free` is the board's check-out without a question: 409 when the person is
          *     bound after all (its view was stale), so it can ask first.
          *     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
-         *     stints are not those any more.
+         *     record – stints and plan – is not that one any more.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_out_api_personnel_check_in__personnel_id__out_post"];
@@ -3342,8 +3345,7 @@ export interface paths {
          *
          *     Two doors like check-in: the link's token (somebody giving their own «bis 22:00» at the
          *     door) or an editor session with `event_id` (the KP, from a radio message). Only the
-         *     fields sent change; null clears one. `expected` is the Appell's guard: 409 when the plan is
-         *     not that one any more. Broadcasts the same `personnel_update` as a tick,
+         *     fields sent change; null clears one. Broadcasts the same `personnel_update` as a tick,
          *     so the Appell and the pickers show the new time without a reload.
          */
         put: operations["set_plan_api_personnel_check_in__personnel_id__plan_put"];
@@ -6880,23 +6882,10 @@ export interface components {
         };
         /**
          * AttendanceGuard
-         * @description The stints the Appell showed when the operator ticked a person. The check-in or check-out
-         *     lands only while the record is still that one (409): a tick never acts on a row somebody
-         *     else changed meanwhile.
+         * @description The record the Appell showed when the operator ticked a person in or out.
          */
         AttendanceGuard: {
-            /** Expected */
-            expected: components["schemas"]["AttendanceTimes"][];
-        };
-        /**
-         * AttendancePlan
-         * @description «kommt um» / «geht um» as a surface showed them, both stated (null for none).
-         */
-        AttendancePlan: {
-            /** Planned From */
-            planned_from: string | null;
-            /** Planned Until */
-            planned_until: string | null;
+            expected: components["schemas"]["AttendanceRecord"];
         };
         /**
          * AttendancePlanUpdate
@@ -6912,8 +6901,20 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
-            /** @description The Appell: the plan it showed. The write lands only while the plan is still that one (409). */
-            expected?: components["schemas"]["AttendancePlan"] | null;
+        };
+        /**
+         * AttendanceRecord
+         * @description A person's whole attendance at one Ereignis as the Appell shows it: every stint, oldest
+         *     first (none for «war nie da»), and the plan. ONE guard for every Appell write: the write
+         *     lands only while the stints AND the plan are still these (409 `attendance_changed`).
+         */
+        AttendanceRecord: {
+            /** Stints */
+            stints: components["schemas"]["AttendanceTimes"][];
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
         };
         /**
          * AttendanceStint
@@ -6946,7 +6947,7 @@ export interface components {
         };
         /**
          * AttendanceTimesBulk
-         * @description The stints of several people in one step, each guarded by its own `expected`
+         * @description The records of several people in one step, each guarded by its own `expected`
          *     (`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it.
          */
         AttendanceTimesBulk: {
@@ -6969,10 +6970,13 @@ export interface components {
          * @description One person's part of a write for several people (`AttendanceTimesBulk`).
          */
         AttendanceTimesOfPerson: {
-            /** Expected */
-            expected: components["schemas"]["AttendanceTimes"][];
             /** Stints */
             stints: components["schemas"]["AttendanceTimes"][];
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
+            expected: components["schemas"]["AttendanceRecord"];
             /**
              * Personnel Id
              * Format: uuid
@@ -6981,15 +6985,17 @@ export interface components {
         };
         /**
          * AttendanceTimesUpdate
-         * @description The stints of one person at one Ereignis as the Appell writes them
-         *     (`crud.correct_attendance_times`): every stint, oldest first, none for «war nie da».
-         *     `expected` is what the Appell showed, so a stale one writes nothing.
+         * @description The record the Appell writes (`crud.correct_attendance_times`) – a corrected time, a
+         *     plan, an undo – and `expected`, the record it showed when the edit was opened.
          */
         AttendanceTimesUpdate: {
-            /** Expected */
-            expected: components["schemas"]["AttendanceTimes"][];
             /** Stints */
             stints: components["schemas"]["AttendanceTimes"][];
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
+            expected: components["schemas"]["AttendanceRecord"];
         };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
@@ -24960,7 +24966,10 @@ export interface operations {
     };
     create_personnel_api_personnel__post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The Appell's guest: also check the person in at `guest_event_id`, now. */
+                check_in?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -25808,7 +25817,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person is not available, or the plan changed meanwhile. */
+            /** @description The person is not available. */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -17,8 +17,14 @@
  *
  * A time the server would refuse (backwards, overlapping, in the future) is said in the wheel and
  * never sent.
+ *
+ * An edit is made on the record the sheet showed when its wheel OPENED (`seen`), and the Appell
+ * sends that record as the guard: a wheel that stood open while somebody else changed the person
+ * writes nothing. While the person's write is on its way (`busy`) the controls wait, and a wheel
+ * whose time was not taken stays open.
  */
 
+import { useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { Plus, Trash2 } from 'lucide-react'
 
@@ -36,6 +42,7 @@ const sameInstant = (a: string | null, b: string | null) => !!a && !!b && new Da
 
 export function StintsSheet({
   person,
+  busy,
   eventStart,
   eventEnd,
   onOpenChange,
@@ -45,15 +52,17 @@ export function StintsSheet({
 }: {
   /** Whose stretches; null closes the sheet. The Appell hands in the row as it shows it. */
   person: ApiPersonnelListItem | null
+  /** The person's write is on its way: nothing here takes a tap. */
+  busy: boolean
   /** The Ereignisbeginn and, once it has one, the Ereignisende (ISO). */
   eventStart: string | null
   eventEnd: string | null
   onOpenChange: (open: boolean) => void
-  /** The person's whole record after a change. */
-  onStints: (person: ApiPersonnelListItem, stints: ApiAttendanceTimes[]) => void
-  onPlan: (person: ApiPersonnelListItem, plan: ApiAttendancePlan) => void
+  /** The stints after a change to `seen`, the person as shown when the edit opened. False: not taken. */
+  onStints: (seen: ApiPersonnelListItem, stints: ApiAttendanceTimes[]) => boolean
+  onPlan: (seen: ApiPersonnelListItem, plan: ApiAttendancePlan) => boolean
   /** «Wieder da» / a first arrival: the same step as a tick on the row. */
-  onCheckIn: (person: ApiPersonnelListItem) => void
+  onCheckIn: (seen: ApiPersonnelListItem) => void
 }) {
   const t = useTranslations('kanban.attendance')
   const tCommon = useTranslations('kanban.common')
@@ -65,8 +74,13 @@ export function StintsSheet({
   // The day wheel: the days of the Ereignis, and for a plan today and tomorrow.
   const days = daysBetween(eventStart ? new Date(eventStart) : today, today)
   const planDays = daysBetween(today, new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1))
+  // The person as shown when the wheel that is open now was opened.
+  const opened = useRef(person)
 
   if (!person) return null
+  const capture = () => {
+    opened.current = person
+  }
   const name = person.name.trim() || tCommon('unknownResource')
   const stints = attendanceTimes(person)
   const present = person.checked_in
@@ -77,15 +91,14 @@ export function StintsSheet({
   const total = stints.reduce((sum, stint) => sum + spanOf(stint), 0)
 
   const withTime = (index: number, end: 'checked_in_at' | 'checked_out_at', iso: string | null) =>
-    alignMinutes(stints.map((stint, i) => (i === index ? { ...stint, [end]: iso } : stint)))
+    alignMinutes(attendanceTimes(opened.current ?? person).map((stint, i) => (i === index ? { ...stint, [end]: iso } : stint)))
   /** What the wheel says about a time before it takes it. */
   const problemOf = (candidate: ApiAttendanceTimes[]) => {
     const problem = timesProblem(candidate, Date.now(), eventEnd)
     return problem ? t(`times.${problem}`) : null
   }
-  const commit = (candidate: ApiAttendanceTimes[]) => {
-    if (!timesProblem(candidate, Date.now(), eventEnd)) onStints(person, candidate)
-  }
+  const commit = (candidate: ApiAttendanceTimes[]) =>
+    !timesProblem(candidate, Date.now(), eventEnd) && onStints(opened.current ?? person, candidate)
 
   const planKind = present ? 'until' : stints.length === 0 ? 'from' : null
   const planKey = planKind === 'until' ? 'planned_until' : 'planned_from'
@@ -118,6 +131,7 @@ export function StintsSheet({
                 <button
                   type="button"
                   onClick={() => onStints(person, stints.filter((_, i) => i !== index))}
+                  disabled={busy}
                   aria-label={removeLabel}
                   title={removeLabel}
                   className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:size-11 pointer-coarse:size-11"
@@ -144,6 +158,8 @@ export function StintsSheet({
                   }
                   note={(at) => problemOf(withTime(index, 'checked_in_at', at.toISOString()))}
                   onCommit={(iso) => commit(withTime(index, 'checked_in_at', iso))}
+                  onOpen={capture}
+                  disabled={busy}
                 />
                 <DateTimeField
                   label={t('times.to')}
@@ -164,6 +180,8 @@ export function StintsSheet({
                   }
                   note={(at) => problemOf(withTime(index, 'checked_out_at', at.toISOString()))}
                   onCommit={(iso) => commit(withTime(index, 'checked_out_at', iso))}
+                  onOpen={capture}
+                  disabled={busy}
                 />
               </div>
             </section>
@@ -171,7 +189,7 @@ export function StintsSheet({
         })}
 
         {!present && person.status !== 'unavailable' && (
-          <Button type="button" variant="outline" className="h-11 justify-start gap-2" onClick={() => onCheckIn(person)}>
+          <Button type="button" variant="outline" className="h-11 justify-start gap-2" disabled={busy} onClick={() => onCheckIn(person)}>
             <Plus className="size-4" aria-hidden />
             {stints.length === 0 && eventStart ? t('sheet.firstStint', { time: formatTime(eventStart) }) : t('sheet.addStint')}
           </Button>
@@ -189,9 +207,11 @@ export function StintsSheet({
                 opensOn={new Date(now + 3_600_000).toISOString()}
                 days={planDays}
                 token={planValue ? undefined : { label: t('sheet.noPlan') }}
-                clear={{ label: t('sheet.noPlan'), active: !planValue, onPick: () => onPlan(person, { [planKey]: null }) }}
+                clear={{ label: t('sheet.noPlan'), active: !planValue, onPick: () => onPlan(opened.current ?? person, { [planKey]: null }) }}
                 note={(at) => (at.getTime() < Date.now() ? t('sheet.planPast') : null)}
-                onCommit={(iso) => onPlan(person, { [planKey]: iso })}
+                onCommit={(iso) => onPlan(opened.current ?? person, { [planKey]: iso })}
+                onOpen={capture}
+                disabled={busy}
               />
             </div>
           </section>

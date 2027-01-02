@@ -142,13 +142,6 @@ class PersonnelCheckInResponse(BaseModel):
     changed: bool = True
 
 
-class AttendancePlan(BaseModel):
-    """«kommt um» / «geht um» as a surface showed them, both stated (null for none)."""
-
-    planned_from: AwareDatetime | None
-    planned_until: AwareDatetime | None
-
-
 class AttendancePlanUpdate(BaseModel):
     """«kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).
     With both sent, `planned_until` is after `planned_from`.
@@ -160,10 +153,6 @@ class AttendancePlanUpdate(BaseModel):
 
     planned_from: AwareDatetime | None = None
     planned_until: AwareDatetime | None = None
-    expected: AttendancePlan | None = Field(
-        default=None,
-        description="The Appell: the plan it showed. The write lands only while the plan is still that one (409).",
-    )
 
     @model_validator(mode="after")
     def _from_before_until(self) -> "AttendancePlanUpdate":
@@ -183,21 +172,27 @@ class AttendanceTimes(BaseModel):
     checked_out_at: AwareDatetime | None = None
 
 
-class AttendanceTimesUpdate(BaseModel):
-    """The stints of one person at one Ereignis as the Appell writes them
-    (`crud.correct_attendance_times`): every stint, oldest first, none for «war nie da».
-    `expected` is what the Appell showed, so a stale one writes nothing."""
+class AttendanceRecord(BaseModel):
+    """A person's whole attendance at one Ereignis as the Appell shows it: every stint, oldest
+    first (none for «war nie da»), and the plan. ONE guard for every Appell write: the write
+    lands only while the stints AND the plan are still these (409 `attendance_changed`)."""
 
-    expected: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
     stints: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
+    planned_from: AwareDatetime | None
+    planned_until: AwareDatetime | None
 
 
 class AttendanceGuard(BaseModel):
-    """The stints the Appell showed when the operator ticked a person. The check-in or check-out
-    lands only while the record is still that one (409): a tick never acts on a row somebody
-    else changed meanwhile."""
+    """The record the Appell showed when the operator ticked a person in or out."""
 
-    expected: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
+    expected: AttendanceRecord
+
+
+class AttendanceTimesUpdate(AttendanceRecord):
+    """The record the Appell writes (`crud.correct_attendance_times`) – a corrected time, a
+    plan, an undo – and `expected`, the record it showed when the edit was opened."""
+
+    expected: AttendanceRecord
 
 
 # Far above a station's roster; it only bounds one request.
@@ -211,7 +206,7 @@ class AttendanceTimesOfPerson(AttendanceTimesUpdate):
 
 
 class AttendanceTimesBulk(BaseModel):
-    """The stints of several people in one step, each guarded by its own `expected`
+    """The records of several people in one step, each guarded by its own `expected`
     (`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it."""
 
     people: list[AttendanceTimesOfPerson] = Field(min_length=1, max_length=MAX_BULK_PEOPLE)

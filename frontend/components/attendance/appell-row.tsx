@@ -4,6 +4,8 @@ import { Fragment, memo, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { CheckCircle2, Circle, Clock, CloudOff, LogIn, LogOut } from 'lucide-react'
 
+import { ShellLoader } from '@/components/ui/shell-loader'
+
 import { PersonName } from '@/components/person-name'
 import { useMinuteTick } from '@/components/ui/incident-time'
 import type { ApiPersonnelListItem } from '@/lib/api-client'
@@ -24,11 +26,15 @@ import { cn } from '@/lib/utils'
  * Memoised on primitive props and the person's own object: a tap renders the tapped row and no
  * other (`appell-view.test.tsx` pins it). So `onCycle` and `onTimes` take the id and must keep
  * their identity.
+ *
+ * `busy`: the person's write is on its way. The row says so and takes no tap until it settled –
+ * one write per person at a time.
  */
 export const AppellRow = memo(function AppellRow({
   person,
   assignedAt,
   twoLines,
+  busy,
   unsynced,
   onCycle,
   onTimes,
@@ -37,7 +43,8 @@ export const AppellRow = memo(function AppellRow({
   /** What still binds the person («14 · Talstrasse 25»), or null. */
   assignedAt: string | null
   twoLines: boolean
-  /** A change to this person got no answer from the server yet. */
+  busy: boolean
+  /** The last change to this person got no answer from the server: it is not saved. */
   unsynced: boolean
   onCycle: (personId: string) => void
   onTimes: (personId: string) => void
@@ -105,11 +112,18 @@ export const AppellRow = memo(function AppellRow({
   const time = facts.find((fact) => fact.kind !== 'assigned' && fact.kind !== 'earlier')
   // A «gegangen» row's click is a return: the row says so.
   const again = state === 'left' && !unavailable
-  const notSaved = unsynced && (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-warning-foreground">
-      <CloudOff className="size-3.5" aria-hidden />
-      {t('unsyncedRow')}
+  const notSaved = busy ? (
+    <span data-saving className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+      <ShellLoader />
+      {t('savingRow')}
     </span>
+  ) : (
+    unsynced && (
+      <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-warning-foreground">
+        <CloudOff className="size-3.5" aria-hidden />
+        {t('unsyncedRow')}
+      </span>
+    )
   )
   const timesLabel = t('timesOf', { name })
 
@@ -130,7 +144,7 @@ export const AppellRow = memo(function AppellRow({
       <button
         type="button"
         onClick={() => onCycle(person.id)}
-        disabled={unavailable}
+        disabled={unavailable || busy}
         aria-pressed={state === 'present'}
         className={cn(
           'flex min-w-0 flex-1 gap-2.5 self-stretch rounded-md px-3 text-left',
@@ -205,6 +219,7 @@ export const AppellRow = memo(function AppellRow({
         <button
           type="button"
           onClick={() => onTimes(person.id)}
+          disabled={busy}
           aria-label={timesLabel}
           title={timesLabel}
           className={cn(

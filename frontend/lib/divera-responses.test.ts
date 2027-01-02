@@ -53,6 +53,14 @@ describe('groupIncoming', () => {
     expect(names(groupIncoming(wentHome, new Set()).coming)).toEqual(['Keller Peter', 'Muster Hans'])
   })
 
+  it('a check-in the Appell took back stands under «anrückend» again, whatever the older summary says', () => {
+    const stale = { ...summary, people: summary.people.map((p) => (p.name === 'Meier Anna' ? { ...p, attended: true } : p)) }
+    const listed = new Set(summary.people.map((p) => p.personnel_id))
+    expect(names(groupIncoming(stale, new Set(), listed).coming)).toEqual(['Keller Peter', 'Meier Anna', 'Muster Hans'])
+    // Somebody the surface does not list keeps the summary's word.
+    expect(names(groupIncoming(stale, new Set(), new Set()).coming)).toEqual(['Keller Peter', 'Muster Hans'])
+  })
+
   it('is empty when the block is absent', () => {
     const absent = { ...summary, available: false, reason: 'no_data' as const }
     expect(groupIncoming(absent, new Set())).toEqual({ coming: [], unmapped: 0 })

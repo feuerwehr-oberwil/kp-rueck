@@ -526,11 +526,12 @@ depuis la liste de contrôle de l’événement et, sur le téléphone, en haut 
   réordonne pas quand on coche. Un clic sur la ligne fait avancer :
   *absent → présent → parti* → de nouveau *présent* (une nouvelle présence).
 - **Chaque clic compte tout de suite.** La ligne change avant la réponse du serveur ;
-  chaque changement part tout de suite, comme une seule demande. Sans réponse, le
-  changement n’est **pas enregistré** : la ligne revient en arrière et indique « non
-  enregistré », et « Enregistrer à nouveau » apparaît au-dessus de la liste. Rien n’est
-  renvoyé tout seul. Si le serveur refuse un changement, la ligne revient en arrière et
-  un message le dit.
+  chaque changement part tout de suite, comme une seule demande. Jusqu’à la réponse, la
+  ligne indique « enregistrement … », et cette personne n’accepte pas de deuxième
+  changement. Sans réponse, le changement n’est **pas enregistré** : la ligne montre de
+  nouveau l’état du serveur et « non enregistré ». Rien n’est renvoyé tout seul – refais
+  le changement. Si le serveur refuse un changement, la ligne revient en arrière et un
+  message le dit.
 - **À deux sur le même appel.** Si quelqu’un d’autre a modifié la même personne
   entre-temps (un deuxième appareil, le lien de check-in), ton changement n’est pas
   enregistré : la ligne montre l’état de l’autre, et un message nomme la personne. Rien
@@ -541,9 +542,10 @@ depuis la liste de contrôle de l’événement et, sur le téléphone, en haut 
   s’annonce lui-même (lien, QR, affiche, `/feld`), arrive par une affectation ou est
   saisi comme nouvelle personne garde l’heure réelle.
 - **Annuler :** ↶ au-dessus de la liste annule la dernière étape, ↷ la rétablit juste
-  après, aussi avec ⌘Z / Ctrl+Z. Seul ce que l’étape a changé est remis. Si quelqu’un
-  d’autre a modifié la personne entre-temps, son état reste, et un message le dit. Les
-  étapes valent tant que tu restes dans l’appel.
+  après, aussi avec ⌘Z / Ctrl+Z. Seul ce que l’étape a changé est remis, aussi une heure
+  prévue. Si quelqu’un d’autre a modifié l’une des personnes entre-temps, son état reste ;
+  le message dit combien ont été remises et qui ne l’a pas été. Les étapes valent tant que
+  tu restes dans l’appel.
 - Après un clic sur un résultat de recherche, la recherche est de nouveau vide et prête
   pour le nom suivant. « Présents seulement » masque tous les autres.
 - « Parti » veut dire : était là et s’est annoncé partant. Celui qui est rentré à

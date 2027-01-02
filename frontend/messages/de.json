@@ -1260,7 +1260,6 @@
       "pageTitle": "Appell",
       "timesOf": "Zeiten von {name}",
       "unsyncedRow": "nicht gespeichert",
-      "unsynced": "{count, plural, one {# Person} other {# Personen}} nicht gespeichert",
       "undo": "Rückgängig",
       "redo": "Wiederholen",
       "onlyPresent": "Nur Anwesende",
@@ -1290,7 +1289,8 @@
       "changedStep": "Inzwischen von jemand anderem geändert – nichts gespeichert.",
       "notSaved": "Nicht gespeichert: {names}",
       "notSavedStep": "Nicht gespeichert. Bitte nochmals versuchen.",
-      "retryUnsaved": "Nochmals speichern"
+      "savingRow": "speichert …",
+      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}"
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",

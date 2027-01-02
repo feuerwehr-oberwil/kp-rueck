@@ -49,11 +49,6 @@ def _changed() -> DomainError:
     return DomainError(ErrorCode.ATTENDANCE_CHANGED, _CHANGED)
 
 
-def _expected(guard: schemas.AttendanceGuard | None) -> list[tuple[datetime, datetime | None]] | None:
-    """The guard's stints as the CRUD compares them; none without a guard."""
-    return None if guard is None else [(stint.checked_in_at, stint.checked_out_at) for stint in guard.expected]
-
-
 async def _resolve_event_and_actor(
     *,
     request: Request,
@@ -314,7 +309,7 @@ async def check_in(
     new stint, or answers 409 when the person was checked in or out again meanwhile.
     `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
-    stints are not those any more.
+    record – stints and plan – is not that one any more.
     Broadcasts real-time update via WebSocket.
     """
     event_id, current_user = await _resolve_event_and_actor(
@@ -335,7 +330,7 @@ async def check_in(
             # The link has no «Auschecken» to take back; only the board resumes a stint.
             resume=resume if current_user is not None else None,
             from_event_start=from_start and current_user is not None,
-            expected=_expected(guard) if current_user is not None else None,
+            expected=guard.expected if guard and current_user is not None else None,
         )
     except crud.CheckOutChangedError as e:
         raise _changed() from e
@@ -386,7 +381,7 @@ async def check_out(
     `only_if_free` is the board's check-out without a question: 409 when the person is
     bound after all (its view was stale), so it can ask first.
     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
-    stints are not those any more.
+    record – stints and plan – is not that one any more.
     Broadcasts real-time update via WebSocket.
     """
     event_id, current_user = await _resolve_event_and_actor(
@@ -406,7 +401,7 @@ async def check_out(
             request=request,
             allow_assigned=current_user is not None,
             refuse_bound=only_if_free,
-            expected=_expected(guard) if current_user is not None else None,
+            expected=guard.expected if guard and current_user is not None else None,
         )
     except crud.CheckOutChangedError as e:
         raise _changed() from e
@@ -429,7 +424,7 @@ async def check_out(
             401: _DOOR_SHUT,
             403: _READ_ONLY,
             404: "The Ereignis or the person does not exist.",
-            409: "The person is not available, or the plan changed meanwhile.",
+            409: "The person is not available.",
             422: _ONE_DOOR,
         }
     ),
@@ -448,8 +443,7 @@ async def set_plan(
 
     Two doors like check-in: the link's token (somebody giving their own «bis 22:00» at the
     door) or an editor session with `event_id` (the KP, from a radio message). Only the
-    fields sent change; null clears one. `expected` is the Appell's guard: 409 when the plan is
-    not that one any more. Broadcasts the same `personnel_update` as a tick,
+    fields sent change; null clears one. Broadcasts the same `personnel_update` as a tick,
     so the Appell and the pickers show the new time without a reload.
     """
     event_id, current_user = await _resolve_event_and_actor(
@@ -460,17 +454,14 @@ async def set_plan(
         db=db,
     )
 
-    try:
-        person = await crud.set_attendance_plan(
-            db=db,
-            event_id=event_id,
-            personnel_id=personnel_id,
-            plan=plan,
-            current_user=current_user,
-            request=request,
-        )
-    except crud.CheckOutChangedError as e:
-        raise _changed() from e
+    person = await crud.set_attendance_plan(
+        db=db,
+        event_id=event_id,
+        personnel_id=personnel_id,
+        plan=plan,
+        current_user=current_user,
+        request=request,
+    )
 
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)

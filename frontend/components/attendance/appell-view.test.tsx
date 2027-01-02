@@ -16,13 +16,14 @@ const api = vi.hoisted(() => ({
   correctAttendanceTimesOfMany: vi.fn(),
   setAttendancePlan: vi.fn(),
   checkOutAllPersonnel: vi.fn(),
+  createPersonnel: vi.fn(),
   getEventDiveraResponses: vi.fn(),
 }))
 vi.mock('@/lib/api-client', async () => ({ ApiError: (await import('@/lib/api/types')).ApiError, apiClient: api }))
 vi.mock('@/lib/websocket-client', () => ({
   wsClient: { on: () => () => {}, getStatus: () => 'connected', onStatusChange: () => () => {} },
 }))
-const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }))
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }))
 vi.mock('sonner', () => ({ toast }))
 // The board: person 3 is crew of Einsatz 12.
 vi.mock('@/lib/contexts/operations-context', () => ({
@@ -70,7 +71,11 @@ function person(index: number, overrides: Partial<ApiPersonnelListItem> = {}): A
     ...overrides,
   }
 }
+const ADD = 'Neue Person hinzufügen'
+const NAME = 'Name eingeben …'
 const here = { checked_in: true, checked_in_at: START }
+/** The whole record the operator saw: the guard of every write. */
+const seen = (stints: { checked_in_at: string; checked_out_at: string | null }[]) => ({ stints, planned_from: null, planned_until: null })
 const answer = (row: ApiPersonnelListItem, patch: Partial<ApiPersonnelListItem>): ApiCheckInResponse => ({ ...row, ...patch, changed: true })
 
 /** Each test is its own Ereignis, with its own roster read. */
@@ -108,11 +113,17 @@ describe('the Appell page', () => {
     // No answer yet: the row is ticked, and the header counts it.
     expect(rowOf('p-07').dataset.state).toBe('present')
     expect(screen.getByText(/21 anwesend/)).toBeInTheDocument()
-    expect(api.checkInPersonnelForEvent).toHaveBeenCalledWith('p-07', 'ev-1', { fromStart: true, expected: [], origin: expect.any(String) })
+    expect(api.checkInPersonnelForEvent).toHaveBeenCalledWith('p-07', 'ev-1', { fromStart: true, expected: seen([]), origin: expect.any(String) })
     expect([...renders.keys()]).toEqual(['p-07'])
+    // One write per person at a time, and it shows: the row says so and takes no tap.
+    expect(within(rowOf('p-07')).getByText('speichert …')).toBeInTheDocument()
+    within(rowOf('p-07')).getAllByRole('button').forEach((button) => expect(button).toBeDisabled())
+    tick('p-07')
+    expect(api.checkOutPersonnelForEvent).not.toHaveBeenCalled()
 
     land(answer(people[6], here))
-    await waitFor(() => expect(within(rowOf('p-07')).getByText(/seit/)).toBeInTheDocument())
+    await waitFor(() => expect(within(rowOf('p-07')).queryByText('speichert …')).toBeNull())
+    expect(within(rowOf('p-07')).getByText(/seit/)).toBeInTheDocument()
     // The answer renders the same row again and no other; the list is not read again.
     expect([...renders.keys()]).toEqual(['p-07'])
     expect(api.getEventCheckInList).toHaveBeenCalledTimes(1)
@@ -143,7 +154,7 @@ describe('the Appell page', () => {
     await waitFor(() => expect(rowOf('p-03').dataset.state).toBe('left'))
     expect(api.checkOutPersonnelForEvent).toHaveBeenCalledWith('p-03', expect.any(String), {
       onlyIfFree: false,
-      expected: [{ checked_in_at: START, checked_out_at: null }],
+      expected: seen([{ checked_in_at: START, checked_out_at: null }]),
       origin: expect.any(String),
     })
   })
@@ -175,7 +186,7 @@ describe('the Appell page', () => {
     expect(api.correctAttendanceTimes).toHaveBeenCalledWith(
       'p-01',
       expect.any(String),
-      { expected: [{ checked_in_at: START, checked_out_at: null }], stints: [{ checked_in_at: START, checked_out_at: clock.toISOString() }] },
+      { ...seen([{ checked_in_at: START, checked_out_at: clock.toISOString() }]), expected: seen([{ checked_in_at: START, checked_out_at: null }]) },
       { origin: expect.any(String) },
     )
 
@@ -193,29 +204,68 @@ describe('the Appell page', () => {
       [
         {
           personnel_id: 'p-01',
-          expected: [{ checked_in_at: START, checked_out_at: clock.toISOString() }],
-          stints: [{ checked_in_at: START, checked_out_at: null }],
+          ...seen([{ checked_in_at: START, checked_out_at: null }]),
+          expected: seen([{ checked_in_at: START, checked_out_at: clock.toISOString() }]),
         },
       ],
       { origin: expect.any(String) },
     )
   })
 
-  it('no answer: the row goes back and says «nicht gespeichert», and only the operator sends it again', async () => {
+  it('no answer: the row shows the server’s record and says «nicht gespeichert»; nothing is sent again', async () => {
     await openAppell([person(1), person(2)])
-    api.checkInPersonnelForEvent.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockReturnValue(new Promise(() => {}))
+    api.checkInPersonnelForEvent.mockRejectedValueOnce(new TypeError('Failed to fetch'))
 
     tick('p-01')
     expect(rowOf('p-01').dataset.state).toBe('present')
     await waitFor(() => expect(rowOf('p-01').dataset.state).not.toBe('present'))
     expect(within(rowOf('p-01')).getByText('nicht gespeichert')).toBeInTheDocument()
-    expect(screen.getByText('1 Person nicht gespeichert')).toBeInTheDocument()
     expect(toast.error).toHaveBeenCalledWith('Nicht gespeichert: Person 01')
+    // No draft is kept: the list is read, and the operator makes the edit again.
+    await waitFor(() => expect(api.getEventCheckInList).toHaveBeenCalledTimes(2))
     expect(api.checkInPersonnelForEvent).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'Nochmals speichern' })).toBeNull()
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Nochmals speichern' }))
-    expect(api.checkInPersonnelForEvent).toHaveBeenCalledTimes(2)
-    expect(rowOf('p-01').dataset.state).toBe('present')
+  it('a wheel stays open when its time was not taken: the person’s other write is still on its way', async () => {
+    const user = userEvent.setup()
+    await openAppell([person(1, here)])
+    api.checkOutPersonnelForEvent.mockReturnValue(new Promise(() => {}))
+    await user.click(screen.getByRole('button', { name: 'Zeiten von Person 01' }))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Bis / }))
+    const typed = await screen.findByTestId('wheel-typed')
+    await user.clear(typed)
+    await user.type(typed, '1900')
+
+    // The row is behind the sheet; its tick stands for a write that started elsewhere.
+    fireEvent.click(rowOf('p-01').querySelector('button')!)
+    expect(api.checkOutPersonnelForEvent).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByTestId('wheel-ok'))
+    expect(screen.getByTestId('wheel-ok')).toBeInTheDocument()
+    expect(api.correctAttendanceTimes).not.toHaveBeenCalled()
+  })
+
+  it('a guest is one request that adds and checks in; a failure says so and adds no row', async () => {
+    const user = userEvent.setup()
+    await openAppell([person(1)])
+    api.createPersonnel.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await user.click(screen.getByRole('button', { name: ADD }))
+    await user.type(screen.getByPlaceholderText(NAME), 'Gast Muster{Enter}')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Nicht gespeichert. Bitte nochmals versuchen.'))
+    expect(document.querySelectorAll('[data-person]')).toHaveLength(1)
+    expect(screen.getByPlaceholderText(NAME)).toHaveValue('Gast Muster')
+
+    const guest = person(99, { ...here, name: 'Gast Muster', checked_in_at: NOW })
+    api.createPersonnel.mockResolvedValue(guest)
+    // The form takes no second press for a moment after a submit.
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await user.type(screen.getByPlaceholderText(NAME), '{Enter}')
+    await waitFor(() => expect(rowOf('p-99').dataset.state).toBe('present'))
+    expect(api.createPersonnel).toHaveBeenLastCalledWith(
+      { name: 'Gast Muster', status: 'available', guest_event_id: expect.any(String) },
+      { checkIn: true, origin: expect.any(String) },
+    )
+    expect(api.checkInPersonnelForEvent).not.toHaveBeenCalled()
   })
 
   it('somebody else changed the person meanwhile: nothing is written, the row shows their record and says so', async () => {

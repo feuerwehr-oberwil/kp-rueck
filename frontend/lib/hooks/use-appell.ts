@@ -4,13 +4,14 @@
  * The Appell's roll-call for a page: `lib/appell-store.ts` bound to React and to the server.
  *
  * - The store lives for one visit of the page (the page keys it by Ereignis and signed-in user).
- *   It queues nothing, so nothing is sent after the page is left, after a sign-out or for
- *   another Ereignis. A write that is still on its way then is waited for; a «no» or a missing
- *   answer still reaches the operator as a toast.
+ *   Leaving closes it: it sends nothing after that. A write that is still on its way then is
+ *   waited for; a «no» or a missing answer still reaches the operator as a toast.
  * - The list is the shared roster read (`queryKeys.eventRoster`). Another device's change comes in
  *   through the socket bridge; this tab's own writes carry `TAB_ORIGIN`, so their echo reads
- *   nothing again (`lib/own-push.ts`) – the page applied the answer itself.
- * - Leaving the page reads the board and the roster once, because those echoes were skipped.
+ *   nothing again (`lib/own-push.ts`) – the page applied the answer itself. After a write
+ *   without an answer no echo is skipped any more.
+ * - Leaving the page reads the board and the roster once when the visit SENT a write, answered
+ *   or not, because those echoes were skipped.
  * - A tab that closes while a write is on its way asks first.
  * - ⌘Z / Ctrl+Z takes a step back, with Shift it redoes one. A text field keeps its own undo.
  */
@@ -22,7 +23,7 @@ import { apiClient } from '@/lib/api-client'
 import { AppellStore, type AppellHooks, type AppellSnapshot } from '@/lib/appell-store'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useOperations } from '@/lib/contexts/operations-context'
-import { TAB_ORIGIN } from '@/lib/own-push'
+import { skipOwnEcho, TAB_ORIGIN } from '@/lib/own-push'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
 
@@ -63,7 +64,14 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
   const readAgain = useEffectEvent(() => void queryClient.invalidateQueries({ queryKey, exact: true }))
   // The last ones stay after the page is left: a write that is answered late still says so.
   useEffect(() => {
-    store.hooks = { ...says, reload: readAgain }
+    store.hooks = {
+      ...says,
+      onUnsaved: (people) => {
+        skipOwnEcho(false)
+        says.onUnsaved(people)
+      },
+      reload: readAgain,
+    }
   }, [store, says])
 
   const catchUp = useEffectEvent(() => {
@@ -74,11 +82,14 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
   useEffect(() => {
     const writesAtOpen = store.writes
     const guard = (event: BeforeUnloadEvent) => {
-      if (store.getSnapshot().saving > 0) event.preventDefault()
+      if (store.getSnapshot().busy.size > 0) event.preventDefault()
     }
     window.addEventListener('beforeunload', guard)
+    store.closed = false
+    skipOwnEcho(true)
     return () => {
       window.removeEventListener('beforeunload', guard)
+      store.closed = true
       void store.settled().then(() => {
         if (store.writes !== writesAtOpen) catchUp()
       })

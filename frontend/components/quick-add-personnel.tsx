@@ -12,7 +12,10 @@ import { useTranslations } from 'next-intl'
 
 interface QuickAddPersonnelProps {
   /** Called after person is added - receives the new person data for optimistic update */
-  onPersonAdded: (newPerson?: { id: string; name: string; checked_in: boolean }) => Promise<void>
+  onPersonAdded?: (newPerson?: { id: string; name: string; checked_in: boolean }) => Promise<void>
+  /** The surface adds the person itself, in its own one step (the Appell: created and checked
+   *  in by one request). True: done, the form closes. False: not done – the surface said why. */
+  add?: (name: string) => Promise<boolean>
   /** Optional token for auto-check-in after creation */
   checkInToken?: string
   /** The Ereignis the person is added to. They become its GUEST, not a roster member:
@@ -31,6 +34,7 @@ interface QuickAddPersonnelProps {
 
 export function QuickAddPersonnel({
   onPersonAdded,
+  add,
   checkInToken,
   guestEventId,
   isNameTaken,
@@ -71,6 +75,13 @@ export function QuickAddPersonnel({
 
     setAddingPerson(true)
     try {
+      if (add) {
+        if (await add(trimmedName)) {
+          setNewPersonName('')
+          setShowAddForm(false)
+        }
+        return
+      }
       const newPerson: ApiPersonnelCreate = {
         name: newPersonName.trim(),
         status: 'available',
@@ -96,7 +107,7 @@ export function QuickAddPersonnel({
       setNewPersonName('')
       setShowAddForm(false)
       // Notify parent with the new person data for optimistic update
-      await onPersonAdded({
+      await onPersonAdded?.({
         id: createdPerson.id,
         name: createdPerson.name,
         checked_in: checkedIn

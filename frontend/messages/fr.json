@@ -2786,7 +2786,6 @@
       "pageTitle": "Appel",
       "timesOf": "Heures de {name}",
       "unsyncedRow": "non enregistré",
-      "unsynced": "{count, plural, one {# personne non enregistrée} other {# personnes non enregistrées}}",
       "undo": "Annuler",
       "redo": "Rétablir",
       "onlyPresent": "Présents seulement",
@@ -2816,7 +2815,8 @@
       "changedStep": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré.",
       "notSaved": "Non enregistré : {names}",
       "notSavedStep": "Non enregistré. Veuillez réessayer.",
-      "retryUnsaved": "Enregistrer à nouveau"
+      "savingRow": "enregistrement …",
+      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié, car changé entre-temps par quelqu’un d’autre : {names}"
     },
     "diveraIncoming": {
       "title": "En route ({count})",

@@ -25,8 +25,11 @@ export type ApiAttendancePlan = { planned_from?: string | null; planned_until?: 
 
 /** One «von – bis» of the Appell's pencil; no departure while the person is here. */
 export type ApiAttendanceTimes = { checked_in_at: string; checked_out_at: string | null }
-/** One person's part of `correctAttendanceTimesOfMany`. */
-export type ApiAttendanceTimesOfPerson = { personnel_id: string; expected: ApiAttendanceTimes[]; stints: ApiAttendanceTimes[] }
+/** A person's whole attendance at one Ereignis as the Appell shows it: every stint, oldest first,
+ *  and the plan. The ONE guard of every Appell write (`expected`), and what its record write stores. */
+export type ApiAttendanceRecord = { stints: ApiAttendanceTimes[]; planned_from: string | null; planned_until: string | null }
+/** The Appell's record write: the record to store, and the one it showed when the edit was opened. */
+export type ApiAttendanceWrite = ApiAttendanceRecord & { expected: ApiAttendanceRecord }
 
 /** The roll-call header's numbers (`GET /api/personnel/check-in/stats`). */
 export type ApiCheckInStats = Out<'CheckInStats'>

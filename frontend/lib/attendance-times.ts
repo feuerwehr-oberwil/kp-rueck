@@ -3,7 +3,7 @@
  * (`components/attendance/stints-sheet.tsx`) and its store writes (`lib/appell-store.ts`).
  */
 
-import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
+import type { ApiAttendanceRecord, ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
 
 /** Every stint, oldest first, the current one last. Empty for somebody who never came. */
 export function attendanceTimes(
@@ -28,6 +28,24 @@ export function withStints<T extends Pick<ApiPersonnelListItem, 'checked_in' | '
       .slice(0, -1)
       .map((stint) => ({ checked_in_at: stint.checked_in_at, checked_out_at: stint.checked_out_at ?? stint.checked_in_at })),
   }
+}
+
+type RecordFields = Pick<ApiPersonnelListItem, 'checked_in' | 'checked_in_at' | 'checked_out_at' | 'earlier_stints' | 'planned_from' | 'planned_until'>
+
+/** The person's whole attendance record: the stints and the plan. The guard of every Appell write. */
+export function recordOf(person: Omit<RecordFields, 'checked_in'>): ApiAttendanceRecord {
+  return { stints: attendanceTimes(person), planned_from: person.planned_from ?? null, planned_until: person.planned_until ?? null }
+}
+
+/** `person` with `record` as its whole record. */
+export function withRecord<T extends RecordFields>(person: T, record: ApiAttendanceRecord): T {
+  return withStints({ ...person, planned_from: record.planned_from, planned_until: record.planned_until }, record.stints)
+}
+
+/** The same record: the stints instant for instant, and the plan. */
+export function sameRecord(a: ApiAttendanceRecord, b: ApiAttendanceRecord): boolean {
+  const at = (iso: string | null) => (iso === null ? null : new Date(iso).getTime())
+  return sameStints(a.stints, b.stints) && at(a.planned_from) === at(b.planned_from) && at(a.planned_until) === at(b.planned_until)
 }
 
 /** The same stints, instant for instant. */

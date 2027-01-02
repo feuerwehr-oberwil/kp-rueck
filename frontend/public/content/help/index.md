@@ -528,10 +528,12 @@ Zurück zum Board geht es über die Navigation.
   wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:
   *nicht anwesend → anwesend → gegangen* → wieder *anwesend* (ein neuer Aufenthalt).
 - **Jeder Klick gilt sofort.** Die Zeile ändert sich, bevor der Server geantwortet hat;
-  jede Änderung geht sofort als eine Anfrage an den Server. Kam keine Antwort, ist die
-  Änderung **nicht gespeichert**: die Zeile springt zurück und zeigt «nicht gespeichert»,
-  über der Liste steht «Nochmals speichern». Von selbst wird nichts nachgeschickt. Lehnt
-  der Server eine Änderung ab, springt die Zeile zurück und eine Meldung sagt es.
+  jede Änderung geht sofort als eine Anfrage an den Server. Bis die Antwort da ist, steht
+  in der Zeile «speichert …», und diese Person nimmt solange keine zweite Änderung an. Kam
+  keine Antwort, ist die Änderung **nicht gespeichert**: die Zeile zeigt wieder den Stand
+  des Servers und «nicht gespeichert». Von selbst wird nichts nachgeschickt – mach die
+  Änderung noch einmal. Lehnt der Server eine Änderung ab, springt die Zeile zurück und
+  eine Meldung sagt es.
 - **Zwei am selben Appell.** Hat inzwischen jemand anders dieselbe Person geändert (ein
   zweites Gerät, der Check-in-Link), wird deine Änderung nicht gespeichert: die Zeile
   zeigt den Stand des anderen, und eine Meldung nennt die Person. Nichts wird
@@ -543,8 +545,9 @@ Zurück zum Board geht es über die Navigation.
   als neue Person erfasst wird, behält die echte Uhrzeit.
 - **Rückgängig:** ↶ über der Liste nimmt den letzten Schritt zurück, ↷ stellt ihn direkt
   danach wieder her, auch mit ⌘Z / Ctrl+Z. Zurückgenommen wird genau, was der Schritt
-  geändert hat. Hat inzwischen jemand anders die Person geändert, bleibt ihr Stand, und
-  eine Meldung sagt es. Die Schritte gelten, solange du im Appell bleibst.
+  geändert hat, auch eine geplante Zeit. Hat inzwischen jemand anders eine der Personen
+  geändert, bleibt deren Stand; die Meldung sagt, wie viele zurückgesetzt wurden und wer
+  nicht. Die Schritte gelten, solange du im Appell bleibst.
 - Nach einem Klick auf einen Suchtreffer ist die Suche wieder leer und bereit für den
   nächsten Namen. «Nur Anwesende» blendet alle anderen aus.
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen

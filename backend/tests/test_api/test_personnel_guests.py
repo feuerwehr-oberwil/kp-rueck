@@ -112,7 +112,13 @@ async def test_another_ereignis_cannot_assign_or_check_out_a_guest(
     assert (await editor_client.post(f"/api/events/{other_id}/special-functions/", json=reko)).status_code == 404
     assert (await editor_client.post(f"/api/personnel/check-in/{guest_id}/out?event_id={other_id}")).status_code == 404
     times = await editor_client.put(
-        f"/api/personnel/check-in/{guest_id}/times?event_id={other_id}", json={"expected": [], "stints": []}
+        f"/api/personnel/check-in/{guest_id}/times?event_id={other_id}",
+        json={
+            "expected": {"stints": [], "planned_from": None, "planned_until": None},
+            "stints": [],
+            "planned_from": None,
+            "planned_until": None,
+        },
     )
     assert times.status_code == 404
     # Its own Ereignis may.

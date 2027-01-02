@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,8 +10,9 @@ from .. import schemas
 from ..auth.dependencies import CurrentEditor, CurrentUser
 from ..crud import external_identities as identities_crud
 from ..crud import personnel as crud
+from ..crud import personnel_checkin as checkin_crud
 from ..database import get_db
-from ..models import Event, Personnel
+from ..models import Event, EventAttendance, Personnel
 from ..utils.answers import NO_EVENT, refusals
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_personnel_update
@@ -63,25 +64,42 @@ async def create_personnel(
     request: Request,
     background_tasks: BackgroundTasks,
     current_user: CurrentEditor,
+    check_in: bool = Query(False, description="The Appell's guest: also check the person in at `guest_event_id`, now."),
     db: AsyncSession = Depends(get_db),
 ) -> schemas.Personnel:
     """Create new personnel (editor only) – 409 when name + Kennung is already on the roster.
 
     With `guest_event_id` the person is a guest of that Ereignis: listed there only, never in
     the roster (the walk-in «Person hinzufügen»). 404 when that Ereignis does not exist.
+    `check_in` checks the guest in at that Ereignis in the same transaction, at the clock, and
+    the answer carries the attendance: one step, so no guest is left added but absent. 409 when
+    that Ereignis is archived – nobody is created then.
     """
     if personnel.guest_event_id is not None and await db.get(Event, personnel.guest_event_id) is None:
         raise HTTPException(status_code=404, detail=ErrorMessages.EVENT_NOT_FOUND)
+    if check_in and personnel.guest_event_id is None:
+        raise HTTPException(status_code=422, detail="check_in needs guest_event_id")
     try:
         new_personnel = await crud.create_personnel(db, personnel, current_user, request)
     except crud.PersonnelNameTakenError as exc:
         raise HTTPException(status_code=409, detail=exc.detail) from None
 
-    # Convert to Pydantic and broadcast WebSocket update. A brand-new person belongs to
-    # no Ereignis yet, so there is no attendance to report — the caller checks them in.
-    # No identity lookup either: only the Divera sync links people, never this route.
-    personnel_response = crud.to_personnel_schema(new_personnel, None)
-    background_tasks.add_task(broadcast_personnel_update, personnel_response.model_dump(mode="json"), "create")
+    attendance = None
+    if check_in and personnel.guest_event_id is not None:
+        await checkin_crud.check_in_personnel(db, personnel.guest_event_id, new_personnel.id, current_user, request)
+        attendance = await db.scalar(
+            select(EventAttendance).where(
+                EventAttendance.event_id == personnel.guest_event_id, EventAttendance.personnel_id == new_personnel.id
+            )
+        )
+
+    # No identity lookup: only the Divera sync links people, never this route. The push names
+    # the tab that wrote, so that tab reads nothing again for its own guest.
+    personnel_response = crud.to_personnel_schema(new_personnel, attendance)
+    pushed = personnel_response.model_dump(mode="json") | {
+        "origin": request.headers.get("x-kp-origin", "")[:64] or None
+    }
+    background_tasks.add_task(broadcast_personnel_update, pushed, "create")
 
     return personnel_response
 

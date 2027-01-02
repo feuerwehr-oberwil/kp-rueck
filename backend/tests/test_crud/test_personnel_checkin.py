@@ -28,6 +28,15 @@ from app.models import (
 )
 from app.utils.error_codes import DomainError
 
+
+def _record_write(
+    expected: list[schemas.AttendanceTimes], stints: list[schemas.AttendanceTimes]
+) -> schemas.AttendanceTimesUpdate:
+    """The Appell's record write without a plan: `stints`, guarded by the `expected` ones."""
+    seen = schemas.AttendanceRecord(stints=expected, planned_from=None, planned_until=None)
+    return schemas.AttendanceTimesUpdate(expected=seen, stints=stints, planned_from=None, planned_until=None)
+
+
 # ============================================
 # Fixtures
 # ============================================
@@ -695,7 +704,7 @@ class TestReturningMember:
         stints = [schemas.AttendanceTimes(checked_in_at=a, checked_out_at=b) for a, b in row.stints()]
         await checkin_crud.correct_attendance_times(
             **ids,
-            update=schemas.AttendanceTimesUpdate(expected=stints, stints=stints[:-1]),
+            update=_record_write(stints, stints[:-1]),
             current_user=test_user,
             request=mock_request,
         )
@@ -798,12 +807,12 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
                         db,
                         event_id,
                         person_id,
-                        schemas.AttendanceTimesUpdate(
-                            expected=[
+                        _record_write(
+                            [
                                 schemas.AttendanceTimes(checked_in_at=first[0], checked_out_at=first[1]),
                                 schemas.AttendanceTimes(checked_in_at=second, checked_out_at=None),
                             ],
-                            stints=[schemas.AttendanceTimes(checked_in_at=first[0], checked_out_at=first[1])],
+                            [schemas.AttendanceTimes(checked_in_at=first[0], checked_out_at=first[1])],
                         ),
                         user,
                         MagicMock(),

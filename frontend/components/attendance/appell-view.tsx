@@ -6,12 +6,14 @@
  * - A tap on a row ticks the person: shown at once, and sent at once as one write that the server
  *   takes only while the record is still the one shown (`lib/appell-store.ts`). The first tick
  *   of a person starts at the Ereignisbeginn, a return at the clock.
+ * - Every edit hands the store the person as shown when the edit OPENED (the tap, the question
+ *   about an assigned person, the wheel) – that record is the guard, never the latest row.
+ * - While a person's write is on its way the row says «speichert …» and takes no tap.
  * - The clock at the end of a row opens every stretch of the person (`StintsSheet`).
  * - ↶ and ↷ take every step back and redo it, ⌘Z / Ctrl+Z too.
  * - A change the server did not answer is NOT saved: the row shows the server's record again
- *   and «nicht gespeichert», and «Nochmals speichern» above the list makes the change again.
- *   One the server refused is put back and said in a toast – also when somebody else changed
- *   the person meanwhile.
+ *   and «nicht gespeichert», and the operator makes the change again. One the server refused is
+ *   put back and said in a toast – also when somebody else changed the person meanwhile.
  * - After a tap on a search hit the search clears and takes the keys again: name, tap, next name.
  *
  * ONE column, alphabetical, on every width: a roll-call is read from top to bottom, and a list
@@ -37,7 +39,7 @@ import { LoadingStatus } from '@/components/ui/shell-loader'
 import { useIsMobile } from '@/components/ui/use-mobile'
 import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
-import type { AppellHooks } from '@/lib/appell-store'
+import { neverHere, type AppellHooks } from '@/lib/appell-store'
 import { attendanceState, summarizeAttendance } from '@/lib/attendance'
 import { useOperations } from '@/lib/contexts/operations-context'
 import { useAppell } from '@/lib/hooks/use-appell'
@@ -48,7 +50,8 @@ import { usePersonMatcher } from '@/lib/hooks/use-person-matcher'
 const DOUBLE_TAP_MS = 300
 
 /** The check-out the Appell asks about first: the person is still bound. `stints` when it came
- *  from a «Bis» in the sheet, else the row's own check-out. */
+ *  from a «Bis» in the sheet, else the row's own check-out. `person` is the row as shown when
+ *  the question opened: the answer is a write on that record. */
 interface PendingOut {
   person: ApiPersonnelListItem
   where: string
@@ -63,17 +66,20 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   const [confirmOut, setConfirmOut] = useState<PendingOut | null>(null)
   const says = useMemo<Omit<AppellHooks, 'reload'>>(() => {
     const names = (people: ApiPersonnelListItem[]) => people.map((person) => person.name).join(', ')
+    // A toast names a few people; «Alle auschecken» is the whole crew.
+    const few = (people: ApiPersonnelListItem[]) => people.length > 0 && people.length <= 3 && people.every((person) => person.name)
     return {
       onRefused: (people, why) => {
-        if (why === 'changed') toast.error(people.length > 0 ? t('changed', { names: names(people) }) : t('changedStep'))
+        if (why === 'changed') toast.error(few(people) ? t('changed', { names: names(people) }) : t('changedStep'))
         // Shown free, bound after all: the server refused, the Appell asks.
         else if (why.code === 'person_still_assigned' && people.length === 1) setConfirmOut({ person: people[0], where: '' })
         else toast.error(t('writeFailed'), { description: ApiError.archivedReason(why) ?? why.message })
       },
-      onUnsaved: (people) => toast.error(people.length > 0 ? t('notSaved', { names: names(people) }) : t('notSavedStep')),
+      onUnsaved: (people) => toast.error(few(people) ? t('notSaved', { names: names(people) }) : t('notSavedStep')),
+      onPartial: (done, skipped) => toast.warning(t('partial', { count: done.length, names: names(skipped) })),
     }
   }, [t])
-  const { store, rows, unsaved, saving, canUndo, canRedo, loading, failed, reload } = useAppell(eventId, eventStart, says)
+  const { store, rows, busy, unsaved, canUndo, canRedo, loading, failed, reload } = useAppell(eventId, eventStart, says)
   const held = usePersonHeldLabels()
   const [search, setSearch] = useState('')
   const [onlyPresent, setOnlyPresent] = useState(false)
@@ -85,6 +91,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   const stats = useMemo(() => summarizeAttendance([...rows]), [rows])
   // Anybody with an attendance record – in now, or in and out again – is not «anrückend».
   const attendedIds = useMemo(() => new Set(rows.filter((row) => row.checked_in_at).map((row) => row.id)), [rows])
+  const listedIds = useMemo(() => new Set(rows.map((row) => row.id)), [rows])
   // The board's one person search (Grad, tags, functions, where the person is now). The board's
   // roster row carries the functions; the Appell row's name, Grad and tags win.
   const matchesPerson = usePersonMatcher()
@@ -107,12 +114,12 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
       lastTap.current.set(personId, tapped)
       const at = new Date().toISOString()
       if (attendanceState(person) !== 'present') {
-        store.act(personId, { kind: 'in', at, fromStart: true })
+        store.act(person, { kind: 'in', at, fromStart: true })
       } else {
         const where = held.get(personId)
         // Warn, then proceed – and never release the assignment behind their back.
         if (where) setConfirmOut({ person, where })
-        else store.act(personId, { kind: 'out', at, onlyIfFree: true })
+        else store.act(person, { kind: 'out', at, onlyIfFree: true })
       }
       // The hit is ticked: the next name can be typed.
       if (searchField.current?.value) {
@@ -124,19 +131,20 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   )
   const openTimes = useCallback((personId: string) => setTimesOf(personId), [])
 
-  /** A change from the sheet. A «Bis» on the running stretch is a check-out: it asks like one. */
-  const setStints = (person: ApiPersonnelListItem, stints: ApiAttendanceTimes[]) => {
-    const where = held.get(person.id)
-    const leaves = person.checked_in && stints.at(-1)?.checked_out_at != null
-    if (leaves && where) setConfirmOut({ person, where, stints })
-    else store.act(person.id, { kind: 'stints', stints })
+  /** A change from the sheet to `seen`, the person as the sheet showed them when the wheel
+   *  opened. A «Bis» on the running stretch is a check-out: it asks like one. */
+  const setStints = (seen: ApiPersonnelListItem, stints: ApiAttendanceTimes[]) => {
+    const where = held.get(seen.id)
+    const leaves = seen.checked_in && stints.at(-1)?.checked_out_at != null
+    if (!leaves || !where) return store.act(seen, { kind: 'set', stints })
+    setConfirmOut({ person: seen, where, stints })
+    return true
   }
 
-  /** The tick of somebody the list may not have yet – a guest just added, a name from Divera: the
-   *  list is read first, then it is the same guarded write as a tap on the row. */
-  const checkIn = async (personId: string, fromStart: boolean) => {
-    if (!store.row(personId)) await reload()
-    store.act(personId, { kind: 'in', at: new Date().toISOString(), fromStart })
+  /** «Anrückend» → present: the same one guarded write as a tap on the row. Somebody the list
+   *  does not show is checked in as «never here»; the answer is their row. */
+  const checkInFromDivera = async (personId: string) => {
+    store.act(store.row(personId) ?? neverHere(personId), { kind: 'in', at: new Date().toISOString(), fromStart: true })
   }
 
   const isNameTaken = (name: string) => rows.some((person) => person.name.trim().toLowerCase() === name.trim().toLowerCase())
@@ -145,10 +153,8 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   const quickAdd = (
     <div>
       <QuickAddPersonnel
-        // A guest comes now, not at the Ereignisbeginn.
-        onPersonAdded={async (added) => {
-          if (added) await checkIn(added.id, false)
-        }}
+        // One request makes the guest and checks them in, at the clock.
+        add={(name) => store.addGuest(name)}
         guestEventId={eventId}
         isNameTaken={isNameTaken}
       />
@@ -193,7 +199,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
               size="sm"
               className="ml-1 max-md:hidden"
               onClick={() => setConfirmOutAll(true)}
-              disabled={stats.present === 0 || saving > 0}
+              disabled={stats.present === 0 || busy.size > 0}
             >
               <LogOut className="size-3.5" />
               {t('checkOutAll')}
@@ -210,24 +216,19 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
               {t('onlyPresent')}
             </Button>
           </div>
-          {unsaved.size > 0 && (
-            <RetryNotice
-              tone="warning"
-              title={t('unsynced', { count: unsaved.size })}
-              label={t('retryUnsaved')}
-              // The operator's own step: each is a new write, guarded by the record shown now.
-              onRetry={() => {
-                for (const personId of unsaved) store.retry(personId)
-                return store.settled()
-              }}
-            />
-          )}
         </div>
 
         {/* Who Divera says is coming, above the roll-call. Out of the way while a search narrows
             the list: that is a different question, and the name is below anyway. */}
         {!loading && !search.trim() && (
-          <DiveraIncomingBlock eventId={eventId} attendedIds={attendedIds} canCheckIn onCheckIn={(personId) => checkIn(personId, true)} className="mb-3" />
+          <DiveraIncomingBlock
+            eventId={eventId}
+            attendedIds={attendedIds}
+            listedIds={listedIds}
+            canCheckIn
+            onCheckIn={checkInFromDivera}
+            className="mb-3"
+          />
         )}
         {loading ? (
           <div className="flex justify-center py-6">
@@ -250,6 +251,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
                 person={person}
                 assignedAt={held.get(person.id) ?? null}
                 twoLines={isMobile}
+                busy={busy.has(person.id)}
                 unsynced={unsaved.has(person.id)}
                 onCycle={cycle}
                 onTimes={openTimes}
@@ -262,12 +264,13 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
 
       <StintsSheet
         person={sheetPerson}
+        busy={!!sheetPerson && busy.has(sheetPerson.id)}
         eventStart={eventStart}
         eventEnd={eventEnd}
         onOpenChange={(open) => !open && setTimesOf(null)}
         onStints={setStints}
-        onPlan={(person, plan) => store.act(person.id, { kind: 'plan', plan })}
-        onCheckIn={(person) => store.act(person.id, { kind: 'in', at: new Date().toISOString(), fromStart: true })}
+        onPlan={(seen, plan) => store.act(seen, { kind: 'set', ...plan })}
+        onCheckIn={(seen) => store.act(seen, { kind: 'in', at: new Date().toISOString(), fromStart: true })}
       />
 
       <CheckOutAssignedDialog
@@ -278,8 +281,8 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
         onConfirm={() => {
           if (!confirmOut) return
           const { person, stints } = confirmOut
-          store.act(person.id, stints ? { kind: 'stints', stints } : { kind: 'out', at: new Date().toISOString(), onlyIfFree: false })
-          setConfirmOut(null)
+          // Not taken while the person's write is on its way: the question stays.
+          if (store.act(person, stints ? { kind: 'set', stints } : { kind: 'out', at: new Date().toISOString(), onlyIfFree: false })) setConfirmOut(null)
         }}
       />
 

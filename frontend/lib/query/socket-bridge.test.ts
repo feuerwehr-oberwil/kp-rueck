@@ -29,7 +29,7 @@ const socket = vi.hoisted(() => {
 })
 vi.mock('@/lib/websocket-client', () => ({ wsClient: socket }))
 
-import { TAB_ORIGIN } from '@/lib/own-push'
+import { skipOwnEcho, TAB_ORIGIN } from '@/lib/own-push'
 import { makeQueryClient } from './client'
 import { queryKeys } from './keys'
 import { bridgeSocketToQueries } from './socket-bridge'
@@ -90,6 +90,13 @@ describe('bridgeSocketToQueries', () => {
     // Another screen's change, and another tab's, still comes in.
     socket.emit('personnel_update', { action: 'checkin', data: { id: 'p-1', origin: 'tab-of-somebody-else' } })
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+
+    // A write of this tab got no answer: the page does not know what the server has, so the
+    // echo is read like any push.
+    skipOwnEcho(false)
+    socket.emit('personnel_update', { action: 'checkin', data: { id: 'p-1', origin: TAB_ORIGIN } })
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+    skipOwnEcho(true)
     stop()
   })
 

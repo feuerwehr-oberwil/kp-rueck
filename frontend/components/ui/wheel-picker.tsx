@@ -118,7 +118,8 @@ export interface WheelTab {
   value?: string
   /** It is the value now: drawn pressed. */
   active?: boolean
-  onPick: () => void
+  /** False: the answer was not taken, and the wheel stays open. */
+  onPick: () => boolean | void
 }
 
 interface WheelPanelProps {
@@ -291,6 +292,7 @@ export function DateTimeField({
   shortcut,
   clear,
   note,
+  onOpen,
   disabled = false,
   className,
 }: {
@@ -301,7 +303,10 @@ export function DateTimeField({
   value: string | null
   /** Where the wheels of an empty field open (ISO). Default: now. */
   opensOn?: string | null
-  onCommit: (iso: string) => void
+  /** False: the time was not taken, and the wheel stays open. */
+  onCommit: (iso: string) => boolean | void
+  /** The wheel opens: the moment an edit captures what it is made on. */
+  onOpen?: () => void
   days: readonly Date[]
   token?: TimeToken
   shortcut?: WheelTab
@@ -319,8 +324,7 @@ export function DateTimeField({
     tab && {
       ...tab,
       onPick: () => {
-        setOpen(false)
-        tab.onPick()
+        if (tab.onPick() !== false) setOpen(false)
       },
     }
 
@@ -345,7 +349,14 @@ export function DateTimeField({
   const spoken = token ? [token.label, token.value].filter(Boolean).join(' ') : valid && at ? `${at.toLocaleDateString(locale)} ${formatTime(at, locale)}` : ''
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpen?.()
+        setOpen(next)
+      }}
+      modal
+    >
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -382,9 +393,8 @@ export function DateTimeField({
           clear={closing(clear)}
           note={note}
           onCommit={(picked) => {
-            setOpen(false)
             const iso = pickedIso(picked, value)
-            if (iso !== value) onCommit(iso)
+            if (iso === value || onCommit(iso) !== false) setOpen(false)
           }}
         />
       </PopoverContent>
