@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import (
+    AwareDatetime,
     BaseModel,
     BeforeValidator,
     ConfigDict,
@@ -78,6 +79,9 @@ class EventUpdate(BaseModel):
     rueckmeldung_elz: ReportLine | None = None
     partner: ReportLine | None = None
     kurzbericht: ReportText | None = None
+    # When the station's work ended, printed as «Einsatzende»; null takes it away. Not before
+    # the Ereignis began (the route refuses it).
+    einsatzende: AwareDatetime | None = None
 
     _not_null = field_validator("name", "training_flag", "auto_attach_divera", "start_panel_closed")(reject_null)
 
@@ -110,6 +114,8 @@ class EventResponse(EventBase):
     rueckmeldung_elz: str | None = None
     partner: str | None = None
     kurzbericht: str | None = None
+    # Typed for the Einsatztagebuch too; a time, so every reader gets it.
+    einsatzende: datetime | None = None
 
     def for_reader(self, *, staff: bool) -> "EventResponse":
         """The Ereignis as a reader gets it: names of people (who archived it, the values

@@ -565,3 +565,28 @@ class TestNothingIsLost:
             ("02:30", ["vor der Umstellung"]),
             ("02:30", ["eine Stunde später"]),
         ]
+
+
+class TestEinsatzende:
+    """One end on the paper: the typed Einsatzende, else the archive time, else the pen."""
+
+    def _box(self, event: Event) -> str:
+        text = _flat(build_event_report_pdf(_data(event, []), "u", home_city="Testdorf"))
+        return text
+
+    def test_the_typed_einsatzende_prints_in_place_of_the_archive_time(self) -> None:
+        text = self._box(_event(archived_at=at(20), einsatzende=at(21, 30, day=1)))
+        assert "Einsatzende: 02.06.2026 23:30" in text
+        assert "Ereignisende" not in text and "01.06.2026 22:00" not in text
+        # The Einsatzleiter signs for the day the work ended.
+        assert "Ort, Datum: Testdorf, 02.06.2026" in text
+
+    def test_without_one_the_archive_time_prints(self) -> None:
+        text = self._box(_event(archived_at=at(20)))
+        assert "Einsatzende: 01.06.2026 22:00" in text
+        assert "Ort, Datum: Testdorf, 01.06.2026" in text
+
+    def test_a_running_ereignis_without_one_has_a_line_for_the_pen(self) -> None:
+        text = self._box(_event())
+        assert "Einsatzende: Einsatzleiter:" in text
+        assert "laufend" not in text

@@ -481,6 +481,9 @@ class Event(Base):
     rueckmeldung_elz: Mapped[str | None] = mapped_column(String(255), nullable=True)
     partner: Mapped[str | None] = mapped_column(String(255), nullable=True)
     kurzbericht: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # When the work of the station ended, typed for the Einsatztagebuch: the last Einsatz is
+    # closed before the cleaning up is done. Printed only; nothing counts hours from it.
+    einsatzende: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)

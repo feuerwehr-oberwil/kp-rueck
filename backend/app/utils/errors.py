@@ -26,6 +26,7 @@ class ErrorMessages:
     INCIDENT_NOT_FOUND = "Einsatz nicht gefunden"
     REPORT_NOT_FOUND = "Bericht nicht gefunden"
     EVENT_NOT_FOUND = "Ereignis nicht gefunden"
+    EINSATZENDE_BEFORE_BEGIN = "Das Einsatzende liegt vor dem Beginn des Ereignisses"
     PERSONNEL_NOT_FOUND = "Personal nicht gefunden"
     USER_NOT_FOUND = "Benutzer nicht gefunden"
     AUFTRAG_NOT_FOUND = "Auftrag nicht gefunden"

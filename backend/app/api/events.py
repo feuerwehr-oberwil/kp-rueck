@@ -160,7 +160,14 @@ async def update_event(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
 ) -> schemas.EventResponse:
-    """Update an event (editor only)."""
+    """Update an event (editor only). An Einsatzende before the Ereignis began is refused (422)."""
+    current = await crud.get_event_by_id(db, event_id)
+    if not current:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    if event_data.einsatzende is not None and event_data.einsatzende < current.created_at:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=ErrorMessages.EINSATZENDE_BEFORE_BEGIN
+        )
     event = await crud.update_event(db, event_id, event_data)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)

@@ -485,8 +485,7 @@ class TestCollectAndBuild:
         pdf_bytes = build_event_report_pdf(data, generated_by="u")
         text = _extract_text(pdf_bytes)
         assert "Ereignisbeginn" in text
-        assert "Ereignisende" in text
-        assert "laufend" not in text  # archived -> concrete end date, not "laufend"
+        assert "Einsatzende" in text
 
 
 # ============================================

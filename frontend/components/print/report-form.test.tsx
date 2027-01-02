@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
+import { toLocalInput } from '@/lib/attendance-times'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const mocks = vi.hoisted(() => ({
@@ -21,10 +22,12 @@ vi.mock('@/lib/contexts/standby-context', () => ({
 }))
 vi.mock('./event-export', () => ({ downloadEventExport: mocks.download }))
 
-import { changedValues } from './report-form'
+import { changedEnd, changedValues } from './report-form'
 import { useReportExport } from './use-report-export'
 
-const EMPTY = { einsatzleiter: null, rueckmeldung_elz: null, partner: null, kurzbericht: null }
+const EMPTY = { einsatzleiter: null, rueckmeldung_elz: null, partner: null, kurzbericht: null, einsatzende: null }
+/** An archived Ereignis: begun at 08:00 UTC, archived at 20:00 UTC. */
+const ARCHIVED = { ...EMPTY, created_at: '2026-06-01T08:00:00Z', archived_at: '2026-06-01T20:00:00Z' }
 
 function Menu() {
   const { requestReport, reportForm } = useReportExport()
@@ -132,6 +135,53 @@ describe('«Einsatztagebuch (PDF)»', () => {
     expect(await screen.findByText(/nicht gespeichert – kein PDF erstellt/)).toBeInTheDocument()
     expect(screen.getByLabelText('Kurzbericht')).toHaveValue('Keller gepumpt')
   })
+})
+
+describe('the Einsatzende in the form', () => {
+  const field = () => screen.findByLabelText('Einsatzende')
+
+  it('starts with the archive time and saves nothing while it is left so', async () => {
+    mocks.getEvent.mockResolvedValue(ARCHIVED)
+    const user = await openForm()
+
+    expect(await field()).toHaveValue(toLocalInput(ARCHIVED.archived_at))
+    await user.click(screen.getByRole('button', { name: 'PDF erstellen' }))
+
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledOnce())
+    expect(mocks.updateEvent).not.toHaveBeenCalled()
+  })
+
+  it('shows the stored one and saves a later time that was typed', async () => {
+    mocks.getEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-01T22:00:00Z' })
+    mocks.updateEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-02T01:30:00Z' })
+    const user = await openForm()
+
+    expect(await field()).toHaveValue(toLocalInput('2026-06-01T22:00:00Z'))
+    fireEvent.change(await field(), { target: { value: toLocalInput('2026-06-02T01:30:00Z') } })
+    await user.click(screen.getByRole('button', { name: 'Speichern und PDF erstellen' }))
+
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledOnce())
+    expect(mocks.updateEvent).toHaveBeenCalledWith('ev-1', { einsatzende: '2026-06-02T01:30:00.000Z' })
+  })
+
+  it('refuses a time before the Ereignis began, says why and saves nothing', async () => {
+    mocks.getEvent.mockResolvedValue(ARCHIVED)
+    await openForm()
+
+    fireEvent.change(await field(), { target: { value: toLocalInput('2026-06-01T07:59:00Z') } })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Das Einsatzende liegt vor dem Beginn des Ereignisses')
+    expect(screen.getByRole('button', { name: 'Speichern und PDF erstellen' })).toBeDisabled()
+    expect(mocks.updateEvent).not.toHaveBeenCalled()
+  })
+})
+
+it('changedEnd compares moments, and an emptied field takes the Einsatzende away', () => {
+  expect(changedEnd('2026-06-01T20:00:00Z', undefined)).toBeNull()
+  // The same minute typed back: the server's spelling of it is no change.
+  expect(changedEnd('2026-06-01T20:00:00+00:00', '2026-06-01T20:00:00.000Z')).toBeNull()
+  expect(changedEnd('2026-06-01T20:00:00Z', '')).toEqual({ einsatzende: null })
+  expect(changedEnd('', '')).toBeNull()
 })
 
 it('changedValues names only what differs, trimmed, and an emptied value as empty', () => {

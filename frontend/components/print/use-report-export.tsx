@@ -23,7 +23,7 @@ const ReportForm = lazySurface(() => import("./report-form").then((m) => m.Repor
  *
  * `requestReport(event)` opens the form for somebody who may edit THAT Ereignis – an editor or
  * admin, on the system that leads it (the page «Ereignisse» makes the paper of an Ereignis
- * that is not the open one): the four values, saved on the Ereignis, then the PDF. Everybody
+ * that is not the open one): its values, saved on the Ereignis, then the PDF. Everybody
  * else gets the PDF at once. Render `reportForm`
  * once beside the menu. `pendingId` is the Ereignis whose PDF is being made without the form.
  */

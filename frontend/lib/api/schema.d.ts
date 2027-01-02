@@ -1277,7 +1277,7 @@ export interface paths {
         get: operations["get_event_api_events__event_id__get"];
         /**
          * Update Event
-         * @description Update an event (editor only).
+         * @description Update an event (editor only). An Einsatzende before the Ereignis began is refused (422).
          */
         put: operations["update_event_api_events__event_id__put"];
         post?: never;
@@ -8409,6 +8409,8 @@ export interface components {
             partner?: string | null;
             /** Kurzbericht */
             kurzbericht?: string | null;
+            /** Einsatzende */
+            einsatzende?: string | null;
             /**
              * Active Until
              * Format: date-time
@@ -8564,6 +8566,8 @@ export interface components {
             partner?: string | null;
             /** Kurzbericht */
             kurzbericht?: string | null;
+            /** Einsatzende */
+            einsatzende?: string | null;
         };
         /**
          * ExcelImportDeletions

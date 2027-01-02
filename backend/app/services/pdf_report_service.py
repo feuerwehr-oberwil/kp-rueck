@@ -46,7 +46,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import Incident, IncidentGroupAssignment, SchadenplatzReport
+from ..models import Event, Incident, IncidentGroupAssignment, SchadenplatzReport
 from ..schemas.incidents import IncidentNote
 from ..schemas.journal import JournalEntryOut
 from . import report_paper as paper
@@ -639,7 +639,7 @@ def _sheet(data: EventReportData, home_city: str) -> _Sheet:
         if inc_id in begin
     }
     arrivals = _gps_arrivals(data)
-    moments: list[datetime | None] = [event.created_at, event.archived_at]
+    moments: list[datetime | None] = [event.created_at, event.archived_at, event.einsatzende]
     moments += [at for inc in data.incidents for at in (inc.created_at, inc.completed_at)]
     moments += begin.values()
     moments += [row.occurred_at for row in data.journal]
@@ -713,6 +713,12 @@ def build_journal_entries(data: EventReportData, home_city: str = "") -> list[Jo
 # ---------------------------------------------------------------------------
 
 
+def _einsatzende(event: Event) -> datetime | None:
+    """The one end the paper prints: the Einsatzende somebody typed, else when the Ereignis
+    was archived, else none yet."""
+    return event.einsatzende or event.archived_at
+
+
 def _typed_or_lines(value: str | None, lines: int, sheet: _Sheet) -> list[Flowable]:
     """A value somebody typed on the Ereignis, or `lines` dotted lines for the pen."""
     text = _text(value)
@@ -743,7 +749,9 @@ def _s_box(sheet: _Sheet) -> list[Flowable]:
     out = sum(1 for inc in data.incidents if sheet.went_out(inc))
     count = LABELS["box_incidents_out"].format(total=len(data.incidents), out=out) if data.incidents else "0"
     fleet = sorted({use.name for uses in sheet.vehicles.values() for use in uses})
-    end = _fmt_dt(event.archived_at) if event.archived_at else LABELS["event_end_ongoing"]
+    ended = _einsatzende(event)
+    # No end yet: a line for the pen, as the other empty values.
+    end = _fmt_dt(ended) if ended else ""
     rows = [
         [
             paper.FormField(LABELS["box_kind"], ", ".join(kinds) or LABELS["none"], w=0.5, max_lines=paper.ALL_LINES),
@@ -953,10 +961,11 @@ def _s_reaction(sheet: _Sheet) -> list[Flowable]:
 def _s_sign(sheet: _Sheet, kommandant: str) -> list[Flowable]:
     """Ort, Datum and a line to sign for Einsatzleiter and Kommandant – the two roles and the
     order of the KP Front Einsatzrapport. A typed Einsatzleiter and the configured Kommandant
-    are printed at their lines; the Einsatzleiter's line names the day the Ereignis ended."""
+    are printed at their lines; the Einsatzleiter's line names the day of the Einsatzende."""
     event = sheet.data.event
     town = sheet.home_city.split(",")[0].strip()
-    ended = _as_utc(event.archived_at).astimezone(LOCAL_TZ).strftime("%d.%m.%Y") if event.archived_at else ""
+    end = _einsatzende(event)
+    ended = _as_utc(end).astimezone(LOCAL_TZ).strftime("%d.%m.%Y") if end else ""
     place_date = LABELS["signature_place_date"]
     rows = [
         [

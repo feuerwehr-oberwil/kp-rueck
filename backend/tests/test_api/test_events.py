@@ -8,7 +8,7 @@ Tests cover:
 - Incident count tracking
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -1240,3 +1240,37 @@ async def test_a_one_line_value_for_the_einsatztagebuch_is_stored_on_one_line(
     assert (await editor_client.put(f"/api/events/{test_event.id}", json={"partner": "\n" * 100})).json()[
         "partner"
     ] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_the_einsatzende_is_typed_later_than_the_archive_time_and_taken_away(
+    editor_client: AsyncClient, db_session: AsyncSession, test_event: Event
+):
+    """Cleaning up goes on after the Ereignis was archived: a later Einsatzende is stored."""
+    test_event.archived_at = test_event.created_at + timedelta(hours=3)
+    await db_session.commit()
+    url = f"/api/events/{test_event.id}"
+    later = test_event.archived_at + timedelta(hours=2)
+
+    typed = await editor_client.put(url, json={"einsatzende": later.isoformat()})
+    assert typed.status_code == 200, typed.text
+    assert datetime.fromisoformat(typed.json()["einsatzende"]) == later
+    # Another value saved alone leaves it.
+    assert (await editor_client.put(url, json={"partner": "Förster"})).json()["einsatzende"] is not None
+    assert (await editor_client.put(url, json={"einsatzende": None})).json()["einsatzende"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_an_einsatzende_before_the_ereignis_began_is_refused(editor_client: AsyncClient, test_event: Event):
+    url = f"/api/events/{test_event.id}"
+    refused = await editor_client.put(
+        url, json={"einsatzende": (test_event.created_at - timedelta(minutes=1)).isoformat(), "partner": "Förster"}
+    )
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "Das Einsatzende liegt vor dem Beginn des Ereignisses"
+    # Nothing of the refused request is stored.
+    assert (await editor_client.get(url)).json()["partner"] is None
+    # A time without a zone has two readings: refused too.
+    assert (await editor_client.put(url, json={"einsatzende": "2026-06-01T10:00:00"})).status_code == 422

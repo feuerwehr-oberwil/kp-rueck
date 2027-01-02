@@ -26,6 +26,7 @@ import { useGroups } from "@/lib/contexts/groups-context"
 import { findAuftragForStop } from "@/lib/kanban-utils"
 import { apiClient, type ApiPersonnelListItem, type ApiVehicle } from "@/lib/api-client"
 import { ShellLoader } from "@/components/ui/shell-loader"
+import { cn } from "@/lib/utils"
 
 /** What the thermal board snapshot contains. Sent to `POST /print/board`. */
 export interface ThermoPrintOptions {
@@ -70,22 +71,30 @@ function OptionRow({
 /** One output of the hub: heading, one-line hint, its own options and its own
  *  action. `action` is pinned to the bottom of the column so the print buttons
  *  of the option-carrying columns line up; a column without options (Export)
- *  just puts its buttons in `children` and stays top-aligned. */
+ *  just puts its buttons in `children` and stays top-aligned. `className`
+ *  places the column in the phone's stack. */
 function OutputColumn({
   icon: Icon,
   heading,
   hint,
   children,
   action,
+  className,
 }: {
   icon: typeof Printer
   heading: string
   hint: string
   children?: ReactNode
   action?: ReactNode
+  className?: string
 }) {
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-3 py-3 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0">
+    <section
+      className={cn(
+        "flex min-w-0 flex-1 flex-col gap-3 py-3 md:px-5 md:py-0 md:first:pl-0 md:last:pr-0",
+        className,
+      )}
+    >
       <div className="min-w-0">
         <h3 className="flex items-center gap-2 text-sm font-medium">
           <Icon className="size-3.5 shrink-0 text-muted-foreground" />
@@ -283,7 +292,7 @@ export function PrintHubSheet({
     setPrintOptions((prev) => ({ ...prev, [key]: value }))
   }
 
-  // «Einsatztagebuch (PDF)»: the form for its four values, then the PDF.
+  // «Einsatztagebuch (PDF)»: the form for its values, then the PDF.
   const { requestReport, reportForm } = useReportExport()
   const handleExport = async (kind: EventExportKind) => {
     if (!selectedEvent || exporting) return
@@ -376,7 +385,9 @@ export function PrintHubSheet({
               </OutputColumn>
             )}
 
+            {/* The last part of the phone's stack: no rule under it. */}
             <OutputColumn
+              className="max-md:border-b-0"
               icon={Printer}
               heading={t("optionsModal.title")}
               hint={t("optionsModal.description")}
@@ -461,9 +472,12 @@ export function PrintHubSheet({
             </OutputColumn>
 
             {/* Editor-only, exactly as in the Verwaltung → Export menu these
-                buttons mirror: a viewer never had a file export. */}
+                buttons mirror: a viewer never had a file export. On the phone
+                the files come first in the stack: the Einsatztagebuch is in
+                view when the sheet opens, above the option lists. */}
             {isEditor && (
               <OutputColumn
+                className="max-md:order-first max-md:border-b"
                 icon={FileText}
                 heading={t("hub.exportHeading")}
                 hint={t("hub.exportHint")}

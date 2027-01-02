@@ -37,6 +37,7 @@ const apiEvent = (overrides: Partial<ApiEvent>): ApiEvent => ({
   rueckmeldung_elz: null,
   partner: null,
   kurzbericht: null,
+  einsatzende: null,
   ...overrides,
 })
 const toEvent = ({ auto_attach_divera: _, ...e }: ApiEvent): Event => ({

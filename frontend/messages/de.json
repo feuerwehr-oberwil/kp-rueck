@@ -3631,6 +3631,7 @@
       "title": "Einsatztagebuch (PDF)",
       "description": "{name} – was du hier einträgst, steht gedruckt im Einsatztagebuch. Ein leeres Feld bleibt eine Linie zum Ausfüllen von Hand.",
       "fields": {
+        "einsatzende": "Einsatzende",
         "einsatzleiter": "Einsatzleiter",
         "rueckmeldungElz": "Rückmeldung ELZ",
         "partner": "Partner",
@@ -3639,6 +3640,7 @@
       "loading": "Angaben werden geladen …",
       "notLoaded": "Angaben nicht geladen",
       "notLoadedDetail": "Das PDF enthält, was gespeichert ist.",
+      "endBeforeBegin": "Das Einsatzende liegt vor dem Beginn des Ereignisses ({begin}).",
       "notSaved": "Angaben nicht gespeichert – kein PDF erstellt",
       "pdfFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "cancel": "Abbrechen",

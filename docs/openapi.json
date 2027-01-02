@@ -4456,7 +4456,7 @@
           "events"
         ],
         "summary": "Update Event",
-        "description": "Update an event (editor only).",
+        "description": "Update an event (editor only). An Einsatzende before the Ereignis began is refused (422).",
         "operationId": "update_event_api_events__event_id__put",
         "security": [
           {
@@ -34518,6 +34518,18 @@
             ],
             "title": "Kurzbericht"
           },
+          "einsatzende": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzende"
+          },
           "active_until": {
             "type": "string",
             "format": "date-time",
@@ -34853,6 +34865,18 @@
               }
             ],
             "title": "Kurzbericht"
+          },
+          "einsatzende": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Einsatzende"
           }
         },
         "type": "object",

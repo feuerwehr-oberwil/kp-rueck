@@ -35,8 +35,7 @@ LABELS: dict[str, str] = {
     # Under the box: what was typed on the Ereignis, or two lines for the pen.
     "event_summary_title": "Kurzbericht / durchgeführte Arbeiten",
     "event_begin": "Ereignisbeginn",
-    "event_end": "Ereignisende",
-    "event_end_ongoing": "laufend",
+    "event_end": "Einsatzende",
     "period_range": "{start} bis {end}",
     # «PDF erstellt», not «Erstellt am» — names WHAT was created at that clock,
     # so it cannot be misread as the event's own timestamp.
