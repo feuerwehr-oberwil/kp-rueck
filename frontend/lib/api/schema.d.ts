@@ -4413,7 +4413,8 @@ export interface paths {
          *     already a 400.
          *
          *     `mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)
-         *     happen in the same transaction: a refusal leaves no function and no check-in behind.
+         *     happen in the same transaction: a refusal leaves no function and no check-in behind. With
+         *     `check_in`, a person who is on the Einsatz already is checked in and keeps their row.
          */
         post: operations["assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post"];
         delete?: never;
@@ -29111,7 +29112,7 @@ export interface operations {
                     "application/json": components["schemas"]["AssignmentResponse"];
                 };
             };
-            /** @description The person is on this Einsatz already. The body cannot be read. */
+            /** @description The person is on this Einsatz already, and the request has no `check_in`. The body cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;

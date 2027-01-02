@@ -1137,7 +1137,7 @@ async def _join_as_reko(
     status_code=status.HTTP_201_CREATED,
     responses=refusals(
         {
-            400: "The person is on this Einsatz already.",
+            400: "The person is on this Einsatz already, and the request has no `check_in`.",
             404: "The Einsatz or the person does not exist.",
             409: (
                 f"The Einsatz is not on the board any more. {NOT_ASSIGNABLE}"
@@ -1165,7 +1165,8 @@ async def assign_reko_personnel(
     already a 400.
 
     `mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)
-    happen in the same transaction: a refusal leaves no function and no check-in behind.
+    happen in the same transaction: a refusal leaves no function and no check-in behind. With
+    `check_in`, a person who is on the Einsatz already is checked in and keeps their row.
     """
     try:
         # With the crew: replacing a Reko on a crew row releases it, which can promote one of them.
@@ -1187,7 +1188,7 @@ async def assign_reko_personnel(
     # A person has one active row on an Einsatz: as its Reko, in its crew, or a Reko row of a
     # person who does not hold the Reko function (the card does not draw that one as the Reko).
     on_the_einsatz = await db.scalar(
-        select(IncidentAssignment.id).where(
+        select(IncidentAssignment).where(
             IncidentAssignment.incident_id == incident_id,
             IncidentAssignment.resource_type == "personnel",
             IncidentAssignment.resource_id == assignment.personnel_id,
@@ -1195,6 +1196,10 @@ async def assign_reko_personnel(
         )
     )
     if on_the_einsatz is not None:
+        if assignment.check_in:
+            # The operator picked the person who is on the Einsatz and not checked in: the
+            # check-in above is the whole pick, the row stays as it is.
+            return schemas.AssignmentResponse.model_validate(on_the_einsatz)
         raise HTTPException(status_code=400, detail="Person ist diesem Einsatz bereits zugewiesen")
 
     # The Reko that the card draws now: the new one takes their place.
@@ -1366,15 +1371,18 @@ async def transfer_reko_assignments(
     event = await db.get(Event, event_id)
     if to_person is None or event is None:
         raise HTTPException(status_code=404, detail=ErrorMessages.NOT_FOUND)
-    # Read again under the locks: when the source's last open Reko was filed or released while
-    # the picker was open, there is nothing to hand over and nothing is written.
+    # What is handed over, read again under the locks: the source's active Rekos on the locked
+    # cards that are still open. A Reko filed or released while the request waited is not among
+    # them, and with none left nothing is written.
     held_now = await reko_assign_crud.get_reko_assignments_for_personnel(db, event_id, from_personnel_id)
-    if not any(
-        a["is_active_assignment"]
+    open_now = [
+        incident
+        for a in held_now
+        if a["is_active_assignment"]
         and (incident := locked.get(a["incident_id"])) is not None
         and incident.status in ("incoming", "reko")
-        for a in held_now
-    ):
+    ]
+    if not open_now:
         raise DomainError(ErrorCode.REKO_HANDOVER_NOTHING, "Die Person hat keine offenen Rekos mehr zum Übergeben.")
     try:
         await _join_as_reko(
@@ -1389,37 +1397,35 @@ async def transfer_reko_assignments(
     except special_functions_crud.PersonnelNotInEventError as e:
         raise HTTPException(status_code=404, detail=ErrorMessages.NOT_FOUND) from e
 
-    # Filter to only open assignments (incidents in reko status, not reko_done or later).
     # They join the new person's order at its end, in the order the old person had them.
     transferred: list[str] = []
     next_position = await reko_assign_crud.next_reko_position(db, event_id, to_personnel_id)
-    for assignment in assignments:
-        incident = locked.get(assignment["incident_id"])
-        if incident and incident.status in ("incoming", "reko"):
-            assignments_crud.ensure_assignable(to_person, event=event, incident=incident)
-            # Unassign old person
-            await reko_assign_crud.unassign_reko_personnel_from_incident(
-                db,
-                assignment["incident_id"],
-                from_personnel_id,
-                current_user=current_user,
-                request=request,
-                key_share=check_in,
-            )
-            # Assign new person — still a Reko auftrag, so it keeps the purpose
-            # (a handover that quietly turned into a crew row would land the new
-            # person with a Rapport the old one never owed).
-            db_assignment = IncidentAssignment(
-                incident_id=assignment["incident_id"],
+    for incident in open_now:
+        assignments_crud.ensure_assignable(to_person, event=event, incident=incident)
+        # Unassign old person
+        await reko_assign_crud.unassign_reko_personnel_from_incident(
+            db,
+            incident.id,
+            from_personnel_id,
+            current_user=current_user,
+            request=request,
+            key_share=check_in,
+        )
+        # Assign new person — still a Reko auftrag, so it keeps the purpose
+        # (a handover that quietly turned into a crew row would land the new
+        # person with a Rapport the old one never owed).
+        db.add(
+            IncidentAssignment(
+                incident_id=incident.id,
                 resource_type="personnel",
                 resource_id=to_personnel_id,
                 assigned_by=current_user.id if current_user else None,
                 purpose="reko",
                 reko_position=next_position,
             )
-            next_position += 1
-            db.add(db_assignment)
-            transferred.append(str(assignment["incident_id"]))
+        )
+        next_position += 1
+        transferred.append(str(incident.id))
 
     # Broadcast updates
     if background_tasks:

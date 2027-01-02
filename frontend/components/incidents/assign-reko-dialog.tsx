@@ -251,7 +251,10 @@ export function AssignRekoDialog({
   const tPick = useTranslations('common.personPick')
   const { personnel: allPersonnel, notCheckedIn, operations, formatLocation } = useOperations()
   const matchesPerson = usePersonMatcher()
-  const [personnel, setPersonnel] = useState<ApiAvailableRekoPersonnel[]>([])
+  /** What the server knows about the Reko people: how busy, how far. Who IS one comes from the board. */
+  const [loaded, setLoaded] = useState<ApiAvailableRekoPersonnel[]>([])
+  /** The operator ticked a tile themselves – the tick the dialog opens with is not a pick. */
+  const [explicit, setExplicit] = useState(false)
   const [currentlyAssignedId, setCurrentlyAssignedId] = useState<string | null>(null)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [pickMessage, setPickMessage] = useState<string | null>(null)
@@ -280,6 +283,30 @@ export function AssignRekoDialog({
   // recommendation between indistinguishable options would be arbitrary.
   /** A Reko person of the Ereignis who is not checked in (any more): the pick checks them in. */
   const absentIds = useMemo(() => new Set(notCheckedIn.map((person) => person.id)), [notCheckedIn])
+  const roster = useMemo(() => withNotCheckedIn(allPersonnel, notCheckedIn), [allPersonnel, notCheckedIn])
+  // The Reko people are the board's current function holders – the membership the candidate
+  // list uses too, so a function given or taken while the dialog is open moves a person from
+  // one list to the other. A holder the load does not know yet has no open work to show.
+  const personnel = useMemo(() => {
+    const holders = roster.filter((person) => person.isReko)
+    const known = loaded.filter((row) => holders.some((person) => person.id === row.personnel_id))
+    const fresh = holders
+      .filter((person) => !known.some((row) => row.personnel_id === person.id))
+      .map((person): ApiAvailableRekoPersonnel => ({
+        personnel_id: person.id,
+        name: person.name,
+        role: person.role ?? null,
+        assignment_count: 0,
+        open_count: 0,
+        done_count: 0,
+        open_assignments: [],
+        distance_m: null,
+        distance_source: null,
+      }))
+    return [...known, ...fresh]
+  }, [roster, loaded])
+  // The tick counts while its person is still listed.
+  const chosenRekoId = personnel.some((row) => row.personnel_id === chosenId) ? chosenId : null
   const recommendedId = useMemo(() => {
     const candidates = personnel.filter((p) => p.personnel_id !== currentlyAssignedId && !absentIds.has(p.personnel_id))
     if (candidates.length < 2) return null
@@ -301,9 +328,10 @@ export function AssignRekoDialog({
       const response = await apiClient.getAvailableRekoPersonnel(incidentId)
       if (load !== newestLoad.current) return
       setError(null)
-      setPersonnel(response.personnel)
+      setLoaded(response.personnel)
       setCurrentlyAssignedId(response.currently_assigned_id)
       setChosenId(response.currently_assigned_id)
+      setExplicit(false)
     } catch (err) {
       console.error('Failed to load Reko personnel:', err)
       if (load === newestLoad.current) setError(t('loadError'))
@@ -360,22 +388,26 @@ export function AssignRekoDialog({
    *  the same click. Nothing ticked is said above the list, never a greyed-out button. */
   const applyChoice = async () => {
     const candidate = (markMode || gate) ? mark.chosen : null
-    if (markMode ? !candidate : !candidate && !chosenId) {
+    if (markMode ? !candidate : !candidate && !chosenRekoId) {
       setPickMessage(tPick('noneChosen'))
       return
     }
     setBusy(true)
     try {
       if (candidate) await handleMarkAndAssign(candidate)
-      else if (chosenId === currentlyAssignedId) finishAssigned()
-      else if (chosenId) await handleAssign(chosenId)
+      // The current Reko stays – and is checked in when the operator picked them while they are not.
+      else if (chosenRekoId && chosenRekoId === currentlyAssignedId && !(explicit && absentIds.has(chosenRekoId))) finishAssigned()
+      else if (chosenRekoId) await handleAssign(chosenRekoId)
     } finally {
       setBusy(false)
     }
   }
 
   const choose = (personnelId: string) => {
-    setChosenId((current) => (current === personnelId ? null : personnelId))
+    // A tap on the tile the dialog opened with confirms it; after that a tap toggles.
+    const confirms = !explicit && chosenId === personnelId
+    setChosenId((current) => (current === personnelId && !confirms ? null : personnelId))
+    setExplicit(true)
     mark.clearChoice()
     setPickMessage(null)
   }
@@ -405,9 +437,8 @@ export function AssignRekoDialog({
   const gateQuery = mark.query.trim()
   const rekoHits = gateQuery
     ? personnel.filter((person) => {
-        // The board's roster row carries the tags; a Reko person the board has not loaded yet
-        // is still found by name and Grad.
-        const boardPerson = allPersonnel.find((p) => p.id === person.personnel_id)
+        // The board's roster row carries the tags.
+        const boardPerson = roster.find((p) => p.id === person.personnel_id)
         return matchesPerson({ ...boardPerson, id: person.personnel_id, name: person.name, role: person.role, isReko: true }, gateQuery)
       })
     : personnel
@@ -460,7 +491,7 @@ export function AssignRekoDialog({
           Icon: MapPin,
         } : null}
         single
-        checked={chosenId === person.personnel_id}
+        checked={chosenRekoId === person.personnel_id}
         current={isCurrent}
         disabled={busy}
         onClick={() => choose(person.personnel_id)}

@@ -606,6 +606,80 @@ async def test_a_reko_pick_with_check_in_does_not_wait_for_a_pendenz_on_its_card
             await db.commit()
 
 
+async def test_a_handover_leaves_a_reko_that_was_released_while_it_waited(board: Board):
+    # The handover reads the source's Rekos, then waits for a card another desk holds. That desk
+    # releases the source there: under the locks only the other Reko is left to hand over.
+    outgoing_id, incoming_id = uuid4(), uuid4()
+    async with board.sessions() as db:
+        db.add_all(
+            [
+                Personnel(id=outgoing_id, name="Alt Anna", status="available"),
+                Personnel(id=incoming_id, name="Neu Nina", status="available"),
+            ]
+        )
+        await db.flush()
+        db.add_all(
+            [
+                EventSpecialFunction(event_id=board.event_id, personnel_id=person_id, function_type="reko")
+                for person_id in (outgoing_id, incoming_id)
+            ]
+            + [
+                IncidentAssignment(
+                    incident_id=incident_id, resource_type="personnel", resource_id=outgoing_id, purpose="reko"
+                )
+                for incident_id in (board.loose_id, board.stop_id)
+            ]
+        )
+        for incident_id in (board.loose_id, board.stop_id):
+            incident = await db.get(Incident, incident_id)
+            assert incident is not None
+            incident.status = "reko"
+        await db.commit()
+    try:
+        async with board.sessions() as releasing, board.sessions() as handing:
+            await releasing.execute(select(Incident.id).where(Incident.id == board.loose_id).with_for_update())
+            user = await handing.get(User, board.user_id)
+            assert user is not None
+            handover = asyncio.create_task(
+                reko_api.transfer_reko_assignments(
+                    _request(),
+                    BackgroundTasks(),
+                    user,
+                    outgoing_id,
+                    incoming_id,
+                    board.event_id,
+                    handing,
+                    mark_as_reko=False,
+                    check_in=False,
+                )
+            )
+            await wait_until_blocked(board.sessions)
+            assert await reko_assignment_crud.unassign_reko_personnel_from_incident(
+                releasing, board.loose_id, outgoing_id
+            )
+            await releasing.commit()
+
+            result = await asyncio.wait_for(handover, timeout=10)
+            await handing.commit()
+
+        assert result == {"transferred_count": 1, "incident_ids": [str(board.stop_id)]}
+        async with board.sessions() as db:
+            active = await db.execute(
+                select(IncidentAssignment.incident_id, IncidentAssignment.resource_id).where(
+                    IncidentAssignment.incident_id.in_([board.loose_id, board.stop_id]),
+                    IncidentAssignment.unassigned_at.is_(None),
+                )
+            )
+            assert set(active.tuples()) == {(board.stop_id, incoming_id)}
+    finally:
+        async with board.sessions() as db:
+            await db.execute(
+                delete(IncidentAssignment).where(IncidentAssignment.incident_id.in_([board.loose_id, board.stop_id]))
+            )
+            await db.execute(delete(Personnel).where(Personnel.id.in_([outgoing_id, incoming_id])))
+            await db.commit()
+
+
 async def test_a_bulk_attach_and_a_status_update_on_a_flagged_card_do_not_deadlock(board: Board):
     # A status update holds its card, then writes the Ereignis row. A bulk attach wrote that row
     # with its first card, and its second alarm then flags the held card as its duplicate (the
