@@ -76,6 +76,8 @@ export function JournalText({ entry, text }: { entry: JournalFact; text: string 
         return <span>{t(data.kept_earlier === true ? "kpFrontHandoffKept" : "kpFrontHandoff")}</span>
       if (action === "kp_front_radio") return <span>{t("kpFrontRadio")}</span>
       if (action === "kp_front_radio_undone") return <span>{t("kpFrontRadioUndone")}</span>
+      if (action === "kp_front_linked") return <span>{t("kpFrontLinked")}</span>
+      if (action === "kp_front_link_released") return <span>{t("kpFrontLinkReleased")}</span>
       if (action === "new_address_taken" || action === "new_address_refused") {
         const addresses = { old: str("address_from") || t("unknown"), new: str("address_to") || t("unknown") }
         return <span>{t(action === "new_address_taken" ? "newAddressTaken" : "newAddressRefused", addresses)}</span>

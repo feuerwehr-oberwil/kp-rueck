@@ -28,14 +28,14 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import models, schemas
+from .. import live_link, models, schemas
 from ..crud import divera as divera_crud
 from ..crud import events as events_crud
 from ..crud import incidents as incidents_crud
 from ..crud.locking import lock_incident, lock_incident_numbering
 from ..database import after_commit, after_rollback
 from ..websocket_manager import broadcast_divera_responses_update, broadcast_event_update, broadcast_incident_update
-from . import alarm_event, duplicates, incident_display
+from . import alarm_event, duplicates, incident_display, kp_front_link
 from .board_cards import board_response, broadcast_repointed
 from .divera_alarm import OWN_PREFIX
 from .divera_intake import incident_create_from_emergency, pin
@@ -99,9 +99,18 @@ async def attach(
             lat=card_data.location_lat,
             lng=card_data.location_lng,
             address=card_data.location_address,
-            limit=1,
+            limit=None,
         )
-        duplicate_of = candidates[0].incident.id if candidates else None
+        sent_at = alarm_sent_at(emergency)
+        for near in candidates:
+            # One of KP Front is the double of an Einsatz opened by hand in both apps: same place and same time.
+            if (
+                emergency.source != live_link.FRONT
+                or sent_at is None
+                or await kp_front_link.same_time(db, near.incident, sent_at)
+            ):
+                duplicate_of = near.incident.id
+                break
     audit_extra: dict[str, object] = {"auto_attach_divera": True} if actor is None else {}
     if duplicate_of is not None:
         audit_extra["possible_duplicate_of_id"] = str(duplicate_of)

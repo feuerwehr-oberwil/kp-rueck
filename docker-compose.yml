@@ -117,6 +117,8 @@ services:
       # Must live under /mnt/data: entrypoint.sh chowns exactly that path to the non-root
       # app user, and a fresh named volume is otherwise created root-owned.
       PHOTOS_DIR: /mnt/data/photos
+      # Copies from KP Front (KP_FRONT_LAYERS_*). Not in the backup: they come again by themselves.
+      MAP_LAYERS_DIR: /mnt/data/map-layers
       # Admin account seeded on first boot (≥12 chars) – rotate after the first login.
       # OPTIONAL since the first-run wizard: unset, the board boots "unclaimed" and the first
       # browser visit sets the accounts at /setup. Set, the wizard is pre-answered and the
@@ -144,6 +146,7 @@ services:
       MICROSOFT_REDIRECT_URI: ${MICROSOFT_REDIRECT_URI:-}
     volumes:
       - photos:/mnt/data/photos
+      - map_layers:/mnt/data/map-layers
       # Snapshots taken by start.sh immediately before `alembic upgrade head`. A NAMED volume,
       # not the container's own filesystem: a failed migration is exactly the moment the
       # container gets recreated, which would throw an in-image dump away with it. Not the
@@ -442,6 +445,7 @@ networks:
 volumes:
   pgdata:
   photos:
+  map_layers:
   premigration:
   standby:
   tiles:

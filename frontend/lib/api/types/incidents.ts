@@ -13,6 +13,8 @@ export type IncidentStatus = Out<'IncidentStatus'>
 
 /** One card as the board loads it (backend `IncidentResponse`). */
 export type ApiIncident = Out<'IncidentResponse'>
+/** One tap on the live link's block (`kp-front-link.tsx`). */
+export type ApiKpFrontAnswer = In<'LinkAnswer'>
 
 /** The answer to a status change or an edit: the card plus what a reopen left elsewhere. */
 export type ApiIncidentUpdateResponse = Out<'IncidentUpdateResponse'>

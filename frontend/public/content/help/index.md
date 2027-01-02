@@ -61,7 +61,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Grau/Gelb/Rot).
 
 **Klick-Verhalten:**
-- **Marker / Listen-Karte (Einfach-Klick)**: Wählt den Einsatz aus und zoomt zum Marker
+- **Marker / Listen-Karte (Einfach-Klick)**: Wählt den Einsatz aus und markiert ihn. Die Karte bewegt sich nur, wenn der Marker nicht im Bild ist
 - **Listen-Karte (Doppelklick)**: Öffnet den vollständigen Detail-Dialog (Modal)
 
 **Kartenlegende:**
@@ -79,7 +79,13 @@ Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Gra
 
 **Wetter.** Der Schalter «Wetter» im Menü «Ansicht» (auf `/map` und auf der Wandkarte `/display/map`) legt das Niederschlagsradar von MeteoSchweiz unter alle Marker und Auftragslinien. Das Feld unten links spielt mit ▶ die letzte Stunde in 5-Minuten-Schritten ab; der Regler wählt ein Bild und sagt, wie alt es ist («vor 40'»), dazu Deckkraft und Farbskala. Amtliche Warnungen für den Standort der Feuerwehr – von MeteoSchweiz und von Alertswiss, z. B. ein kantonales Feuerverbot – stehen als Chip oben rechts auf der Karte, auch wenn das Radar aus ist; ein Tipp darauf zeigt den Originaltext mit Gebiet, Gültigkeit und Quelle. Daten, die nicht mehr nachkommen, erscheinen grau mit ihrer Zeit («Veraltet – Stand 17:05»), statt als aktuell durchzugehen. Grundlage sind die Koordinaten unter Einstellungen → Allgemein; der Server braucht dafür Internet.
 
-**Oberflächenabfluss.** Der Schalter «Oberflächenabfluss» im selben Menü legt die Gefährdungskarte des Bundes (BAFU) unter die Marker: Sie zeigt, wo sich bei seltenem Starkregen Wasser sammelt und wie tief – bis 10 cm, 10–25 cm, über 25 cm. Die Farben stehen zuoberst in der Legende. Gerechnet ist ohne Kanalisation, Durchlässe und Unterführungen, und Bäche, die überlaufen, fehlen: Eine Stelle ohne Farbe ist also nicht sicher trocken. Die Karte ist eine grobe Übersicht, nicht für einzelne Häuser. Sie ist nach jedem Laden der Seite aus und braucht Internet; auf KP Rück Offline gibt es den Schalter nicht.
+**Ebenen.** Der Knopf «Ebenen» oben rechts auf der Karte wählt, was auf der Karte liegt: Karte oder Luftbild von swisstopo, Wasser, Abwasser, Gas und Gefahren aus KP Front, dazu Sperrungen und Fahrzeuge. Ist ein Elementarereignis offen, sind Abwasser und Hochwasser von selbst an. «Alle Ebenen aus» schaltet sie mit einem Klick aus, und der Sturm schaltet in diesem Ereignis keine mehr ein; Sperrungen und Fahrzeuge bleiben. Die Marker liegen immer zuoberst, Strassen- und Ortsnamen über den Ebenen. Schächte und Schieber erscheinen erst beim Hineinzoomen, Leitungen sind aus der Ferne blass. Was die Farben beim Hochwasser bedeuten, steht in der Legende. Karte und Marker kommen zuerst, dann die Ebenen: Bis dahin steht «Wird geladen» mit ihren Namen auf der Karte. Unten rechts steht das Datum der Leitungsdaten. Fehlt eine Ebene oder bei Sturm eine Gefahrenkarte (auf KP Rück Offline gibt es sie nicht), nennt die Karte sie: Eine leere Karte heisst dann nicht «keine Gefahr». Was an ist, kommt beim A4-Druck mit. Leitungen und Hydranten erscheinen erst, wenn ein Admin sie unter Einstellungen → Allgemein einschaltet, und nur nach der Anmeldung.
+
+**Adresse suchen und messen.** Das Feld «Adresse oder Ort suchen …» über der Karte setzt eine Nadel auf die Adresse; einen Einsatz macht es nicht. Auf dem Handy stehen die Adressen unter den Einsätzen der Suche. «Messen»: Punkte anklicken, die gelbe Linie zeigt die Luftlinie in Metern; `Esc` beendet.
+
+**Einsätze ausserhalb.** «1 Einsatz ausserhalb» erscheint oben, wenn ein Einsatz nicht im Bild ist. Ein Klick zeigt alle.
+
+**Oberflächenabfluss.** Der Schalter «Oberflächenabfluss» in den «Ebenen» (auf der Wandkarte im Menü «Ansicht») legt die Gefährdungskarte des Bundes (BAFU) unter die Marker: Sie zeigt, wo sich bei seltenem Starkregen Wasser sammelt und wie tief – bis 10 cm, 10–25 cm, über 25 cm. Die Farben stehen zuoberst in der Legende. Gerechnet ist ohne Kanalisation, Durchlässe und Unterführungen, und Bäche, die überlaufen, fehlen: Eine Stelle ohne Farbe ist also nicht sicher trocken. Die Karte ist eine grobe Übersicht, nicht für einzelne Häuser. Sie geht nie von selbst an und braucht Internet; auf KP Rück Offline gibt es den Schalter nicht.
 
 ### Seitenpanel (Kanban)
 Auf [breiten Bildschirmen](#bildschirmbreiten) erscheint rechts ein Seitenpanel mit den **Details** des ausgewählten Einsatzes (Einsatzbearbeitung). Mit `I` bzw. `\` ein- und ausklappen. Eine Mini-Karte im Panel gibt es nicht mehr – die Karte ist eine eigene Seite (`G M`), und `K` öffnet den ausgewählten Einsatz dort.
@@ -156,7 +162,7 @@ In den Anzeige-Ansichten lässt sich jeder Abschnitt zuklappen – Board-Spalten
 Alle Display-Ansichten synchronisieren sich mit dem Editor-Fenster: Wird auf dem Hauptbildschirm ein Einsatz ausgewählt, springt die Display-Karte zum entsprechenden Marker und das Display-Board hebt die Karte hervor – und umgekehrt.
 
 ### Kartenstil
-Unter Einstellungen → Allgemein, Zeile «Kartenstil», kann zwischen verschiedenen Kartenstilen gewechselt werden: OpenStreetMap (Standard), Topografisch (Esri), Voyager/Hell (CARTO) und Dunkel (CARTO).
+Unter Einstellungen → Allgemein, Zeile «Kartenstil», kann zwischen verschiedenen Kartenstilen gewechselt werden: swisstopo (Standard, dieselbe Karte wie KP Front), OpenStreetMap, Topografisch (Esri), Voyager/Hell (CARTO) und Dunkel (CARTO).
 
 ### Offline-Maps
 Die Karte holt ihre Kacheln normalerweise aus dem Internet. Fällt die Verbindung aus, bleibt sie leer – ausgerechnet in der Lage, in der man sie braucht. Dagegen gibt es den mitgelieferten Kachel-Server.

@@ -47,6 +47,7 @@ export type ApiViewerIncident = Pick<
   | 'location_address'
   | 'location_display'
   | 'new_address_display'
+  | 'new_address_pin'
   | 'location_lat'
   | 'location_lng'
   | 'description'

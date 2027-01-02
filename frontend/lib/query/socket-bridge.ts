@@ -40,6 +40,10 @@ const ROUTES: readonly Route[] = [
   refetch("personnel_update", [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all, queryKeys.appellRoster.all], (message) =>
     isOwnPush(message) ? [] : [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all, queryKeys.appellRoster.all],
   ),
+  // The station's switch for the pipe and hydrant layers.
+  refetch("settings_update", [queryKeys.mapLayers.all], ({ data }) =>
+    data.key === "map.utility_layers" ? [queryKeys.mapLayers.all] : [],
+  ),
   refetch("gps_sim_status", [queryKeys.gpsSimulations.all]),
   // A manual line, a correction or an «Erledigt»: the only writes that open or close a Pendenz.
   refetch("journal_update", [queryKeys.eventPendenzen.all], (message) => [

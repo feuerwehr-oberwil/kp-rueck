@@ -25,6 +25,7 @@ from ...schemas.feld import RapportMaterialDecision
 from ...services.incident_dispatch import dispatched_incident_ids, rapport_applies, reko_not_relevant_ids
 from ...services.incident_display import get_home_city, location_display
 from ...services.journal import event_open_pendenzen
+from ...services.kp_front_link_view import front_writes_rapport
 from ...services.rapport_rows import left_on_site_assignment_ids
 from ..holdings import Holding, open_holdings
 from .rapport import _board_material_units, _lock_live_incident, _names, _stored_assignment_ids
@@ -81,6 +82,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
     # …and neither does one the Reko declared irrelevant and the KP closed
     # without work (§P2.7) — same rule as every other rapport surface.
     not_relevant = await reko_not_relevant_ids(db, [incident.id for incident in incidents])
+    front_writes = await front_writes_rapport(db, incidents)
     rapport_relevant = {
         incident.id
         for incident in incidents
@@ -89,6 +91,7 @@ async def event_restliste(db: AsyncSession, event_id: uuid.UUID) -> dict[str, An
             has_report=incident.id in reports,
             reko_not_relevant=incident.id in not_relevant,
             status=incident.status,
+            front_writes=incident.id in front_writes,
         )
     }
 

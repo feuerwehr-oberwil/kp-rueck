@@ -40,7 +40,7 @@ def with_location_display(incident: Any, home_city: str) -> schemas.IncidentResp
     )
     response.location_display = location_display(response.location_address, home_city)
     # A card that stands at the offered address already asks nothing.
-    if same_place(response.new_address, response.location_address, home_city):
+    if not response.new_address_pin and same_place(response.new_address, response.location_address, home_city):
         response.new_address = None
     # A label that is empty («Oberwil» in Oberwil) or the card's own («Buchs, SG» to «Buchs, ZH»)
     # would not say what is new: then the band has the whole address.

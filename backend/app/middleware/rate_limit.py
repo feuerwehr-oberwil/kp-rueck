@@ -160,6 +160,10 @@ class RateLimits:
 
     WEBHOOK = "10/minute"
 
+    # The live link of KP Front: every running Einsatz says something at least twice a minute, and
+    # a storm has many. Behind the alarm secret.
+    LINK = "600/minute"
+
     # Public alarm intake - token-gated write endpoint, keep tight against abuse
     INTAKE = "10/minute"
 

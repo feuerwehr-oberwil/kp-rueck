@@ -50,6 +50,7 @@ function assignment(overrides: Partial<ApiFeldAssignment> = {}): ApiFeldAssignme
     location_display: null,
     source_vehicle: null,
     has_been_dispatched: false,
+    rapport_in_front: false,
     pickup_seen: false,
     pickup_vehicle: null,
     pickup_resolved_at: null,

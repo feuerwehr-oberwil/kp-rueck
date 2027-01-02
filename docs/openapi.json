@@ -705,6 +705,249 @@
         ]
       }
     },
+    "/api/alarms/link": {
+      "post": {
+        "tags": [
+          "alarms"
+        ],
+        "summary": "Follow Kp Front",
+        "description": "The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.\n\nA repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version\nwithout the link, so KP Front asks again much later. The secret is the link's own, in the header\nonly: the alarm secret makes alarms and never changes an Einsatz.",
+        "operationId": "follow_kp_front_api_alarms_link_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Envelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link's secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The live link is off here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AlarmSecretHeader": []
+          }
+        ]
+      }
+    },
+    "/api/alarms/link/{incident_id}/photos/{photo_id}": {
+      "get": {
+        "tags": [
+          "alarms"
+        ],
+        "summary": "Read Link Photo",
+        "description": "One photo a connected card names in its state, for KP Front. Any other one is a 404.",
+        "operationId": "read_link_photo_api_alarms_link__incident_id__photos__photo_id__get",
+        "security": [
+          {
+            "AlarmSecretHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The part or parts of the photo that `Range` asked for.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "multipart/byteranges": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An id is not valid. Or `Range` cannot be read.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link's secret is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is off, or the card does not name this photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The photo has no such part.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -9817,6 +10060,132 @@
         }
       }
     },
+    "/api/incidents/{incident_id}/kp-front/link": {
+      "post": {
+        "tags": [
+          "incidents"
+        ],
+        "summary": "Answer Kp Front Link",
+        "description": "One tap on the live link's block: connect or not, which Einsatz counts, release, the end in KP Front.",
+        "operationId": "answer_kp_front_link_api_incidents__incident_id__kp_front_link_post",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkAnswer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body cannot be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The Einsatz does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another board answered differently, or KP Front changed it since.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/incidents/{incident_id}/kp-front": {
       "get": {
         "tags": [
@@ -13793,6 +14162,441 @@
                       "$ref": "#/components/schemas/Refusal"
                     }
                   ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map-layers/": {
+      "get": {
+        "tags": [
+          "map"
+        ],
+        "summary": "List Map Layers",
+        "description": "The layers this board may show, in KP Front's order. Pipes and hydrants are missing while the station's\nswitch is off.",
+        "operationId": "list_map_layers_api_map_layers__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapLayersOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/map-layers/{layer_id}/data": {
+      "get": {
+        "tags": [
+          "map"
+        ],
+        "summary": "Get Map Layer Data",
+        "description": "One utility layer as GeoJSON, geometry only. The first reader of a version waits for KP Front.",
+        "operationId": "get_map_layer_data_api_map_layers__layer_id__data_get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "layer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Layer Id"
+            }
+          },
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-None-Match"
+            }
+          },
+          {
+            "name": "accept-encoding",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Accept-Encoding"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "version",
+                    "updated_at",
+                    "features"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "FeatureCollection"
+                      ]
+                    },
+                    "version": {
+                      "type": "integer",
+                      "description": "The copy's own version; older than the list's while KP Front is away."
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "features": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The browser's copy is current."
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The station's switch is off. No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The layer does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The source does not answer and there is no copy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map-layers/own-map/": {
+      "get": {
+        "tags": [
+          "map"
+        ],
+        "summary": "Get Own Map",
+        "description": "Whether this server holds its own copy of the swisstopo base map and aerial photo (open).",
+        "operationId": "get_own_map_api_map_layers_own_map__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnMapOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map-layers/own-map/{kind}/{z}/{x}/{y}": {
+      "get": {
+        "tags": [
+          "map"
+        ],
+        "summary": "Get Own Map Tile",
+        "description": "One tile of the own copy: a vector tile (`base`) or a JPEG (`photo`). Open.",
+        "operationId": "get_own_map_tile_api_map_layers_own_map__kind___z___x___y__get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "base",
+                "photo"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 22,
+              "minimum": 0,
+              "title": "Z"
+            }
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "X"
+            }
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Y"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {}
+            }
+          },
+          "404": {
+            "description": "The copy does not hold this tile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map-layers/{layer_id}/tiles/{z}/{x}/{y}": {
+      "get": {
+        "tags": [
+          "map"
+        ],
+        "summary": "Get Map Layer Tile",
+        "description": "One picture tile of a flood layer, handed through from the Kanton's map service.",
+        "operationId": "get_map_layer_tile_api_map_layers__layer_id__tiles__z___x___y__get",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "layer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Layer Id"
+            }
+          },
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 22,
+              "minimum": 0,
+              "title": "Z"
+            }
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "X"
+            }
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Y"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the session has ended.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "No administrator allowed the account yet, or it reads only and the Ereignis is archived.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such tile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The Kanton's map service does not answer, or the layer is not known.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -24905,7 +25709,7 @@
             }
           },
           "403": {
-            "description": "The setting has a route of its own. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "The setting has a route of its own, or only an admin changes it. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -30591,6 +31395,51 @@
         "title": "AddStopsRequest",
         "description": "Attach existing incidents to an Auftrag as stops (appended to the end).\n\n``via_vehicle_id``: the vehicle that drives this Auftrag and was put on these lone\nEinsätze («In Auftrag aufnehmen», #23). Makes the add conditional – 409 unless every\nEinsatz is still live, open and in no Auftrag and the vehicle still on this one.\n\n``only_unassigned``: the undo of a released stop – 409 when a stop is gone or another\nAuftrag took it meanwhile, instead of pulling it out of that Auftrag."
       },
+      "Address": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Address"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "rough": {
+            "type": "boolean",
+            "title": "Rough",
+            "default": false
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
+          }
+        },
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "Address",
+        "description": "The text and the position. \"\" without a position: there is none."
+      },
       "AddressSuggestion": {
         "properties": {
           "id": {
@@ -30833,6 +31682,27 @@
         "title": "AlarmIn",
         "description": "A provider-neutral alarm as delivered by an external dispatch system."
       },
+      "AlarmRef": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 32,
+            "title": "Source"
+          },
+          "id": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "id"
+        ],
+        "title": "AlarmRef",
+        "description": "An alarm both apps may know: its sender and the sender's id."
+      },
       "AlarmWebhookSecret": {
         "properties": {
           "secret": {
@@ -30860,6 +31730,67 @@
         ],
         "title": "AlarmWebhookSecret",
         "description": "The shared secret for POST /api/alarms, handed back to an admin who asked for it.\n\n``source`` is not decoration: ``ALARM_WEBHOOK_SECRET`` in the environment wins over the\ndatabase value, so an admin looking at ``env`` needs to know that rotating from the UI\nwould change nothing and the value has to move in ``.env`` instead."
+      },
+      "Answer": {
+        "properties": {
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Steps"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "unknown",
+              "waiting",
+              "paused",
+              "apart"
+            ],
+            "title": "Status"
+          },
+          "incident": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "have": {
+            "type": "integer",
+            "title": "Have",
+            "default": 0
+          },
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "Answer"
       },
       "AssignRekoPersonnelRequest": {
         "properties": {
@@ -32710,6 +33641,33 @@
         ],
         "title": "ConsentUpdate"
       },
+      "Contact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Name",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Phone",
+            "default": ""
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "default": false
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
+          }
+        },
+        "type": "object",
+        "title": "Contact",
+        "description": "Who called or is the Kontaktperson, and the number: one value, never two."
+      },
       "CostSnapshotEntry": {
         "properties": {
           "kind": {
@@ -34397,6 +35355,96 @@
         "title": "EmergencyTemplateResponse",
         "description": "Schema for emergency template response."
       },
+      "Envelope": {
+        "properties": {
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Steps"
+          },
+          "sender": {
+            "type": "string",
+            "enum": [
+              "kp-front",
+              "kp-rueck"
+            ],
+            "title": "Sender"
+          },
+          "incident": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident"
+          },
+          "peer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peer"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version",
+            "default": 0
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Digest",
+            "default": ""
+          },
+          "state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/State"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Place"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alarms": {
+            "items": {
+              "$ref": "#/components/schemas/AlarmRef"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Alarms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sender",
+          "incident"
+        ],
+        "title": "Envelope"
+      },
       "ErrorCode": {
         "type": "string",
         "enum": [
@@ -34524,6 +35572,7 @@
           "kp_front_unreachable",
           "kp_front_refused",
           "kp_front_rejected",
+          "kp_front_link_changed",
           "print_agent_disabled",
           "print_agent_token_invalid",
           "incident_export_refused",
@@ -35473,6 +36522,11 @@
           "has_been_dispatched": {
             "type": "boolean",
             "title": "Has Been Dispatched",
+            "default": false
+          },
+          "rapport_in_front": {
+            "type": "boolean",
+            "title": "Rapport In Front",
             "default": false
           },
           "arrived_at": {
@@ -37713,6 +38767,150 @@
         "title": "FireHubWebhook",
         "description": "A FireHub Einsatzstart/Einsatzende webhook payload (``POST /api/firehub/webhook``)."
       },
+      "FrontContact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone",
+            "default": ""
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "default": false
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "ask": {
+            "type": "boolean",
+            "title": "Ask",
+            "default": true
+          },
+          "rev": {
+            "type": "string",
+            "title": "Rev"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rev"
+        ],
+        "title": "FrontContact",
+        "description": "KP Front's contact, while the card has another one. Empty: it was deleted there."
+      },
+      "FrontElsewhere": {
+        "properties": {
+          "personnel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Personnel Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Holder Id"
+          },
+          "holder": {
+            "type": "string",
+            "title": "Holder"
+          },
+          "stay": {
+            "type": "integer",
+            "title": "Stay"
+          }
+        },
+        "type": "object",
+        "required": [
+          "personnel_id",
+          "name",
+          "holder_id",
+          "holder",
+          "stay"
+        ],
+        "title": "FrontElsewhere",
+        "description": "Somebody who is present in KP Front and assigned somewhere else here."
+      },
+      "FrontPerson": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "leads": {
+            "type": "boolean",
+            "title": "Leads",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "FrontPerson"
+      },
+      "FrontPhoto": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "filename"
+        ],
+        "title": "FrontPhoto",
+        "description": "A photo from KP Front, read like any other at `/api/photos/{incident_id}/{filename}`."
+      },
       "GaugeOut": {
         "properties": {
           "station_id": {
@@ -39295,6 +40493,26 @@
             ],
             "title": "Kp Front Radio At"
           },
+          "kp_front_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kp_front_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -39370,6 +40588,22 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
+          },
+          "new_address_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Address Rev"
           },
           "from_real_alarm": {
             "type": "boolean",
@@ -40360,6 +41594,26 @@
             ],
             "title": "Kp Front Radio At"
           },
+          "kp_front_link": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kp_front_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpFrontLinkView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "field_requests": {
             "items": {
               "$ref": "#/components/schemas/FieldRequestResponse"
@@ -40435,6 +41689,22 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
+          },
+          "new_address_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Address Rev"
           },
           "kept_elsewhere": {
             "items": {
@@ -41410,6 +42680,251 @@
         "title": "KpFrontHandoffResponse",
         "description": "«An KP Front übergeben» answered: the marked card, and whether KP Front opened it now.\n\n`created` false: KP Front had this Einsatz already (an earlier send whose answer was lost)\nand keeps that version – the board says so. None: the card was marked before, nothing sent."
       },
+      "KpFrontLinkView": {
+        "properties": {
+          "front_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Front Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "linked",
+              "same",
+              "which",
+              "released"
+            ],
+            "title": "Status"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "silent": {
+            "type": "boolean",
+            "title": "Silent",
+            "default": false
+          },
+          "leader_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader Name"
+          },
+          "on_site_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Site Since"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "rapport_in_front": {
+            "type": "boolean",
+            "title": "Rapport In Front",
+            "default": false
+          },
+          "rapport_open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rapport Open"
+          },
+          "rapport_done": {
+            "type": "boolean",
+            "title": "Rapport Done",
+            "default": false
+          },
+          "offer_own_rapport": {
+            "type": "boolean",
+            "title": "Offer Own Rapport",
+            "default": false
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "ask_end": {
+            "type": "boolean",
+            "title": "Ask End",
+            "default": false
+          },
+          "open_there": {
+            "type": "boolean",
+            "title": "Open There",
+            "default": false
+          },
+          "present": {
+            "items": {
+              "$ref": "#/components/schemas/FrontPerson"
+            },
+            "type": "array",
+            "title": "Present"
+          },
+          "elsewhere": {
+            "items": {
+              "$ref": "#/components/schemas/FrontElsewhere"
+            },
+            "type": "array",
+            "title": "Elsewhere"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/FrontPhoto"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "contact_from_front": {
+            "type": "boolean",
+            "title": "Contact From Front",
+            "default": false
+          },
+          "contact_from_front_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact From Front At"
+          },
+          "contact_none": {
+            "type": "boolean",
+            "title": "Contact None",
+            "default": false
+          },
+          "contact_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrontContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address_differs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Differs"
+          },
+          "address_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Rev"
+          },
+          "pin_differs_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Differs M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "front_id",
+          "status"
+        ],
+        "title": "KpFrontLinkView",
+        "description": "What the card shows of its link to KP Front."
+      },
       "KpFrontPreview": {
         "properties": {
           "alarm": {
@@ -41516,6 +43031,102 @@
         "title": "KpFrontSend",
         "description": "The body of a send and of «Per Funk abgeglichen»: the fingerprint of the preview the\noperator confirmed or read out."
       },
+      "LinkAnswer": {
+        "properties": {
+          "front_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Front Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "connect",
+              "decline",
+              "count",
+              "release",
+              "reconnect",
+              "keep_open",
+              "close",
+              "own_rapport",
+              "contact",
+              "address",
+              "person"
+            ],
+            "title": "Action"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "take": {
+            "type": "boolean",
+            "title": "Take",
+            "default": false
+          },
+          "rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rev"
+          },
+          "personnel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personnel Id"
+          },
+          "holder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Id"
+          },
+          "stay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay"
+          }
+        },
+        "type": "object",
+        "required": [
+          "front_id",
+          "action"
+        ],
+        "title": "LinkAnswer",
+        "description": "One tap on the card."
+      },
       "LogoutResponse": {
         "properties": {
           "message": {
@@ -41588,6 +43199,212 @@
         ],
         "title": "ManualDispatchRequest",
         "description": "Trainer-driven manual dispatch.\n\nPick a template, then choose the location in one of two ways:\n  - `location_id` — a pre-seeded `TrainingLocation`\n  - `latitude` + `longitude` + `address` — any point on the map\n    (trainer drops a pin, reverse-geocoded address is sent along)\n\nExactly one of the two paths must be provided."
+      },
+      "MapLayerOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "group": {
+            "type": "string",
+            "title": "Group"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "point",
+              "line",
+              "raster"
+            ],
+            "title": "Kind"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Color"
+          },
+          "night_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Night Color"
+          },
+          "opacity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opacity"
+          },
+          "max_zoom": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Zoom"
+          },
+          "attribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attribution"
+          },
+          "storm": {
+            "type": "boolean",
+            "title": "Storm"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "group",
+          "label",
+          "kind",
+          "symbol",
+          "color",
+          "night_color",
+          "opacity",
+          "max_zoom",
+          "attribution",
+          "storm",
+          "version",
+          "updated_at"
+        ],
+        "title": "MapLayerOut"
+      },
+      "MapLayersOut": {
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "title": "Configured"
+          },
+          "reachable": {
+            "type": "boolean",
+            "title": "Reachable"
+          },
+          "known": {
+            "type": "boolean",
+            "title": "Known"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/MapLayerOut"
+            },
+            "type": "array",
+            "title": "Layers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configured",
+          "reachable",
+          "known",
+          "layers"
+        ],
+        "title": "MapLayersOut"
+      },
+      "Mark": {
+        "properties": {
+          "edits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Edits"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "type": "object",
+        "title": "Mark",
+        "description": "Which edits of something both may write a value knows, in either app. Ids and no counters: an app\nthat was restored from a backup, and typed in since, does not seem to know what it lost."
       },
       "Material": {
         "properties": {
@@ -42332,6 +44149,17 @@
             "type": "string",
             "title": "Address"
           },
+          "rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rev"
+          },
           "take": {
             "type": "boolean",
             "title": "Take"
@@ -42343,7 +44171,7 @@
           "take"
         ],
         "title": "NewAddressAnswer",
-        "description": "«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board\nshowed: an answer to another one is refused (409 `new_address_changed`)."
+        "description": "«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board\nshowed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`)."
       },
       "NotPresent": {
         "properties": {
@@ -42982,6 +44810,128 @@
         ],
         "title": "OldestWaitingFigure"
       },
+      "OwnMapCopyOut": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "bounds": {
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 4,
+            "title": "Bounds"
+          },
+          "min_zoom": {
+            "type": "integer",
+            "title": "Min Zoom"
+          },
+          "max_zoom": {
+            "type": "integer",
+            "title": "Max Zoom"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "bounds",
+          "min_zoom",
+          "max_zoom"
+        ],
+        "title": "OwnMapCopyOut"
+      },
+      "OwnMapOut": {
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnMapCopyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnMapCopyOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "base",
+          "photo"
+        ],
+        "title": "OwnMapOut",
+        "description": "This server's own copies of the swisstopo map; None without one."
+      },
+      "Person": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name"
+          },
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Ids"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "stay": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stay",
+            "default": 1
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Ref",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "Person",
+        "description": "A person, by the ids external systems gave them («divera:123»), and the name to show."
+      },
       "Personnel": {
         "properties": {
           "name": {
@@ -43618,6 +45568,88 @@
         "type": "object",
         "title": "PersonnelUpdate",
         "description": "Schema for updating personnel: same field rules as create, every field optional.\n\n`kennung`, `role` and `tags` may be cleared with null; the other columns cannot be empty."
+      },
+      "Photo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Photo",
+        "description": "A photo taken in the sender's app, by the sender's id. Never one it got from the receiver."
+      },
+      "Place": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Title"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "started_at"
+        ],
+        "title": "Place",
+        "description": "What an Einsatz without a certain partner is compared by."
       },
       "PlannedAssignmentCreate": {
         "properties": {
@@ -46450,6 +48482,34 @@
         "title": "RekoTransferResult",
         "description": "The open Rekos moved from one person to another."
       },
+      "Report": {
+        "properties": {
+          "summary": {
+            "type": "string",
+            "maxLength": 10000,
+            "title": "Summary",
+            "default": ""
+          },
+          "open": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open"
+          },
+          "done": {
+            "type": "boolean",
+            "title": "Done",
+            "default": false
+          }
+        },
+        "type": "object",
+        "title": "Report"
+      },
       "ResolveIn": {
         "properties": {
           "choice": {
@@ -48141,6 +50201,132 @@
         ],
         "title": "StandbyStatus",
         "description": "`GET /api/standby` (and the takeover answers). The mirror fields are null on the hosted board."
+      },
+      "State": {
+        "properties": {
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "on_site_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Site Since"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Report"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Person"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "vehicles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicles"
+          },
+          "photos": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Photo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photos"
+          }
+        },
+        "type": "object",
+        "title": "State",
+        "description": "The parts one app says about its Einsatz. None: it does not say."
       },
       "StationDeviceCreate": {
         "properties": {
@@ -49981,6 +52167,11 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
           },
           "location_lat": {
             "anyOf": [

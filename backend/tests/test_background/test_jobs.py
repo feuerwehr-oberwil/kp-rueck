@@ -24,7 +24,7 @@ DEMO_SAFE = {
     "traccar_poller",
     "login_throttle_cleanup",
 }
-EVERYWHERE = DEMO_SAFE | {"heartbeat", "token_blocklist_cleanup"}
+EVERYWHERE = DEMO_SAFE | {"heartbeat", "token_blocklist_cleanup", "map_layers"}
 
 
 def _running(*, standby: bool, demo: bool) -> set[str]:
@@ -47,6 +47,7 @@ def test_the_hosted_board_runs_every_job_but_the_mirror_watch_and_the_demo_reset
     assert _running(standby=False, demo=False) == EVERYWHERE | {
         "divera_retention",
         "untouched_events",
+        "kp_front_link",
         "roster_snapshot",
         "offsite_backup",
         "audit_cleanup",

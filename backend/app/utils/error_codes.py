@@ -232,6 +232,8 @@ class ErrorCode(StrEnum):
     KP_FRONT_REFUSED = "kp_front_refused"
     # KP Front refused the Einsatz itself (another 4xx, or an answer that is no confirmation) – 502.
     KP_FRONT_REJECTED = "kp_front_rejected"
+    # A tap on the live link's block that no longer fits what it asks (services/kp_front_link.py, 409).
+    KP_FRONT_LINK_CHANGED = "kp_front_link_changed"
     # Printing (the print agent's token, the printer settings, the job queue).
     PRINT_AGENT_DISABLED = "print_agent_disabled"
     PRINT_AGENT_TOKEN_INVALID = "print_agent_token_invalid"  # noqa: S105 — an error code, not a secret

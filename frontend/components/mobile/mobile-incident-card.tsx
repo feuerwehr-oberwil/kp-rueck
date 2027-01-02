@@ -26,6 +26,7 @@ import { AmWartenChip } from "@/components/mobile/am-warten-chip"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { LeaderGlyph } from "@/components/kanban/leader-badge"
 import { DuplicateFlag } from "@/components/duplicates/duplicate-flag"
+import { KpFrontLinkBand, linkMark } from "@/components/kanban/kp-front-link-band"
 import { NewAddressBand } from "@/components/kanban/new-address-band"
 import { DriverStayGlyph } from "@/components/ui/driver-stay-glyph"
 import { rapportApplies } from "@/lib/rapport-visibility"
@@ -80,7 +81,8 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
     rapportApplies({
       hasBeenDispatched: operation.hasBeenDispatched,
       status: operation.status,
-      hasReport: operation.hasSchadenplatzRapport,
+      hasReport: operation.hasSchadenplatzRapportDraft,
+      frontWrites: operation.kpFrontLink?.rapport_in_front,
     })
 
   const rekoText = operation.rekoSummary?.summaryText?.trim()
@@ -168,6 +170,7 @@ function MobileIncidentCardBase({ operation, onClick, formatLocation, vehicleDri
 
           {/* Read-only here: the KP answers on the board. */}
           {operation.newAddress && <NewAddressBand newAddress={operation.newAddress} className="my-1.5" />}
+          <KpFrontLinkBand operation={operation} className="my-1.5" />
 
           {/* Einsatzleiter — who to raise on the radio. The desk's «EL» mark,
               never a star (leader-badge.tsx says why). */}
@@ -366,6 +369,7 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     prev.rekoSummary?.hasDangers === next.rekoSummary?.hasDangers &&
     prev.rekoSummary?.summaryText === next.rekoSummary?.summaryText &&
     prev.hasSchadenplatzRapport === next.hasSchadenplatzRapport &&
+    prev.hasSchadenplatzRapportDraft === next.hasSchadenplatzRapportDraft &&
     prev.hasBeenDispatched === next.hasBeenDispatched &&
     // The pickup chip is rendered above, so it has to be compared here too —
     // a memo that ignores it leaves an amber chip on screen after the KP
@@ -374,6 +378,8 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     prev.pickupNote === next.pickupNote &&
     prev.pickupRequestedAt?.getTime() === next.pickupRequestedAt?.getTime() &&
     prev.possibleDuplicateOf === next.possibleDuplicateOf &&
-    prev.newAddress?.address === next.newAddress?.address
+    prev.newAddress?.address === next.newAddress?.address &&
+    prev.newAddress?.pin === next.newAddress?.pin &&
+    linkMark(prev) === linkMark(next)
   )
 })
