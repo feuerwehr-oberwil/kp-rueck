@@ -240,8 +240,9 @@ almost always one of these refusing a weak or missing value, and the message nam
 | `STANDBY_SYNC_TOKEN` | 32-byte hex | Only with a standby box ([`STANDBY.md`](STANDBY.md)): its key to `POST /api/standby/sync`, the same value on the box. Unset = the board accepts no standby writes |
 
 Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
+`INCIDENT_EXPORT_TOKEN` (a secret; `GET /api/stats/incidents`, the closed Einsätze for another system),
 `KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
-staging), `KP_FRONT_LINK` ([`LIVE-LINK.md`](LIVE-LINK.md)), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
+staging), `KP_FRONT_LINK` (a secret; [`LIVE-LINK.md`](LIVE-LINK.md)), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
 [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md) and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs

@@ -99,7 +99,7 @@ describe('the phone Einsatz sheet is read-only', () => {
         front_id: 'f1', status: 'linked', title: null, address: null, started_at: null, as_of: closed_at, silent: false,
         leader_name: 'Probe Carla', on_site_since: null, summary: null, rapport_in_front: true, rapport_open: 2, rapport_done: false,
         offer_own_rapport: false, closed_at, ask_end: true, present: [], elsewhere: [], photos: [],
-        contact_from_front_at: null, contact_question: null, address_differs: null,
+        contact_from_front_at: null, open_there: false, contact_none: false, contact_question: null, address_differs: null, pin_differs_m: null,
       },
     })
     const block = await screen.findByTestId('kp-front-link')

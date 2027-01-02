@@ -35,8 +35,8 @@ from ..schemas.alarms import RESERVED_ALARM_SOURCES
 from ..services import kp_front_link, kp_front_link_fields
 from ..services.alarm_attach import try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
-from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
-from ..services.kp_front_link_view import enabled, links_by_card
+from ..services.divera_intake import broadcast_emergency_received, check_link_secret, check_webhook_secret
+from ..services.kp_front_link_view import enabled
 from ..services.new_address import take_version
 from ..services.photo_storage import photo_storage
 from ..storable_body import StorableRoute
@@ -181,8 +181,8 @@ async def receive_alarm(
 @link_router.post(
     "/link",
     response_model=live_link.Answer,
-    dependencies=[Security(webhook_header), Security(webhook_query)],
-    responses=refusals({403: "The alarm secret is missing or wrong.", 404: "The live link is off here."}),
+    dependencies=[Security(webhook_header)],
+    responses=refusals({403: "The link's secret is missing or wrong.", 404: "The live link is off here."}),
 )
 @limiter.limit(RateLimits.LINK)
 async def follow_kp_front(
@@ -193,11 +193,12 @@ async def follow_kp_front(
     """The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.
 
     A repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version
-    without the link, so KP Front asks again much later.
+    without the link, so KP Front asks again much later. The secret is the link's own, in the header
+    only: the alarm secret makes alarms and never changes an Einsatz.
     """
-    await _check_webhook_secret(db, request)
     if envelope.sender != live_link.FRONT or not enabled():
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
+    await check_link_secret(db, request)
     return await kp_front_link.receive(db, envelope)
 
 
@@ -207,11 +208,11 @@ router.include_router(link_router)
 @router.get(
     "/link/{incident_id}/photos/{photo_id}",
     response_class=FileResponse,
-    dependencies=[Security(webhook_header), Security(webhook_query)],
+    dependencies=[Security(webhook_header)],
     responses=photo_file(
         {
             400: "An id is not valid.",
-            403: "The alarm secret is missing or wrong.",
+            403: "The link's secret is missing or wrong.",
             404: "The link is off, or the card does not name this photo.",
         }
     ),
@@ -221,14 +222,11 @@ async def read_link_photo(
     incident_id: uuid.UUID, photo_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)], request: Request
 ) -> FileResponse:
     """One photo a connected card names in its state, for KP Front. Any other one is a 404."""
-    await _check_webhook_secret(db, request)
-    path = None
-    if (
-        enabled()
-        and incident_id in await links_by_card(db)
-        and photo_id in await kp_front_link_fields.own_photos(db, incident_id)
-    ):
-        path = photo_storage.get_photo_path(incident_id, f"{photo_id}.jpg")
+    if not enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
+    await check_link_secret(db, request)
+    where = await kp_front_link_fields.photo_for_front(db, incident_id, photo_id)
+    path = photo_storage.get_photo_path(*where) if where else None
     if path is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})

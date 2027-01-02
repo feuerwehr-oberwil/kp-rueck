@@ -457,6 +457,8 @@ class IncidentResponse(IncidentBase):
     # (`POST /incidents/{id}/new-address`). `new_address_display` is its label, like `location_display`.
     new_address: str | None = None
     new_address_display: str | None = None
+    # `new_address` is the card's own address, and only the map point is another one.
+    new_address_pin: bool = False
 
     # Only interesting inside a training Ereignis, where it is the one thing
     # about a single incident that deviates from the drill it sits in: its

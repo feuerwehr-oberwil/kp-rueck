@@ -33,25 +33,30 @@ function useLinkAnswer(operationId: string) {
   const t = useTranslations('kanban.kpFrontLink')
   const { refreshOperations } = useOperations()
   const [busy, setBusy] = useState(false)
-  const answer = async (reply: ApiKpFrontAnswer) => {
+  /** False when it was refused. */
+  const answer = async (reply: ApiKpFrontAnswer): Promise<boolean> => {
     setBusy(true)
+    let taken = true
     try {
       await apiClient.answerKpFrontLink(operationId, reply)
     } catch (error) {
+      taken = false
       toast.error(t('failed'), { description: error instanceof Error ? error.message : undefined })
     }
     await refreshOperations().catch(() => {})
     setBusy(false)
+    return taken
   }
   return { busy, answer }
 }
 
-/** The amber box of a question: what differs, then the two answers. */
-function Question({ title, children, actions }: { title: string; children: ReactNode; actions: ReactNode }) {
+/** The amber box of a question: what differs, then the two answers. `silent`: what it says is as old
+ *  as the last contact, so it is pale; it can still be answered. */
+function Question({ title, children, actions, silent }: { title: string; children: ReactNode; actions: ReactNode; silent?: boolean }) {
   return (
     <div data-testid="kp-front-question" className="rounded-lg border border-warning/60 bg-warning/15 px-3.5 py-3 text-sm">
-      <p className="font-semibold text-warning">{title}</p>
-      <div className={cn('mt-1 space-y-0.5', WALL_TEXT_WRAP)}>{children}</div>
+      <p className={cn('font-semibold text-warning', silent && 'opacity-60')}>{title}</p>
+      <div className={cn('mt-1 space-y-0.5', WALL_TEXT_WRAP, silent && 'opacity-60')}>{children}</div>
       {actions && <div className="mt-2.5 flex flex-wrap gap-2">{actions}</div>}
     </div>
   )
@@ -86,7 +91,12 @@ export function KpFrontLinkBlock({
   if (!link && !question) return null
 
   const time = (iso: string) => formatTime(new Date(iso), locale)
+  /** The card closes only for the end that is asked about: opened again there, the server refuses. */
+  const closeHere = async (front_id: string, closed_at: string) => {
+    if (await answer({ front_id, action: 'close', closed_at })) onRequestComplete?.(operation.id)
+  }
   const linked = link?.status === 'linked'
+  const endedAt = link?.closed_at
   // Nothing was heard yet: the connection stands, and there is nothing to show of it.
   const heard = linked && link.as_of
   const bound = [
@@ -119,7 +129,7 @@ export function KpFrontLinkBlock({
           {link.on_site_since && <Row label={t('onSite')}>{time(link.on_site_since)}</Row>}
           {link.address_differs && (
             <Row label={t('addressDiffers')}>
-              <AddressText text={link.address_differs} />
+              {link.pin_differs_m == null ? <AddressText text={link.address_differs} /> : t('pinDiffers', { metres: link.pin_differs_m })}
             </Row>
           )}
           {link.summary && (
@@ -158,12 +168,16 @@ export function KpFrontLinkBlock({
         </Button>
       )}
 
+      {linked && link.open_there && <p className="text-sm text-warning">{t('openThere')}</p>}
+
+
       {linked &&
         link.elsewhere.map((person) => {
           const reply = { front_id: link.front_id, action: 'person', personnel_id: person.personnel_id, holder_id: person.holder_id } as const
           return (
             <Question
               key={person.personnel_id}
+              silent={link.silent}
               title={t('elsewhereTitle', { name: person.name })}
               actions={
                 canEdit && (
@@ -188,14 +202,14 @@ export function KpFrontLinkBlock({
         <ContactQuestion operation={operation} canEdit={canEdit} busy={busy} answer={answer} link={link} theirs={link.contact_question} />
       )}
 
-      {linked && link.ask_end && link.closed_at && (
+      {linked && link.ask_end && endedAt && (
         <Question
-          title={t('endTitle', { time: time(link.closed_at) })}
+          title={t('endTitle', { time: time(endedAt) })}
           actions={
             canEdit && (
               <>
                 {onRequestComplete && (
-                  <Button size="sm" className={FILLED} disabled={busy} onClick={() => onRequestComplete(operation.id)}>
+                  <Button size="sm" className={FILLED} disabled={busy} onClick={() => void closeHere(link.front_id, endedAt)}>
                     {t('endClose')}
                   </Button>
                 )}
@@ -204,7 +218,7 @@ export function KpFrontLinkBlock({
                   variant="outline"
                   disabled={busy}
                   onClick={() =>
-                    void answer({ front_id: link.front_id, action: 'keep_open', closed_at: link.closed_at })
+                    void answer({ front_id: link.front_id, action: 'keep_open', closed_at: endedAt })
                   }
                 >
                   {t('endKeep')}
@@ -318,21 +332,24 @@ function ContactQuestion({
   operation: Operation
   canEdit: boolean
   busy: boolean
-  answer: (reply: ApiKpFrontAnswer) => Promise<void>
+  answer: (reply: ApiKpFrontAnswer) => Promise<boolean>
   link: LinkView
   theirs: NonNullable<LinkView['contact_question']>
 }) {
   const t = useTranslations('kanban.kpFrontLink')
-  const words = (name: string, phone: string) => [name, phone].map((part) => part.trim()).filter(Boolean).join(' · ') || t('contactEmpty')
-  const reply = { front_id: link.front_id, action: 'contact', contact: theirs } as const
+  const locale = useIntlLocale()
+  const words = (name: string, phone: string) => [name, phone].map((part) => part.trim()).filter(Boolean).join(' · ')
+  const there = words(theirs.name, theirs.phone) || t(theirs.none ? 'contactNone' : 'contactDeleted')
+  const reply = { front_id: link.front_id, action: 'contact', rev: theirs.rev } as const
   return (
     <Question
+      silent={link.silent}
       title={t('contactTitle')}
       actions={
         canEdit && (
           <>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: true })}>
-              {t('contactTake')}
+              {t(words(theirs.name, theirs.phone) ? 'contactTake' : 'contactClear')}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: false })}>
               {t('contactKeep')}
@@ -341,39 +358,43 @@ function ContactQuestion({
         )
       }
     >
-      <p>{`${t('contactHere')}: ${words(operation.contact, operation.contactPhone)}`}</p>
-      <p>{`${t('inFront')}: ${words(theirs.name, theirs.phone)}`}</p>
+      <p>{`${t('contactHere')}: ${words(operation.contact, operation.contactPhone) || t('contactEmpty')}`}</p>
+      <p>{`${t('inFront')}: ${[there, theirs.at && formatTime(new Date(theirs.at), locale)].filter(Boolean).join(' · ')}`}</p>
     </Question>
   )
 }
 
-/** The photos KP Front took; a tap opens the card's photo viewer. */
+/** The photos KP Front took, each with the time it was taken; a tap opens the card's photo viewer. */
 function FrontPhotos({ photos }: { photos: LinkView['photos'] }) {
   const t = useTranslations('kanban.kpFrontLink')
+  const locale = useIntlLocale()
   const open = usePhotoViewer()
   useRegisterPhotos(
     'front',
-    photos.map(({ incident_id, filename }) => ({
+    photos.map(({ incident_id, filename, at }) => ({
       group: 'front' as const,
       filename,
       src: rekoPhotoUrl(incident_id, filename),
       by: null,
-      at: null,
+      at: at ?? null,
     })),
   )
   return (
     <Row label={t('photos', { count: photos.length })}>
       <span className="flex flex-wrap gap-1.5">
-        {photos.map(({ incident_id, filename }, index) => (
+        {photos.map(({ incident_id, filename, at }, index) => (
           <button
             key={filename}
             type="button"
             disabled={!open}
             onClick={() => open?.('front', filename)}
-            className="relative size-14 overflow-hidden rounded-md hover:opacity-80"
+            className="hover:opacity-80"
           >
+            <span className="relative block size-14 overflow-hidden rounded-md">
             {/* unoptimized: the backend's origin is not known at build time */}
             <Image src={rekoPhotoUrl(incident_id, filename)} alt={t('photoAlt', { number: index + 1 })} fill sizes="56px" unoptimized className="object-cover" />
+            </span>
+            {at && <span className="block text-center text-xs tabular-nums text-muted-foreground">{formatTime(new Date(at), locale)}</span>}
           </button>
         ))}
       </span>
@@ -381,13 +402,14 @@ function FrontPhotos({ photos }: { photos: LinkView['photos'] }) {
   )
 }
 
-/** «aus KP Front · 19:20» under the contact while the card holds the one from there. */
+/** «aus KP Front · 19:20» under the contact while the card holds the one from there, also an emptied one. */
 export function ContactFromFront({ operation }: { operation: Operation }) {
   const t = useTranslations('kanban.kpFrontLink')
   const locale = useIntlLocale()
-  const at = operation.kpFrontLink?.contact_from_front_at
+  const { contact_from_front_at: at, contact_none, silent } = operation.kpFrontLink ?? {}
   if (!at) return null
-  return <p className="text-xs text-muted-foreground">{t('contactFrom', { time: formatTime(new Date(at), locale) })}</p>
+  const key = operation.contact || operation.contactPhone ? 'contactFrom' : contact_none ? 'contactNoneFrom' : 'contactDeletedFrom'
+  return <p className={cn('text-xs text-muted-foreground', silent && 'opacity-60')}>{t(key, { time: formatTime(new Date(at), locale) })}</p>
 }
 
 /** How a question names an Einsatz of KP Front: its time, title and address. */

@@ -167,7 +167,8 @@ async def answer(
     if reply.take:
         place = offer["lat"], offer["lng"]
         # The card can be there already, with a point somebody set: that one stays.
-        there = same_place(before, offer["address"], await read(db, HOME_CITY))
+        # Unless the point is the question.
+        there = not offer.get("pin") and same_place(before, offer["address"], await read(db, HOME_CITY))
         if not there:
             incident.location_address = offer["address"]
         if not there or incident.location_lat is None:

@@ -32,12 +32,15 @@ const LINK: Link = {
   offer_own_rapport: false,
   closed_at: null,
   ask_end: false,
+  open_there: false,
   present: [],
   elsewhere: [],
   photos: [],
   contact_from_front_at: null,
+  contact_none: false,
   contact_question: null,
   address_differs: null,
+  pin_differs_m: null,
 }
 
 const card = (parts: Partial<Operation>) =>
@@ -84,9 +87,22 @@ describe("KpFrontLinkBlock", () => {
     expect(screen.getByText("Mannschaft und TLF sind hier noch gebunden.")).toBeInTheDocument()
     expect(screen.getByTestId("kp-front-link-band")).toHaveTextContent("KP Front hat den Einsatz um 19:28 abgeschlossen")
     await userEvent.click(screen.getByRole("button", { name: "Hier auch abschliessen" }))
+    expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "close", closed_at })
     expect(onRequestComplete).toHaveBeenCalledWith("c1")
     await userEvent.click(screen.getByRole("button", { name: "Noch offen lassen" }))
     expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "keep_open", closed_at })
+  })
+
+  it("closes nothing when the server says that the end was taken back, and says that it runs there", async () => {
+    answerKpFrontLink.mockRejectedValueOnce(new Error("Das wurde inzwischen anders beantwortet"))
+    const { onRequestComplete } = show(card({ kpFrontLink: { ...LINK, closed_at: "2026-12-01T19:28:00", ask_end: true } }))
+    await userEvent.click(screen.getByRole("button", { name: "Hier auch abschliessen" }))
+    expect(onRequestComplete).not.toHaveBeenCalled()
+  })
+
+  it("says on a closed card that the Einsatz runs in KP Front", () => {
+    show(card({ status: "complete", kpFrontLink: { ...LINK, open_there: true } }))
+    expect(screen.getByText("In KP Front ist der Einsatz noch offen.")).toBeInTheDocument()
   })
 
   it("asks «Gleicher Einsatz?» with what KP Front calls it, and a viewer only reads", () => {
@@ -114,13 +130,32 @@ describe("KpFrontLinkBlock", () => {
     expect(answerKpFrontLink).toHaveBeenLastCalledWith("c1", { ...reply, take: true })
   })
 
-  it("shows both contacts and answers for the one that was on screen", async () => {
-    const theirs = { name: "Beispiel Beat", phone: "061 222 22 22" }
+  const theirs = { name: "Beispiel Beat", phone: "061 222 22 22", none: false, at: "2026-12-01T19:12:00", rev: "r1" }
+
+  it("shows both contacts with the time of the other one, and answers for the question on screen", async () => {
     show(card({ contact: "Probe Carla", contactPhone: "", kpFrontLink: { ...LINK, contact_question: theirs } }))
     const question = screen.getByTestId("kp-front-question")
     expect(question).toHaveTextContent("Hier: Probe Carla")
-    expect(question).toHaveTextContent("In KP Front: Beispiel Beat · 061 222 22 22")
+    expect(question).toHaveTextContent("In KP Front: Beispiel Beat · 061 222 22 22 · 19:12")
     await userEvent.click(screen.getByRole("button", { name: "Diesen behalten" }))
-    expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "contact", contact: theirs, take: false })
+    expect(answerKpFrontLink).toHaveBeenCalledWith("c1", { front_id: "f1", action: "contact", rev: "r1", take: false })
+  })
+
+  it.each([
+    [false, "gelöscht"],
+    [true, "Entfällt"],
+  ])("names an emptied contact (none: %s) and goes pale without a connection", (none, word) => {
+    const contact_question = { ...theirs, name: "", phone: "", none }
+    show(card({ contact: "Probe Carla", kpFrontLink: { ...LINK, silent: true, contact_question } }))
+    const there = screen.getByText(`In KP Front: ${word} · 19:12`)
+    expect(there.parentElement).toHaveClass("opacity-60")
+    expect(screen.getByRole("button", { name: "Hier auch löschen" })).toBeEnabled()
+  })
+
+  it("says when a photo was taken, and how far a pin is away that was kept", () => {
+    const photos = [{ incident_id: "c1", filename: "p.jpg", at: "2026-12-01T18:05:00" }]
+    show(card({ kpFrontLink: { ...LINK, photos, address_differs: "Teststrasse 1", pin_differs_m: 222 } }))
+    expect(screen.getByText("18:05")).toBeInTheDocument()
+    expect(screen.getByText("Gleiche Adresse, Kartenpunkt 222 m entfernt")).toBeInTheDocument()
   })
 })

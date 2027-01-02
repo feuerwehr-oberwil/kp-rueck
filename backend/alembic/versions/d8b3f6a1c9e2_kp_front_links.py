@@ -31,11 +31,13 @@ def upgrade() -> None:
         sa.Column("candidate_id", UUID(as_uuid=True), nullable=True),
         sa.Column("chosen_card", UUID(as_uuid=True), nullable=True),
         sa.Column("released", sa.Boolean(), server_default="false", nullable=False),
+        sa.Column("withdrawn", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("turn", sa.Integer(), server_default="0", nullable=False),
         sa.Column("place", JSONB(), nullable=True),
         sa.Column("answers", JSONB(), server_default="{}", nullable=False),
         sa.Column("in_state", JSONB(), nullable=True),
         sa.Column("in_version", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("in_digest", sa.String(length=64), server_default="", nullable=False),
         sa.Column("in_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("told_silent", sa.Boolean(), server_default="false", nullable=False),
         sa.Column("out_version", sa.Integer(), server_default="0", nullable=False),
@@ -54,5 +56,39 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Drop it."""
+    """Drop it. First each card gets back the Einsatzleiter the link replaced, unless somebody picked
+    another one since."""
+    op.execute(
+        """
+        WITH link AS (
+            SELECT (answers->>'on_card')::uuid AS card,
+                   (answers->'leader'->>'personnel_id')::uuid AS named,
+                   (answers->'leader'->>'before')::uuid AS before,
+                   COALESCE((answers->'leader'->>'before_manual')::boolean, false) AS manual
+            FROM kp_front_links
+            WHERE answers->>'on_card' IS NOT NULL AND jsonb_typeof(answers->'leader') = 'object'
+        ), back AS (
+            UPDATE incidents
+            SET leader_personnel_id = (SELECT id FROM personnel WHERE id = link.before), leader_manual = link.manual
+            FROM link
+            WHERE incidents.id = link.card AND incidents.leader_personnel_id = link.named
+            RETURNING incidents.id AS card, incidents.leader_personnel_id AS leader
+        )
+        UPDATE incident_assignments AS crew
+        SET is_leader = false
+        FROM back
+        WHERE crew.incident_id = back.card AND crew.is_leader
+          AND crew.resource_type = 'personnel' AND crew.unassigned_at IS NULL
+        """
+    )
+    op.execute(
+        """
+        UPDATE incident_assignments AS crew
+        SET is_leader = true
+        FROM incidents, kp_front_links
+        WHERE incidents.id = (answers->>'on_card')::uuid AND jsonb_typeof(answers->'leader') = 'object'
+          AND crew.incident_id = incidents.id AND crew.resource_id = incidents.leader_personnel_id
+          AND crew.resource_type = 'personnel' AND crew.unassigned_at IS NULL
+        """
+    )
     op.drop_table("kp_front_links")

@@ -43,6 +43,12 @@ describe('«Neue Adresse» on a card', () => {
     expect(refreshOperations).toHaveBeenCalled()
   })
 
+  it('says that only the point on the map moved', () => {
+    renderWithIntl(<NewAddressQuestion operationId="i1" newAddress={{ ...NEW, pin: true }} />)
+    expect(screen.getByTestId('new-address')).toHaveTextContent('Kartenpunkt verschobenTeststrasse 82')
+    expect(screen.getByRole('button', { name: 'Punkt hier behalten' })).toBeInTheDocument()
+  })
+
   it('has no button to read only', () => {
     renderWithIntl(<NewAddressBand newAddress={NEW} />)
     expect(screen.getByTestId('new-address')).toHaveTextContent('Teststrasse 82')

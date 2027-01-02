@@ -711,7 +711,7 @@
           "alarms"
         ],
         "summary": "Follow Kp Front",
-        "description": "The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.\n\nA repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version\nwithout the link, so KP Front asks again much later.",
+        "description": "The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.\n\nA repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version\nwithout the link, so KP Front asks again much later. The secret is the link's own, in the header\nonly: the alarm secret makes alarms and never changes an Einsatz.",
         "operationId": "follow_kp_front_api_alarms_link_post",
         "requestBody": {
           "content": {
@@ -745,7 +745,7 @@
             }
           },
           "403": {
-            "description": "The alarm secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis.",
+            "description": "The link's secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis.",
             "content": {
               "application/json": {
                 "schema": {
@@ -805,9 +805,6 @@
         "security": [
           {
             "AlarmSecretHeader": []
-          },
-          {
-            "AlarmSecretQuery": []
           }
         ]
       }
@@ -823,9 +820,6 @@
         "security": [
           {
             "AlarmSecretHeader": []
-          },
-          {
-            "AlarmSecretQuery": []
           }
         ],
         "parameters": [
@@ -895,7 +889,7 @@
             }
           },
           "403": {
-            "description": "The alarm secret is missing or wrong.",
+            "description": "The link's secret is missing or wrong.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26361,6 +26355,47 @@
         }
       }
     },
+    "/api/stats/incidents": {
+      "get": {
+        "tags": [
+          "stats"
+        ],
+        "summary": "Export Incidents",
+        "description": "Closed Einsätze of the last 90 days, oldest first. Without Übungen, deleted and merged cards.",
+        "operationId": "export_incidents_api_stats_incidents_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExportedIncident"
+                  },
+                  "type": "array",
+                  "title": "Response Export Incidents Api Stats Incidents Get"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token is wrong or missing, or none is configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "IncidentExportHeader": []
+          }
+        ]
+      }
+    },
     "/api/traccar/status": {
       "get": {
         "tags": [
@@ -30864,13 +30899,22 @@
               }
             ],
             "title": "Lng"
+          },
+          "rough": {
+            "type": "boolean",
+            "title": "Rough",
+            "default": false
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
           }
         },
         "type": "object",
         "required": [
           "address"
         ],
-        "title": "Address"
+        "title": "Address",
+        "description": "The text and the position. \"\" without a position: there is none."
       },
       "AddressSuggestion": {
         "properties": {
@@ -31172,8 +31216,7 @@
               "unknown",
               "waiting",
               "paused",
-              "apart",
-              "exercise"
+              "apart"
             ],
             "title": "Status"
           },
@@ -31205,15 +31248,25 @@
             "title": "Have",
             "default": 0
           },
-          "released": {
-            "type": "boolean",
-            "title": "Released",
-            "default": false
+          "digest": {
+            "type": "string",
+            "title": "Digest",
+            "default": ""
           },
           "turn": {
             "type": "integer",
             "title": "Turn",
             "default": 0
+          },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "default": false
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "title": "Withdrawn",
+            "default": false
           }
         },
         "type": "object",
@@ -32907,6 +32960,14 @@
             "maxLength": 200,
             "title": "Phone",
             "default": ""
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "default": false
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
           }
         },
         "type": "object",
@@ -34627,27 +34688,33 @@
             ],
             "title": "Peer"
           },
-          "exercise": {
-            "type": "boolean",
-            "title": "Exercise",
-            "default": false
-          },
-          "released": {
-            "type": "boolean",
-            "title": "Released",
-            "default": false
-          },
           "turn": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Turn",
             "default": 0
           },
+          "released": {
+            "type": "boolean",
+            "title": "Released",
+            "default": false
+          },
+          "withdrawn": {
+            "type": "boolean",
+            "title": "Withdrawn",
+            "default": false
+          },
           "version": {
             "type": "integer",
             "minimum": 0.0,
             "title": "Version",
             "default": 0
+          },
+          "digest": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Digest",
+            "default": ""
           },
           "state": {
             "anyOf": [
@@ -34813,6 +34880,7 @@
           "kp_front_link_changed",
           "print_agent_disabled",
           "print_agent_token_invalid",
+          "incident_export_refused",
           "printing_off",
           "printer_address_missing",
           "print_job_not_found",
@@ -35476,6 +35544,85 @@
         ],
         "title": "ExcelImportResult",
         "description": "Result of Excel import operation."
+      },
+      "ExportedIncident": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "location_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Address"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Ref"
+          },
+          "alarm_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Number"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "location_address",
+          "source",
+          "source_ref",
+          "alarm_number",
+          "created_at",
+          "completed_at"
+        ],
+        "title": "ExportedIncident"
       },
       "FeldAccessState": {
         "properties": {
@@ -37936,10 +38083,35 @@
             "type": "string",
             "title": "Phone",
             "default": ""
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "default": false
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "rev": {
+            "type": "string",
+            "title": "Rev"
           }
         },
         "type": "object",
-        "title": "FrontContact"
+        "required": [
+          "rev"
+        ],
+        "title": "FrontContact",
+        "description": "KP Front's contact, while the card asks about it. Empty: it was deleted there."
       },
       "FrontElsewhere": {
         "properties": {
@@ -38012,6 +38184,18 @@
           "filename": {
             "type": "string",
             "title": "Filename"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
           }
         },
         "type": "object",
@@ -39700,6 +39884,11 @@
             ],
             "title": "New Address Display"
           },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
+          },
           "from_real_alarm": {
             "type": "boolean",
             "title": "From Real Alarm",
@@ -40784,6 +40973,11 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
           },
           "kept_elsewhere": {
             "items": {
@@ -41904,6 +42098,11 @@
             "title": "Ask End",
             "default": false
           },
+          "open_there": {
+            "type": "boolean",
+            "title": "Open There",
+            "default": false
+          },
           "present": {
             "items": {
               "$ref": "#/components/schemas/FrontPerson"
@@ -41937,6 +42136,11 @@
             ],
             "title": "Contact From Front At"
           },
+          "contact_none": {
+            "type": "boolean",
+            "title": "Contact None",
+            "default": false
+          },
           "contact_question": {
             "anyOf": [
               {
@@ -41957,6 +42161,17 @@
               }
             ],
             "title": "Address Differs"
+          },
+          "pin_differs_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Differs M"
           }
         },
         "type": "object",
@@ -42089,6 +42304,7 @@
               "release",
               "reconnect",
               "keep_open",
+              "close",
               "own_rapport",
               "contact",
               "person"
@@ -42112,15 +42328,16 @@
             "title": "Take",
             "default": false
           },
-          "contact": {
+          "rev": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/FrontContact"
+                "type": "string"
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Rev"
           },
           "personnel_id": {
             "anyOf": [
@@ -42227,6 +42444,47 @@
         ],
         "title": "ManualDispatchRequest",
         "description": "Trainer-driven manual dispatch.\n\nPick a template, then choose the location in one of two ways:\n  - `location_id` — a pre-seeded `TrainingLocation`\n  - `latitude` + `longitude` + `address` — any point on the map\n    (trainer drops a pin, reverse-geocoded address is sent along)\n\nExactly one of the two paths must be provided."
+      },
+      "Mark": {
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "At",
+            "default": 0
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "After",
+            "default": 0
+          },
+          "kept": {
+            "type": "boolean",
+            "title": "Kept",
+            "default": false
+          },
+          "lost": {
+            "type": "boolean",
+            "title": "Lost",
+            "default": false
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "type": "object",
+        "title": "Mark",
+        "description": "How an app came to its value of something both may write. It counts in versions of the two\nstates, so the clocks are never compared."
       },
       "Material": {
         "properties": {
@@ -43647,6 +43905,12 @@
               }
             ],
             "title": "Since"
+          },
+          "stay": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stay",
+            "default": 1
           }
         },
         "type": "object",
@@ -43654,7 +43918,7 @@
           "name"
         ],
         "title": "Person",
-        "description": "A person, by the ids external systems gave them («divera:123») and by name."
+        "description": "A person, by the ids external systems gave them («divera:123»), and the name to show."
       },
       "Personnel": {
         "properties": {
@@ -49003,19 +49267,6 @@
               }
             ]
           },
-          "refused": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "propertyNames": {
-              "enum": [
-                "address",
-                "contact"
-              ]
-            },
-            "type": "object",
-            "title": "Refused"
-          },
           "people": {
             "anyOf": [
               {
@@ -49052,8 +49303,7 @@
                 "items": {
                   "$ref": "#/components/schemas/Photo"
                 },
-                "type": "array",
-                "maxItems": 500
+                "type": "array"
               },
               {
                 "type": "null"
@@ -50906,6 +51156,11 @@
             ],
             "title": "New Address Display"
           },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
+          },
           "location_lat": {
             "anyOf": [
               {
@@ -51883,6 +52138,12 @@
         "description": "The token of a Reko form link, for a photo.",
         "in": "query",
         "name": "reko_token"
+      },
+      "IncidentExportHeader": {
+        "type": "apiKey",
+        "description": "The token of the system that reads the closed Einsätze (INCIDENT_EXPORT_TOKEN).",
+        "in": "header",
+        "name": "X-Stats-Token"
       }
     }
   }

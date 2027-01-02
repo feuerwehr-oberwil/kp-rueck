@@ -26,6 +26,7 @@ def upgrade() -> None:
     op.create_table(
         "kp_front_photos",
         sa.Column("photo_id", UUID(as_uuid=True), nullable=False),
+        sa.Column("file_id", UUID(as_uuid=True), nullable=False),
         sa.Column("front_id", UUID(as_uuid=True), nullable=False),
         sa.Column("incident_id", UUID(as_uuid=True), nullable=False),
         sa.Column("taken_at", sa.DateTime(timezone=True), nullable=True),

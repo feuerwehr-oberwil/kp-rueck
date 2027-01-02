@@ -4,6 +4,7 @@ The writing side is `kp_front_link.py`. This half imports no CRUD, so the board'
 (crud/incidents, crud/feld) can use it.
 """
 
+import hashlib
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import live_link
 from ..config import settings
 from ..environment import ROLE_STANDBY, blocked_reason, deployment_role
-from ..live_link import Address, Contact, Place, Shared, State, Track
+from ..live_link import Address, Contact, Decision, Place, Shared, State, Track, Verdict
 from ..models import Incident, KpFrontLink, KpFrontPhoto
 from ..schemas.kp_front_link import (
     FrontContact,
@@ -43,9 +44,9 @@ class SetLeader(BaseModel):
 class Joined(BaseModel):
     """Somebody present in KP Front who is on the card."""
 
-    #: The stay that was looked at, so nobody is put back on the card twice.
-    since: AwareDatetime | None = None
-    #: The crew row the link wrote; None when somebody here had assigned them.
+    #: The stay they were on the card in, so the same one puts nobody back.
+    stay: int = 0
+    #: The crew row the link wrote; None when it is somebody's here.
     assignment_id: uuid.UUID | None = None
 
 
@@ -71,12 +72,15 @@ class Answers(BaseModel):
     own_rapport: bool = False
     #: The board was told that the own Rapport is offered, since KP Front was heard last.
     told_long: bool = False
-    #: The state came while another Einsatz counted on the card: it is not on the card yet.
-    waiting: bool = False
+    #: The card that has what the link writes (kp_front_link._arrange). None: no card has it.
+    on_card: uuid.UUID | None = None
     leader: SetLeader | None = None
     #: The values both apps may write (kp_front_link_fields).
     tracks: dict[Shared, Track] = Field(default_factory=dict)
-    contact_before: Contact | None = None
+    #: The card they are about: on another one nothing is decided yet.
+    tracks_of: uuid.UUID | None = None
+    #: The card's own contact, while the link's stands there and nobody confirmed it.
+    contact_before: Track | None = None
     #: The address the link asked about on the card.
     offered: str | None = None
     #: By the person's id: who joined from KP Front, and «Bei … lassen» with the Einsatz it was said for.
@@ -88,12 +92,16 @@ class Answers(BaseModel):
 def enabled() -> bool:
     """Switched on, both ends configured, and a deployment whose data is its own."""
     return (
-        settings.kp_front_link
+        bool(settings.kp_front_link)
         and settings.kp_front_handoff_configured
         and not settings.demo_mode
         and not blocked_reason("handoff")
         and deployment_role() != ROLE_STANDBY
     )
+
+
+def decision_of(link: KpFrontLink) -> Decision:
+    return Decision(link.turn, link.released, link.withdrawn)
 
 
 def answers_of(link: KpFrontLink) -> Answers:
@@ -158,21 +166,56 @@ async def links_by_card(db: AsyncSession) -> dict[uuid.UUID, list[KpFrontLink]]:
     return found
 
 
-def _show_shared(view: KpFrontLinkView, card: Incident, state: State, tracks: dict[Shared, Track]) -> None:
+def contact_of(card: Incident, track: Track | None) -> Contact:
+    """The card's contact. It has no field for «Entfällt»: an empty one is still that, as it was taken."""
+    name, phone = (card.contact or "").strip()[:500], (card.contact_phone or "").strip()
+    was = track.value if track else None
+    return Contact(name=name, phone=phone, none=not (name or phone) and isinstance(was, Contact) and was.none)
+
+
+def judged(link: KpFrontLink, answers: Answers, card: Incident, now: datetime) -> dict[Shared, tuple[Track, Verdict]]:
+    """Both shared values of the card as they are now, each with whose counts. Writes nothing."""
+    state = state_of(link)
+    tracks = answers.tracks if answers.tracks_of == card.id else {}
+    lat, lng = (None if axis is None else float(axis) for axis in (card.location_lat, card.location_lng))
+    mine: dict[Shared, Address | Contact] = {
+        "address": Address(address=(card.location_address or "").strip()[:1000], lat=lat, lng=lng),
+        "contact": contact_of(card, tracks.get("contact")),
+    }
+    found: dict[Shared, tuple[Track, Verdict]] = {}
+    for field, value in mine.items():
+        theirs = (state.address if field == "address" else state.contact) if state else None
+        track = live_link.look(
+            tracks.get(field), value, theirs, version=link.out_version + 1, have=link.in_version, now=now
+        )
+        verdict = live_link.judge(track, theirs)
+        found[field] = live_link.settle(track, verdict, link.in_version), verdict
+    return found
+
+
+def rev(track: Track, theirs: Address | Contact) -> str:
+    """Names one question: both values as they were shown."""
+    both = "".join(value.model_dump_json(exclude={"mark"}) for value in (track.value, theirs))
+    return hashlib.sha256(both.encode()).hexdigest()[:16]
+
+
+def _show_shared(view: KpFrontLinkView, link: KpFrontLink, card: Incident, state: State, now: datetime) -> None:
     """What the card says of the values both apps may write."""
-    key = live_link.value_key
-    mine = key(Contact(name=(card.contact or "")[:500], phone=card.contact_phone or ""))
-    track, theirs = tracks.get("contact", Track()), key(state.contact)
-    if mine and mine == track.taken:
-        view.contact_from_front_at = track.taken_at
-    if state.contact and live_link.judge("contact", track, mine, theirs, state.refused.get("contact")) == "both":
-        view.contact_question = FrontContact(name=state.contact.name, phone=state.contact.phone)
-    own = key(Address(address=(card.location_address or "")[:1000]))
-    if state.address and own and not live_link.same_value("address", own, key(state.address)):
-        there = state.refused.get("address")
-        decided = tracks.get("address", Track()).refused or (there and live_link.same_value("address", there, own))
-        if decided and card.new_address is None:
-            view.address_differs = state.address.address
+    found = judged(link, answers_of(link), card, now)
+    track, verdict = found["contact"]
+    theirs = state.contact
+    if track.taken_at is not None:
+        view.contact_from_front_at = track.value.mark.when or track.taken_at
+        view.contact_none = isinstance(track.value, Contact) and track.value.none
+    if theirs is not None and verdict == "both":
+        view.contact_question = FrontContact(
+            name=theirs.name, phone=theirs.phone, none=theirs.none, at=theirs.mark.when, rev=rev(track, theirs)
+        )
+    track, verdict = found["address"]
+    if state.address is not None and verdict == "apart":
+        view.address_differs = state.address.address
+        if live_link.same_value(track.value.model_copy(update={"lat": None}), state.address):
+            view.pin_differs_m = round(live_link.metres(Address.model_validate(track.value), state.address))
 
 
 def _view(
@@ -209,6 +252,7 @@ def _view(
                 and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
             ),
             "closed_at": state.closed_at,
+            "open_there": in_front and complete and state.closed_at is None,
             "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
             "present": [
                 FrontPerson(name=person.name, leads=bool(state.leader and live_link.same_person(person, state.leader)))
@@ -217,10 +261,12 @@ def _view(
             "elsewhere": []
             if complete
             else [FrontElsewhere(**row.model_dump(exclude={"on_auftrag"})) for row in answers.elsewhere],
-            "photos": [FrontPhoto(incident_id=p.incident_id, filename=f"{p.photo_id}.jpg") for p in photos],
+            "photos": [
+                FrontPhoto(incident_id=p.incident_id, filename=f"{p.file_id}.jpg", at=p.taken_at) for p in photos
+            ],
         }
     )
-    _show_shared(view, card, state, answers.tracks)
+    _show_shared(view, link, card, state, now)
     return view
 
 

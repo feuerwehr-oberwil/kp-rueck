@@ -338,6 +338,7 @@ async def update_assignment(
     assignment_id: uuid.UUID,
     update: schemas.AssignmentUpdate,
     incident_id: uuid.UUID | None = None,
+    user: User | None = None,
 ) -> schemas.AssignmentResponse | None:
     """Update assignment properties (e.g., driver_stay, Einsatzleiter).
 
@@ -411,6 +412,10 @@ async def update_assignment(
 
     for key, value in update_data.items():
         setattr(assignment, key, value)
+    if assignment.assigned_by is None and user is not None:
+        # Nobody had put them here, as with the live link to KP Front. Now it is this person's row, and
+        # the link leaves it alone (services/kp_front_link_fields).
+        assignment.assigned_by = user.id
 
     # Un-pinning has to re-derive before the transaction closes, or the incident
     # sits with no leader until the next crew change.

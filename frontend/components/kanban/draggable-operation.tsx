@@ -1207,6 +1207,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.fromRealAlarm === nextProps.operation.fromRealAlarm &&
     prevProps.operation.possibleDuplicateOf === nextProps.operation.possibleDuplicateOf &&
     prevProps.operation.newAddress?.address === nextProps.operation.newAddress?.address &&
+    prevProps.operation.newAddress?.pin === nextProps.operation.newAddress?.pin &&
     linkMark(prevProps.operation) === linkMark(nextProps.operation) &&
     // The field reports drive two card badges; without them here a card that
     // just got "Abholung nötig" over the WebSocket would not repaint.

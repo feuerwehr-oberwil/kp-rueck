@@ -31,6 +31,8 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Added
 
+- **Another system of the station can read the closed Einsätze** with `GET /api/stats/incidents`: type, address and
+  times, no names or notes, and no Übungen. Off until you set `INCIDENT_EXPORT_TOKEN`.
 - **An Einsatz opened by hand in KP Front arrives here by itself**, like an alarm. Switched on in KP Front. A new
   address shows on the card as «Neue Adresse». If KP Front names the Divera alarm it belongs to, no second card appears.
 - **A card and its Einsatz in KP Front follow each other.** The card shows who leads, «Vor Ort», the
@@ -38,8 +40,8 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
   Rapport and asks whether to close here too. It connects by itself only when that is certain, else the card asks
   «Gleicher Einsatz?». Off until `KP_FRONT_LINK` is set here and `KP_RUECK_LINK` in KP Front. Additive migration, runs on boot.
 - **People, contact, address and photos follow between the two as well.** Somebody present in KP Front and free here joins
-  the crew of the card; somebody who stands on another card is a question. A contact says «aus KP Front», another
-  address is a question, and photos from KP Front open on the card. Changed in both apps, the card asks which one counts.
+  the crew of the card; somebody who stands on another card is a question. People are matched by their Divera id, never by
+  name. A contact says «aus KP Front», another address or a moved pin is a question, and photos from KP Front open on the card. Changed in both apps, the card asks which one counts.
 - **A real alarm opens its Ereignis.** With no running Ereignis an alarm creates one and stands on its board;
   an open Ereignis takes no new alarms after 24 quiet hours. An Ereignis that an alarm opened and nobody touched
   for 24 hours goes to the archive by itself. Additive migration, runs on boot.

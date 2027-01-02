@@ -2,33 +2,36 @@
 
 `kp_front_link` connects and carries the states; this half says what a state does to the card.
 
-* **Contact and address** follow the shared rules (`live_link.judge`) on one `Track` each. A new
-  contact is written when only KP Front changed it, else the card asks. A new address always asks,
-  with the card's own «Neue Adresse» (`new_address`).
-* **People:** who is present in KP Front and free here joins the crew once per stay. Somebody on another
-  Einsatz stays there, and the card asks. Nobody is released here but those the link put on the card.
-* **Photos** are read from KP Front after its state named them, and go when it names them no more.
+* **Contact and address** follow the shared rules (`live_link.judge`) on one `Track` each. A contact of
+  KP Front that counts is written, also an emptied one; two that knew nothing of each other are a
+  question. A new address always asks, with the card's own «Neue Adresse» (`new_address`).
+* **People** are matched by an id both apps have, never by name. Who is present in KP Front and free here
+  joins the crew, once per stay. Somebody on another Einsatz stays there, and the card asks. The link ends
+  only a crew row that it wrote and nobody here touched (`_own_rows`).
+* **Photos** are read from KP Front in a job of their own (`photo_tick`), and go when it names them no more.
+
+Lock order as in `kp_front_link`: the cards, then the link.
 """
 
 import asyncio
 import uuid
-from collections.abc import Callable, Iterable
-from contextlib import AbstractAsyncContextManager
+from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from fastapi import Request
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import HTTPException, Request
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from .. import live_link
 from ..config import settings
-from ..crud.locking import lock_incident
-from ..database import after_commit
-from ..live_link import Address, Contact, Person, Photo, Shared, State, Track
+from ..database import after_commit, async_session_maker
+from ..live_link import Address, Contact, Person, Photo, Shared, Track, Verdict
 from ..logging_config import get_logger
 from ..models import (
+    AddressOffer,
     EventAttendance,
     Incident,
     IncidentAssignment,
@@ -43,16 +46,27 @@ from ..models import (
     Vehicle,
 )
 from ..utils.error_codes import DomainError, ErrorCode
-from .address_display import same_place
-from .kp_front_link_view import Elsewhere, Joined, answers_of, keep_answers, state_of
+from .kp_front_link_view import (
+    Answers,
+    Elsewhere,
+    Joined,
+    answers_of,
+    contact_of,
+    enabled,
+    judged,
+    keep_answers,
+    rev,
+    state_of,
+)
+from .merge_links import live_incident_id
 from .photo_storage import photo_storage
-from .settings import HOME_CITY, read
 
 logger = get_logger(__name__)
 
-#: Photos read per run, so a card with many of them holds up nothing else.
+#: Photos read per run, so a card with many of them holds up no other one.
 PHOTOS_PER_TICK = 4
 PHOTO_RETRY = timedelta(minutes=1)
+PHOTO_SECONDS = 60.0
 _photo_wait: dict[uuid.UUID, datetime] = {}
 
 
@@ -65,19 +79,21 @@ def stale() -> DomainError:
 # ---------------------------------------------------------------- what this card says
 
 
-def address_of(card: Incident) -> Address | None:
-    text = (card.location_address or "").strip()
-    if not text:
-        return None
-    lat, lng = (None if axis is None else float(axis) for axis in (card.location_lat, card.location_lng))
-    return Address(address=text[:1000], lat=lat, lng=lng)
+def look(link: KpFrontLink, card: Incident, now: datetime) -> dict[Shared, tuple[Track, Verdict]]:
+    """Judge both values as they are now and keep what this app's own are marked with. Changes nothing on
+    the card. `link` is locked."""
+    answers = answers_of(link)
+    found = judged(link, answers, card, now)
+    tracks = {field: track for field, (track, _verdict) in found.items()}
+    if tracks != answers.tracks or answers.tracks_of != card.id:
+        if answers.tracks_of != card.id:
+            answers.contact_before = answers.offered = None
+        answers.tracks, answers.tracks_of = tracks, card.id
+        keep_answers(link, answers)
+    return found
 
 
-def contact_of(card: Incident) -> Contact:
-    return Contact(name=(card.contact or "").strip()[:500], phone=(card.contact_phone or "").strip())
-
-
-async def out_fields(db: AsyncSession, card: Incident, link: KpFrontLink) -> dict[str, Any]:
+async def out_fields(db: AsyncSession, card: Incident, link: KpFrontLink, now: datetime) -> dict[str, Any]:
     """The shared values, the crew, the vehicles and the photos of a card, for `State`."""
     rows = (
         await db.execute(
@@ -100,18 +116,26 @@ async def out_fields(db: AsyncSession, card: Incident, link: KpFrontLink) -> dic
     names = {
         row.id: row.name for row in await db.execute(select(Vehicle.id, Vehicle.name).where(Vehicle.id.in_(vehicles)))
     }
-    tracks = answers_of(link).tracks
+    found = look(link, card, now)
+    address, contact = address_of(card), found["contact"][0]
     return {
-        "address": address_of(card),
-        "contact": contact_of(card),
-        "refused": {field: track.refused for field, track in sorted(tracks.items()) if track.refused},
+        "address": address and address.model_copy(update={"mark": found["address"][0].value.mark}),
+        "contact": contact_of(card, contact).model_copy(update={"mark": contact.value.mark}),
         "people": [known[p] for p in crew if p in known],
         "vehicles": [names[v] for v in vehicles if v in names],
-        "photos": [Photo(id=photo) for photo in await own_photos(db, card.id)],
+        "photos": await own_photos(db, card.id),
     }
 
 
-async def own_photos(db: AsyncSession, card_id: uuid.UUID) -> list[uuid.UUID]:
+def lose(link: KpFrontLink) -> None:
+    """KP Front holds something else than this board said: a backup was restored here."""
+    answers = answers_of(link)
+    answers.tracks = {field: live_link.lose(track, link.out_version + 1) for field, track in answers.tracks.items()}
+    answers.contact_before = None
+    keep_answers(link, answers)
+
+
+async def own_photos(db: AsyncSession, card_id: uuid.UUID) -> list[Photo]:
     """The photos taken for this card in KP Rück: of its sent Rekos and its Rapport."""
     lists = [
         *await db.scalars(
@@ -119,13 +143,16 @@ async def own_photos(db: AsyncSession, card_id: uuid.UUID) -> list[uuid.UUID]:
         ),
         *await db.scalars(select(SchadenplatzReport.photos_json).where(SchadenplatzReport.incident_id == card_id)),
     ]
-    found: dict[uuid.UUID, None] = {}
+    found: set[uuid.UUID] = set()
     for name in (name for names in lists for name in names or []):
         try:
-            found[uuid.UUID(name.removesuffix(".jpg"))] = None
+            found.add(uuid.UUID(name.removesuffix(".jpg")))
         except ValueError:
             continue
-    return sorted(found)[:500]
+    if not found:
+        return []
+    times = await asyncio.to_thread(photo_storage.upload_times, card_id)
+    return [Photo(id=photo, at=times.get(f"{photo}.jpg")) for photo in sorted(found)]
 
 
 # ---------------------------------------------------------------- people
@@ -143,41 +170,68 @@ async def as_persons(db: AsyncSession, people: Iterable[Personnel]) -> dict[uuid
     for row in rows:
         ids.setdefault(row.personnel_id, []).append(f"{row.provider}:{row.external_id}")
     return {
-        person.id: Person(name=person.name, ids=sorted(ids.get(person.id, []))[: live_link.IDS_MAX])
+        person.id: Person(name=person.name[:200], ids=sorted(ids.get(person.id, []))[: live_link.IDS_MAX])
         for person in people
     }
 
 
-class Roster:
-    """Who a person KP Front names is here: one person of the Ereignis's roster, or nobody."""
+async def members(db: AsyncSession, people: Sequence[Person]) -> dict[uuid.UUID, Person]:
+    """Who the people KP Front names are here. Nobody for a person without an id both apps have."""
+    wanted = {one for person in people for one in person.ids}
+    if not wanted:
+        return {}
+    one = PersonnelExternalIdentity.provider + ":" + PersonnelExternalIdentity.external_id
+    rows = await db.execute(select(one, PersonnelExternalIdentity.personnel_id).where(one.in_(wanted)))
+    known = dict(rows.tuples().all())
+    found: dict[uuid.UUID, Person] = {}
+    for person in people:
+        fits = {known[name] for name in person.ids if name in known}
+        if len(fits) == 1:
+            found.setdefault(fits.pop(), person)
+    return found
 
-    def __init__(self, known: dict[uuid.UUID, Person]) -> None:
-        self._known = known
 
-    @classmethod
-    async def of(cls, db: AsyncSession, event_id: uuid.UUID) -> "Roster":
-        return cls(await as_persons(db, await db.scalars(select(Personnel).where(Personnel.in_scope(event_id)))))
+async def _own_rows(db: AsyncSession, answers: Answers, card_id: uuid.UUID) -> set[uuid.UUID]:
+    """The crew rows of this card that the link wrote and nobody touched. Whoever picks, moves or edits
+    a row here stands in `assigned_by`, and it is theirs."""
+    written = [joined.assignment_id for joined in answers.joined.values() if joined.assignment_id is not None]
+    if not written:
+        return set()
+    return set(
+        await db.scalars(
+            select(IncidentAssignment.id).where(
+                IncidentAssignment.id.in_(written),
+                IncidentAssignment.incident_id == card_id,
+                IncidentAssignment.unassigned_at.is_(None),
+                IncidentAssignment.assigned_by.is_(None),
+                IncidentAssignment.purpose == "crew",
+            )
+        )
+    )
 
-    def find(self, person: Person) -> uuid.UUID | None:
-        fits = [key for key, known in self._known.items() if live_link.same_person(person, known)]
-        return fits[0] if len(fits) == 1 else None
 
-
-async def _follow_people(db: AsyncSession, link: KpFrontLink, card: Incident, people: list[Person]) -> bool:
-    """Put who is present there on the card here. `card` is locked. Returns whether anything changed."""
+async def follow_people(db: AsyncSession, link: KpFrontLink, card: Incident) -> bool:
+    """Put who is present there on the card here. `card` and `link` are locked. Returns whether anything
+    changed."""
     from ..crud import assignments as crud  # lazy: crud.assignments imports services
     from ..crud.planned_assignments import ResourceBusyError, jetzt_holders
 
+    state = state_of(link)
+    if state is None or state.people is None or card.status == "complete":
+        return False
     answers = answers_of(link)
     before = answers.model_copy(deep=True)
-    roster = await Roster.of(db, card.event_id) if people else None
-    present = {found: person for person in people if roster and (found := roster.find(person)) is not None}
+    present = await members(db, state.people)
+    own = await _own_rows(db, answers, card.id)
 
     for person_id in sorted(answers.joined.keys() - present.keys()):
-        written = answers.joined.pop(person_id).assignment_id
-        if written is not None and card.status != "complete":
+        written = answers.joined[person_id].assignment_id
+        if written in own and written is not None:
             await crud.unassign_resource(db, written, None, None, incident_id=card.id)
+            del answers.joined[person_id]
+        # Taken off here, or the desk's own: the stay is remembered, so the same one puts nobody back.
 
+    await db.flush()
     here = set(
         await db.scalars(
             select(IncidentAssignment.resource_id).where(
@@ -194,11 +248,19 @@ async def _follow_people(db: AsyncSession, link: KpFrontLink, card: Incident, pe
             )
         )
     )
+    for person_id in sorted(present.keys() & here):
+        known, stay = answers.joined.get(person_id), present[person_id].stay
+        written = known.assignment_id if known and known.assignment_id in own else None
+        answers.joined[person_id] = Joined(stay=max(stay, known.stay if known else 0), assignment_id=written)
+
     away = sorted(present.keys() - here)
     holders = await jetzt_holders(db, card.event_id, "personnel", away)
     answers.elsewhere = []
-    for person_id in away if card.status != "complete" else []:
-        person = present[person_id]
+    for person_id in away:
+        person, known = present[person_id], answers.joined.get(person_id)
+        # Was on the card in this stay: somebody here took them off or moved them on.
+        if known is not None and person.stay <= known.stay:
+            continue
         if holders[person_id]:
             at = holders[person_id][0]
             if answers.stay.get(person_id) != at.holder_id:
@@ -213,24 +275,40 @@ async def _follow_people(db: AsyncSession, link: KpFrontLink, card: Incident, pe
                     )
                 )
             continue
-        known = answers.joined.get(person_id)
-        # Once per stay: whoever was taken off the card here is not put back.
-        if person_id not in checked_in or (known is not None and known.since == person.since):
+        if person_id not in checked_in:
             continue
         try:
             row = await crud.assign_resource(db, card.id, "personnel", person_id, None, None, exclusive=True)
         except (crud.ResourceNotAssignableError, ResourceBusyError):
             continue
-        answers.joined[person_id] = Joined(since=person.since, assignment_id=row.id)
-    for person_id in present.keys() & here:
-        known = answers.joined.get(person_id)
-        if known is None or known.since != present[person_id].since:
-            row_id = known.assignment_id if known else None
-            answers.joined[person_id] = Joined(since=present[person_id].since, assignment_id=row_id)
+        answers.joined[person_id] = Joined(stay=person.stay, assignment_id=row.id)
     if answers == before:
         return False
     keep_answers(link, answers)
+    await db.flush()
     return True
+
+
+async def release_people(db: AsyncSession, link: KpFrontLink, card: Incident) -> None:
+    """The crew the link put on the card goes with it, as far as nobody here touched it. `card` is locked."""
+    from ..crud.assignments import unassign_resource  # lazy: crud.assignments imports services
+
+    answers = answers_of(link)
+    own = await _own_rows(db, answers, card.id) if card.status != "complete" else set()
+    for person_id, joined in list(answers.joined.items()):
+        if joined.assignment_id in own and joined.assignment_id is not None:
+            await unassign_resource(db, joined.assignment_id, None, None, incident_id=card.id)
+            del answers.joined[person_id]
+    answers.elsewhere = []
+    keep_answers(link, answers)
+
+
+def reset(link: KpFrontLink) -> None:
+    """The link is on no card any more: what was decided on the old one says nothing about the next."""
+    answers = answers_of(link)
+    answers.tracks, answers.joined, answers.stay, answers.elsewhere = {}, {}, {}, []
+    answers.tracks_of = answers.contact_before = answers.offered = None
+    keep_answers(link, answers)
 
 
 async def move_here(
@@ -272,214 +350,250 @@ async def move_here(
 # ---------------------------------------------------------------- contact and address
 
 
-def _values(card: Incident, state: State) -> dict[Shared, tuple[str, str | None]]:
-    """Both writings of the shared values, as keys: ours, and theirs (None: KP Front does not say)."""
-    key = live_link.value_key
-    return {
-        "contact": (key(contact_of(card)), None if state.contact is None else key(state.contact)),
-        "address": (key(address_of(card)), None if state.address is None else key(state.address)),
-    }
+def address_of(card: Incident) -> Address | None:
+    text = (card.location_address or "").strip()
+    lat, lng = (None if axis is None else float(axis) for axis in (card.location_lat, card.location_lng))
+    return Address(address=text[:1000], lat=lat, lng=lng) if text else None
 
 
-async def follow_values(db: AsyncSession, link: KpFrontLink, card: Incident, state: State, now: datetime) -> bool:
-    """What KP Front's contact and address do to the card. Returns whether the card or the link changed.
-    The caller holds the card's lock, or discards the result (`moved`)."""
-    answers = answers_of(link)
-    before = answers.model_copy(deep=True)
-    values = _values(card, state)
-
-    mine, theirs = values["contact"]
-    track = live_link.follow("contact", answers.tracks.get("contact", Track()), mine, theirs)
-    verdict = live_link.judge("contact", track, mine, theirs or "", state.refused.get("contact"))
-    if verdict in ("theirs", "refused") and theirs and state.contact:
-        answers.contact_before = contact_of(card)
-        _write_contact(card, state.contact)
-        track = live_link.take(theirs, now)
-    answers.tracks["contact"] = track
-
-    mine, theirs = values["address"]
-    track = live_link.follow("address", answers.tracks.get("address", Track()), mine, theirs)
-    offer = card.address_offer
-    offered = bool(offer and theirs and live_link.same_value("address", _address_key(offer["address"]), theirs))
-    if offered and theirs and offer and offer["answer"] == "refused":
-        track = live_link.refuse(track, theirs)
-    verdict = live_link.judge("address", track, mine, theirs or "", state.refused.get("address"))
-    if verdict == "refused" and theirs:
-        # Decided in KP Front: this card keeps its own and shows that the two differ.
-        track = track.model_copy(update={"base": theirs})
-    ask = (
-        verdict in ("theirs", "both")
-        and state.address is not None
-        and not same_place(card.location_address, state.address.address, await read(db, HOME_CITY))
-    )
-    if ask and state.address and not (offered and offer and offer["answer"] is None):
-        answers.offered = state.address.address
-        card.address_offer = {
-            "address": state.address.address,
-            "lat": state.address.lat,
-            "lng": state.address.lng,
-            "revision": offer["revision"] if offer else None,
-            "answer": None,
-        }
-        card.updated_at = now
-    elif not ask:
-        _withdraw_address(answers.offered, card, now)
-    answers.tracks["address"] = track
-    if answers == before:
+def follow_values(link: KpFrontLink, card: Incident, now: datetime) -> bool:
+    """What KP Front's contact and address do to the card. `card` and `link` are locked. Returns whether
+    the card changed."""
+    state, found = state_of(link), look(link, card, now)
+    if state is None:
         return False
-    keep_answers(link, answers)
-    return True
+    answers, changed = answers_of(link), False
 
+    track, verdict = found["contact"]
+    if verdict == "theirs" and state.contact is not None:
+        if track.taken_at is None or answers.contact_before is None:
+            answers.contact_before = track
+        _write_contact(card, state.contact, now)
+        answers.tracks["contact"] = live_link.take(state.contact, link.in_version, now)
+        changed = True
 
-def _address_key(text: str) -> str:
-    return live_link.value_key(Address(address=text[:1000]))
-
-
-def _withdraw_address(offered: str | None, card: Incident, now: datetime) -> None:
-    """Take back a question of the link that is still open."""
+    track, verdict = found["address"]
     offer = card.address_offer
-    if offered and offer and offer["address"] == offered and offer["answer"] is None:
-        card.address_offer = {**offer, "answer": "withdrawn"}
+    if verdict in ("theirs", "both") and state.address is not None:
+        asked = offer is not None and live_link.same_value(_offered(offer), state.address)
+        if asked and offer and offer["answer"] == "refused":
+            answers.tracks["address"] = live_link.keep(track, version=link.out_version + 1, have=link.in_version)
+        elif asked or offer is None or offer["answer"] is not None or offer["address"] == answers.offered:
+            new: AddressOffer = {
+                "address": state.address.address,
+                "lat": state.address.lat,
+                "lng": state.address.lng,
+                "revision": offer["revision"] if offer else None,
+                "answer": None,
+            }
+            if live_link.same_value(track.value.model_copy(update={"lat": None}), state.address):
+                new["pin"] = True
+            answers.offered = state.address.address
+            if offer != new:
+                card.address_offer, changed = new, True
+        # Else the alarm itself asks about another address: one question at a time.
+    elif _withdraw(answers.offered, card):
+        changed = True
+    if changed:
         card.updated_at = now
-
-
-def _write_contact(card: Incident, contact: Contact) -> None:
-    card.contact, card.contact_phone = contact.name.strip() or None, contact.phone.strip()[:50] or None
-    card.updated_at = datetime.now(UTC)
-
-
-async def follow(db: AsyncSession, link: KpFrontLink, card: Incident, state: State, now: datetime) -> bool:
-    """Everything a state does to the card. `card` is locked. Returns whether anything changed."""
-    changed = await follow_values(db, link, card, state, now)
-    if state.people is not None:
-        changed = await _follow_people(db, link, card, state.people) or changed
-    await db.flush()
+    keep_answers(link, answers)
     return changed
 
 
-def moved(link: KpFrontLink, card: Incident, state: State) -> bool:
-    """Whether the card's own contact or address changed since the link looked at it last."""
-    tracks = answers_of(link).tracks
-    offer, offered = card.address_offer, answers_of(link).offered
-    answered = offered and offer and offer["address"] == offered and offer["answer"] == "refused"
-    for field, (mine, theirs) in _values(card, state).items():
-        track = tracks.get(field, Track())
-        if live_link.follow(field, track, mine, theirs) != track:
-            return True
-    return bool(answered and tracks.get("address", Track()).refused is None)
-
-
-def answer_contact(link: KpFrontLink, card: Incident, *, take: bool, name: str | None, phone: str | None) -> None:
-    """One of the two contacts on the card; a 409 when KP Front's is another one by now."""
-    state, answers = state_of(link), answers_of(link)
-    theirs = state.contact if state else None
-    if theirs is None or (theirs.name, theirs.phone) != (name or "", phone or ""):
-        raise stale()
-    key, track = live_link.value_key(theirs), answers.tracks.get("contact", Track())
-    if take:
-        answers.contact_before = contact_of(card)
-        _write_contact(card, theirs)
-        track = live_link.take(key, datetime.now(UTC))
-    else:
-        track = live_link.refuse(track, key)
-    answers.tracks["contact"] = track
-    keep_answers(link, answers)
-
-
-async def forget(db: AsyncSession, link: KpFrontLink, card: Incident | None) -> None:
-    """Take back what the link itself wrote: a contact and a crew nobody touched since, an open
-    question, the photos. `card` is locked."""
-    from ..crud.assignments import unassign_resource  # lazy: crud.assignments imports services
-
+def behind(link: KpFrontLink, card: Incident, now: datetime) -> bool:
+    """Whether somebody changed or answered a value on the card since `follow_values` ran."""
     answers = answers_of(link)
-    if card is not None:
-        track = answers.tracks.get("contact")
-        if track and track.taken and answers.contact_before and live_link.value_key(contact_of(card)) == track.taken:
-            _write_contact(card, answers.contact_before)
-        _withdraw_address(answers.offered, card, datetime.now(UTC))
-        for joined in answers.joined.values() if card.status != "complete" else []:
-            if joined.assignment_id is not None:
-                await unassign_resource(db, joined.assignment_id, None, None, incident_id=card.id)
-    answers.tracks, answers.joined, answers.elsewhere = {}, {}, []
+    found = judged(link, answers, card, now)
+    if answers.tracks_of != card.id or any(track != answers.tracks.get(field) for field, (track, _v) in found.items()):
+        return True
+    offer = card.address_offer
+    return found["address"][1] in ("theirs", "both") and (offer is None or offer["answer"] is not None)
+
+
+def take_off(link: KpFrontLink, card: Incident, now: datetime) -> None:
+    """The card has its own values again: a contact the link wrote and nobody confirmed or changed goes
+    back to what stood there, and an open question is withdrawn. `card` is locked."""
+    answers = answers_of(link)
+    track, before = answers.tracks.get("contact"), answers.contact_before
+    stands = track is not None and live_link.same_value(track.value, contact_of(card, track))
+    if stands and before is not None and isinstance(before.value, Contact):
+        _write_contact(card, before.value, now)
+        answers.tracks["contact"] = before
+    if _withdraw(answers.offered, card):
+        card.updated_at = now
     answers.contact_before = answers.offered = None
     keep_answers(link, answers)
-    await _drop_photos(db, link.front_id, set())
-    await db.flush()
+
+
+def answer_contact(link: KpFrontLink, card: Incident, *, take: bool, shown: str | None) -> None:
+    """One of the two contacts on the card; a 409 when it is another question by now, or none. `shown`:
+    the `rev` of the question."""
+    now = datetime.now(UTC)
+    state, (track, verdict) = state_of(link), look(link, card, now)["contact"]
+    if state is None or state.contact is None or verdict != "both" or rev(track, state.contact) != shown:
+        raise stale()
+    answers = answers_of(link)
+    if take:
+        _write_contact(card, state.contact, now)
+        track = live_link.take(state.contact, link.in_version, now)
+    else:
+        track = live_link.keep(track, version=link.out_version + 1, have=link.in_version)
+    answers.tracks["contact"], answers.contact_before = track, None
+    keep_answers(link, answers)
+
+
+def _offered(offer: AddressOffer) -> Address:
+    return Address(address=offer["address"][:1000], lat=offer["lat"], lng=offer["lng"])
+
+
+def _withdraw(offered: str | None, card: Incident) -> bool:
+    """Take back a question of the link that is still open."""
+    offer = card.address_offer
+    if not offered or not offer or offer["address"] != offered or offer["answer"] is not None:
+        return False
+    card.address_offer = {**offer, "answer": "withdrawn"}
+    return True
+
+
+def _write_contact(card: Incident, contact: Contact, now: datetime) -> None:
+    card.contact, card.contact_phone = contact.name.strip() or None, contact.phone.strip()[:50] or None
+    card.updated_at = now
 
 
 # ---------------------------------------------------------------- photos
 
 
-async def _drop_photos(db: AsyncSession, front_id: uuid.UUID, keep: set[uuid.UUID]) -> bool:
-    """Remove the photos KP Front names no more. Their files go after the commit."""
-    gone = [
-        photo
-        for photo in await db.scalars(select(KpFrontPhoto).where(KpFrontPhoto.front_id == front_id))
-        if photo.photo_id not in keep
-    ]
-    for photo in gone:
-        await db.delete(photo)
-        after_commit(db, photo_storage.delete_photo, photo.incident_id, f"{photo.photo_id}.jpg")
-    return bool(gone)
-
-
-async def sync_photos(
-    factory: Callable[[], AbstractAsyncContextManager[AsyncSession]],
-    client: httpx.AsyncClient,
-    links: list[tuple[uuid.UUID, uuid.UUID]],
-    now: datetime,
-) -> list[uuid.UUID]:
-    """Bring the photos of connected Einsätze (link, card) in line with what KP Front names. No
-    transaction is open while one is read. Returns the cards that changed."""
-    wanted: list[tuple[uuid.UUID, uuid.UUID, Photo]] = []
+async def _drop_photos(db: AsyncSession) -> set[uuid.UUID]:
+    """Remove the photos KP Front names no more, and those of a link that is released. Their files go
+    after the commit. Returns the cards they were on."""
+    links = (
+        await db.scalars(
+            select(KpFrontLink)
+            .where(KpFrontLink.front_id.in_(select(KpFrontPhoto.front_id)))
+            .order_by(KpFrontLink.front_id)
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    named: dict[uuid.UUID, set[uuid.UUID] | None] = {}
+    for link in links:
+        connected = not (link.released or link.withdrawn or link.incident_id is None)
+        state = state_of(link) if connected else None
+        # None: connected, and KP Front does not say.
+        named[link.front_id] = (
+            set() if not connected else {p.id for p in state.photos} if state and state.photos is not None else None
+        )
     changed: set[uuid.UUID] = set()
-    async with factory() as db:
-        for front_id, card_id in links:
-            link = await db.get(KpFrontLink, front_id)
-            state = state_of(link) if link else None
-            if state is None or state.photos is None:
-                continue
-            if await _drop_photos(db, front_id, {photo.id for photo in state.photos}):
-                changed.add(card_id)
-            have = set(await db.scalars(select(KpFrontPhoto.photo_id).where(KpFrontPhoto.front_id == front_id)))
-            wanted += [(front_id, card_id, photo) for photo in state.photos if photo.id not in have]
+    for photo in await db.scalars(select(KpFrontPhoto).where(KpFrontPhoto.front_id.in_(named))):
+        keep = named[photo.front_id]
+        if keep is not None and photo.photo_id not in keep:
+            await db.delete(photo)
+            after_commit(db, photo_storage.delete_photo, photo.incident_id, f"{photo.file_id}.jpg")
+            changed.add(photo.incident_id)
+    return changed
+
+
+async def photo_tick(factory: async_sessionmaker[AsyncSession] | None = None, *, now: datetime | None = None) -> None:
+    """Bring the photos of KP Front in line with what it names. A job of its own, so a slow photo holds up
+    no state. No transaction is open while one is read."""
+    from . import kp_front_link  # lazy: it imports this module
+
+    if not enabled():
+        return
+    session, at = factory or async_session_maker, now or datetime.now(UTC)
+    async with session() as db:
+        changed = await _drop_photos(db)
+        wanted = await _missing(db)
+        for card_id in changed:
+            await kp_front_link.tell_card(db, card_id)
         await db.commit()
-    due = [entry for entry in wanted if _photo_wait.get(entry[2].id, now) <= now][:PHOTOS_PER_TICK]
-    for front_id, card_id, photo in due:
-        _photo_wait[photo.id] = now + PHOTO_RETRY
-        content = await _read_photo(client, front_id, photo.id)
-        if content is None:
-            continue
-        try:
-            await asyncio.to_thread(photo_storage.store_synced_photo, card_id, f"{photo.id}.jpg", content)
-        except Exception as exc:  # a refused file must not stop the other ones
-            logger.warning("A photo of KP Front was not kept: %s", type(exc).__name__)
-            continue
-        async with factory() as db:
-            link = await db.get(KpFrontLink, front_id, with_for_update=True)
-            if link is None or link.released:
-                photo_storage.delete_photo(card_id, f"{photo.id}.jpg")
+    due = [entry for entry in wanted if _photo_wait.get(entry[1].id, at) <= at][:PHOTOS_PER_TICK]
+    if not due:
+        return
+    async with kp_front_link.client() as client:
+        for front_id, photo in due:
+            _photo_wait[photo.id] = at + PHOTO_RETRY
+            content = await _read_photo(client, front_id, photo.id)
+            if content is None:
                 continue
-            db.add(KpFrontPhoto(photo_id=photo.id, front_id=front_id, incident_id=card_id, taken_at=photo.at))
-            await db.commit()
-        _photo_wait.pop(photo.id, None)
-        changed.add(card_id)
-    return sorted(changed)
+            async with session() as db:
+                if await _keep_photo(db, front_id, photo, content):
+                    _photo_wait.pop(photo.id, None)
+
+
+async def _missing(db: AsyncSession) -> list[tuple[uuid.UUID, Photo]]:
+    """The photos that connected Einsätze of KP Front name and this board does not have."""
+    rows = await db.execute(
+        select(KpFrontLink.front_id, KpFrontLink.in_state["photos"]).where(
+            KpFrontLink.incident_id.is_not(None),
+            KpFrontLink.released.is_(False),
+            func.jsonb_typeof(KpFrontLink.in_state["photos"]) == "array",
+        )
+    )
+    named = [(front_id, Photo.model_validate(photo)) for front_id, photos in rows.tuples() for photo in photos]
+    have = set(await db.scalars(select(KpFrontPhoto.photo_id)))
+    return [(front_id, photo) for front_id, photo in named if photo.id not in have]
+
+
+async def _keep_photo(db: AsyncSession, front_id: uuid.UUID, photo: Photo, content: bytes) -> bool:
+    """One row and one file per photo, and none when KP Front took it back meanwhile."""
+    from . import kp_front_link  # lazy: it imports this module
+
+    link, card = await kp_front_link.locked(db, front_id)
+    state = state_of(link) if link is not None and not link.released else None
+    if card is None or state is None or photo.id not in {named.id for named in state.photos or []}:
+        return False
+    file_id = uuid.uuid4()
+    row = insert(KpFrontPhoto).values(
+        photo_id=photo.id, file_id=file_id, front_id=front_id, incident_id=card.id, taken_at=photo.at
+    )
+    if not await db.scalar(row.on_conflict_do_nothing().returning(KpFrontPhoto.photo_id)):
+        return True
+    try:
+        await asyncio.to_thread(photo_storage.store_synced_photo, card.id, f"{file_id}.jpg", content)
+    except (HTTPException, OSError) as exc:  # a refused file must not stop the other ones
+        logger.warning("A photo of KP Front was not kept: %s", type(exc).__name__)
+        await db.rollback()
+        return False
+    try:
+        await kp_front_link.tell_card(db, card.id)
+        await db.commit()
+    except BaseException:
+        photo_storage.delete_photo(card.id, f"{file_id}.jpg")
+        raise
+    return True
 
 
 async def _read_photo(client: httpx.AsyncClient, front_id: uuid.UUID, photo_id: uuid.UUID) -> bytes | None:
+    url = live_link.photo_url(settings.kp_front_alarm_url, front_id, photo_id)
+    content = bytearray()
     try:
-        response = await client.get(
-            live_link.photo_url(settings.kp_front_alarm_url, front_id, photo_id),
-            headers={"X-Webhook-Secret": settings.kp_front_alarm_secret.strip()},
-        )
-    except httpx.HTTPError as exc:
+        async with (
+            asyncio.timeout(PHOTO_SECONDS),
+            client.stream("GET", url, headers={"X-Webhook-Secret": settings.kp_front_link}) as response,
+        ):
+            if response.status_code != 200:
+                return None
+            async for chunk in response.aiter_bytes():
+                content += chunk
+                if len(content) > photo_storage.max_size_bytes:
+                    logger.warning("A photo of KP Front was not kept: too large")
+                    return None
+    except (httpx.HTTPError, TimeoutError) as exc:
         logger.warning("KP Front did not give a photo: %s", type(exc).__name__)
         return None
-    return response.content if response.status_code == 200 else None
+    return bytes(content)
 
 
-async def lock_live(db: AsyncSession, card_id: uuid.UUID) -> Incident | None:
-    """The card, locked and read again; None when it is not on the board."""
-    card = await lock_incident(db, card_id)
-    return card if card is not None and card.deleted_at is None else None
+async def photo_for_front(
+    db: AsyncSession, incident_id: uuid.UUID, photo_id: uuid.UUID
+) -> tuple[uuid.UUID, str] | None:
+    """Where a photo lies that a connected card names, for KP Front: the live card and the file.
+    `incident_id`: the card the link was made with."""
+    connected = select(KpFrontLink.front_id).where(
+        KpFrontLink.incident_id == incident_id, KpFrontLink.released.is_(False)
+    )
+    if await db.scalar(connected.limit(1)) is None:
+        return None
+    card_id = await live_incident_id(db, incident_id)
+    named = photo_id in {photo.id for photo in await own_photos(db, card_id)}
+    return (card_id, f"{photo_id}.jpg") if named else None

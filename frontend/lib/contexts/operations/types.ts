@@ -150,7 +150,7 @@ export interface Operation {
   possibleDuplicateOf?: string | null
   /** The alarm came again with this address and nobody answered yet («Neue Adresse» on the card):
    *  as the sender wrote it – the answer names it – and its short label. */
-  newAddress?: { address: string; label: string } | null
+  newAddress?: { address: string; label: string; pin?: boolean } | null
   statusChangedAt: Date | null
   hasCompletedReko: boolean
   rekoArrivedAt: Date | null

@@ -36,6 +36,7 @@ from ..alarm_keywords import (
     KEYWORD_TO_CATEGORY,
     KP_RUECK_WORD_BOUNDED,
 )
+from ..config import settings
 from ..schemas.incidents import FREE_TEXT_MAX, TITLE_MAX
 from ..utils.error_codes import DomainError, ErrorCode
 from .settings import get_alarm_webhook_secret
@@ -79,6 +80,16 @@ async def check_webhook_secret(db: AsyncSession, request: Request | None, *, lab
     # As bytes: compare_digest raises on a str with non-ASCII characters (a 500, not the 403).
     if not provided or not _secrets.compare_digest(provided.encode(), webhook_secret.encode()):
         logger.warning("%s rejected: invalid or missing secret", label)
+        raise _secret_refused()
+
+
+async def check_link_secret(db: AsyncSession, request: Request) -> None:
+    """Validate the live link's own secret (`KP_FRONT_LINK`), the same 403. An alarm secret set to the
+    same value in the settings shuts the link: that one only makes alarms."""
+    secret = settings.kp_front_link
+    provided = request.headers.get("X-Webhook-Secret", "")
+    if secret == await get_alarm_webhook_secret(db) or not _secrets.compare_digest(provided.encode(), secret.encode()):
+        logger.warning("Live link rejected: invalid or missing secret")
         raise _secret_refused()
 
 

@@ -9,6 +9,7 @@ import httpx
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from . import live_link
 from .offsite_store import PUBLIC_KEY
 from .telemetry.dsn import UPSTREAM_DSN
 
@@ -17,7 +18,9 @@ logger = logging.getLogger(__name__)
 
 # Machine credentials that stop a production boot when they are set and shorter than 32
 # characters (`Settings.check_token_length`).
-REFUSED_WHEN_SHORT = frozenset({"STANDBY_SYNC_TOKEN", "PRINT_AGENT_TOKEN", "ALARM_WEBHOOK_SECRET"})
+REFUSED_WHEN_SHORT = frozenset(
+    {"STANDBY_SYNC_TOKEN", "PRINT_AGENT_TOKEN", "ALARM_WEBHOOK_SECRET", "INCIDENT_EXPORT_TOKEN"}
+)
 
 
 class Settings(BaseSettings):
@@ -267,6 +270,10 @@ class Settings(BaseSettings):
     # deployment's opt-in to printing – see api/print.py::require_print_agent.
     print_agent_token: str = ""
 
+    # Token of `GET /api/stats/incidents` (api/incident_export.py), the closed Einsätze for another
+    # system of the station. Empty = 403.
+    incident_export_token: str = ""
+
     # Dead-man's switch: if set to a healthchecks.io / cron-monitor ping URL, a 60 s scheduler
     # job GETs it while the database takes a write – the monitor alerts if the pings ever stop (app
     # or event loop silently dead, Postgres down). Unset → the heartbeat job isn't scheduled.
@@ -381,9 +388,9 @@ class Settings(BaseSettings):
     kp_front_alarm_secret: str = ""
 
     # The live link (services/kp_front_link.py, docs/LIVE-LINK.md): two connected Einsätze follow each
-    # other. It uses the pair above for what goes out and our ALARM_WEBHOOK_SECRET for what comes in.
+    # other. The value is the link's own secret, the same as KP_RUECK_LINK in KP Front, and the switch.
     # Off until set: names and the Rapport travel with it.
-    kp_front_link: bool = False
+    kp_front_link: str = ""
 
     @property
     def kp_front_handoff_configured(self) -> bool:
@@ -423,6 +430,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"KP_FRONT_ALARM_URL must be https for {parsed.host} – plain http is for this machine only"
             )
+        return self
+
+    @model_validator(mode="after")
+    def read_kp_front_link(self) -> "Settings":
+        """A value that cannot be the link's secret switches the link off with a warning. It never
+        stops the boot: the board works without the link."""
+        key = self.kp_front_link.strip()
+        problem = live_link.key_problem(key, self.alarm_webhook_secret.strip(), self.kp_front_alarm_secret.strip())
+        if problem:
+            logger.warning("The live link to KP Front is off: KP_FRONT_LINK – %s", problem)
+        self.kp_front_link = "" if problem or key.casefold() == "false" else key
         return self
 
     # Traccar GPS Integration
@@ -477,15 +495,16 @@ class Settings(BaseSettings):
     def check_token_length(self) -> "Settings":
         """Stop a machine credential that is short enough to guess: under 32 characters.
 
-        In production the three in `REFUSED_WHEN_SHORT` stop the boot, the same rule as
-        SECRET_KEY: each of them alone lets a caller write (sync a whole Ereignis, read the
-        print queue, raise an alarm). Everywhere else, and for the rest, it is a warning.
+        In production those in `REFUSED_WHEN_SHORT` stop the boot, the same rule as
+        SECRET_KEY: each of them alone opens the board to a caller (sync a whole Ereignis, read
+        the print queue, raise an alarm, read the Einsätze). Everywhere else, and for the rest, it is a warning.
         """
         from app.environment import is_production_environment
 
         for name, value in (
             ("STANDBY_SYNC_TOKEN", self.standby_sync_token),
             ("PRINT_AGENT_TOKEN", self.print_agent_token),
+            ("INCIDENT_EXPORT_TOKEN", self.incident_export_token),
             ("ALARM_WEBHOOK_SECRET", self.alarm_webhook_secret),
             # KP Front's value, not ours to lengthen – a warning only.
             ("KP_FRONT_ALARM_SECRET", self.kp_front_alarm_secret),

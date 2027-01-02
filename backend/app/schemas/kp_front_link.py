@@ -23,8 +23,16 @@ class FrontElsewhere(BaseModel):
 
 
 class FrontContact(BaseModel):
+    """KP Front's contact, while the card asks about it. Empty: it was deleted there."""
+
     name: str = ""
     phone: str = ""
+    #: «Entfällt»: somebody there said that there is nobody.
+    none: bool = False
+    #: When it was set there.
+    at: datetime | None = None
+    #: Names the question: the answer sends it back.
+    rev: str
 
 
 class FrontPhoto(BaseModel):
@@ -32,6 +40,8 @@ class FrontPhoto(BaseModel):
 
     incident_id: uuid.UUID
     filename: str
+    #: When it was taken.
+    at: datetime | None = None
 
 
 class KpFrontLinkView(BaseModel):
@@ -61,15 +71,21 @@ class KpFrontLinkView(BaseModel):
     closed_at: datetime | None = None
     #: KP Front closed it, and nobody answered that here yet.
     ask_end: bool = False
+    #: The card is closed, and the Einsatz runs in KP Front: still, or opened again.
+    open_there: bool = False
     present: list[FrontPerson] = Field(default_factory=list)
     elsewhere: list[FrontElsewhere] = Field(default_factory=list)
     photos: list[FrontPhoto] = Field(default_factory=list)
-    #: The card's contact is the one from KP Front, since then.
+    #: The card's contact is the one from KP Front, set there then. It can be empty: deleted there, or
+    #: «Entfällt» (`contact_none`).
     contact_from_front_at: datetime | None = None
+    contact_none: bool = False
     #: Changed in both apps: KP Front's value, while the card shows its own.
     contact_question: FrontContact | None = None
     #: The address of KP Front, after one of the two decided to keep its own.
     address_differs: str | None = None
+    #: The same address, and only the pins are so many metres apart.
+    pin_differs_m: int | None = None
 
 
 class LinkAnswer(BaseModel):
@@ -77,14 +93,14 @@ class LinkAnswer(BaseModel):
 
     front_id: uuid.UUID
     action: Literal[
-        "connect", "decline", "count", "release", "reconnect", "keep_open", "own_rapport", "contact", "person"
+        "connect", "decline", "count", "release", "reconnect", "keep_open", "close", "own_rapport", "contact", "person"
     ]
-    #: keep_open: the end that was answered.
+    #: keep_open, close: the end that was answered.
     closed_at: AwareDatetime | None = None
     #: contact, person: KP Front's side counts («Übernehmen», «Hierher umteilen»), or ours stays.
     take: bool = False
-    #: contact: the value that was answered.
-    contact: FrontContact | None = None
+    #: contact: the `rev` of the question that was answered.
+    rev: str | None = None
     #: person: who, and where they were shown.
     personnel_id: uuid.UUID | None = None
     holder_id: uuid.UUID | None = None
