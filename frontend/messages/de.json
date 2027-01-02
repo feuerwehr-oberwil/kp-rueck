@@ -1291,7 +1291,7 @@
       "notSavedStep": "Nicht gespeichert",
       "notSavedStepHint": "Bitte nochmals versuchen.",
       "savingRow": "speichert …",
-      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}",
+      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert: {names} – bitte Stand und Zeit prüfen.",
       "several": {
         "toggle": "Mehrere",
         "count": "{count} von {total} ausgewählt",
