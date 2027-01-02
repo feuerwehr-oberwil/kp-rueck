@@ -228,6 +228,13 @@ class AssignRekoPersonnelRequest(BaseModel):
     """Request to assign Reko personnel to an incident."""
 
     personnel_id: UUID
+    mark_as_reko: bool = Field(
+        default=False, description="Give the person the Reko function of the Ereignis in the same step."
+    )
+    check_in: bool = Field(
+        default=False,
+        description="Check the person in at the Ereignis in the same step (a pick from «Nicht eingecheckt»).",
+    )
 
 
 class RekoOrderRequest(BaseModel):

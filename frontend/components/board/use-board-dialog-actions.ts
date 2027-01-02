@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useCallback, useRef, useState } from "react"
+import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { toast } from "sonner"
 import { useOperations } from "@/lib/contexts/operations-context"
@@ -11,7 +12,7 @@ import { useAuth } from "@/lib/contexts/auth-context"
 import { useNotifications } from "@/lib/contexts/notification-context"
 import { apiClient } from "@/lib/api-client"
 import { useCheckInLink } from "@/lib/hooks/use-check-in-link"
-import { usePersonHeldLabel } from "@/lib/hooks/use-person-held-label"
+import { afterLevelClosed } from "@/lib/hooks/use-history-level"
 import { answerFieldNudge } from "@/components/kanban/field-status-nudge"
 import type { useClosedStopGuard } from "@/lib/hooks/use-closed-stop-guard"
 import type { IncidentDialogsController } from "@/components/kanban/use-incident-dialogs"
@@ -49,9 +50,7 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
   // "+ Stop" incident picker: the route existing incidents are added to as stops.
   const [stopPickerGroupId, setStopPickerGroupId] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
-  // The Appell. Not a ninth footer sheet and not a tab inside the shared QR body — it is
-  // opened from the check-in sheet's Anwesenheit row, and opening it closes that sheet.
-  const [attendanceOpen, setAttendanceOpen] = useState(false)
+  const router = useRouter()
   // Reko assignment dialog state (context menu)
   const [rekoAssignDialogOpen, setRekoAssignDialogOpen] = useState(false)
   const [rekoAssignOperationId, setRekoAssignOperationId] = useState<string | null>(null)
@@ -76,16 +75,12 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
     else openIncidentDetail(operationId, 'rapport', 'kurzbericht')
   }, [openIncidentDetail, setActiveFooterSheet])
 
-  /** Opening the Appell closes the sheet underneath it — two stacked layers for one job
-   *  is one too many. */
-  const openAttendance = () => {
+  /** The Appell is a page of its own (`/appell`). The sheet it was opened from closes, so the
+   *  way back lands on the board. */
+  const openAttendance = useCallback(() => {
     setActiveFooterSheet(null)
-    setAttendanceOpen(true)
-  }
-
-  /** What still binds this person, so a check-out can ask instead of surprising and the Appell
-   *  row can say where. Never used to block, and never to release the assignment. */
-  const assignmentLabelForPerson = usePersonHeldLabel()
+    afterLevelClosed(() => router.push('/appell'))
+  }, [router, setActiveFooterSheet])
 
   /** Sidebar «Anrückend» → present: the ordinary check-in, then the roster reloads and the
    *  person moves from that block into «Frei». Errors surface in the block's own toast. */
@@ -187,14 +182,11 @@ export function useBoardDialogActions({ openIncidentDetail, sheets, closedStopGu
     checkInUrl,
     retryCheckInUrl,
     copied,
-    attendanceOpen,
-    setAttendanceOpen,
     rekoAssignDialogOpen,
     setRekoAssignDialogOpen,
     rekoAssignOperationId,
     handleOpenRapport,
     openAttendance,
-    assignmentLabelForPerson,
     checkInFromDivera,
     copyCheckInUrlToClipboard,
     handleConfirmAddStops,

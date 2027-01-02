@@ -56,6 +56,9 @@ export function useAssignmentSections({
   const crewSections = (() => {
     const free: Person[] = []
     const busy: Person[] = []
+    // Not checked in (`Person.notCheckedIn`): a third block, last. «Frei» keeps meaning «is
+    // here and can go»; ticking one of these checks them in with the assignment.
+    const notCheckedIn: Person[] = []
     for (const person of sortedFilteredPersonnel) {
       // `isPersonOccupied` — the SAME predicate the sidebar list is filtered
       // with and the same one its «N frei» footer counts, so the dialog and the
@@ -73,9 +76,10 @@ export function useAssignmentSections({
       // set: ticking somebody must not make their row jump between blocks under
       // the pointer.
       const onThisTarget = assignedPersonnelIds.includes(person.id)
-      ;(!onThisTarget && isPersonOccupied(person) ? busy : free).push(person)
+      if (person.notCheckedIn && !onThisTarget) notCheckedIn.push(person)
+      else (!onThisTarget && isPersonOccupied(person) ? busy : free).push(person)
     }
-    return { free, busy }
+    return { free, busy, notCheckedIn }
   })()
 
   const vehicleSections = (() => {

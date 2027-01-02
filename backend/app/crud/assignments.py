@@ -33,6 +33,8 @@ from ..services.rapport_rows import left_on_site_assignment_ids
 from ..services.vehicle_facts import assignments_with_fact, vehicles_down_in
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
+from . import events as events_crud
+from . import personnel_checkin
 from .locking import (
     AssignableResource,
     lock_incident_crew,
@@ -155,6 +157,32 @@ async def ensure_not_down_in_exercise(db: AsyncSession, resource: AssignableReso
         )
 
 
+async def open_event_for_check_in(db: AsyncSession, event_id: uuid.UUID) -> None:
+    """First half of «assign and check in»: the Ereignis' numbering lock, which a check-in takes
+    before the person's row (``crud/locking.py``). Call it after the Auftrag and card locks and
+    BEFORE ``lock_resource``; ``check_in_assignee`` follows once the assignment may be written.
+    Refuses an archived Ereignis (409)."""
+    await events_crud.ensure_event_open(db, event_id)
+
+
+async def check_in_assignee(
+    db: AsyncSession, event_id: uuid.UUID, personnel_id: uuid.UUID, current_user: User | None, request: Request | None
+) -> None:
+    """Second half of «assign and check in»: the operator picked a person who is not checked in,
+    and knows they are there. The ordinary operator check-in (time = now, done by
+    ``current_user``), in the transaction of the assignment: a refusal of either leaves neither.
+    Somebody checked in meanwhile stays as they are. Releasing the assignment later does not
+    check the person out. The caller holds the person's row and has refused a guest of another
+    Ereignis, so the check-in finds them.
+
+    Raises:
+        DomainError: ``person_unavailable`` – marked «nicht verfügbar».
+    """
+    await personnel_checkin.check_in_personnel(
+        db, event_id=event_id, personnel_id=personnel_id, current_user=current_user, request=request
+    )
+
+
 async def lock_for_new_assignment(
     db: AsyncSession,
     incident_id: uuid.UUID,
@@ -162,6 +190,7 @@ async def lock_for_new_assignment(
     resource_id: uuid.UUID,
     *,
     with_crew: bool = False,
+    check_in: bool = False,
 ) -> Incident:
     """Lock an Einsatz and a resource for a NEW assignment row the caller writes itself.
 
@@ -170,17 +199,21 @@ async def lock_for_new_assignment(
     ``ensure_assignable``. Returns the locked Einsatz. ``with_crew`` (a person who may
     replace someone on it) locks the person together with the Einsatz's active crew,
     sorted (``lock_incident_crew``): the release it then does can promote one of them.
+    ``check_in``: the caller checks the person in (``check_in_assignee``) – the Einsatz is
+    held FOR NO KEY UPDATE and the Ereignis is opened before the person is locked.
 
     Raises:
         LookupError: the Einsatz or the resource does not exist.
         DomainError: ``incident_not_on_board`` – the Einsatz is deleted or merged.
         ResourceNotAssignableError: ``ensure_assignable`` refused the resource.
     """
-    incident = await lock_incident_with_group(db, incident_id)
+    incident = await lock_incident_with_group(db, incident_id, key_share=check_in)
     if incident is None:
         raise LookupError(f"incident {incident_id} does not exist")
     if incident.deleted_at is not None or incident.merged_into_id is not None:
         raise not_on_board_error()
+    if check_in:
+        await open_event_for_check_in(db, incident.event_id)
     if with_crew:
         await lock_incident_crew(db, [incident_id], [resource_id])
     resource = await lock_resource(db, resource_type, resource_id)  # held already with_crew: a fresh read
@@ -202,9 +235,13 @@ async def assign_resource(
     request: Request | None,
     *,
     exclusive: bool = False,
+    check_in: bool = False,
 ) -> IncidentAssignment:
     """
     Assign resource to incident with transaction isolation.
+
+    ``check_in``: a person who is not checked in at the Ereignis is checked in with the
+    assignment (``check_in_assignee``). Read for a person only.
 
     ``exclusive``: the board's assign (and «Zuteilen» of a Danach) – refuse while the resource
     is Jetzt on another Einsatz or Auftrag (owner pick 2B, 24.11.2026: never on two;
@@ -237,11 +274,14 @@ async def assign_resource(
     # soft-deletes the losing card under the same row lock after checking it has
     # nobody on it — without the lock here, a crew assigned in that instant would
     # land on a card nobody can see any more.
+    # With a check-in FOR NO KEY UPDATE: the writer then waits for the numbering lock, whose
+    # holder may key-share this card (``crud/locking.py``).
+    check_in = check_in and resource_type == "personnel"
     incident = (
         await db.execute(
             select(Incident)
             .where(Incident.id == incident_id)
-            .with_for_update()
+            .with_for_update(key_share=check_in)
             .execution_options(populate_existing=True)
         )
     ).scalar_one_or_none()
@@ -250,6 +290,8 @@ async def assign_resource(
     if incident.deleted_at is not None or incident.merged_into_id is not None:
         raise not_on_board_error()
 
+    if check_in:
+        await open_event_for_check_in(db, incident.event_id)
     resource = await lock_resource(db, resource_type, resource_id)
     if resource is None:
         raise LookupError(f"{resource_type} {resource_id} does not exist")
@@ -286,6 +328,9 @@ async def assign_resource(
     # Check if assigned to OTHER incidents (conflict)
     # Note: We allow override with warning (UI should show warning to user before calling this)
     # The lock ensures we have accurate conflict information even under concurrent access
+
+    if check_in:
+        await check_in_assignee(db, incident.event_id, resource_id, current_user, request)
 
     # Create assignment
     assignment = IncidentAssignment(
@@ -436,6 +481,7 @@ async def unassign_resource(
     *,
     incident_id: uuid.UUID,
     stamp_leader_of_record: bool = True,
+    key_share: bool = False,
 ) -> IncidentAssignment | None:
     """
     Release a resource from the incident ``incident_id``; returns the released row.
@@ -457,8 +503,11 @@ async def unassign_resource(
     ``stamp_leader_of_record=False`` is for the bulk release only — see
     ``auto_release_incident_resources``. A single release IS a leader change
     (the EL drives off, the next person takes over) and must move the record.
+
+    ``key_share``: the card FOR NO KEY UPDATE – the caller holds the numbering lock, whose
+    waiters may key-share the card (``crud/locking.py``).
     """
-    await db.execute(select(Incident.id).where(Incident.id == incident_id).with_for_update())
+    await db.execute(select(Incident.id).where(Incident.id == incident_id).with_for_update(key_share=key_share))
     assignment = await db.scalar(
         select(IncidentAssignment)
         .where(

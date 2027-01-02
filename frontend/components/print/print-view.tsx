@@ -15,11 +15,12 @@ import { getIncidentLocationLabel, getIncidentTypeLabel } from "@/lib/incident-t
 import { sortCrewByLeader } from "@/lib/crew-order"
 import { usePersonNaming } from "@/components/person-name"
 import { compareByName } from "@/lib/roster-order"
+import { notesText } from "@/lib/notes"
 import { formatClockTime as formatTime } from "@/lib/incident-time"
 import { columns } from "@/lib/kanban-utils"
 import { isLocated } from "@/lib/utils/route-geo"
 import { toResourceState, type ResourceState } from "@/lib/resource-status"
-import { attendanceState, summarizeAttendance } from "@/components/kanban/attendance-modal"
+import { attendanceState, summarizeAttendance } from "@/lib/attendance"
 import {
   selectMaterialOnSite,
   type MaterialOnSiteLocation,
@@ -517,9 +518,10 @@ export const PrintView = forwardRef<HTMLDivElement, PrintViewProps>(
                       <span className="font-semibold">{t("meldung")}:</span> {op.notes}
                     </div>
                   )}
-                  {op.internalNotes && (
-                    <div className="mt-1 text-paper-dim">
-                      <span className="font-semibold">{t("interneNotizen")}:</span> {op.internalNotes}
+                  {op.noteEntries.length > 0 && (
+                    <div className="mt-1 whitespace-pre-wrap text-paper-dim">
+                      <span className="font-semibold">{t("interneNotizen")}:</span>{" "}
+                      {notesText(op.noteEntries, translateOutsideReact("notes.takenOver"), getIntlLocale())}
                     </div>
                   )}
                 </div>

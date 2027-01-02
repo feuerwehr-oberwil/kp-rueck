@@ -60,7 +60,6 @@ export type IncidentTextField =
   | 'description'
   | 'contact'
   | 'contact_phone'
-  | 'internal_notes'
   | 'nachbarhilfe_note'
   | 'am_warten_note'
 

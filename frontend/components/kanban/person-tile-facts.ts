@@ -2,7 +2,7 @@
 
 import { useCallback } from "react"
 import { useTranslations } from "next-intl"
-import { Binoculars, MonitorCog, Phone, Truck, Warehouse } from "lucide-react"
+import { Binoculars, LogIn, MonitorCog, Phone, Truck, UserX, Warehouse } from "lucide-react"
 import { useMinuteTick } from "@/components/ui/incident-time"
 import type { PersonWhere, TileRole } from "@/components/kanban/assignment-list-section"
 import type { Operation } from "@/lib/contexts/operations-context"
@@ -34,12 +34,17 @@ type FactsOptions = {
   /** The picker chooses the driver of THIS vehicle: driving it says nothing new («aktuell»
    *  does), and driving ANOTHER vehicle is a place – taking the person moves them off it. */
   driverFor?: string
+  /** The person holds the job this picker gives already: picking them sends nothing, so a
+   *  person who is not checked in says only that, with no promise of a check-in. */
+  holdsIt?: boolean
 }
 
 /**
  * The one «where · roles · bis» rule of every person tile (crew grid, Fahrer, Reko pickers): the
  * Ereignis roles a person holds – Reko, Magazin, Telefondienst, KP, the driven vehicle last –
  * where they are, and their plan («bis 22:00», `planned_until` from the Appell / check-in).
+ * A person who is not checked in says «wird eingecheckt» first – «nicht eingecheckt» when they
+ * hold the job already (`holdsIt`).
  * `elsewhere` (an Einsatz/Auftrag) wins the where slot; otherwise the first role that IS a
  * place takes it. The driven vehicle is not a place, except in the Fahrer picker
  * (`driverFor`). Facts only – a picker never refuses a person because of them.
@@ -52,7 +57,7 @@ export function usePersonTileFacts(): (person: Person, options: FactsOptions) =>
   const tPick = useTranslations("common.personPick")
   // «geht in 20'» counts down while the picker is open.
   useMinuteTick()
-  return useCallback((person, { elsewhere, isReko, omitReko, driverFor }) => {
+  return useCallback((person, { elsewhere, isReko, omitReko, driverFor, holdsIt }) => {
     const held: (TileRole & { place: boolean })[] = []
     if (!omitReko && (person.isReko || isReko)) held.push({ label: t("common.reko"), Icon: Binoculars, place: true })
     if (person.isMagazin) held.push({ label: t("common.magazin"), Icon: Warehouse, place: true })
@@ -65,9 +70,13 @@ export function usePersonTileFacts(): (person: Person, options: FactsOptions) =>
         : { label: vehicle, Icon: Truck, place: false })
     }
     const placeRole = elsewhere ? undefined : held.find((role) => role.place)
+    // Said before the pick: taking this person checks them in (`Person.notCheckedIn`).
+    const checksIn: TileRole[] = !person.notCheckedIn
+      ? []
+      : holdsIt ? [{ label: tPick("notCheckedIn"), Icon: UserX }] : [{ label: tPick("checksIn"), Icon: LogIn }]
     return {
       where: elsewhere ?? (placeRole ? { head: placeRole.label, full: placeRole.label, Icon: placeRole.Icon } : null),
-      roles: held.filter((role) => role !== placeRole).map(({ label, Icon }) => ({ label, Icon })),
+      roles: [...checksIn, ...held.filter((role) => role !== placeRole).map(({ label, Icon }) => ({ label, Icon }))],
       plan: tilePlan(person, Date.now(), tPick),
     }
   }, [t, tDriver, tPick])

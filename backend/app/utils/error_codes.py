@@ -141,6 +141,7 @@ class ErrorCode(StrEnum):
     TRANSFER_ALREADY_STOP = "transfer_already_stop"
     TRANSFER_AUFTRAG_CLOSED = "transfer_auftrag_closed"
     TRANSFER_NOTHING = "transfer_nothing"
+    REKO_HANDOVER_NOTHING = "reko_handover_nothing"
     TRANSFER_CONFLICT = "transfer_conflict"
     # An Einsatz of another Ereignis as a stop or a transfer target (409).
     INCIDENT_OTHER_EVENT = "incident_other_event"
@@ -155,6 +156,10 @@ class ErrorCode(StrEnum):
     # Check-in, check-out and the attendance plan (409).
     PERSON_UNAVAILABLE = "person_unavailable"
     PERSON_STILL_ASSIGNED = "person_still_assigned"
+    # A guarded attendance write whose record is not the one its surface showed (409).
+    ATTENDANCE_CHANGED = "attendance_changed"
+    # `check_in` on a new person who is no guest of an Ereignis (422).
+    GUEST_CHECK_IN_NEEDS_EVENT = "guest_check_in_needs_event"
     # An assign onto an Einsatz that was deleted or merged meanwhile (409).
     INCIDENT_NOT_ON_BOARD = "incident_not_on_board"
     # Delete before archive (409).

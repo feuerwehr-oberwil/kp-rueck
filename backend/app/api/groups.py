@@ -27,6 +27,7 @@ from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import (
     broadcast_assignment_update,
+    broadcast_checked_in,
     broadcast_group_update,
     broadcast_incident_update,
 )
@@ -357,7 +358,10 @@ async def remove_stop(
     responses=refusals(
         {
             404: "The Auftrag or the resource does not exist.",
-            409: f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}",
+            409: (
+                f"The resource is busy (`resource_busy`). {NOT_ASSIGNABLE}"
+                " With `check_in`: the person is marked unavailable, or the Ereignis is archived."
+            ),
             422: "The resource is not of the type that was sent.",
         }
     ),
@@ -375,6 +379,7 @@ async def assign_group_resource(
     The resource is shared across ALL the Auftrag's stops and may be assigned
     even when the Auftrag has zero stops. A duplicate active assignment on the
     same Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.
+    ``check_in``: a person who is not checked in is checked in with the assignment.
     """
     group = await crud.get_group(db, group_id)
     if not group:
@@ -389,6 +394,7 @@ async def assign_group_resource(
             current_user=current_user,
             request=request,
             exclusive=True,
+            check_in=assignment.check_in,
         )
     except LookupError as e:
         # The Auftrag was deleted between the check above and the lock.
@@ -407,6 +413,8 @@ async def assign_group_resource(
         {"group_id": str(group_id), "event_id": str(group.event_id)},
         "refresh",
     )
+    if assignment.check_in and assignment.resource_type == "personnel":
+        background_tasks.add_task(broadcast_checked_in, assignment.resource_id, group.event_id)
     return response
 
 

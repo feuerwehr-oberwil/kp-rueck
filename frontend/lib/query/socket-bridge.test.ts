@@ -29,6 +29,7 @@ const socket = vi.hoisted(() => {
 })
 vi.mock('@/lib/websocket-client', () => ({ wsClient: socket }))
 
+import { skipOwnEcho, TAB_ORIGIN } from '@/lib/own-push'
 import { makeQueryClient } from './client'
 import { queryKeys } from './keys'
 import { bridgeSocketToQueries } from './socket-bridge'
@@ -76,6 +77,29 @@ describe('bridgeSocketToQueries', () => {
     stop()
   })
 
+  it('reads nothing again for the echo of this tab’s own Appell write', async () => {
+    const client = makeQueryClient()
+    const stop = bridgeSocketToQueries(client)
+    const read = shownDiveraRead(client, 'ev-a')
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+
+    socket.emit('personnel_update', { action: 'checkin', data: { id: 'p-1', origin: TAB_ORIGIN } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(read).toHaveBeenCalledTimes(1)
+
+    // Another screen's change, and another tab's, still comes in.
+    socket.emit('personnel_update', { action: 'checkin', data: { id: 'p-1', origin: 'tab-of-somebody-else' } })
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+
+    // A write of this tab got no answer: the page does not know what the server has, so the
+    // echo is read like any push.
+    skipOwnEcho(false)
+    socket.emit('personnel_update', { action: 'checkin', data: { id: 'p-1', origin: TAB_ORIGIN } })
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(3))
+    skipOwnEcho(true)
+    stop()
+  })
+
   it('a Sperrung names its Ereignis; the standby sync (no Ereignis) re-reads every list', async () => {
     const client = makeQueryClient()
     const stop = bridgeSocketToQueries(client)
@@ -112,6 +136,11 @@ describe('bridgeSocketToQueries', () => {
 
     socket.emit('incident_update', { action: 'refresh', data: {} })
     await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(2))
+
+    // A Notiz written or corrected on another desk names its Einsatz: that Chronik only.
+    socket.emit('journal_update', { action: 'created', data: { event_id: 'ev', seq: 7, incident_id: 'i-a' } })
+    await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(3))
+    expect(reads[1]).toHaveBeenCalledTimes(3)
     stop()
   })
 

@@ -52,6 +52,9 @@ export interface Person {
    *  say «bis 22:00» and advise when a ticked person leaves soon. */
   plannedFrom?: string | null
   plannedUntil?: string | null
+  /** Not checked in at this Ereignis (`useOperations().notCheckedIn`): a picker lists them under
+   *  «Nicht eingecheckt», and picking them checks them in with the assignment. */
+  notCheckedIn?: boolean
 }
 
 /**

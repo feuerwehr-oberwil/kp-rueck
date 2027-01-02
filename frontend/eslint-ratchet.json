@@ -3,10 +3,10 @@
   "warnings": {
     "@typescript-eslint/switch-exhaustiveness-check": 5,
     "kp/disable-reason": 2,
-    "kp/no-effect-read": 64,
+    "kp/no-effect-read": 63,
     "kp/no-literal-copy": 10,
     "kp/no-raw-effect": 311,
-    "kp/no-raw-timer": 107
+    "kp/no-raw-timer": 106
   },
   "suppressed": {
     "@next/next/no-img-element": 2,

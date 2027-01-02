@@ -15,6 +15,7 @@ import { drivenElsewhere, type DrivenElsewhere } from "@/lib/driver-conflict"
 import { driverNotCheckedToast } from "@/lib/driver-check-toast"
 import { planNext } from "@/lib/planned-actions"
 import { isOpenReko, mergeOpenOrder, rekosOf } from "@/lib/reko-order"
+import { checkedInNow } from "@/lib/not-checked-in"
 import type { Operation, OperationsContextType } from "./types"
 import type { BoardMutationContext } from "./board-context"
 
@@ -42,6 +43,7 @@ export function createResourceActions(board: BoardMutationContext) {
   const {
     operations,
     personnel,
+    notCheckedIn,
     materials,
     isLoaded,
     selectedEvent,
@@ -258,9 +260,12 @@ export function createResourceActions(board: BoardMutationContext) {
       .filter(op => op.id !== targetOperationId && holds(op))
       .map(op => ({ operationId: op.id, operationLabel: getIncidentRefParts(op).head }))
 
-  const assignPersonToOperation = async (personId: string, personName: string, operationId: string, force = false): Promise<boolean> => {
+  const assignPersonToOperation = async (personId: string, personName: string, operationId: string, force = false, checkIn = false): Promise<boolean> => {
     const operation = operations.find(op => op.id === operationId)
-    const person = personnel.find(p => p.id === personId)
+    // `checkIn`, said by a picker only: the person was picked from «Nicht eingecheckt», and the
+    // server checks them in with the assignment. An undo or a drop never checks anybody in.
+    const absent = checkIn && !personnel.some(p => p.id === personId) ? notCheckedIn.find(p => p.id === personId) : undefined
+    const person = absent ?? personnel.find(p => p.id === personId)
 
     if (!operation || !person || operation.crew.some((m) => m.personnelId === personId)) {
       return false
@@ -316,7 +321,9 @@ export function createResourceActions(board: BoardMutationContext) {
       )
     )
     setPersonnel((people) =>
-      people.map((p) => (p.id === personId ? { ...p, status: "assigned" } : p))
+      absent
+        ? [...people.filter((p) => p.id !== personId), checkedInNow(absent, "assigned")]
+        : people.map((p) => (p.id === personId ? { ...p, status: "assigned" } : p))
     )
 
     if (isLoaded) {
@@ -324,6 +331,7 @@ export function createResourceActions(board: BoardMutationContext) {
         const assignment = await apiClient.assignResource(operationId, {
           resource_type: "personnel",
           resource_id: personId,
+          ...(absent && { check_in: true }),
         })
         setOperations((ops) =>
           ops.map((op) =>
@@ -332,6 +340,7 @@ export function createResourceActions(board: BoardMutationContext) {
               : op
           )
         )
+        if (absent) toast.success(translateOutsideReact('common.personPick.checkedInAndAssigned', { name: personName }))
         return true
       } catch (err) {
         console.error("Failed to assign person:", err)
@@ -344,8 +353,11 @@ export function createResourceActions(board: BoardMutationContext) {
         // Not «available»: a double booking was refused, and the person is still at the other
         // Einsatz. The reload settles what two refusals at once would leave wrong – nothing
         // changed on the server, so no update brings it.
+        // A refused pick from «Nicht eingecheckt» checked nobody in either.
         setPersonnel((people) =>
-          people.map((p) => (p.id === personId ? { ...p, status: person.status } : p))
+          absent
+            ? people.filter((p) => p.id !== personId)
+            : people.map((p) => (p.id === personId ? { ...p, status: person.status } : p))
         )
         reloadWhenSettled()
         return false

@@ -15,7 +15,7 @@ only a genuine second transaction shows who waits for whom.
 import asyncio
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 from uuid import UUID, uuid4
 
@@ -55,6 +55,7 @@ from app.models import (
     AuftragTemplateResource,
     DiveraEmergency,
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -315,18 +316,35 @@ async def test_personnel_delete_locks_the_incidents_it_nulls_before_the_person(b
         assert await db.scalar(select(Incident.leader_personnel_id).where(Incident.id == board.loose_id)) is None
 
 
-async def test_clearing_attendance_waits_for_the_person_lock(board: Board):
-    # A check-out undo holds the person while it reads the departure it takes back; the
-    # Appell's «nicht anwesend» must queue behind it, not delete the row under it (→ 500).
-    async with board.sessions() as undo, board.sessions() as clearing:
-        await lock_resource(undo, "personnel", board.person_id)
-        clear = asyncio.create_task(checkin_crud.clear_personnel_attendance(clearing, board.event_id, board.person_id))
+async def test_a_plan_write_waits_for_the_person_lock(board: Board):
+    # A check-in holds the person while it writes the row; «geht um» must queue behind it and
+    # then read the row fresh, not merge its plan into the row it saw before. The row exists
+    # already: an insert would wait on the person through its foreign key, lock or no lock.
+    async with board.sessions() as db:
+        db.add(
+            EventAttendance(
+                event_id=board.event_id, personnel_id=board.person_id, checked_in=True, checked_in_at=datetime.now(UTC)
+            )
+        )
+        await db.commit()
+    async with board.sessions() as holding, board.sessions() as planning:
+        await lock_resource(holding, "personnel", board.person_id)
+        plan = asyncio.create_task(
+            checkin_crud.set_attendance_plan(
+                planning,
+                board.event_id,
+                board.person_id,
+                schemas.AttendancePlanUpdate(planned_until=datetime.now(UTC) + timedelta(hours=2)),
+                None,
+                _request(),
+            )
+        )
         await wait_until_blocked(board.sessions)
-        assert not clear.done()
-        await undo.commit()
+        assert not plan.done()
+        await holding.commit()
 
-        assert await asyncio.wait_for(clear, timeout=10) is not None
-        await clearing.rollback()
+        assert await asyncio.wait_for(plan, timeout=10) is not None
+        await planning.rollback()
 
 
 async def test_an_exact_reko_release_waits_for_the_incident_lock(board: Board):
@@ -498,7 +516,15 @@ async def test_a_reko_replacement_locks_the_incoming_person_with_the_crew_it_may
                 )
             else:
                 write = reko_api.transfer_reko_assignments(
-                    _request(), BackgroundTasks(), user, outgoing_id, incoming_id, board.event_id, replacing
+                    _request(),
+                    BackgroundTasks(),
+                    user,
+                    outgoing_id,
+                    incoming_id,
+                    board.event_id,
+                    replacing,
+                    mark_as_reko=False,
+                    check_in=False,
                 )
             replacement = asyncio.create_task(write)
             await wait_until_blocked(board.sessions)
@@ -522,6 +548,152 @@ async def test_a_reko_replacement_locks_the_incoming_person_with_the_crew_it_may
         async with board.sessions() as db:
             await db.execute(delete(IncidentAssignment).where(IncidentAssignment.incident_id == board.loose_id))
             await db.execute(delete(Personnel).where(Personnel.id.in_([successor_id, outgoing_id, incoming_id])))
+            await db.commit()
+
+
+@pytest.mark.parametrize("route", ["replace", "handover"])
+async def test_a_reko_pick_with_check_in_does_not_wait_for_a_pendenz_on_its_card(board: Board, route: str):
+    # A Pendenz key-shares its card, then waits for the numbering lock. The Reko pick holds that
+    # lock for its check-in: the release of the old Reko and the move to «Reko» keep the card
+    # FOR NO KEY UPDATE, or each would wait for the other.
+    outgoing_id, incoming_id = uuid4(), uuid4()
+    async with board.sessions() as db:
+        db.add_all(
+            [
+                Personnel(id=outgoing_id, name="Alt Anna", status="available"),
+                Personnel(id=incoming_id, name="Neu Nina", status="available"),
+            ]
+        )
+        await db.flush()
+        db.add_all(
+            [
+                EventSpecialFunction(event_id=board.event_id, personnel_id=person_id, function_type="reko")
+                for person_id in (outgoing_id, incoming_id)
+            ]
+        )
+        db.add(
+            IncidentAssignment(
+                incident_id=board.loose_id, resource_type="personnel", resource_id=outgoing_id, purpose="reko"
+            )
+        )
+        loose = await db.get(Incident, board.loose_id)
+        assert loose is not None
+        loose.status = "incoming"
+        await db.commit()
+    try:
+        async with board.sessions() as pendenz, board.sessions() as picking:
+            await pendenz.execute(
+                select(Incident.id).where(Incident.id == board.loose_id).with_for_update(read=True, key_share=True)
+            )
+            user = await picking.get(User, board.user_id)
+            assert user is not None
+            if route == "replace":
+                body = schemas.AssignRekoPersonnelRequest(personnel_id=incoming_id, check_in=True)
+                write = reko_api.assign_reko_personnel(
+                    board.loose_id, body, _request(), BackgroundTasks(), user, picking
+                )
+            else:
+                write = reko_api.transfer_reko_assignments(
+                    _request(),
+                    BackgroundTasks(),
+                    user,
+                    outgoing_id,
+                    incoming_id,
+                    board.event_id,
+                    picking,
+                    mark_as_reko=False,
+                    check_in=True,
+                )
+            await asyncio.wait_for(write, timeout=5)
+            await picking.commit()
+            await pendenz.commit()
+
+        async with board.sessions() as db:
+            active = await db.scalars(
+                select(IncidentAssignment.resource_id).where(
+                    IncidentAssignment.incident_id == board.loose_id, IncidentAssignment.unassigned_at.is_(None)
+                )
+            )
+            assert set(active) == {incoming_id}
+    finally:
+        async with board.sessions() as db:
+            await db.execute(delete(IncidentAssignment).where(IncidentAssignment.incident_id == board.loose_id))
+            await db.execute(delete(EventAttendance).where(EventAttendance.personnel_id == incoming_id))
+            await db.execute(delete(Personnel).where(Personnel.id.in_([outgoing_id, incoming_id])))
+            await db.commit()
+
+
+async def test_a_handover_leaves_a_reko_that_was_released_while_it_waited(board: Board):
+    # The handover reads the source's Rekos, then waits for a card another desk holds. That desk
+    # releases the source there: under the locks only the other Reko is left to hand over.
+    outgoing_id, incoming_id = uuid4(), uuid4()
+    async with board.sessions() as db:
+        db.add_all(
+            [
+                Personnel(id=outgoing_id, name="Alt Anna", status="available"),
+                Personnel(id=incoming_id, name="Neu Nina", status="available"),
+            ]
+        )
+        await db.flush()
+        db.add_all(
+            [
+                EventSpecialFunction(event_id=board.event_id, personnel_id=person_id, function_type="reko")
+                for person_id in (outgoing_id, incoming_id)
+            ]
+            + [
+                IncidentAssignment(
+                    incident_id=incident_id, resource_type="personnel", resource_id=outgoing_id, purpose="reko"
+                )
+                for incident_id in (board.loose_id, board.stop_id)
+            ]
+        )
+        for incident_id in (board.loose_id, board.stop_id):
+            incident = await db.get(Incident, incident_id)
+            assert incident is not None
+            incident.status = "reko"
+        await db.commit()
+    try:
+        async with board.sessions() as releasing, board.sessions() as handing:
+            await releasing.execute(select(Incident.id).where(Incident.id == board.loose_id).with_for_update())
+            user = await handing.get(User, board.user_id)
+            assert user is not None
+            handover = asyncio.create_task(
+                reko_api.transfer_reko_assignments(
+                    _request(),
+                    BackgroundTasks(),
+                    user,
+                    outgoing_id,
+                    incoming_id,
+                    board.event_id,
+                    handing,
+                    mark_as_reko=False,
+                    check_in=False,
+                )
+            )
+            await wait_until_blocked(board.sessions)
+            assert await reko_assignment_crud.unassign_reko_personnel_from_incident(
+                releasing, board.loose_id, outgoing_id
+            )
+            await releasing.commit()
+
+            result = await asyncio.wait_for(handover, timeout=10)
+            await handing.commit()
+
+        assert result == {"transferred_count": 1, "incident_ids": [str(board.stop_id)]}
+        async with board.sessions() as db:
+            active = await db.execute(
+                select(IncidentAssignment.incident_id, IncidentAssignment.resource_id).where(
+                    IncidentAssignment.incident_id.in_([board.loose_id, board.stop_id]),
+                    IncidentAssignment.unassigned_at.is_(None),
+                )
+            )
+            assert set(active.tuples()) == {(board.stop_id, incoming_id)}
+    finally:
+        async with board.sessions() as db:
+            await db.execute(
+                delete(IncidentAssignment).where(IncidentAssignment.incident_id.in_([board.loose_id, board.stop_id]))
+            )
+            await db.execute(delete(Personnel).where(Personnel.id.in_([outgoing_id, incoming_id])))
             await db.commit()
 
 
@@ -825,6 +997,32 @@ async def test_a_check_in_and_a_crews_abholung_do_not_deadlock(board: Board):
         await asking.commit()
         assert await asyncio.wait_for(check_in, timeout=10) is not None
         await arriving.commit()
+
+
+async def test_an_assign_with_check_in_and_an_alarm_flagging_the_card_do_not_deadlock(board: Board):
+    # An attach holds the numbering lock and then key-shares the card its new card duplicates.
+    # The assign holds that card while it waits for the numbering lock: FOR NO KEY UPDATE.
+    async with board.sessions() as attach, board.sessions() as assigning:
+        await lock_incident_numbering(attach, board.event_id)
+        user = await assigning.get(User, board.user_id)
+        assert user is not None
+        assign = asyncio.create_task(
+            assignments_crud.assign_resource(
+                assigning, board.loose_id, "personnel", board.person_id, user, _request(), check_in=True
+            )
+        )
+        await wait_until_blocked(board.sessions)
+
+        await asyncio.wait_for(
+            attach.execute(
+                select(Incident.id).where(Incident.id == board.loose_id).with_for_update(read=True, key_share=True)
+            ),
+            timeout=5,
+        )
+        await attach.commit()
+
+        assert (await asyncio.wait_for(assign, timeout=10)).resource_id == board.person_id
+        await assigning.commit()
 
 
 async def test_a_check_in_and_a_solo_takeover_do_not_deadlock(board: Board):

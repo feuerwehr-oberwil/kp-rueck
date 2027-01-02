@@ -105,6 +105,32 @@ export function withDeployment(materials: readonly Material[], ops: readonly Ope
   return materials.map((material) => ({ ...material, status: deployed.has(material.id) ? "assigned" : "available" }))
 }
 
+/** The Ereignis functions on a person row. */
+type FunctionFlags = Pick<Person, "isReko" | "isDriver" | "driverVehicleId" | "driverVehicleName" | "isMagazin" | "isTelefondienst" | "isKommandoposten">
+
+/**
+ * Which functions a person holds, by id – the same answer for the people checked in and for the
+ * ones who are not: a function outlives a check-out.
+ */
+export function functionFlags(specialFunctions: EventRows["specialFunctions"]): (personId: string) => FunctionFlags {
+  const held = new Map<string, FunctionFlags>()
+  for (const func of specialFunctions) {
+    const flags = held.get(func.personnel_id) ?? {}
+    held.set(func.personnel_id, flags)
+    if (func.function_type === "reko") flags.isReko = true
+    else if (func.function_type === "magazin") flags.isMagazin = true
+    else if (func.function_type === "telefondienst") flags.isTelefondienst = true
+    else if (func.function_type === "kommandoposten") flags.isKommandoposten = true
+    else if (func.function_type === "driver") {
+      flags.isDriver = true
+      flags.driverVehicleId = func.vehicle_id || undefined
+      flags.driverVehicleName = func.vehicle_name || undefined
+    }
+  }
+  const none: FunctionFlags = { isReko: false, isDriver: false, driverVehicleId: undefined, driverVehicleName: undefined, isMagazin: false, isTelefondienst: false, isKommandoposten: false }
+  return (personId) => ({ ...none, ...held.get(personId) })
+}
+
 /**
  * Fills `ops` (in place) with their crew, Reko, leader, material and vehicles from the
  * assignments, in the fleet's display order, and returns the roster scoped to this Ereignis:
@@ -115,30 +141,13 @@ export function reconcileEvent(
   { personnelList, vehiclesList, specialFunctions, assignmentsByIncident }: EventRows,
 ): Person[] {
   const rekoPersonnelIds = new Set<string>()
-  const driverPersonnelIds = new Map<string, { vehicleId: string; vehicleName: string }>()
-  const magazinPersonnelIds = new Set<string>()
-  const telefondienstPersonnelIds = new Set<string>()
-  const kommandopostenPersonnelIds = new Set<string>()
   const assignedPersonIds = new Set<string>()
+  const flagsOf = functionFlags(specialFunctions)
 
-  // Process special functions (single fetch, used for both reko filtering and availability)
+  // Every function but Reko binds the person; a Reko is bound by the Einsatz they hold.
   for (const func of specialFunctions) {
     if (func.function_type === 'reko') rekoPersonnelIds.add(func.personnel_id)
-    else if (func.function_type === 'driver') {
-      driverPersonnelIds.set(func.personnel_id, { vehicleId: func.vehicle_id || '', vehicleName: func.vehicle_name || '' })
-      assignedPersonIds.add(func.personnel_id)
-    } else if (func.function_type === 'magazin') {
-      magazinPersonnelIds.add(func.personnel_id)
-      assignedPersonIds.add(func.personnel_id)
-    } else if (func.function_type === 'telefondienst') {
-      telefondienstPersonnelIds.add(func.personnel_id)
-      assignedPersonIds.add(func.personnel_id)
-    } else if (func.function_type === 'kommandoposten') {
-      kommandopostenPersonnelIds.add(func.personnel_id)
-      assignedPersonIds.add(func.personnel_id)
-    } else {
-      assignedPersonIds.add(func.personnel_id)
-    }
+    else assignedPersonIds.add(func.personnel_id)
   }
 
   // Process assignments. Identity is the resource id throughout — two people
@@ -213,13 +222,7 @@ export function reconcileEvent(
   return personnelList.map((person): Person => ({
     ...person,
     status: assignedPersonIds.has(person.id) ? "assigned" : "available",
-    isReko: rekoPersonnelIds.has(person.id),
-    isDriver: driverPersonnelIds.has(person.id),
-    driverVehicleId: driverPersonnelIds.get(person.id)?.vehicleId || undefined,
-    driverVehicleName: driverPersonnelIds.get(person.id)?.vehicleName || undefined,
-    isMagazin: magazinPersonnelIds.has(person.id),
-    isTelefondienst: telefondienstPersonnelIds.has(person.id),
-    isKommandoposten: kommandopostenPersonnelIds.has(person.id),
+    ...flagsOf(person.id),
   }))
 }
 

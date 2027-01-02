@@ -33,6 +33,8 @@ interface DiveraIncomingBlockProps {
   /** Personnel with an attendance record (in, or in and out again) as this surface knows it
    *  right now; they are not «anrückend» any more. The backend's `attended` covers the rest. */
   attendedIds: ReadonlySet<string>
+  /** Everybody the surface lists, when `attendedIds` is the whole truth for them (the Appell). */
+  listedIds?: ReadonlySet<string>
   /** Editors and admins. The endpoint is editor-only (as in KP Front), so without this the
    *  block is neither fetched nor rendered — a viewer never sees who is coming. */
   canCheckIn: boolean
@@ -45,6 +47,7 @@ export function DiveraIncomingBlock({
   eventId,
   enabled = true,
   attendedIds,
+  listedIds,
   canCheckIn,
   onCheckIn,
   className,
@@ -55,7 +58,7 @@ export function DiveraIncomingBlock({
 
   if (!canCheckIn || !showsIncoming(summary)) return null
 
-  const groups = groupIncoming(summary, attendedIds)
+  const groups = groupIncoming(summary, attendedIds, listedIds)
 
   const checkIn = async (personnelId: string) => {
     if (busy.has(personnelId)) return

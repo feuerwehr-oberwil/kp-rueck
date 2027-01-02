@@ -6,8 +6,7 @@ import { SURFACE_ICONS } from "@/components/ui/surface-icons"
 import { cn } from "@/lib/utils"
 
 /** «Appell»: the same quiet button as `CrewDutyButton` beside it (the Personen-Leiste's foot,
- *  the phone's Personal sheet). Opens the existing Appell; who may check in there is the
- *  modal's business (`canCheckIn`). */
+ *  the phone's Personal sheet). Opens the Appell (`/appell`). */
 export function AttendanceButton({ onClick, className }: { onClick: () => void; className?: string }) {
   const t = useTranslations("kanban.attendance")
   return (

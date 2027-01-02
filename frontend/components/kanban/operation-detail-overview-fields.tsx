@@ -11,6 +11,7 @@ import { DetailField, DetailFlags, DENSE_CONTROL } from "@/components/kanban/det
 import { FieldSaveMarked, FieldSaveStatus, fieldSaveEdgeClass, useFieldSave } from "@/components/kanban/field-save-status"
 import { FieldReportFlags } from "@/components/kanban/field-report-flags"
 import { AbschnittField } from "@/components/kanban/abschnitt-field"
+import { DetailNotes } from "@/components/notes/detail-notes"
 import { LocationInput } from "@/components/location/location-input"
 import { type Operation, type OperationStatus } from "@/lib/contexts/operations-context"
 import { columns } from "@/lib/kanban-utils"
@@ -19,7 +20,7 @@ import { incidentTypeKeys, getIncidentTypeLabel } from "@/lib/incident-types"
 import { cn, CONTACT_PHONE_MAX, sanitizePhoneInput } from "@/lib/utils"
 import { detailTabLayout, type DetailLayout } from "@/components/kanban/operation-detail-tab-layout"
 
-/** The panel's free-text fields (Meldung, Notizen) on an 18px line: with the field's 4px
+/** The panel's free-text field (Meldung) on an 18px line: with the field's 4px
  *  padding and its border, one line is exactly the panel's 28px field and every line after
  *  costs 18px – a dictated Meldung of five lines gives the laptop 10px back (hill climb r22).
  *  The label's `pt-1.5` still centres on the first line. */
@@ -51,10 +52,9 @@ export function useOverviewFieldSaves(operation: Operation) {
   const notesSave = useFieldSave(operation.id, 'notes', operation.notes)
   const contactSave = useFieldSave(operation.id, 'contact', operation.contact)
   const contactPhoneSave = useFieldSave(operation.id, 'contactPhone', operation.contactPhone)
-  const internalNotesSave = useFieldSave(operation.id, 'internalNotes', operation.internalNotes)
   const nachbarhilfeNoteSave = useFieldSave(operation.id, 'nachbarhilfeNote', operation.nachbarhilfeNote)
   const amWartenNoteSave = useFieldSave(operation.id, 'amWartenNote', operation.amWartenNote)
-  return { notesSave, contactSave, contactPhoneSave, internalNotesSave, nachbarhilfeNoteSave, amWartenNoteSave }
+  return { notesSave, contactSave, contactPhoneSave, nachbarhilfeNoteSave, amWartenNoteSave }
 }
 
 /**
@@ -80,7 +80,7 @@ export function OverviewFields({
 }) {
   const t = useTranslations('kanban')
   const { dense, sectionStep } = detailTabLayout(layout)
-  const { notesSave, contactSave, contactPhoneSave, internalNotesSave, nachbarhilfeNoteSave, amWartenNoteSave } = saves
+  const { notesSave, contactSave, contactPhoneSave, nachbarhilfeNoteSave, amWartenNoteSave } = saves
 
   return (
     <div className={sectionStep.fields}>
@@ -253,46 +253,12 @@ export function OverviewFields({
     {/* Notes and the flags that qualify the incident stay in this column:
         together with the fields above they are one reading — what this
         incident IS. The other column answers who is on it. */}
-    {/* Internal Notes */}
+    {/* Notizen: short entries with time and author, written from the small list. */}
     <DetailField
-      label={t('common.notes')}
-      htmlFor="internalNotes"
+      label={operation.noteEntries.length > 0 ? `${t('common.notes')} · ${operation.noteEntries.length}` : t('common.notes')}
       alignStart
-      footer={
-        <FieldSaveStatus view={internalNotesSave} onRetry={(internalNotes) => onUpdate({ internalNotes })} />
-      }
     >
-      <FieldSaveMarked view={internalNotesSave} multiline>
-        <Textarea
-          id="internalNotes"
-          placeholder={t('common.internalNotesPlaceholder')}
-          value={internalNotesSave.value}
-          disabled={!canEdit}
-          aria-invalid={internalNotesSave.failed || undefined}
-          onChange={(e) => onUpdate({ internalNotes: e.target.value })}
-          // Same auto-grow as «Meldung» above — see there for why `h-auto`.
-          className={cn(
-            DENSE_CONTROL,
-            // `resize-none`: the field already grows with its content
-            // (`field-sizing-content`), so the corner grabber offered a second,
-            // worse way to do the same thing - and on a borderless control it was
-            // the only thing drawing a visible edge.
-            "h-auto resize-none py-1 pr-7",
-            // Three lines of floor: the field must READ as a textarea, not a textbox.
-            dense ? "max-h-[14rem] min-h-[3.75rem]" : "max-h-[20rem] min-h-[3.75rem]",
-            // …once it is in use. EMPTY and unfocused (its placeholder showing) it is
-            // one row of the form's height (r21): most incidents have no Notizen, and
-            // the three-line floor pushed «Kräfte» under the panel's footer on a
-            // laptop. Focus or a first letter gives it the floor back. Height only –
-            // the value, its draft and the save mark in it are untouched.
-            dense
-              ? "placeholder-shown:not-focus:min-h-(--field-h-dense)"
-              : "placeholder-shown:not-focus:min-h-(--field-h)",
-            dense && DENSE_TEXT_LINES,
-            fieldSaveEdgeClass(internalNotesSave),
-          )}
-        />
-      </FieldSaveMarked>
+      <DetailNotes operation={operation} canEdit={canEdit} />
     </DetailField>
 
     {/* The flags stand together, last and out of the way, as ONE row of

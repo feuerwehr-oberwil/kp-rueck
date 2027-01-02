@@ -188,7 +188,7 @@ describe("text_base (review F05)", () => {
 describe("field-save contracts", () => {
   it.each([
     ["notes", "description"], ["contact", "contact"], ["contactPhone", "contact_phone"],
-    ["internalNotes", "internal_notes"], ["nachbarhilfeNote", "nachbarhilfe_note"], ["amWartenNote", "am_warten_note"],
+    ["nachbarhilfeNote", "nachbarhilfe_note"], ["amWartenNote", "am_warten_note"],
   ] as const)("sends and confirms %s using its API column %s", (field, apiField) => {
     noteFieldEdit("inc-1", field, "new text", "server text")
     expect(isSavedTextField(field)).toBe(true)

@@ -17,6 +17,8 @@ extra package.
 | PNG (`frontend/tests/visual/__screenshots__/`) | Screen | Viewport | Scheme |
 | --- | --- | --- | --- |
 | `alarm-phone.png` | `/alarm` through its share link: a long address («…») and a Meldung on two lines | 390×844 | light |
+| `appell-phone.png` | `/appell`, the roll-call: two-line rows, the search, «Nur Anwesende» | 390×844 | light |
+| `appell-several-phone.png` | `/appell` in «Mehrere»: the boxes, the links over the list, the bar above the tab bar | 390×844 | light |
 | `board-desktop-dark.png` | `/`, the board | 1920×1080 | dark |
 | `board-desktop-light.png` | `/`, the board | 1920×1080 | light |
 | `board-desktop-detail.png` | `/`, the detail panel open on «Langegasse 28» | 1920×1080 | dark |

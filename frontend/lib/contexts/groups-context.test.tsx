@@ -478,12 +478,11 @@ describe("route resources", () => {
 
 describe("what the routes mean for the board", () => {
   it("names each route's resources once, never by id, and marks its crew «auf Auftrag»", async () => {
-    // The roster call that knows checked-out people too (no `checked_in_only`).
-    api.getAllPersonnel.mockImplementation(async (params?: { checked_in_only?: boolean }) =>
-      params?.checked_in_only
-        ? [{ id: "p2", name: "MEIER Anna", role: "AdF", status: "available", tags: [], role_sort_order: 0 }]
-        : [{ id: "p1", name: "BRUNNER Marco" }],
-    )
+    // The roster knows the people who are not checked in too: p1 went home, p2 is here.
+    api.getAllPersonnel.mockResolvedValue([
+      { id: "p1", name: "BRUNNER Marco", checked_in: false },
+      { id: "p2", name: "MEIER Anna", role: "AdF", status: "available", tags: [], role_sort_order: 0, checked_in: true },
+    ])
     api.getIncidentGroups.mockResolvedValue([
       apiGroup({
         assignments: [

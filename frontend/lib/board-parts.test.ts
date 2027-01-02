@@ -14,6 +14,8 @@ describe("partsOfPush", () => {
     ["group_update", { action: "delete", data: { id: "g" } }, ["cards"]],
     ["special_function_update", { action: "assign", data: { event_id: "e" } }, ["cards"]],
     ["assignments_transferred", undefined, ["cards"]],
+    // A Notiz on another device: the push names the Einsatz, the card is read again.
+    ["journal_update", { action: "created", data: { event_id: "e", seq: 7, incident_id: "i-1" } }, ["cards"]],
     ["reko_update", { action: "submit", data: { incident_id: "i-1" } }, ["reko"]],
     ["material_update", { action: "update", data: { group_id: "m" } }, ["material"]],
     ["material_update", { action: "delete", data: { id: "m" } }, ["cards", "material"]],

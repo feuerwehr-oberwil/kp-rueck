@@ -252,6 +252,14 @@ async def get_sync_version(
         *_count_and_latest(models.Setting.updated_at),
         *_count_and_latest(models.EventAttendance.updated_at, models.EventAttendance.event_id == event_id),
         *_count_and_latest(models.EventSpecialFunction.assigned_at, models.EventSpecialFunction.event_id == event_id),
+        # «Notizen» on the cards: a hand-written Verlauf line on an Einsatz, and its correction,
+        # touch no incident row.
+        *_count_and_latest(
+            models.JournalEntry.created_at,
+            models.JournalEntry.event_id == event_id,
+            models.JournalEntry.kind == "manual",
+            models.JournalEntry.incident_id.is_not(None),
+        ),
         # An archive or restore (mock pick 14): the polling board reads the Ereignis again.
         select(models.Event.archived_at).where(models.Event.id == event_id).scalar_subquery(),
     ]

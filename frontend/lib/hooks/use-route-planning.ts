@@ -156,7 +156,7 @@ export function useRoutePlanning(groupId: string | null | undefined) {
           notes: "",
           contact: "",
           contactPhone: "",
-          internalNotes: "",
+          noteEntries: [],
           nachbarhilfe: false,
           nachbarhilfeNote: "",
           amWarten: false,

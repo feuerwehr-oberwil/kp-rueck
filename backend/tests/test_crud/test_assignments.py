@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.crud import assignments as assignment_crud
 from app.models import (
     Event,
+    EventAttendance,
     EventSpecialFunction,
     Incident,
     IncidentAssignment,
@@ -547,7 +548,10 @@ class TestGetAssignmentsByEvent:
         assert gone is not None
         assert (gone.name, gone.checked_out_at) == (test_personnel.name, left.checked_out_at)
 
-        await checkin_crud.clear_personnel_attendance(**ids)
+        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
+        assert row is not None
+        await db_session.delete(row)
+        await db_session.flush()
         never = (await rows())[test_incident.id]
         assert [(r.not_present.name, r.not_present.checked_out_at) for r in never if r.not_present] == [
             (test_personnel.name, None)

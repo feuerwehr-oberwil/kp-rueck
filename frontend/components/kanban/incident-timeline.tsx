@@ -204,6 +204,7 @@ function EventIcon({ event }: { event: ApiIncidentTimelineEvent }) {
 function EventLabel({ event }: { event: ApiIncidentTimelineEvent }) {
   const t = useTranslations('kanban')
   const tDuplicates = useTranslations('duplicates')
+  const tNotes = useTranslations('notes')
   // Translate known statuses; unknown values fall back to the raw status string.
   const statusLabel = (status: string | null | undefined): string => {
     if (!status) return "–"
@@ -273,6 +274,13 @@ function EventLabel({ event }: { event: ApiIncidentTimelineEvent }) {
       <>
         <JournalText entry={{ kind: event.journal_kind, data: event.journal_data ?? null }} text={event.message ?? null} />
         {event.actor_name && <span className="text-muted-foreground"> · {event.actor_name}</span>}
+        {/* A Notiz: the old free text has no author, a corrected one says so. */}
+        {event.journal_kind === "manual" && event.journal_data?.origin === "taken_over" && (
+          <span className="text-muted-foreground"> · {tNotes('takenOver')}</span>
+        )}
+        {event.journal_kind === "manual" && event.journal_data?.corrected === true && (
+          <span className="text-muted-foreground"> · {tNotes('corrected')}</span>
+        )}
       </>
     )
   }

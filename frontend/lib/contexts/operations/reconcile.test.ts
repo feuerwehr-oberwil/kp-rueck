@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buildEventState, withAuftragResources, withDeployment, withRekoSummaries, type EventSnapshot } from "./reconcile"
+import { buildEventState, functionFlags, withAuftragResources, withDeployment, withRekoSummaries, type EventSnapshot } from "./reconcile"
 import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { makeOperation } from "@/test-utils/operation-fixtures"
@@ -50,6 +50,22 @@ function snapshot(overrides: Partial<EventSnapshot> = {}): EventSnapshot {
     ...overrides,
   }
 }
+
+describe("functionFlags", () => {
+  it("answers for anybody by id, checked in or not, and says no for the rest", () => {
+    const held = (personnel_id: string, function_type: string, vehicle?: string) => ({
+      personnel_id, function_type, vehicle_id: vehicle ? "v1" : null, vehicle_name: vehicle ?? null,
+    })
+    const flagsOf = functionFlags([held("a", "magazin"), held("a", "driver", "TLF"), held("b", "reko")] as Parameters<typeof functionFlags>[0])
+
+    expect(flagsOf("a")).toMatchObject({ isMagazin: true, isDriver: true, driverVehicleId: "v1", driverVehicleName: "TLF", isReko: false })
+    expect(flagsOf("b")).toMatchObject({ isReko: true, isMagazin: false, isDriver: false })
+    expect(flagsOf("c")).toEqual({
+      isReko: false, isDriver: false, driverVehicleId: undefined, driverVehicleName: undefined,
+      isMagazin: false, isTelefondienst: false, isKommandoposten: false,
+    })
+  })
+})
 
 describe("withRekoSummaries", () => {
   const filed = { "i-1": { has_completed_reko: true, summary_text: "Keller 40 cm" } } as unknown as EventSnapshot["rekoSummaries"]["summaries"]

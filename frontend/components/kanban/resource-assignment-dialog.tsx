@@ -27,6 +27,7 @@ import { CrewAssignmentList } from "@/components/kanban/crew-assignment-list"
 import { type AssignableVehicle, VehicleAssignmentList } from "@/components/kanban/vehicle-assignment-list"
 import { usePersonNaming } from "@/components/person-name"
 import { drawnPickTiles, onPickerKeyDown, PICKER_FOOTER } from "@/components/ui/picker-keys"
+import { withNotCheckedIn } from "@/lib/not-checked-in"
 
 interface ResourceAssignmentDialogProps {
   open: boolean
@@ -41,6 +42,8 @@ interface ResourceAssignmentDialogProps {
   assignTarget?: 'incident' | 'route'
   /** Auftrag name shown in the title when assignTarget === 'route'. */
   routeName?: string
+  /** The people checked in. The dialog adds the ones who are not (`useOperations().notCheckedIn`)
+   *  as a block of their own; ticking one checks them in with the assignment. */
   personnel: Person[]
   /** «Nicht einsatzbereit» (readiness, which beats deployment) is resolved
    *  INSIDE the dialog from the operations context — every caller gets it
@@ -55,7 +58,8 @@ interface ResourceAssignmentDialogProps {
   assignedMaterials: string[] // Array of material IDs
   /** Personnel ids assigned as Reko for this incident (should be excluded from crew assignment) */
   rekoPersonnelIds?: string[]
-  onAssignPerson: (personId: string, personName: string, operationId: string) => void
+  /** `checkIn`: the person was picked from «Nicht eingecheckt». */
+  onAssignPerson: (personId: string, personName: string, operationId: string, checkIn: boolean) => void
   onAssignVehicle: (vehicleId: string, vehicleName: string, operationId: string) => void
   onAssignMaterial: (materialId: string, operationId: string) => void
   onRemovePerson: (operationId: string, personnelId: string) => void
@@ -112,7 +116,7 @@ export function ResourceAssignmentDialog({
   const isMobile = useIsMobile()
   // The Einsatz-Detail (an L window) this dialog was opened from, if any – then it is a step there.
   const stepHost = useOpeningSurface(open, { wideOnly: true })
-  const { outOfServiceVehicleIds, operations } = useOperations()
+  const { outOfServiceVehicleIds, operations, notCheckedIn } = useOperations()
   // Who drives what, live. Assigning a vehicle without knowing whether anybody
   // is driving it is how a Fahrzeug reaches a Schadenplatz on the board and
   // nowhere else — the driver is the half of "TLF 1 is available" that the
@@ -147,11 +151,16 @@ export function ResourceAssignmentDialog({
   // (takes precedence over the special-function confirm — one confirm is enough).
   const [confirmOccupiedPerson, setConfirmOccupiedPerson] = useState<Person | null>(null)
 
-  // Everyone checked in is selectable. People bound to another incident/Auftrag
+  // Everyone of the Ereignis is selectable. People bound to another incident/Auftrag
   // or holding a special function sink into the «Gebunden» block below
-  // (amber-flagged, confirm-guarded) instead of being hidden — the old
-  // «Alle anzeigen» toggle predated that split and is gone with it.
-  const selectablePersonnel = personnel
+  // (amber-flagged, confirm-guarded) instead of being hidden; the people who are not
+  // checked in come last, in «Nicht eingecheckt» – but not somebody who went home while on THIS
+  // Einsatz: they hold their row on it still (`checkedOutCrew`), so they are no addition.
+  const selectablePersonnel = useMemo(() => {
+    const retained = assignTarget === 'route' ? undefined : operations.find((op) => op.id === operationId)?.checkedOutCrew
+    const onItStill = new Set(retained?.map((member) => member.personnelId))
+    return withNotCheckedIn(personnel, notCheckedIn.filter((person) => !onItStill.has(person.id)))
+  }, [personnel, notCheckedIn, operations, operationId, assignTarget])
 
   /**
    * Every role this person holds in the Ereignis — not just the first one.
@@ -168,7 +177,8 @@ export function ResourceAssignmentDialog({
   const tileFactsOf = (p: Person, elsewhere: PersonWhere | null) =>
     factsOf(p, { elsewhere, isReko: rekoPersonnelIds.includes(p.id) })
   const specialFunctionLabels = (p: Person): string[] => {
-    const { where, roles } = tileFactsOf(p, null)
+    // «wird eingecheckt» is no function: it must not ask the double-booking question.
+    const { where, roles } = tileFactsOf({ ...p, notCheckedIn: undefined }, null)
     return [...(where ? [where.full] : []), ...roles.map((role) => role.label)]
   }
 
@@ -427,9 +437,9 @@ export function ResourceAssignmentDialog({
 
         // Add new assignments
         for (const id of toAdd) {
-          const person = personnel.find(p => p.id === id)
+          const person = selectablePersonnel.find(p => p.id === id)
           if (!person) continue
-          if (await releaseStaged('personnel', person.id)) onAssignPerson(person.id, person.name, operationId)
+          if (await releaseStaged('personnel', person.id)) onAssignPerson(person.id, person.name, operationId, !!person.notCheckedIn)
           else released = false
         }
 
@@ -524,7 +534,7 @@ export function ResourceAssignmentDialog({
   let pendingChangeCount = 0
   if (pendingTicks) {
     const kind = resourceType === 'crew' ? 'personnel' : 'material'
-    const onRoster = new Set(personnel.map((p) => p.id))
+    const onRoster = new Set(selectablePersonnel.map((p) => p.id))
     const added = kind === 'personnel' ? pendingTicks.add.filter((id) => onRoster.has(id)) : pendingTicks.add
     const assigned = new Set(kind === 'personnel' ? assignedPersonnelIds : assignedMaterials)
     const selected = kind === 'personnel' ? selectedPersonnel : selectedMaterials
@@ -538,6 +548,7 @@ export function ResourceAssignmentDialog({
         <CrewAssignmentList
           free={crewSections.free}
           busy={crewSections.busy}
+          notCheckedIn={crewSections.notCheckedIn}
           allBusyText={allBusyText}
           isPersonSelected={isPersonSelected}
           justAssigned={justAssigned}
