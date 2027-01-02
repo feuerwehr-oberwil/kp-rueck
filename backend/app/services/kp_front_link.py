@@ -88,12 +88,14 @@ RELEASED_ACTION = "kp_front_link_released"
 
 
 async def _stands(db: AsyncSession, card: Incident | None, *, new: bool) -> bool:
-    """Whether KP Front's Einsatz can be this card: on the board, and real. A new connection also
-    wants an Ereignis that is not archived."""
+    """Whether KP Front's Einsatz can be this card: on the board, and real, like for the hand-over. A new
+    connection also wants an Ereignis that is not archived."""
     if card is None or card.deleted_at is not None:
         return False
     event = await db.get(Event, card.event_id)
-    return event is not None and not event.training_flag and not (new and event.archived_at is not None)
+    if event is None or event.training_flag or (new and event.archived_at is not None):
+        return False
+    return not await kp_front_handoff.from_exercise(db, card)
 
 
 async def _certain(db: AsyncSession, envelope: Envelope) -> uuid.UUID | None:
@@ -185,7 +187,7 @@ async def _candidate(
         here = addresses_match(place.address, card.location_address) or (
             distance is not None and distance <= DUPLICATE_RADIUS_M
         )
-        if here and await same_time(db, card, place.started_at):
+        if here and await same_time(db, card, place.started_at) and await _stands(db, card, new=True):
             near.append((distance if distance is not None else DUPLICATE_RADIUS_M, card.created_at, card.id))
     return min(near)[2] if near else None
 
@@ -276,33 +278,31 @@ async def moving(db: AsyncSession, *card_ids: uuid.UUID) -> AsyncIterator[None]:
 
 
 async def receive(db: AsyncSession, envelope: Envelope, *, now: datetime | None = None) -> Answer:
-    """Take one envelope of KP Front. Flushes; the caller commits."""
+    """Take one envelope of KP Front: first whether it counts, then what it changes. Flushes; the caller
+    commits."""
     now = now or datetime.now(UTC)
     # Two deliveries of one Einsatz wait for each other, also the two first ones.
     await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(f"kp-front-link:{envelope.incident}", 0))))
     link, card = await _locked(db, envelope.incident)
-    if link is None and envelope.decision.apart:
+    here = decision_of(link) if link else envelope.decision
+    if envelope.turn < here.turn:
+        return Answer(status="apart", **here._asdict())
+    if link is not None and link.incident_id is not None and envelope.peer not in (None, link.incident_id):
+        return Answer(status="unknown", **here._asdict())  # not its card: it asks afresh
+    decided = live_link.later(here, envelope.decision)
+    if link is None and decided.apart:
         # Kept, so an envelope from before it that arrives later connects nothing.
-        db.add(KpFrontLink(front_id=envelope.incident, answers={}, **envelope.decision._asdict()))
+        db.add(KpFrontLink(front_id=envelope.incident, answers={}, **decided._asdict()))
         await db.flush()
-    if link is not None:
-        decided = live_link.later(decision_of(link), envelope.decision)
-        if decided != decision_of(link):
-            await _decide(db, link, decided)
-            if decided == envelope.decision:
-                link.sent_turn = decided.turn  # KP Front knows its own decision
-        if envelope.turn < decided.turn:
-            return Answer(status="apart", **decided._asdict())
-    if link is None or decision_of(link).apart:
-        decided = decision_of(link) if link else envelope.decision
-        if decided.apart:
-            return Answer(status="apart", **decided._asdict())
-    if link is not None and link.incident_id is not None:
-        if envelope.peer not in (None, link.incident_id):
-            return Answer(status="unknown", turn=link.turn)  # not its card: it asks afresh
-        if not await _stands(db, card, new=False):
-            await _detach(db, link)
-            card = None
+    elif link is not None and decided != here:
+        await _decide(db, link, decided)
+        if decided == envelope.decision:
+            link.sent_turn = decided.turn  # KP Front knows its own decision
+    if decided.apart:
+        return Answer(status="apart", **decided._asdict())
+    if link is not None and link.incident_id is not None and not await _stands(db, card, new=False):
+        await _detach(db, link)
+        card = None
 
     if card is None:
         link, card, answer = await _find(db, envelope, link)
@@ -327,6 +327,7 @@ async def _find(
             link = KpFrontLink(front_id=envelope.incident, turn=envelope.turn, answers={})
             db.add(link)
         asked = link.candidate_id or card.id
+        link.place = envelope.place.model_dump(mode="json") if envelope.place else link.place
         await _connect(db, link, found, card)
         await log_action(db, LINKED_ACTION, "incident", card.id)
         for card_id in {card.id, asked}:
@@ -366,8 +367,6 @@ async def _take(db: AsyncSession, link: KpFrontLink, card: Incident, envelope: E
     """A connected Einsatz: keep its state when it is newer than the one here."""
     if not (await system_leads(db))(card.event_id):
         return Answer(status="paused", turn=link.turn)
-    if envelope.place:
-        link.place = envelope.place.model_dump(mode="json")
     told = link.in_at, link.told_silent
     news, before = "old", state_of(link)
     if envelope.state is not None:
@@ -379,6 +378,7 @@ async def _take(db: AsyncSession, link: KpFrontLink, card: Incident, envelope: E
             await _apply(db, link, card, before, envelope.state)
     if news != "old":
         link.in_at, link.told_silent = now, False
+        link.place = envelope.place.model_dump(mode="json") if envelope.place else link.place
         if answers_of(link).told_long:
             keep_answers(link, answers_of(link).model_copy(update={"told_long": False}))
     await _arrange(db, card)
@@ -579,6 +579,8 @@ async def _answer(
         if link.candidate_id != card.id:
             raise _stale()
         if reply.action == "connect":
+            if not await _stands(db, card, new=True):
+                raise _stale()
             await _connect(db, link, card.id, card)
             await log_action(db, LINKED_ACTION, "incident", card.id, user=user, request=request)
         else:
@@ -603,11 +605,15 @@ async def _answer(
             decision = decision_of(link)._replace(turn=link.turn + 1, released=released)
             await _decide(db, link, decision, user=user, request=request)
     elif reply.action in ("keep_open", "close"):
-        # The end that was answered must still be the one KP Front says.
-        state = state_of(link)
+        # The end that was answered must still be the one the card asks about, and the question open.
+        state, on_card = state_of(link), await _on_card(db, card.id)
         if state is None or reply.closed_at is None or state.closed_at != reply.closed_at:
             raise _stale()
+        if link not in on_card or active(card.id, on_card)[0] is not link or card.status == "complete":
+            raise _stale()
         if reply.action == "close":
+            if answers.keep_open == reply.closed_at:
+                raise _stale()
             return  # the board closes the card itself, with its questions about crew and material
         answers.keep_open = reply.closed_at
         keep_answers(link, answers)
@@ -675,13 +681,6 @@ async def _due(db: AsyncSession, now: datetime) -> list[Envelope]:
     leads = await system_leads(db)
     live = await live_cards(db, links)
     cards = {card.id: card for card in await db.scalars(select(Incident).where(Incident.id.in_(set(live.values()))))}
-    exercises = set(
-        await db.scalars(
-            select(Event.id).where(
-                Event.id.in_({card.event_id for card in cards.values()}), Event.training_flag.is_(True)
-            )
-        )
-    )
     connected = await links_by_card(db)
     due: list[Envelope] = []
     for link in links:
@@ -695,12 +694,13 @@ async def _due(db: AsyncSession, now: datetime) -> list[Envelope]:
         )
         if link.released:
             envelope: Envelope | None = base
-        elif card.deleted_at is not None or card.event_id in exercises:
-            continue  # KP Front hears it in the answer to its next sign of life
         elif active(card.id, connected[card.id])[0] is not link:
             continue
         else:
             envelope = await _news_of(db, link, card, base, now)
+            if envelope is not None and not await _stands(db, card, new=False):
+                # Deleted, or an Übung: KP Front hears it in the answer to its next sign of life.
+                link.next_attempt_at, envelope = now + live_link.HEARTBEAT, None
         if envelope is not None:
             link.next_attempt_at = now + live_link.CLAIM
             due.append(envelope)

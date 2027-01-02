@@ -155,7 +155,7 @@ def _view(
                 and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
             ),
             "closed_at": state.closed_at,
-            "open_there": in_front and complete and state.closed_at is None,
+            "open_there": report is not None and complete and state.closed_at is None,
             "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
         }
     )

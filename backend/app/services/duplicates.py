@@ -156,7 +156,7 @@ async def find_duplicate_candidates(
     address: str | None,
     exclude_ids: tuple[uuid.UUID, ...] = (),
     radius_m: int = DUPLICATE_RADIUS_M,
-    limit: int = MAX_CANDIDATES,
+    limit: int | None = MAX_CANDIDATES,
 ) -> list[DuplicateCandidate]:
     """Open incidents of this Ereignis that are probably the same Schadenplatz.
 

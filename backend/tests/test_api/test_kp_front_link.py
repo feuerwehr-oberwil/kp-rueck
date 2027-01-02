@@ -679,6 +679,86 @@ async def test_closing_from_an_old_question_is_refused_and_a_closed_card_says_th
     card.status = "complete"
     await db_session.commit()
     assert (await shown(editor_client, card))["kp_front_link"]["open_there"]
+    link = (await db_session.scalars(select(KpFrontLink))).one()
+    link.answers = {**link.answers, "own_rapport": True}
+    await db_session.commit()
+    assert (await shown(editor_client, card))["kp_front_link"]["open_there"], "also with an own Rapport here"
+
+
+async def test_a_message_for_another_card_decides_nothing_and_an_old_state_changes_no_place(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(version=2, state=state()))
+    assert (await say(editor_client, envelope(turn=5, released=True, peer=str(uuid4())))).status == "unknown"
+    old = {**envelope()["place"], "title": "Alter Titel"}
+    await say(editor_client, envelope(version=1, state=state(), place=old))
+    link = (await shown(editor_client, card))["kp_front_link"]
+    assert (link["status"], link["title"]) == ("linked", "Brand")
+
+
+@pytest.mark.parametrize("merged", [False, True])
+async def test_a_card_from_an_exercise_alarm_stays_one_in_a_real_ereignis(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    card: Incident,
+    test_user: User,
+    front: StubFront,
+    merged: bool,
+):
+    # Connected first, and played by the exercise after it: nothing more goes out or comes in.
+    await say(editor_client, envelope(state=state()))
+    made = await _card(db_session, card, test_user, merged_into_id=card.id) if merged else card
+    db_session.add(DiveraEmergency(source="training", title="Brand", is_training=True, created_incident_id=made.id))
+    await db_session.commit()
+    await tick(db_session)
+    assert front.got == []
+    assert (await say(editor_client, envelope(version=2, state=state()))).status == "unknown"
+    assert (await shown(editor_client, card))["kp_front_link"] is None
+    # Nor is it asked about.
+    card.source, card.source_ref = "operator", None
+    await db_session.commit()
+    assert (await say(editor_client, envelope(uuid4()))).status == "unknown"
+
+
+@pytest.mark.parametrize("change", ["archived", "exercise"])
+async def test_connecting_checks_the_card_again(
+    editor_client: AsyncClient,
+    db_session: AsyncSession,
+    test_incident: Incident,
+    test_event: Event,
+    front: StubFront,
+    change: str,
+):
+    assert (await say(editor_client, envelope())).status == "waiting"
+    if change == "archived":
+        test_event.archived_at = NOW
+    else:
+        test_event.training_flag = True
+    await db_session.commit()
+    late = await tap(editor_client, test_incident, "connect")
+    assert (late.status_code, late.json()["code"]) == (409, "kp_front_link_changed")
+
+
+@pytest.mark.parametrize("action", ["close", "keep_open"])
+async def test_the_end_is_answered_only_for_the_einsatz_that_counts(
+    editor_client: AsyncClient, card: Incident, front: StubFront, action: str
+):
+    closed = {"closed_at": NOW.isoformat()}
+    await say(editor_client, envelope(state=state()))
+    other = uuid4()
+    alarms = [{"source": "kp-rueck", "id": str(card.id)}]
+    await say(editor_client, envelope(other, state=state(**closed), alarms=alarms))
+    assert (await tap(editor_client, card, action, other, **closed)).status_code == 409
+
+
+async def test_a_question_about_the_end_that_was_answered_closes_nothing(
+    editor_client: AsyncClient, card: Incident, front: StubFront
+):
+    closed = {"closed_at": NOW.isoformat()}
+    await say(editor_client, envelope(state=state(**closed)))
+    for _ in range(2):
+        assert (await tap(editor_client, card, "keep_open", **closed)).status_code == 200
+    assert (await tap(editor_client, card, "close", **closed)).status_code == 409
 
 
 async def test_the_time_of_the_alarm_counts_not_the_time_the_card_was_made(
