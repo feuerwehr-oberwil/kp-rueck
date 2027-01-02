@@ -20,6 +20,9 @@ import type {
 } from '../types'
 import { uploadPhotoFile, type PhotoUploadProgress } from './upload'
 
+/** What a Reko pick does besides its own write, in the same server step. */
+export type RekoPickAlso = { markAsReko?: boolean; checkIn?: boolean }
+
 export class RekoApi {
   // Reko Forms
   //
@@ -169,12 +172,20 @@ export class RekoApi {
     )
   }
 
-  async assignRekoPersonnel(incidentId: string, personnelId: string): Promise<ApiAssignment> {
+  /**
+   * `also`: in the same server step the person gets the Reko function (`markAsReko`) and is
+   * checked in at the Ereignis (`checkIn`) – a refusal leaves neither behind.
+   */
+  async assignRekoPersonnel(incidentId: string, personnelId: string, also: RekoPickAlso = {}): Promise<ApiAssignment> {
     return httpRequest<ApiAssignment>(
       `/api/reko/incidents/${incidentId}/assign-reko`,
       {
         method: 'POST',
-        body: JSON.stringify({ personnel_id: personnelId }),
+        body: JSON.stringify({
+          personnel_id: personnelId,
+          ...(also.markAsReko && { mark_as_reko: true }),
+          ...(also.checkIn && { check_in: true }),
+        }),
       }
     )
   }
@@ -205,9 +216,17 @@ export class RekoApi {
     fromPersonnelId: string,
     toPersonnelId: string,
     eventId: string,
+    also: RekoPickAlso = {},
   ): Promise<ApiRekoTransferResult> {
+    const query = new URLSearchParams({
+      from_personnel_id: fromPersonnelId,
+      to_personnel_id: toPersonnelId,
+      event_id: eventId,
+      ...(also.markAsReko && { mark_as_reko: 'true' }),
+      ...(also.checkIn && { check_in: 'true' }),
+    })
     return httpRequest<ApiRekoTransferResult>(
-      `/api/reko/transfer-rekos?from_personnel_id=${encodeURIComponent(fromPersonnelId)}&to_personnel_id=${encodeURIComponent(toPersonnelId)}&event_id=${encodeURIComponent(eventId)}`,
+      `/api/reko/transfer-rekos?${query}`,
       {
         method: 'POST',
       }

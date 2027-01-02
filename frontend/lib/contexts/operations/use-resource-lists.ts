@@ -71,9 +71,20 @@ type RefreshOptions = {
   skipStateUpdate?: boolean
 }
 
-/** The checked-in roster of the selected Ereignis. */
+/** One read of an Ereignis's roster: the people checked in, and everybody else a picker may take. */
+export type RosterRead = { checkedIn: Person[]; notCheckedIn: Person[] }
+
+/**
+ * The roster of the selected Ereignis from ONE read: `personnel` are the people checked in (the
+ * person bar, the board's reconciliation), `notCheckedIn` everybody else a picker may still
+ * take – the station's roster and the Ereignis's own guests, without the people marked «nicht
+ * verfügbar» (the server refuses their check-in). Picking one of them checks them in with the
+ * assignment (`check_in` on the assign routes). With `skipStateUpdate` neither list is written:
+ * the board load writes both when it accepts the snapshot they belong to.
+ */
 export function usePersonnelList(eventId: string | null) {
   const [personnel, setPersonnel] = useState<Person[]>([])
+  const [notCheckedIn, setNotCheckedIn] = useState<Person[]>([])
   // Deduplicate the "failed to load" toast across one outage — the board load
   // runs on every poll and broadcast, so an outage would fire it dozens of
   // times a minute.
@@ -85,17 +96,25 @@ export function usePersonnelList(eventId: string | null) {
   }, [eventId])
 
   const refreshPersonnel = useCallback(
-    async (options?: RefreshOptions): Promise<Person[]> => {
-      if (!eventId || !isValidUUID(eventId)) {
-        if (!options?.skipStateUpdate) setPersonnel([])
-        return []
+    async (options?: RefreshOptions): Promise<RosterRead> => {
+      const write = (read: RosterRead) => {
+        if (!options?.skipStateUpdate) {
+          setPersonnel(read.checkedIn)
+          setNotCheckedIn(read.notCheckedIn)
+        }
+        return read
       }
+      if (!eventId || !isValidUUID(eventId)) return write({ checkedIn: [], notCheckedIn: [] })
       try {
-        const apiPersonnel = await apiClient.getAllPersonnel({ checked_in_only: true, event_id: eventId })
-        const personnelList = apiPersonnel.map(apiPersonToPerson)
-        if (!options?.skipStateUpdate && shownEventId.current === eventId) setPersonnel(personnelList)
+        const roster = await apiClient.getAllPersonnel({ event_id: eventId })
+        const read: RosterRead = {
+          checkedIn: roster.filter((person) => person.checked_in).map(apiPersonToPerson),
+          notCheckedIn: roster
+            .filter((person) => !person.checked_in && person.status !== "unavailable")
+            .map((person) => ({ ...apiPersonToPerson(person), notCheckedIn: true })),
+        }
         hasShownLoadErrorRef.current = false
-        return personnelList
+        return shownEventId.current === eventId ? write(read) : read
       } catch (error) {
         console.error("Failed to load personnel:", error)
         // The board's own load is the page head's or the error panel's to say, and no answer at
@@ -110,13 +129,13 @@ export function usePersonnelList(eventId: string | null) {
         // an empty list here would read as «nobody checked in» and strip every
         // crew off every card on the next reload.
         if (options?.skipStateUpdate) throw error
-        return []
+        return { checkedIn: [], notCheckedIn: [] }
       }
     },
     [eventId],
   )
 
-  return { personnel, setPersonnel, refreshPersonnel }
+  return { personnel, setPersonnel, notCheckedIn, setNotCheckedIn, refreshPersonnel }
 }
 
 /**

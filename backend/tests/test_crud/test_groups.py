@@ -950,10 +950,10 @@ class TestReleaseOnLastStop:
         locked: list[set] = []
         real_lock = incidents_crud.lock_incident_with_group
 
-        async def spy(db, incident_id, extra_group_ids=()):
+        async def spy(db, incident_id, extra_group_ids=(), **more):
             extra = list(extra_group_ids)
             locked.append({g for g in extra if g is not None})
-            return await real_lock(db, incident_id, extra_group_ids=extra)
+            return await real_lock(db, incident_id, extra_group_ids=extra, **more)
 
         monkeypatch.setattr(incidents_crud, "lock_incident_with_group", spy)
         await incidents_crud.update_incident(

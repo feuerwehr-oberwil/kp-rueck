@@ -72,6 +72,12 @@ async def test_guest_names_clash_only_within_the_lists_they_share(
     assert (await editor_client.post("/api/personnel/", json=guest("Techniker", other.id))).status_code == 201
     # The roster's name would stand twice in this Ereignis's lists.
     assert (await editor_client.post("/api/personnel/", json=guest("Muster Hans", test_event.id))).status_code == 409
+    # ... also when the roster's person has a Kennung and the guest has none. A Kennung of the
+    # guest's own says it is somebody else.
+    await editor_client.post("/api/personnel/", json={"name": "Meier Alex", "kennung": "1985", "status": "available"})
+    assert (await editor_client.post("/api/personnel/", json=guest("meier alex", test_event.id))).status_code == 409
+    namesake = {**guest("Meier Alex", test_event.id), "kennung": "Gast"}
+    assert (await editor_client.post("/api/personnel/", json=namesake)).status_code == 201
     # An Ereignis that does not exist.
     assert (await editor_client.post("/api/personnel/", json=guest("Neu", uuid4()))).status_code == 404
 

@@ -92,6 +92,10 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
   and «Bis», also while the person is still there, and «Geht um» / «Kommt um». On a phone the time is a 24 h wheel,
   at the desk a typed field that reads HH:MM and sets the colon itself. There is no save button: «OK» or «Jetzt» is
   the change. A time after the Ereignisende is refused, and the hours in the report follow. Editors only.
+- **One time for several people in the Appell.** «Mehrere» puts a box on every row; «Alle Anwesenden» and «Seit
+  Beginn» tick a group at once. «Von setzen» or «Bis setzen» then gives everybody who is ticked one time, on their
+  latest stay, and says before «OK» how many people get it and who is left out and why. It is one step for ↶.
+  Editors only.
 - **Two desks on one Appell overwrite nothing.** When somebody else changed the same person meanwhile, a time or a
   planned time, the change is not saved: the row shows their record and a message names the person.
 - **Undo and redo in the Appell.** ↶ takes the last step back and ↷ brings it again, also with ⌘Z / Ctrl+Z, «Alle
@@ -103,6 +107,11 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
   «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
   a card takes the new address at once. Additive migration, runs on boot.
+- **Every picker also lists the people who are not checked in.** Mannschaft on an Einsatz or an Auftrag, the Fahrer of
+  a vehicle, the Reko and the Reko handover show them in a group of their own, «Nicht eingecheckt», after the people
+  who are here; each tile says «wird eingecheckt». Picking one assigns them and checks them in from that minute, and
+  the toast says so: «… eingecheckt und zugewiesen». Releasing them later does not check them out. A Kennung shows
+  beside the name when an absent person has the same name. The person bar still shows only who is checked in.
 
 ### Changed
 

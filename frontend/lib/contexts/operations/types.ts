@@ -17,6 +17,7 @@ import type {
 import type { GroupResources, IncidentGroup } from "@/lib/types/groups"
 import type { IncidentCoordinates } from "@/lib/coordinate-parser"
 import type { Person } from "../personnel-context"
+import type { RosterRead } from "./use-resource-lists"
 import type { Material, MaterialGroup } from "../materials-context"
 import type { NoteEntry } from "@/lib/notes"
 import type { Priority } from "@/lib/priority"
@@ -265,10 +266,13 @@ export interface VehicleNeedingDriver {
 export interface OperationsContextType {
   // Roster — the board load writes the event-scoped list; `isOnAuftrag` is folded in
   personnel: Person[]
+  /** Everybody else a picker may take: roster people and this Ereignis's guests who are not
+   *  checked in (nobody «nicht verfügbar»). Picking one checks them in with the assignment. */
+  notCheckedIn: Person[]
   setPersonnel: React.Dispatch<React.SetStateAction<Person[]>>
-  /** Fetch the roster; without `skipStateUpdate` the raw list goes into state
-   *  until the next board load reconciles it. */
-  refreshPersonnel: (options?: { skipStateUpdate?: boolean }) => Promise<Person[]>
+  /** Fetch the roster; without `skipStateUpdate` the raw lists go into state
+   *  until the next board load reconciles them. */
+  refreshPersonnel: (options?: { skipStateUpdate?: boolean }) => Promise<RosterRead>
   // Depot — likewise
   materials: Material[]
   setMaterials: React.Dispatch<React.SetStateAction<Material[]>>
@@ -355,7 +359,7 @@ export interface OperationsContextType {
    *  local-only) and false when nothing was assigned — refused (already there,
    *  out of service), handed to the conflict prompt, or failed and rolled back
    *  (they toast that themselves). Fire-and-forget callers can ignore it. */
-  assignPersonToOperation: (personId: string, personName: string, operationId: string, force?: boolean) => Promise<boolean>
+  assignPersonToOperation: (personId: string, personName: string, operationId: string, force?: boolean, checkIn?: boolean) => Promise<boolean>
   /** Never rejects: a failed assign rolls back and toasts. */
   assignRekoPersonToOperation: (personId: string, personName: string, operationId: string) => Promise<boolean>
   assignMaterialToOperation: (materialId: string, operationId: string, force?: boolean) => Promise<boolean>
@@ -507,8 +511,9 @@ export interface GroupActions {
    */
   restoreStop: (groupId: string, incidentId: string) => Promise<VehicleStopAddResult>
   removeStop: (groupId: string, incidentId: string) => Promise<boolean>
-  /** Attach a vehicle / personnel / material to the ROUTE (not a single stop). */
-  assignResource: (groupId: string, resourceType: GroupResourceType, resourceId: string) => Promise<boolean>
+  /** Attach a vehicle / personnel / material to the ROUTE (not a single stop). `checkIn`: a
+   *  picker's word that the person comes from «Nicht eingecheckt» and is checked in with it. */
+  assignResource: (groupId: string, resourceType: GroupResourceType, resourceId: string, checkIn?: boolean) => Promise<boolean>
   /** Release a route-owned resource by its group-assignment id. True also when the server
    *  answers 404: the assignment or the Auftrag is gone, so the resource is free already. */
   unassignResource: (groupId: string, assignmentId: string) => Promise<boolean>

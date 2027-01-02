@@ -11915,7 +11915,7 @@
           "incident-groups"
         ],
         "summary": "Assign Group Resource",
-        "description": "Assign a resource directly to an Auftrag (editor only).\n\nThe resource is shared across ALL the Auftrag's stops and may be assigned\neven when the Auftrag has zero stops. A duplicate active assignment on the\nsame Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.",
+        "description": "Assign a resource directly to an Auftrag (editor only).\n\nThe resource is shared across ALL the Auftrag's stops and may be assigned\neven when the Auftrag has zero stops. A duplicate active assignment on the\nsame Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.\n``check_in``: a person who is not checked in is checked in with the assignment.",
         "operationId": "assign_group_resource_api_incident_groups__group_id__assign_post",
         "security": [
           {
@@ -11996,7 +11996,7 @@
             }
           },
           "409": {
-            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12551,7 +12551,7 @@
           "assignments"
         ],
         "summary": "Assign Resource",
-        "description": "Assign resource to incident (editor only).\n\nA resource that is Jetzt on another Einsatz or Auftrag is a 409 ``resource_busy``\n(owner pick 2B, 24.11.2026: never on two). The board asks first – «Jetzt verschieben»\nreleases it there, «Danach vormerken» plans it (``/planned-assignments/``).\n\nA missing incident or resource is a 404 (``LookupError``) — previously the first\ncrashed on a foreign-key violation and the second quietly stored an orphan row.\nA resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.",
+        "description": "Assign resource to incident (editor only).\n\nA resource that is Jetzt on another Einsatz or Auftrag is a 409 ``resource_busy``\n(owner pick 2B, 24.11.2026: never on two). The board asks first – «Jetzt verschieben»\nreleases it there, «Danach vormerken» plans it (``/planned-assignments/``).\n\nA missing incident or resource is a 404 (``LookupError``) — previously the first\ncrashed on a foreign-key violation and the second quietly stored an orphan row.\nA resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.\n\n``check_in`` (a person the operator knows is there, but who is not checked in): the person\nis checked in with the assignment, in one transaction.",
         "operationId": "assign_resource_api_incidents__incident_id__assign_post",
         "security": [
           {
@@ -12632,7 +12632,7 @@
             }
           },
           "409": {
-            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21119,7 +21119,7 @@
           "reko"
         ],
         "summary": "Assign Reko Personnel",
-        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.",
+        "description": "Assign Reko personnel to an incident.\n\nEditor only - creates a personnel assignment for the Reko person.\nIf another Reko person is already assigned, they will be unassigned first.\n\nA new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or\na closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz\nalready a 400.\n\n`mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)\nhappen in the same transaction: a refusal leaves no function and no check-in behind.",
         "operationId": "assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post",
         "security": [
           {
@@ -21200,7 +21200,7 @@
             }
           },
           "409": {
-            "description": "The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -21353,7 +21353,7 @@
           "reko"
         ],
         "summary": "Transfer Reko Assignments",
-        "description": "Transfer all open reko assignments from one person to another.\n\nOnly transfers incidents that are in reko status (not yet completed).\n\nThe new person gets NEW assignments, so ``ensure_assignable`` applies: an\narchived Ereignis refuses the whole handover (409), an unknown person is a 404.\nLock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the\nEinsätze's crew, sorted.",
+        "description": "Transfer all open reko assignments from one person to another.\n\nOnly transfers incidents that are in reko status (not yet completed).\n\nThe new person gets NEW assignments, so ``ensure_assignable`` applies: an\narchived Ereignis refuses the whole handover (409), an unknown person is a 404.\nLock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the\nEinsätze's crew, sorted.\n\n`mark_as_reko` and `check_in` happen in the same transaction as the handover. With\n`check_in` the Einsätze are held FOR NO KEY UPDATE and the Ereignis is opened before the\nperson is locked.",
         "operationId": "transfer_reko_assignments_api_reko_transfer_rekos_post",
         "security": [
           {
@@ -21396,6 +21396,30 @@
               "title": "Event Id"
             },
             "description": "Event ID"
+          },
+          {
+            "name": "mark_as_reko",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Give the new person the Reko function in the same step",
+              "default": false,
+              "title": "Mark As Reko"
+            },
+            "description": "Give the new person the Reko function in the same step"
+          },
+          {
+            "name": "check_in",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Check the new person in at the Ereignis in the same step",
+              "default": false,
+              "title": "Check In"
+            },
+            "description": "Check the new person in at the Ereignis in the same step"
           }
         ],
         "responses": {
@@ -21440,7 +21464,7 @@
             }
           },
           "409": {
-            "description": "The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed.",
+            "description": "The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. The source person has no open Reko left to hand over.",
             "content": {
               "application/json": {
                 "schema": {
@@ -26051,7 +26075,7 @@
             }
           },
           "409": {
-            "description": "The vehicle has a driver, or the person no longer drives the vehicle they should leave.",
+            "description": "The vehicle has a driver, or the person no longer drives the vehicle they should leave. With `check_in`: the person is marked unavailable, or the Ereignis is archived.",
             "content": {
               "application/json": {
                 "schema": {
@@ -31798,6 +31822,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Personnel Id"
+          },
+          "mark_as_reko": {
+            "type": "boolean",
+            "title": "Mark As Reko",
+            "description": "Give the person the Reko function of the Ereignis in the same step.",
+            "default": false
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "Check the person in at the Ereignis in the same step (a pick from «Nicht eingecheckt»).",
+            "default": false
           }
         },
         "type": "object",
@@ -31864,6 +31900,12 @@
             "type": "string",
             "format": "uuid",
             "title": "Resource Id"
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.",
+            "default": false
           }
         },
         "type": "object",
@@ -35518,6 +35560,7 @@
           "transfer_already_stop",
           "transfer_auftrag_closed",
           "transfer_nothing",
+          "reko_handover_nothing",
           "transfer_conflict",
           "incident_other_event",
           "driver_needs_vehicle",
@@ -35985,6 +36028,12 @@
               }
             ],
             "title": "From Vehicle Id"
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "Check the person in at the Ereignis with the function, in one step (now, by this operator).",
+            "default": false
           }
         },
         "type": "object",
@@ -39330,6 +39379,12 @@
             "type": "string",
             "format": "uuid",
             "title": "Resource Id"
+          },
+          "check_in": {
+            "type": "boolean",
+            "title": "Check In",
+            "description": "A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.",
+            "default": false
           }
         },
         "type": "object",

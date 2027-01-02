@@ -49,6 +49,8 @@ export interface BoardSyncInput {
   loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
   setMaterialGroups: ReturnType<typeof useMaterialList>["setMaterialGroups"]
   setPersonnel: Dispatch<SetStateAction<Person[]>>
+  /** The roster's other half: written with the snapshot the board accepts, never before. */
+  setNotCheckedIn: Dispatch<SetStateAction<Person[]>>
   setMaterials: Dispatch<SetStateAction<Material[]>>
   setOperations: Dispatch<SetStateAction<Operation[]>>
   setGroups: Dispatch<SetStateAction<IncidentGroup[]>>
@@ -85,6 +87,7 @@ export function useBoardSync(input: BoardSyncInput) {
     refreshMaterials,
     loadMaterialGroups,
     setPersonnel,
+    setNotCheckedIn,
     setMaterialGroups,
     setMaterials,
     setOperations,
@@ -235,6 +238,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setOperations([])
       setGroups([])
       setPersonnel([])
+      setNotCheckedIn([])
       setMaterials([])
       setSpecialFunctions([])
       // No Ereignis, no board to be fresh or stale about.
@@ -297,6 +301,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setOperations([])
       setGroups([])
       setPersonnel([])
+      setNotCheckedIn([])
       setMaterials([])
       setMaterialOnSite(new Map())
       setSpecialFunctions([])
@@ -368,7 +373,7 @@ export function useBoardSync(input: BoardSyncInput) {
         const readCards = async () => {
           const [
             apiIncidents,
-            personnelList,
+            { checkedIn: personnelList, notCheckedIn },
             vehiclesList,
             specialFunctions,
             assignmentsByIncident,
@@ -382,7 +387,7 @@ export function useBoardSync(input: BoardSyncInput) {
             apiClient.getAssignmentsByEvent(eventId),
             apiClient.getIncidentGroups(eventId),
           ])
-          return { apiIncidents, personnelList, vehiclesList, specialFunctions, assignmentsByIncident, apiGroups }
+          return { apiIncidents, personnelList, notCheckedIn, vehiclesList, specialFunctions, assignmentsByIncident, apiGroups }
         }
         const [cards, materialsList, restliste, readSummaries, settings] = await Promise.all([
           reads("cards") ? readCards() : null,
@@ -440,6 +445,7 @@ export function useBoardSync(input: BoardSyncInput) {
           operationsRef.current = board.ops
           setGroups(board.groups)
           setPersonnel(board.eventScopedPersonnel)
+          setNotCheckedIn(cards.notCheckedIn)
           setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
           setSpecialFunctions(cards.specialFunctions)
           setVehicles((prev) => keepIfSame(prev, vehiclesList))
@@ -810,6 +816,7 @@ export function useBoardSync(input: BoardSyncInput) {
     refreshMaterials,
     loadMaterialGroups,
     setPersonnel,
+    setNotCheckedIn,
     setMaterialGroups,
     setMaterials,
     // Stable (state setters and refs handed in by the provider): listed only

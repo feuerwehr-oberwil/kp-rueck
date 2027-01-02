@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { makeOperation } from "@/test-utils/operation-fixtures"
 import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ComponentProps } from "react"
@@ -15,6 +16,7 @@ import type { Person } from "@/lib/contexts/operations-context"
 
 const operationsState = vi.hoisted(() => ({
   operations: [] as unknown[],
+  notCheckedIn: [] as unknown[],
   outOfServiceVehicleIds: new Set<string>(),
 }))
 vi.mock("@/lib/contexts/operations-context", () => ({ useOperations: () => operationsState }))
@@ -245,5 +247,38 @@ describe("compact filters on a small screen (#24)", () => {
     renderDialog({ resourceType: "materials", materials })
     expect(screen.queryByRole("button", { name: "Filtern" })).toBeNull()
     expect(screen.getByRole("button", { name: "Bühne" })).toBeDefined()
+  })
+})
+
+describe("crew: the people who are not checked in", () => {
+  it("lists them last under «Nicht eingecheckt», finds them by search, and assigns them without a question", async () => {
+    const user = userEvent.setup()
+    operationsState.notCheckedIn = [person("Muster Max", { notCheckedIn: true })]
+    const { props } = renderDialog({ resourceType: "crew", personnel: [person("Brunner Marco")] })
+
+    expect(screen.getByText("Frei · 1")).toBeInTheDocument()
+    expect(screen.getByText("Nicht eingecheckt · 1")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Muster Max/ })).toHaveTextContent("wird eingecheckt")
+    expect(screen.getByRole("button", { name: /Brunner Marco/ })).not.toHaveTextContent("wird eingecheckt")
+
+    await user.type(screen.getByPlaceholderText("Person suchen …"), "Muster")
+    expect(screen.queryByRole("button", { name: /Brunner Marco/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: /Muster Max/ }))
+    await user.click(screen.getByRole("button", { name: /1 Änderung übernehmen/ }))
+    expect(props.onAssignPerson).toHaveBeenCalledWith("Muster Max", "Muster Max", "incident-1", true)
+    operationsState.notCheckedIn = []
+  })
+
+  it("does not offer somebody who went home while on this Einsatz as an addition", () => {
+    operationsState.notCheckedIn = [person("Muster Max", { notCheckedIn: true }), person("Keller Eva", { notCheckedIn: true })]
+    operationsState.operations = [makeOperation({ id: "incident-1", checkedOutCrew: [{ personnelId: "Keller Eva", assignmentId: "a1", isLeader: false, name: "Keller Eva", checkedOutAt: null, wentHome: true }] })]
+    renderDialog({ resourceType: "crew", personnel: [person("Brunner Marco")] })
+
+    expect(screen.getByText("Nicht eingecheckt · 1")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Muster Max/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Keller Eva/ })).not.toBeInTheDocument()
+    operationsState.notCheckedIn = []
+    operationsState.operations = []
   })
 })

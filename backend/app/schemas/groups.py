@@ -92,6 +92,13 @@ class GroupAssignmentCreate(BaseModel):
 
     resource_type: ResourceType
     resource_id: UUID
+    check_in: bool = Field(
+        default=False,
+        description=(
+            "A person only: check them in at the Ereignis with the assignment, in one step"
+            " (now, by this operator). A refusal of either leaves neither."
+        ),
+    )
 
 
 class GroupAssignmentResponse(BaseModel):

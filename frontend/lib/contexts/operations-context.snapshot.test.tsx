@@ -38,7 +38,8 @@ vi.mock("./operations/use-resource-lists", () => ({
   useRosterNames: ((names: ReadonlyMap<string, string>) => () => names)(new Map()),
   usePersonnelList: () => {
     const [personnel, setPersonnel] = useState<unknown[]>([])
-    return { personnel, setPersonnel, refreshPersonnel }
+    const [notCheckedIn, setNotCheckedIn] = useState<unknown[]>([])
+    return { personnel, setPersonnel, notCheckedIn, setNotCheckedIn, refreshPersonnel }
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
@@ -330,7 +331,7 @@ beforeEach(() => {
   api.getAssignmentsByEvent.mockReset().mockResolvedValue(ASSIGNMENTS)
   api.getEventRekoSummaries.mockReset().mockResolvedValue(REKO_SUMMARIES)
   api.getIncidentGroups.mockReset().mockResolvedValue([])
-  refreshPersonnel.mockReset().mockResolvedValue(PERSONNEL)
+  refreshPersonnel.mockReset().mockResolvedValue({ checkedIn: PERSONNEL, notCheckedIn: [] })
   refreshMaterials.mockReset().mockResolvedValue(MATERIALS)
 })
 
@@ -1038,7 +1039,7 @@ describe("OperationsProvider — driver role after an Ereignis switch", () => {
 // exactly that one's assignment.
 describe("OperationsProvider — namesakes on one Einsatz", () => {
   async function loadedWithNamesakes() {
-    refreshPersonnel.mockResolvedValue([...PERSONNEL, person("p-twin", "Anna Crew")])
+    refreshPersonnel.mockResolvedValue({ checkedIn: [...PERSONNEL, person("p-twin", "Anna Crew")], notCheckedIn: [] })
     api.getVehicles.mockResolvedValue([...VEHICLES, vehicle("v-mtw2", "MTW", 4)])
     api.getAssignmentsByEvent.mockResolvedValue({
       "inc-full": [

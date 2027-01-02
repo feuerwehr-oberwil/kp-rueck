@@ -323,7 +323,14 @@
       "planUntil": "jusqu’à {time}",
       "planFrom": "dès {time}",
       "leavesSoon": "Part à {time} – dans {duration}. L’attribution reste possible.",
-      "leftAlready": "Voulait partir à {time}. L’attribution reste possible."
+      "leftAlready": "Voulait partir à {time}. L’attribution reste possible.",
+      "notCheckedInSection": "Arrivée non enregistrée · {count}",
+      "checksIn": "sera enregistré",
+      "notCheckedIn": "arrivée non enregistrée",
+      "checksInFull": "Arrivée non enregistrée – elle le sera avec l’attribution.",
+      "checkedInAndAssigned": "{name} enregistré et attribué",
+      "alreadyKnown": "{name} existe déjà et est maintenant choisi. «Valider» l’attribue.",
+      "severalKnown": "Plusieurs personnes s’appellent {name}. Choisissez la bonne."
     },
     "surfaceStep": {
       "back": "Retour",
@@ -778,6 +785,7 @@
       "transfer_already_stop": "L’intervention est déjà une étape d’une mission.",
       "transfer_auftrag_closed": "Toutes les étapes de la mission sont clôturées – transfert impossible.",
       "transfer_nothing": "L’intervention n’a aucune ressource active à transférer.",
+      "reko_handover_nothing": "La personne n’a plus de reconnaissance ouverte à remettre.",
       "transfer_conflict": "Transfert impossible – déjà attribué à l’intervention cible : {names}",
       "incident_other_event": "L’intervention appartient à un autre événement",
       "driver_needs_vehicle": "Un conducteur a besoin d’un véhicule.",
@@ -1661,7 +1669,7 @@
       "removeConfirmDescription": "<strong>{name}</strong> ne sera alors plus conducteur de <strong>{vehicle}</strong> et redeviendra un intervenant ordinaire.",
       "removeConfirmAction": "Retirer le conducteur",
       "addPersonButton": "Ajouter une personne",
-      "addPersonHint": "Saisir directement comme conducteur un renfort non présent (p. ex. un ancien conducteur)",
+      "addPersonHint": "Saisir directement comme conducteur un renfort qui n’est pas dans le personnel (p. ex. un ancien conducteur)",
       "addNamePlaceholder": "Nom de la personne",
       "addAndAssign": "Ajouter et désigner conducteur",
       "adding": "Ajout en cours …",
@@ -2825,7 +2833,31 @@
       "notSavedStep": "Non enregistré",
       "notSavedStepHint": "Veuillez réessayer.",
       "savingRow": "enregistrement …",
-      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié, car changé entre-temps par quelqu’un d’autre : {names}"
+      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié : {names} – vérifier l’état et l’heure.",
+      "several": {
+        "toggle": "Plusieurs",
+        "count": "{count} sur {total} sélectionnés",
+        "allPresent": "Tous les présents",
+        "none": "Aucun",
+        "sinceStart": "Dès le début {time}",
+        "barCount": "{count} sélectionnés",
+        "setFrom": "Définir « De »",
+        "setTo": "Définir « À »",
+        "heading": "{end} pour {count, plural, one {# personne} other {# personnes}}",
+        "gets": "{count, plural, one {# personne reçoit} other {# personnes reçoivent}} {end} {time}.",
+        "nobody": "Aucune des personnes sélectionnées ne peut recevoir cette heure.",
+        "leftOut": "Laissé de côté :",
+        "assigned": "Encore attribué – l’attribution est conservée :",
+        "why": {
+          "never": "pas annoncé présent",
+          "unavailable": "indisponible",
+          "earlier": "était déjà là de {from} à {to}",
+          "left": "est parti à {time}",
+          "came": "n’est là que depuis {time}",
+          "future": "cette heure est dans le futur",
+          "afterEnd": "cette heure est après la fin de l’événement"
+        }
+      }
     },
     "diveraIncoming": {
       "title": "En route ({count})",

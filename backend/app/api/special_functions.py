@@ -15,7 +15,7 @@ from ..database import after_commit, get_db
 from ..models import EventSpecialFunction, Personnel, Vehicle
 from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
-from ..websocket_manager import broadcast_special_function_update
+from ..websocket_manager import broadcast_checked_in, broadcast_special_function_update
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +91,10 @@ async def list_personnel_special_functions(
     responses=refusals(
         {
             404: "The Ereignis, the person or the vehicle does not exist.",
-            409: "The vehicle has a driver, or the person no longer drives the vehicle they should leave.",
+            409: (
+                "The vehicle has a driver, or the person no longer drives the vehicle they should leave."
+                " With `check_in`: the person is marked unavailable, or the Ereignis is archived."
+            ),
             422: "The function is unknown, a driver has no vehicle, or another function has one.",
         }
     ),
@@ -139,6 +142,8 @@ async def assign_special_function(
         {"event_id": str(event_id), "function_type": assignment.function_type},
         action="assign",
     )
+    if assignment.check_in:
+        after_commit(db, broadcast_checked_in, assignment.personnel_id, event_id)
 
     return response
 

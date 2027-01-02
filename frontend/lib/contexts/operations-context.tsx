@@ -18,7 +18,7 @@ import { createResourceActions } from "./operations/resource-actions"
 import { PersonNamingProvider } from "@/components/person-name"
 import { createIncidentActions } from "./operations/incident-actions"
 import { createGroupActions } from "./operations/group-actions"
-import { deriveAuftragState, withAuftragCrew, withAuftragResources } from "./operations/reconcile"
+import { deriveAuftragState, functionFlags, withAuftragCrew, withAuftragResources } from "./operations/reconcile"
 import type {
   BoardActions,
   BoardSyncStatus,
@@ -79,7 +79,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const eventId = selectedEvent?.id ?? null
   const selectedEventIdRef = useRef(eventId)
   selectedEventIdRef.current = eventId
-  const { personnel, setPersonnel, refreshPersonnel } = usePersonnelList(eventId)
+  const { personnel, setPersonnel, notCheckedIn: rosterNotCheckedIn, setNotCheckedIn, refreshPersonnel } = usePersonnelList(eventId)
   const { materials, setMaterials, materialGroups, setMaterialGroups, refreshMaterials, loadMaterialGroups, setMaterialOutOfService } =
     useMaterialList(eventId)
 
@@ -231,6 +231,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     refreshMaterials,
     loadMaterialGroups,
     setPersonnel,
+    setNotCheckedIn,
     setMaterialGroups,
     setMaterials,
     setOperations,
@@ -246,6 +247,17 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     mutationEpochRef,
     ringAlert,
   })
+
+  // A person picked a moment ago is on the roster already (`checkedInNow`), ahead of the next read.
+  // Somebody who holds a function keeps it while they are not checked in (`functionFlags`).
+  const notCheckedIn = useMemo(() => {
+    const here = new Set(personnel.map((person) => person.id))
+    const flagsOf = functionFlags(specialFunctions)
+    return rosterNotCheckedIn
+      .filter((person) => !here.has(person.id))
+      .map((person) => ({ ...person, ...flagsOf(person.id) }))
+  }, [rosterNotCheckedIn, personnel, specialFunctions])
+  const namingRoster = useMemo(() => [...personnel, ...notCheckedIn], [personnel, notCheckedIn])
 
   const cancelResourceConflict = useCallback(() => setResourceConflict(null), [])
   const settlingRef = useRef(0)
@@ -268,6 +280,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const board: BoardMutationContext = {
     operations,
     personnel,
+    notCheckedIn,
     materials,
     isLoaded,
     selectedEvent,
@@ -457,6 +470,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<OperationsContextType>(
     () => ({
       personnel: personnelOnBoard,
+      notCheckedIn,
       setPersonnel,
       refreshPersonnel,
       materials,
@@ -494,6 +508,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     }),
     [
       personnelOnBoard,
+      notCheckedIn,
       setPersonnel,
       refreshPersonnel,
       materials,
@@ -538,8 +553,9 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
   return (
     <OperationsContext.Provider value={value}>
       <BoardSyncStatusContext.Provider value={syncStatus}>
-        {/* Namesakes on the roster show their Kennung (components/person-name.tsx). */}
-        <PersonNamingProvider roster={personnel}>{children}</PersonNamingProvider>
+        {/* Namesakes on the roster show their Kennung (components/person-name.tsx) – the pickers
+            list the people who are not checked in too. */}
+        <PersonNamingProvider roster={namingRoster}>{children}</PersonNamingProvider>
       </BoardSyncStatusContext.Provider>
       <audio ref={alertAudioRef} src="/alerts/mixkit-digital-quick-tone-2866.wav" preload={alertAudioPreload} />
     </OperationsContext.Provider>

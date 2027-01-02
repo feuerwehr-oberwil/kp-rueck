@@ -49,7 +49,11 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   (`lock_incident`), so a duplicate flag that points at it does not wait. The helpers and the reasoning are in
   `backend/app/crud/locking.py`. A new writer that locks must use the
   helpers, or it deadlocks against completion/reorder. New assignments go through
-  `ensure_assignable`.
+  `ensure_assignable`. An assign that also checks the person in (`check_in` on the Einsatz,
+  Auftrag, function and Reko routes) holds its Einsatz FOR NO KEY UPDATE and takes the check-in's
+  numbering lock before the person's row: `open_event_for_check_in`, then `check_in_assignee`
+  (`crud/assignments.py`). What such a pick does is one transaction: the Reko assign and the
+  handover take `mark_as_reko` and `check_in` instead of a request before them.
 - **The public demo isolates its visitors** (`backend/app/demo_scope.py`): in demo mode a logged-in
   request sees only the Ereignisse of its own login and the rows under them, and a broadcast about
   one reaches only that login. A new model with a foreign key to an Ereignis, Einsatz, Auftrag or

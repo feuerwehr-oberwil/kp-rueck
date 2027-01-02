@@ -12,13 +12,14 @@ import { Binoculars, ArrowLeft, ArrowRight, MapPin } from "lucide-react"
 import { ListSection, PersonPickTile } from "@/components/kanban/assignment-list-section"
 import { einsatzWhere, tilePlan, usePersonTileFacts } from "@/components/kanban/person-tile-facts"
 import { apiClient, type ApiAvailableRekoPersonnel } from "@/lib/api-client"
-import { useEvent } from "@/lib/contexts/event-context"
 import { type Operation, useOperations } from "@/lib/contexts/operations-context"
 import type { Person } from "@/lib/contexts/personnel-context"
 import { incidentSubject } from "@/lib/incident-types"
 import { RESOURCE_STATE_BADGE_CLASSES } from "@/lib/resource-status"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
+import { translateOutsideReact } from "@/lib/i18n-messages"
+import { withNotCheckedIn } from "@/lib/not-checked-in"
 import { cn } from "@/lib/utils"
 import { formatDistance } from "@/lib/utils/route-geo"
 import { toast } from "sonner"
@@ -31,28 +32,47 @@ import { RetryNotice } from "@/components/ui/retry-notice"
 export const REKO_PICK_MESSAGE_ID = "reko-pick-message"
 
 /**
- * «Person als Reko markieren» – the checked-in people who are not Reko yet, as the same
+ * Give `person` the Reko function. Somebody picked from «Nicht eingecheckt» is checked in with
+ * it, in one request, and a toast says so. Rejects as `assignSpecialFunction` does.
+ */
+export async function markAsReko(eventId: string, person: Person): Promise<void> {
+  await apiClient.assignSpecialFunction(eventId, {
+    personnel_id: person.id,
+    function_type: "reko",
+    vehicle_id: null,
+    ...(person.notCheckedIn && { check_in: true }),
+  })
+  if (person.notCheckedIn) sayCheckedIn(person.name)
+}
+
+/** The toast after a pick that also checked the person in. */
+export function sayCheckedIn(name: string): void {
+  toast.success(translateOutsideReact("common.personPick.checkedInAndAssigned", { name }))
+}
+
+/**
+ * «Person als Reko markieren» – the people of the Ereignis who are not Reko yet (checked in
+ * first, then «Nicht eingecheckt»: the host's pick checks those in), as the same
  * person tiles as every picker (`PersonPickTile`), one to choose (radio dot), each with the
  * Fahrer picker's «where · roles» line (`usePersonTileFacts`: the Einsatz they are on, their
  * other roles) – facts only, nobody is refused. Used by the four Reko surfaces (Reko zuweisen,
  * Rekos übertragen, the checklist, Reko-Editor); each host places `searchField` above its list
  * and `list` in a `radiogroup`, and its own main answer marks `chosen`.
  *
- * A host that shows these people as ONE section of a longer list (the status gate's «Andere
- * Anwesende») takes `tiles` (no empty messages), filters its own rows by `query`, and keeps a
- * single choice across both: `onChoose` fires when a tile here is ticked, `clearChoice()` unticks.
+ * A host that shows these people as sections of a longer list (the status gate's «Andere
+ * Anwesende») takes `tiles` (checked in) and `absentTiles` (no empty messages), filters its own
+ * rows by `query`, and keeps a single choice across both: `onChoose` fires when a tile here is
+ * ticked, `clearChoice()` unticks.
  */
 export function useRekoCandidatePicker({
   personnel,
   operations,
-  excludedPersonnelIds,
   disabled,
   onChoose,
 }: {
   personnel: Person[]
   /** The board's Einsätze – where a candidate is now. */
   operations: readonly Operation[]
-  excludedPersonnelIds?: ReadonlySet<string>
   disabled?: boolean
   onChoose?: () => void
 }): {
@@ -60,6 +80,7 @@ export function useRekoCandidatePicker({
   searchField: ReactNode
   list: ReactNode
   tiles: ReactNode[]
+  absentTiles: ReactNode[]
   query: string
   clearSearch: () => void
   clearChoice: () => void
@@ -72,7 +93,8 @@ export function useRekoCandidatePicker({
   const factsOf = usePersonTileFacts()
   const { groups } = useGroups()
   const matchesPerson = usePersonMatcher()
-  const eligible = personnel.filter((person) => !person.isReko && !excludedPersonnelIds?.has(person.id))
+  const { notCheckedIn } = useOperations()
+  const eligible = withNotCheckedIn(personnel, notCheckedIn).filter((person) => !person.isReko)
   const candidates = search.trim() ? eligible.filter((person) => matchesPerson(person, search)) : eligible
 
   const searchField = (
@@ -84,7 +106,7 @@ export function useRekoCandidatePicker({
       placeholder={t("markSearchPlaceholder")}
     />
   )
-  const tiles = candidates.map((person) => {
+  const tile = (person: Person) => {
     const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups) })
     return (
       <PersonPickTile
@@ -105,16 +127,21 @@ export function useRekoCandidatePicker({
         }}
       />
     )
-  })
+  }
+  const tiles = candidates.filter((person) => !person.notCheckedIn).map(tile)
+  const absentTiles = candidates.filter((person) => person.notCheckedIn).map(tile)
   const list =
     candidates.length === 0 && search.trim() ? (
       <SearchEmptyState query={search} onClear={() => setSearch("")} />
     ) : candidates.length === 0 ? (
       <p className="px-4 py-6 text-center text-xs text-muted-foreground">
-        {personnel.length === 0 ? t("markNoCheckedIn") : t("markAllReko")}
+        {personnel.length + notCheckedIn.length === 0 ? t("markNoCheckedIn") : t("markAllReko")}
       </p>
     ) : (
-      tiles
+      <>
+        {tiles}
+        <NotCheckedInTiles>{absentTiles}</NotCheckedInTiles>
+      </>
     )
 
   // Stable, so a host may reset from an effect.
@@ -131,11 +158,26 @@ export function useRekoCandidatePicker({
     searchField,
     list,
     tiles,
+    absentTiles,
     query: search,
     clearSearch,
     clearChoice,
     reset,
   }
+}
+
+/** The last group of every Reko list: «Nicht eingecheckt · n» over its tiles, nothing when empty. */
+export function NotCheckedInTiles({ children }: { children: ReactNode[] }) {
+  const tPick = useTranslations("common.personPick")
+  if (children.length === 0) return null
+  return (
+    <>
+      <p className="px-1 pt-3 text-xs font-medium tracking-wide text-muted-foreground" title={tPick("checksInFull")}>
+        {tPick("notCheckedInSection", { count: children.length })}
+      </p>
+      {children}
+    </>
+  )
 }
 
 /** The dashed «Person als Reko markieren» row above a Reko picker's list – the same
@@ -207,10 +249,11 @@ export function AssignRekoDialog({
   const t = useTranslations('incidents.assignReko')
   const tCommon = useTranslations('incidents.common')
   const tPick = useTranslations('common.personPick')
-  const { selectedEvent } = useEvent()
-  const { personnel: allPersonnel, operations, refreshOperations, formatLocation } = useOperations()
+  const { personnel: allPersonnel, notCheckedIn, operations, formatLocation } = useOperations()
   const matchesPerson = usePersonMatcher()
-  const [personnel, setPersonnel] = useState<ApiAvailableRekoPersonnel[]>([])
+  /** What the server knows about the Reko people: how busy, how far. Who IS one comes from the board. */
+  const [loaded, setLoaded] = useState<ApiAvailableRekoPersonnel[]>([])
+  /** The Reko the Einsatz has now: the dialog opens with them ticked, and keeping them sends nothing. */
   const [currentlyAssignedId, setCurrentlyAssignedId] = useState<string | null>(null)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [pickMessage, setPickMessage] = useState<string | null>(null)
@@ -218,11 +261,9 @@ export function AssignRekoDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [markMode, setMarkMode] = useState(false)
-  const [uncertainPersonnelIds, setUncertainPersonnelIds] = useState<ReadonlySet<string>>(new Set())
   const mark = useRekoCandidatePicker({
     personnel: allPersonnel,
     operations,
-    excludedPersonnelIds: uncertainPersonnelIds,
     disabled: busy,
     // The gate's one choice spans both sections: ticking somebody under «Andere Anwesende»
     // unticks the Reko person.
@@ -239,8 +280,34 @@ export function AssignRekoDialog({
   // Backend sorts by (open work, distance, name). Mark the top candidate as
   // "Empfohlen" only when it is measurably better than the runner-up — a
   // recommendation between indistinguishable options would be arbitrary.
+  /** A Reko person of the Ereignis who is not checked in (any more): the pick checks them in. */
+  const absentIds = useMemo(() => new Set(notCheckedIn.map((person) => person.id)), [notCheckedIn])
+  const roster = useMemo(() => withNotCheckedIn(allPersonnel, notCheckedIn), [allPersonnel, notCheckedIn])
+  // The Reko people are the board's current function holders – the membership the candidate
+  // list uses too, so a function given or taken while the dialog is open moves a person from
+  // one list to the other. A holder the load does not know yet has no open work to show.
+  const personnel = useMemo(() => {
+    const holders = roster.filter((person) => person.isReko)
+    const known = loaded.filter((row) => holders.some((person) => person.id === row.personnel_id))
+    const fresh = holders
+      .filter((person) => !known.some((row) => row.personnel_id === person.id))
+      .map((person): ApiAvailableRekoPersonnel => ({
+        personnel_id: person.id,
+        name: person.name,
+        role: person.role ?? null,
+        assignment_count: 0,
+        open_count: 0,
+        done_count: 0,
+        open_assignments: [],
+        distance_m: null,
+        distance_source: null,
+      }))
+    return [...known, ...fresh]
+  }, [roster, loaded])
+  // The tick counts while its person is still listed.
+  const chosenRekoId = personnel.some((row) => row.personnel_id === chosenId) ? chosenId : null
   const recommendedId = useMemo(() => {
-    const candidates = personnel.filter((p) => p.personnel_id !== currentlyAssignedId)
+    const candidates = personnel.filter((p) => p.personnel_id !== currentlyAssignedId && !absentIds.has(p.personnel_id))
     if (candidates.length < 2) return null
     const [first, second] = candidates
     const lessOpenWork = first.open_count < second.open_count
@@ -249,7 +316,7 @@ export function AssignRekoDialog({
       first.distance_m !== null &&
       (second.distance_m === null || first.distance_m < second.distance_m)
     return lessOpenWork || closer ? first.personnel_id : null
-  }, [personnel, currentlyAssignedId])
+  }, [personnel, currentlyAssignedId, absentIds])
 
   /** Only the newest load counts: a late answer for the Einsatz before says nothing here. */
   const newestLoad = useRef(0)
@@ -260,7 +327,7 @@ export function AssignRekoDialog({
       const response = await apiClient.getAvailableRekoPersonnel(incidentId)
       if (load !== newestLoad.current) return
       setError(null)
-      setPersonnel(response.personnel)
+      setLoaded(response.personnel)
       setCurrentlyAssignedId(response.currently_assigned_id)
       setChosenId(response.currently_assigned_id)
     } catch (err) {
@@ -290,44 +357,23 @@ export function AssignRekoDialog({
     else onOpenChange(false)
   }, [onAssigned, onOpenChange])
 
+  /** Mark + assign, with the check-in of somebody from «Nicht eingecheckt»: one request. */
   const handleMarkAndAssign = async (person: Person) => {
-    if (!selectedEvent) return
-    let roleAssigned = false
     try {
-      await apiClient.assignSpecialFunction(selectedEvent.id, {
-        personnel_id: person.id,
-        function_type: 'reko',
-        vehicle_id: null,
-      })
-      roleAssigned = true
-      await apiClient.assignRekoPersonnel(incidentId, person.id)
+      await apiClient.assignRekoPersonnel(incidentId, person.id, { markAsReko: true, checkIn: !!person.notCheckedIn })
+      if (person.notCheckedIn) sayCheckedIn(person.name)
       finishAssigned()
     } catch (err) {
       console.error('Failed to mark/assign Reko personnel:', err)
-      if (roleAssigned) {
-        try {
-          await apiClient.unassignSpecialFunction(selectedEvent.id, {
-            personnel_id: person.id,
-            function_type: 'reko',
-            vehicle_id: null,
-          })
-        } catch (rollbackError) {
-          console.error('Failed to roll back Reko role assignment:', rollbackError)
-          setUncertainPersonnelIds((current) => new Set(current).add(person.id))
-          try {
-            await refreshOperations()
-          } catch (refreshError) {
-            console.error('Failed to refresh Reko assignments:', refreshError)
-          }
-        }
-      }
       toast.error(t('assignErrorTitle'), { description: t('markError') })
     }
   }
 
   const handleAssign = async (personnelId: string) => {
+    const absent = notCheckedIn.find((person) => person.id === personnelId)
     try {
-      await apiClient.assignRekoPersonnel(incidentId, personnelId)
+      await apiClient.assignRekoPersonnel(incidentId, personnelId, { checkIn: !!absent })
+      if (absent) sayCheckedIn(absent.name)
       finishAssigned()
     } catch (err) {
       console.error('Failed to assign Reko personnel:', err)
@@ -340,15 +386,15 @@ export function AssignRekoDialog({
    *  the same click. Nothing ticked is said above the list, never a greyed-out button. */
   const applyChoice = async () => {
     const candidate = (markMode || gate) ? mark.chosen : null
-    if (markMode ? !candidate : !candidate && !chosenId) {
+    if (markMode ? !candidate : !candidate && !chosenRekoId) {
       setPickMessage(tPick('noneChosen'))
       return
     }
     setBusy(true)
     try {
       if (candidate) await handleMarkAndAssign(candidate)
-      else if (chosenId === currentlyAssignedId) finishAssigned()
-      else if (chosenId) await handleAssign(chosenId)
+      else if (chosenRekoId && chosenRekoId === currentlyAssignedId) finishAssigned()
+      else if (chosenRekoId) await handleAssign(chosenRekoId)
     } finally {
       setBusy(false)
     }
@@ -363,6 +409,7 @@ export function AssignRekoDialog({
   const switchMode = (next: boolean) => {
     setMarkMode(next)
     setPickMessage(null)
+    mark.clearSearch()
   }
 
   // The gate's way on without anybody – quiet, at the top, never the main answer.
@@ -379,13 +426,13 @@ export function AssignRekoDialog({
   )
 
   // The gate shows both lists at once (mock 1a A): the Ereignis' Reko people, then the other
-  // checked-in people, one search over both – so no «Person als Reko markieren» detour.
+  // checked-in people, one search over both – so no «Person als Reko markieren» detour. Without
+  // the gate the same search filters the Reko people.
   const gateQuery = mark.query.trim()
-  const rekoHits = gate && gateQuery
+  const rekoHits = gateQuery
     ? personnel.filter((person) => {
-        // The board's roster row carries the tags; a Reko person the board has not loaded yet
-        // is still found by name and Grad.
-        const boardPerson = allPersonnel.find((p) => p.id === person.personnel_id)
+        // The board's roster row carries the tags.
+        const boardPerson = roster.find((p) => p.id === person.personnel_id)
         return matchesPerson({ ...boardPerson, id: person.personnel_id, name: person.name, role: person.role, isReko: true }, gateQuery)
       })
     : personnel
@@ -410,6 +457,7 @@ export function AssignRekoDialog({
     // list is never empty, so the only way to put a second one on the board was to close
     // this dialog and right-click somebody in the sidebar.
     <>
+      {mark.searchField}
       {withoutRow}
       <MarkRekoRow onClick={() => switchMode(true)} />
       <FormMessage id={REKO_PICK_MESSAGE_ID}>{pickMessage}</FormMessage>
@@ -437,15 +485,21 @@ export function AssignRekoDialog({
           Icon: MapPin,
         } : null}
         single
-        checked={chosenId === person.personnel_id}
+        checked={chosenRekoId === person.personnel_id}
         current={isCurrent}
         disabled={busy}
         onClick={() => choose(person.personnel_id)}
         badge={person.personnel_id === recommendedId && (
           <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-2xs">{t('recommended')}</Badge>
         )}
-        aside={!isCurrent && (
+        aside={isCurrent ? absentIds.has(person.personnel_id) && (
+          // Keeping the Reko the Einsatz has sends nothing: no check-in is promised.
+          <span className="whitespace-nowrap text-muted-foreground">{tPick('notCheckedIn')}</span>
+        ) : (
           <>
+            {absentIds.has(person.personnel_id) && (
+              <span className="whitespace-nowrap text-muted-foreground">{tPick('checksIn')}</span>
+            )}
             {/* Open Rekos are a fact, not a warning: muted beside the green «frei» (VISUAL-03). */}
             {person.open_count > 0 ? (
               <span className="whitespace-nowrap font-medium text-muted-foreground">
@@ -471,6 +525,9 @@ export function AssignRekoDialog({
       />
     )
   }
+
+  const presentReko = rekoHits.filter((person) => !absentIds.has(person.personnel_id)).map(renderTile)
+  const absentReko = rekoHits.filter((person) => absentIds.has(person.personnel_id)).map(renderTile)
 
   return (
     <PickerDialog
@@ -502,7 +559,7 @@ export function AssignRekoDialog({
       ) : error ? (
         <RetryNotice title={error} onRetry={loadAvailablePersonnel} />
       ) : gate ? (
-        rekoHits.length === 0 && mark.tiles.length === 0 ? (
+        rekoHits.length === 0 && mark.tiles.length + mark.absentTiles.length === 0 ? (
           gateQuery ? (
             <SearchEmptyState query={mark.query} onClear={mark.clearSearch} />
           ) : (
@@ -510,9 +567,9 @@ export function AssignRekoDialog({
           )
         ) : (
           <div className="space-y-4">
-            {rekoHits.length > 0 && (
+            {presentReko.length > 0 && (
               <ListSection label={t('sectionReko')} tone="free">
-                <div className="space-y-2">{rekoHits.map(renderTile)}</div>
+                <div className="space-y-2">{presentReko}</div>
               </ListSection>
             )}
             {mark.tiles.length > 0 && (
@@ -520,6 +577,10 @@ export function AssignRekoDialog({
                 <div className="space-y-2">{mark.tiles}</div>
               </ListSection>
             )}
+            {/* Everybody who is not checked in comes last, the Reko people among them first. */}
+            <div className="space-y-2">
+              <NotCheckedInTiles>{[...absentReko, ...mark.absentTiles]}</NotCheckedInTiles>
+            </div>
           </div>
         )
       ) : personnel.length === 0 ? (
@@ -528,8 +589,13 @@ export function AssignRekoDialog({
           description={t('emptyHint')}
           action={{ label: t('markExisting'), icon: Binoculars, onClick: () => switchMode(true) }}
         />
+      ) : rekoHits.length === 0 ? (
+        <SearchEmptyState query={mark.query} onClear={mark.clearSearch} />
       ) : (
-        personnel.map(renderTile)
+        <>
+          {presentReko}
+          <NotCheckedInTiles>{absentReko}</NotCheckedInTiles>
+        </>
       )}
     </PickerDialog>
   )

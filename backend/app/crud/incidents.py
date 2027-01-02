@@ -226,7 +226,12 @@ async def _status_changed_error(db: AsyncSession, incident: Incident) -> StatusC
 
 
 async def _lock_for_status_write(
-    db: AsyncSession, incident_id: uuid.UUID, new_status: str | None, extra_group_ids: Iterable[uuid.UUID | None] = ()
+    db: AsyncSession,
+    incident_id: uuid.UUID,
+    new_status: str | None,
+    extra_group_ids: Iterable[uuid.UUID | None] = (),
+    *,
+    key_share: bool = False,
 ) -> None:
     """The locks of a status write: the card's Aufträge, those a reopen would write to
     (`_reopen_group_ids`), then the card – in the order of `crud/locking.py`.
@@ -234,9 +239,14 @@ async def _lock_for_status_write(
     The reopen's Aufträge are read before the card's lock. A completion that lands in between
     (the card closed, a stop detached) would be undone with an Auftrag nobody locked, so a
     reopen that finds it under the lock is refused as «Gerade geändert» (Sol review) – the
-    board shows the closed card, and the next reopen locks the right Auftrag."""
+    board shows the closed card, and the next reopen locks the right Auftrag.
+
+    ``key_share``: the card FOR NO KEY UPDATE – the caller holds the numbering lock, whose
+    waiters may key-share the card (``crud/locking.py``)."""
     reopen_groups = await _reopen_group_ids(db, incident_id)
-    await lock_incident_with_group(db, incident_id, extra_group_ids=[*extra_group_ids, *reopen_groups])
+    await lock_incident_with_group(
+        db, incident_id, extra_group_ids=[*extra_group_ids, *reopen_groups], key_share=key_share
+    )
     if new_status is None or new_status == "complete":
         return
     if await _reopen_group_ids(db, incident_id) <= reopen_groups:
@@ -1108,9 +1118,13 @@ async def update_incident_status(
     notes: str | None = None,
     seen_status: str | None = None,
     override_status: str | None = None,
+    *,
+    key_share: bool = False,
 ) -> Incident | None:
     """
     Update incident status and create status transition record.
+
+    ``key_share``: see ``_lock_for_status_write`` – for a caller that holds the numbering lock.
 
     Used for Kanban drag-and-drop.
 
@@ -1144,7 +1158,7 @@ async def update_incident_status(
     # (populate_existing), so a copy the caller loaded earlier cannot hide a commit
     # that landed while this request waited. A reopen also writes to the Aufträge its
     # completion released (`_reopen_group_ids`), so they are locked here too.
-    await _lock_for_status_write(db, incident_id, new_status)
+    await _lock_for_status_write(db, incident_id, new_status, key_share=key_share)
     incident = await get_incident(db, incident_id)
     if not incident:
         return None

@@ -2767,6 +2767,7 @@ export interface paths {
          *     The resource is shared across ALL the Auftrag's stops and may be assigned
          *     even when the Auftrag has zero stops. A duplicate active assignment on the
          *     same Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.
+         *     ``check_in``: a person who is not checked in is checked in with the assignment.
          */
         post: operations["assign_group_resource_api_incident_groups__group_id__assign_post"];
         delete?: never;
@@ -2925,6 +2926,9 @@ export interface paths {
          *     A missing incident or resource is a 404 (``LookupError``) — previously the first
          *     crashed on a foreign-key violation and the second quietly stored an orphan row.
          *     A resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.
+         *
+         *     ``check_in`` (a person the operator knows is there, but who is not checked in): the person
+         *     is checked in with the assignment, in one transaction.
          */
         post: operations["assign_resource_api_incidents__incident_id__assign_post"];
         delete?: never;
@@ -4584,6 +4588,9 @@ export interface paths {
          *     A new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or
          *     a closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz
          *     already a 400.
+         *
+         *     `mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)
+         *     happen in the same transaction: a refusal leaves no function and no check-in behind.
          */
         post: operations["assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post"];
         delete?: never;
@@ -4634,6 +4641,10 @@ export interface paths {
          *     archived Ereignis refuses the whole handover (409), an unknown person is a 404.
          *     Lock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the
          *     Einsätze's crew, sorted.
+         *
+         *     `mark_as_reko` and `check_in` happen in the same transaction as the handover. With
+         *     `check_in` the Einsätze are held FOR NO KEY UPDATE and the Ereignis is opened before the
+         *     person is locked.
          */
         post: operations["transfer_reko_assignments_api_reko_transfer_rekos_post"];
         delete?: never;
@@ -6964,6 +6975,18 @@ export interface components {
              * Format: uuid
              */
             personnel_id: string;
+            /**
+             * Mark As Reko
+             * @description Give the person the Reko function of the Ereignis in the same step.
+             * @default false
+             */
+            mark_as_reko?: boolean;
+            /**
+             * Check In
+             * @description Check the person in at the Ereignis in the same step (a pick from «Nicht eingecheckt»).
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * AssignedVehicle
@@ -7010,6 +7033,12 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
+            /**
+             * Check In
+             * @description A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * AssignmentResponse
@@ -8619,7 +8648,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "einsatzende_before_begin" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "guest_check_in_needs_event" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "kp_front_link_changed" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "einsatzende_before_begin" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "reko_handover_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "guest_check_in_needs_event" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "kp_front_link_changed" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -8832,6 +8861,12 @@ export interface components {
             replaces_personnel_id?: string | null;
             /** From Vehicle Id */
             from_vehicle_id?: string | null;
+            /**
+             * Check In
+             * @description Check the person in at the Ereignis with the function, in one step (now, by this operator).
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * EventSpecialFunctionDelete
@@ -10294,6 +10329,12 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
+            /**
+             * Check In
+             * @description A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * GroupAssignmentResponse
@@ -24410,7 +24451,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24849,7 +24890,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30471,7 +30512,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30569,6 +30610,10 @@ export interface operations {
                 to_personnel_id: string;
                 /** @description Event ID */
                 event_id: string;
+                /** @description Give the new person the Reko function in the same step */
+                mark_as_reko?: boolean;
+                /** @description Check the new person in at the Ereignis in the same step */
+                check_in?: boolean;
             };
             header?: never;
             path?: never;
@@ -30612,7 +30657,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. The source person has no open Reko left to hand over. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33655,7 +33700,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The vehicle has a driver, or the person no longer drives the vehicle they should leave. */
+            /** @description The vehicle has a driver, or the person no longer drives the vehicle they should leave. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;

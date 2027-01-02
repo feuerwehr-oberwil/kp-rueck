@@ -214,7 +214,14 @@
       "planUntil": "bis {time}",
       "planFrom": "ab {time}",
       "leavesSoon": "Geht um {time} – in {duration}. Zuweisen geht trotzdem.",
-      "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem."
+      "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem.",
+      "notCheckedInSection": "Nicht eingecheckt · {count}",
+      "checksIn": "wird eingecheckt",
+      "notCheckedIn": "nicht eingecheckt",
+      "checksInFull": "Nicht eingecheckt – wird beim Zuweisen eingecheckt.",
+      "checkedInAndAssigned": "{name} eingecheckt und zugewiesen",
+      "alreadyKnown": "{name} ist schon erfasst und jetzt gewählt. «Übernehmen» weist zu.",
+      "severalKnown": "Mehrere Personen heissen {name}. Bitte die richtige wählen."
     },
     "surfaceStep": {
       "back": "Zurück",
@@ -1295,7 +1302,31 @@
       "notSavedStep": "Nicht gespeichert",
       "notSavedStepHint": "Bitte nochmals versuchen.",
       "savingRow": "speichert …",
-      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}"
+      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert: {names} – bitte Stand und Zeit prüfen.",
+      "several": {
+        "toggle": "Mehrere",
+        "count": "{count} von {total} ausgewählt",
+        "allPresent": "Alle Anwesenden",
+        "none": "Keine",
+        "sinceStart": "Seit Beginn {time}",
+        "barCount": "{count} ausgewählt",
+        "setFrom": "Von setzen",
+        "setTo": "Bis setzen",
+        "heading": "{end} für {count, plural, one {# Person} other {# Personen}}",
+        "gets": "{count, plural, one {# Person erhält} other {# Personen erhalten}} {end} {time}.",
+        "nobody": "Keine der ausgewählten Personen kann diese Zeit erhalten.",
+        "leftOut": "Ausgelassen:",
+        "assigned": "Noch zugewiesen – die Zuweisung bleibt bestehen:",
+        "why": {
+          "never": "nicht eingecheckt",
+          "unavailable": "nicht verfügbar",
+          "earlier": "war {from}–{to} schon da",
+          "left": "ist {time} gegangen",
+          "came": "ist erst seit {time} da",
+          "future": "die Zeit liegt in der Zukunft",
+          "afterEnd": "die Zeit liegt nach dem Ereignisende"
+        }
+      }
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",
@@ -1724,7 +1755,7 @@
       "removeConfirmDescription": "<strong>{name}</strong> ist danach nicht mehr Fahrer von <strong>{vehicle}</strong> und gilt wieder als normale Einsatzkraft.",
       "removeConfirmAction": "Fahrer entfernen",
       "addPersonButton": "Person hinzufügen",
-      "addPersonHint": "Nicht anwesende Aushilfe (z. B. früherer Fahrer) direkt als Fahrer erfassen",
+      "addPersonHint": "Aushilfe, die nicht im Personal erfasst ist (z. B. früherer Fahrer), direkt als Fahrer erfassen",
       "addNamePlaceholder": "Name der Person",
       "addAndAssign": "Hinzufügen & als Fahrer",
       "adding": "Wird hinzugefügt …",
@@ -4442,6 +4473,7 @@
       "transfer_already_stop": "Der Einsatz ist bereits Stopp eines Auftrags.",
       "transfer_auftrag_closed": "Alle Stopps des Auftrags sind abgeschlossen – Übertragen nicht möglich.",
       "transfer_nothing": "Der Einsatz hat keine aktiven Ressourcen zum Übertragen.",
+      "reko_handover_nothing": "Die Person hat keine offenen Rekos mehr zum Übergeben.",
       "transfer_conflict": "Übertragen nicht möglich – im Ziel-Einsatz bereits zugewiesen: {names}",
       "incident_other_event": "Einsatz gehört zu einem anderen Ereignis",
       "driver_needs_vehicle": "Ein Fahrer braucht ein Fahrzeug.",

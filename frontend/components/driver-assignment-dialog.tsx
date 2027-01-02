@@ -19,6 +19,7 @@ import { refusalReason } from "@/lib/assignment-refusal"
 import { type Person, type Operation, useOperations } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { usePersonMatcher } from "@/lib/hooks/use-person-matcher"
+import { sameName } from "@/lib/not-checked-in"
 import { getIncidentRefLabel } from "@/lib/incident-types"
 import { useTranslations } from "next-intl"
 import { ShellLoader } from "@/components/ui/shell-loader"
@@ -32,6 +33,7 @@ interface DriverAssignmentDialogProps {
   eventId: string
   currentDriverId: string | null
   currentDriverName: string | null
+  /** The people checked in; the dialog adds the ones who are not (`useOperations().notCheckedIn`). */
   personnel: Person[]
   operations: Operation[]
   specialFunctions: ApiEventSpecialFunctionResponse[]
@@ -57,6 +59,10 @@ const PICK_MESSAGE_ID = "driver-pick-message"
  * with «aktuell»; a tap chooses, «Übernehmen» applies – a mistap is not yet a write. Unticking the current driver
  * turns the main answer into «Ohne Fahrer» (after a confirm). Moving somebody off an Einsatz
  * or off another vehicle asks first. A bottom sheet on the phone (`PickerDialog`).
+ *
+ * Under the people checked in stands «Nicht eingecheckt»: the rest of the roster. Taking one of
+ * them checks them in with the driver function, in one request. «Person hinzufügen» is for a
+ * guest the roster does not know; a typed name that the roster has chooses that person instead.
  */
 export function DriverAssignmentDialog({
   open,
@@ -79,7 +85,7 @@ export function DriverAssignmentDialog({
   const tForm = useTranslations('common.formMessage')
   const tPick = useTranslations('common.personPick')
   const isMobile = useIsMobile()
-  const { refreshOperations } = useOperations()
+  const { refreshOperations, notCheckedIn } = useOperations()
   const { groups } = useGroups()
   const matchesPerson = usePersonMatcher()
   const [searchQuery, setSearchQuery] = useState("")
@@ -99,6 +105,8 @@ export function DriverAssignmentDialog({
   // The ticked tile – the answer «Übernehmen» applies. Starts on the current driver.
   const [chosenId, setChosenId] = useState<string | null>(initialDriverId)
   const [pickMessage, setPickMessage] = useState<string | null>(null)
+  /** «… ist schon erfasst und jetzt gewählt»: the walk-in form found the name on the roster. */
+  const [knownNotice, setKnownNotice] = useState<string | null>(null)
 
   // Conflict dialog state
   const [conflictDialog, setConflictDialog] = useState<{
@@ -148,6 +156,7 @@ export function DriverAssignmentDialog({
     if (!open) {
       setSearchQuery("")
       setJustAssigned(null)
+      setKnownNotice(null)
     }
   }, [open])
 
@@ -195,6 +204,7 @@ export function DriverAssignmentDialog({
   const toggleChosen = (personId: string) => {
     setChosenId(current => (current === personId ? null : personId))
     setPickMessage(null)
+    setKnownNotice(null)
   }
 
   /** «Übernehmen»: nothing changed → close; the current driver unticked → «Ohne Fahrer»
@@ -210,17 +220,25 @@ export function DriverAssignmentDialog({
       setRemoveDialogOpen(true)
       return
     }
-    const person = availablePersonnel.find(p => p.id === chosenId)
+    const person = pickable.find(p => p.id === chosenId)
     if (person) void handleAssignDriver(person)
     else setPickMessage(tPick('noneChosen'))
   }
 
+  /** Everybody a tile stands for: the people checked in, then the ones who are not. */
+  const pickable = useMemo(() => [...availablePersonnel, ...notCheckedIn], [availablePersonnel, notCheckedIn])
+
   // Filter by search query — shared matcher (name / rank / tags / special
   // functions / current place), same behaviour as the sidebar and the assignment dialog.
+  // The search covers both groups.
   const filteredPersonnel = useMemo(() => {
     if (!searchQuery.trim()) return availablePersonnel
     return availablePersonnel.filter(p => matchesPerson(p, searchQuery))
   }, [availablePersonnel, searchQuery, matchesPerson])
+  const filteredNotCheckedIn = useMemo(() => {
+    if (!searchQuery.trim()) return notCheckedIn
+    return notCheckedIn.filter(p => matchesPerson(p, searchQuery))
+  }, [notCheckedIn, searchQuery, matchesPerson])
 
   // Split into F-tagged (Fahrer) and others
   const { driversGroup, othersGroup } = useMemo(() => {
@@ -273,7 +291,10 @@ export function DriverAssignmentDialog({
         vehicle_id: vehicleId,
         ...(localDriverId && { replaces_personnel_id: localDriverId }),
         ...(fromVehicleId && { from_vehicle_id: fromVehicleId }),
+        // From «Nicht eingecheckt»: checked in with the function, or neither.
+        ...(person.notCheckedIn && { check_in: true }),
       })
+      if (person.notCheckedIn) toast.success(tPick('checkedInAndAssigned', { name: person.name }))
 
       // Update local state
       setLocalDriverId(person.id)
@@ -298,10 +319,24 @@ export function DriverAssignmentDialog({
   const addWalkInDriver = async () => {
     const name = newPersonName.trim()
     if (isAddingPerson) return
-    // Said under the name field, and the cursor stays there.
+    // The roster has this name: that person is offered, never a second entry as a guest.
+    // Several of that name are all listed, each with its Kennung, and the operator takes one.
+    const [known, ...namesakes] = pickable.filter(p => sameName(p.name, name))
+    if (known) {
+      setChosenId(namesakes.length > 0 ? null : known.id)
+      setSearchQuery(known.name)
+      setPickMessage(null)
+      setKnownNotice(tPick(namesakes.length > 0 ? 'severalKnown' : 'alreadyKnown', { name: known.name }))
+      setNewPersonName("")
+      setNewPersonError(null)
+      setShowAddForm(false)
+      return
+    }
+    // Said under the name field, and the cursor stays there. A namesake who is checked in but
+    // not listed here (the Magaziner) cannot be offered.
     const problem = !name
       ? tForm('nameRequired')
-      : personnel.some(p => p.name.trim().toLowerCase() === name.toLowerCase())
+      : personnel.some(p => sameName(p.name, name))
         ? t('duplicateName')
         : null
     if (problem) {
@@ -340,7 +375,8 @@ export function DriverAssignmentDialog({
       await doAssignDriver({ id: created.id, name: created.name } as Person)
     } catch (error) {
       console.error('Failed to add walk-in driver:', error)
-      toast.error(t('addError'))
+      // The server's own sentence when it refused the name (a namesake this list does not show).
+      toast.error(t('addError'), { description: refusalReason(error) ?? undefined })
     } finally {
       setIsAddingPerson(false)
     }
@@ -407,7 +443,7 @@ export function DriverAssignmentDialog({
   }
 
   const renderTile = (person: Person) => {
-    const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups), driverFor: vehicleId })
+    const { where, roles, plan } = factsOf(person, { elsewhere: einsatzWhere(person.id, operations, groups), driverFor: vehicleId, holdsIt: person.id === localDriverId })
     return (
       <PersonPickTile
         name={person.name}
@@ -489,6 +525,7 @@ export function DriverAssignmentDialog({
         </div>
       )}
       <FormMessage id={PICK_MESSAGE_ID}>{pickMessage}</FormMessage>
+      <FormMessage tone="advice">{knownNotice}</FormMessage>
     </>
   )
 
@@ -543,8 +580,18 @@ export function DriverAssignmentDialog({
           <div key={person.id}>{renderTile(person)}</div>
         ))}
 
+        {/* The rest of the roster: taking one of them checks them in. */}
+        {filteredNotCheckedIn.length > 0 && (
+          <p className="px-1 pt-3 text-xs font-medium tracking-wide text-muted-foreground" title={tPick('checksInFull')}>
+            {tPick('notCheckedInSection', { count: filteredNotCheckedIn.length })}
+          </p>
+        )}
+        {filteredNotCheckedIn.map((person) => (
+          <div key={person.id}>{renderTile(person)}</div>
+        ))}
+
         {/* Empty state */}
-        {filteredPersonnel.length === 0 && (searchQuery.trim() ? (
+        {filteredPersonnel.length + filteredNotCheckedIn.length === 0 && (searchQuery.trim() ? (
           <SearchEmptyState query={searchQuery} onClear={() => setSearchQuery("")} />
         ) : (
           <EmptyState compact title={t('noAvailablePersons')} description={t('allAssignedHint')} />
