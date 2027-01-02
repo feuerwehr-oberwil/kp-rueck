@@ -4012,7 +4012,7 @@
     },
     "reportForm": {
       "title": "Journal d’intervention (PDF)",
-      "description": "{name} – ce que tu saisis ici est imprimé dans le journal d’intervention. Un champ vide reste une ligne à remplir à la main ; sans fin de l’intervention, l’heure de l’archivage est imprimée.",
+      "description": "{name} – ce que tu saisis ici est imprimé dans le journal d’intervention. Un champ vide reste une ligne à remplir à la main ; sans fin de l’intervention, un événement archivé imprime l’heure de l’archivage, un événement en cours une ligne.",
       "fields": {
         "einsatzende": "Fin de l’intervention",
         "einsatzleiter": "Chef d’intervention",

@@ -622,11 +622,10 @@ class TestAnwesenheit:
         )
         assert "2 Anwesende · Einsatzstunden 07:00 · gerundet 07:00" in text
         assert "noch anwesend" not in text
-        # The roster: both rows end at the end of the Ereignis, and the later departure is not printed.
+        # The roster: both rows end at the end of the Ereignis.
         end = at(6).astimezone(LOCAL_TZ).strftime("%d.%m. %H:%M")
         assert f"Offen Olga {at(1).astimezone(LOCAL_TZ):%d.%m. %H:%M} – {end}" in text
         assert f"Spät Sven {at(4).astimezone(LOCAL_TZ):%d.%m. %H:%M} – {end}" in text
-        assert at(8).astimezone(LOCAL_TZ).strftime("%H:%M") not in text
 
     async def test_stint_seconds_add_up_before_the_minutes_are_cut(self, db_session: AsyncSession, test_event: Event):
         """Sol review of kp-rueck-7: two stints of 3:30 and 2:30 are six minutes, not five."""

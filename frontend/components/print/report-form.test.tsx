@@ -21,7 +21,7 @@ vi.mock('@/lib/contexts/standby-context', () => ({
 }))
 vi.mock('./event-export', () => ({ downloadEventExport: mocks.download }))
 
-import { changedEnd, changedValues } from './report-form'
+import { changedEnd, changedValues, endDays } from './report-form'
 import { useReportExport } from './use-report-export'
 
 const EMPTY = { einsatzleiter: null, rueckmeldung_elz: null, partner: null, kurzbericht: null, einsatzende: null }
@@ -208,6 +208,14 @@ it('changedEnd compares moments; taking the Einsatzende away saves null only whe
   expect(changedEnd(null, archived, '2026-06-01T22:00:00.000Z')).toEqual({ einsatzende: '2026-06-01T22:00:00.000Z' })
   expect(changedEnd('2026-06-01T22:00:00Z', archived, null)).toEqual({ einsatzende: null })
   expect(changedEnd(null, archived, null)).toBeNull()
+})
+
+it('endDays offers the day after the archive day of an Ereignis archived long ago', () => {
+  const days = endDays('2026-03-01T08:00:00Z', '2026-03-01T20:00:00Z', Date.parse('2026-09-01T12:00:00Z'))
+  const shown = days.map((day) => `${day.getMonth() + 1}-${day.getDate()}`)
+  expect(shown[0]).toBe('3-1')
+  expect(shown).toContain('3-2')
+  expect(shown).not.toContain('9-1')
 })
 
 it('changedValues names only what differs, trimmed, and an emptied value as empty', () => {

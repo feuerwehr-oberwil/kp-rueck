@@ -3782,7 +3782,7 @@
     },
     "reportForm": {
       "title": "Einsatztagebuch (PDF)",
-      "description": "{name} – was du hier einträgst, steht gedruckt im Einsatztagebuch. Ein leeres Feld bleibt eine Linie zum Ausfüllen von Hand; ohne Einsatzende steht die Zeit des Archivierens.",
+      "description": "{name} – was du hier einträgst, steht gedruckt im Einsatztagebuch. Ein leeres Feld bleibt eine Linie zum Ausfüllen von Hand; ohne Einsatzende steht bei einem archivierten Ereignis die Zeit des Archivierens, bei einem laufenden eine Linie.",
       "fields": {
         "einsatzende": "Einsatzende",
         "einsatzleiter": "Einsatzleiter",

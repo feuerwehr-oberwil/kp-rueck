@@ -77,6 +77,13 @@ export function changedEnd(
   return shown !== null && new Date(shown).getTime() === new Date(typed).getTime() ? null : { einsatzende: typed }
 }
 
+/** The days the Einsatzende wheel offers: from the Ereignisbeginn to a week after the archive
+ *  day, not later than today; while the Ereignis runs, to today. */
+export function endDays(begin: string, archived: string | null, now: number): Date[] {
+  const last = archived ? Math.min(now, Date.parse(archived) + 7 * 86_400_000) : now
+  return daysBetween(new Date(begin), new Date(last))
+}
+
 /** The form: loads the saved values, saves what was changed, then makes the PDF and closes.
  *  A save that fails keeps the form open with everything typed, and makes no PDF. */
 export function ReportForm({ event, onClose }: { event: ReportEvent; onClose: () => void }) {
@@ -100,7 +107,7 @@ export function ReportForm({ event, onClose }: { event: ReportEvent; onClose: ()
   const begin = read.data?.created_at
   const locale = useLocale()
   const [opened] = useState(() => Date.now())
-  const days = begin ? daysBetween(new Date(begin), new Date(Math.max(opened, end ? Date.parse(end) : 0))) : []
+  const days = begin ? endDays(begin, archived, opened) : []
   // What the operator typed; null until the first key, so the fields show `saved`.
   const [typed, setTyped] = useState<Values | null>(null)
   const values = typed ?? saved
