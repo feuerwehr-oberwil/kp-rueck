@@ -208,6 +208,10 @@ test.describe('Mobile bottom navigation', () => {
   test('without a chosen Ereignis the board and map tabs cannot be tapped', async ({
     authenticatedPage: page,
   }) => {
+    // A call that runs is opened by itself, and another spec may have left one.
+    await page.route(/\/api\/events\/(\?.*)?$/, (route) =>
+      route.fulfill({ json: { events: [], total: 0 } }),
+    );
     await page.goto('/events');
     const nav = bottomNav(page);
     await expect(nav).toBeVisible();
