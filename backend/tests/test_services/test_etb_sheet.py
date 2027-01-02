@@ -290,3 +290,161 @@ def _text_positions(page: object) -> list[tuple[str, float, float]]:
 
     page.extract_text(visitor_text=visit)  # type: ignore[attr-defined]
     return found
+
+
+def _words(prefix: str, length: int) -> str:
+    """Numbered words, `length` characters in all: a cut shows as a missing word."""
+    words = ""
+    n = 0
+    while len(f"{words} {prefix}{n:02d}".strip()) <= length:
+        words = f"{words} {prefix}{n:02d}".strip()
+        n += 1
+    return words
+
+
+def _flat(pdf: bytes) -> str:
+    """The text of the PDF with every run of spaces and line breaks as one space."""
+    return " ".join(_text(pdf).split())
+
+
+def _use(incident: Incident, vehicle: Vehicle, von: datetime, bis: datetime) -> IncidentAssignment:
+    return IncidentAssignment(
+        id=uuid4(),
+        incident_id=incident.id,
+        resource_type="vehicle",
+        resource_id=vehicle.id,
+        assigned_at=von,
+        unassigned_at=bis,
+    )
+
+
+def _step(incident: Incident, from_status: str, to_status: str, when: datetime) -> StatusTransition:
+    return StatusTransition(
+        id=uuid4(), incident_id=incident.id, from_status=from_status, to_status=to_status, timestamp=when
+    )
+
+
+class TestNothingIsLost:
+    """Every fact somebody recorded stands in full somewhere on the paper."""
+
+    def test_the_longest_einsatzleiter_and_rueckmeldung_stand_in_full_in_the_box(self) -> None:
+        leader, elz = _words("Name", 100), _words("Elz", 255)
+        text = _flat(build_event_report_pdf(_data(_event(einsatzleiter=leader, rueckmeldung_elz=elz), []), "u"))
+        box = text[: text.index("Kurzbericht / durchgeführte Arbeiten")]
+        assert [word for word in (leader + " " + elz).split() if word not in box] == []
+
+    def test_the_block_names_the_priority(self) -> None:
+        event = _event()
+        data = _data(event, [_incident(event, "Birkenweg 4", at(9, 15), priority="high")])
+        assert "· Priorität Hoch" in _flat(build_event_report_pdf(data, "u"))
+
+    def test_a_title_that_says_more_than_the_address_prints_in_full(self) -> None:
+        event = _event()
+        long_title = "Gasse 2 – " + _words("Gefahr", 110)
+        data = _data(
+            event,
+            [
+                _incident(event, "Gasse 2", at(9, 15), title="Gasse 2 – Explosionsgefahr"),
+                _incident(event, "Ulmenweg 9", at(9, 20), title="ulmenweg 9"),
+                _incident(event, "Gasse 2", at(9, 25), title=long_title),
+            ],
+        )
+        text = _flat(build_event_report_pdf(data, "u"))
+        assert "Titel Gasse 2 – Explosionsgefahr" in text
+        assert f"Titel {long_title}" in text
+        # The same as the printed address: not said twice.
+        assert text.count("Titel ") == 2
+
+    def test_a_vehicle_taken_off_before_disponiert_is_no_departure(self) -> None:
+        event = _event()
+        stayed = _incident(event, "Birkenweg 4", at(9, 15))
+        vehicle = Vehicle(id=uuid4(), name="TLF", type="TLF", status="available")
+        data = _data(
+            event,
+            [stayed],
+            assignments=[_use(stayed, vehicle, at(9, 20), at(9, 25))],
+            transitions=[_step(stayed, "incoming", "complete", at(10, 15))],
+            vehicle_map={vehicle.id: vehicle},
+        )
+        text = _flat(build_event_report_pdf(data, "u"))
+        assert "Einsätze: 1, davon 0 mit Ausrücken" in text
+        assert "Eingang 11:15 · kein Ausrücken · Ende 12:15" in text
+
+    def test_an_einsatz_created_disponiert_went_out_at_its_eingang(self) -> None:
+        event = _event()
+        taken = _incident(event, "Birkenweg 4", at(9, 15))
+        data = _data(event, [taken], transitions=[_step(taken, "enroute", "complete", at(10, 15))])
+        text = _flat(build_event_report_pdf(data, "u"))
+        assert "Einsätze: 1, davon 1 mit Ausrücken" in text
+        assert "Eingang 11:15 · Ausgerückt 11:15" in text
+
+    def test_each_stretch_of_a_vehicle_has_its_own_gps_arrival_and_the_call_sign(self) -> None:
+        event = _event()
+        inc = _incident(event, "Birkenweg 4", at(7, 55))
+        vehicle = Vehicle(id=uuid4(), name="TLF", type="TLF", status="available", radio_call_sign="Testdorf 1")
+
+        def arrival(when: datetime) -> JournalEntryOut:
+            return _journal_row(when, inc, "TLF").model_copy(
+                update={"kind": "field", "data": {"type": "vehicle_on_site"}}
+            )
+
+        data = _data(
+            event,
+            [inc],
+            assignments=[_use(inc, vehicle, at(8), at(8, 10)), _use(inc, vehicle, at(8, 30), at(8, 40))],
+            journal=[arrival(at(8, 5)), arrival(at(8, 35))],
+            vehicle_map={vehicle.id: vehicle},
+        )
+        text = _flat(build_event_report_pdf(data, "u"))
+        assert "TLF (Testdorf 1) 10:00–10:10 (am Ort 10:05) · TLF (Testdorf 1) 10:30–10:40 (am Ort 10:35)" in text
+
+    def test_a_deleted_einsatz_keeps_its_whole_meldung_and_title(self) -> None:
+        event = _event()
+        meldung = _words("Meldung", 600)
+        gone = _incident(
+            event,
+            "Ulmenweg 9",
+            at(9, 5),
+            number=1,
+            deleted_at=at(9, 30),
+            description=meldung,
+            title="Gasleck im Keller",
+        )
+        text = _flat(build_event_report_pdf(_data(event, [], deleted_incidents=[gone]), "u"))
+        assert [word for word in meldung.split() if word not in text] == []
+        assert "Gasleck im Keller" in text
+
+    def test_somebody_with_very_many_stints_continues_in_next_rows(self) -> None:
+        """The server sets no limit on the stints of one person; 200 is far past any real day."""
+        event = _event(archived_at=at(23))
+        person = Personnel(id=uuid4(), name="Ammann Ali", status="available")
+        start = at(0)
+        earlier = [
+            [(start + timedelta(minutes=4 * n)).isoformat(), (start + timedelta(minutes=4 * n + 2)).isoformat()]
+            for n in range(199)
+        ]
+        record = EventAttendance(
+            id=uuid4(),
+            event_id=event.id,
+            personnel_id=person.id,
+            earlier_stints=earlier,
+            checked_in_at=at(22),
+            checked_out_at=at(22, 30),
+        )
+        data = _data(event, [], attendance=[record], personnel_map={person.id: person})
+        text = _flat(build_event_report_pdf(data, "u"))
+        # The first, a middle and the last stint are all there.
+        for clock in ("02:00", "08:40", "15:12", "00:00", "00:30"):
+            assert clock in text
+        assert "Forts." in text
+
+    def test_two_hours_with_the_same_local_time_stay_two_rows(self) -> None:
+        """At the autumn clock change 00:30 UTC and 01:30 UTC both print «02:30»."""
+        event = Event(id=uuid4(), name="Herbst", training_flag=False, created_at=datetime(2026, 10, 24, 22, tzinfo=UTC))
+        first, second = datetime(2026, 10, 25, 0, 30, tzinfo=UTC), datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
+        journal = [_journal_row(first, None, "vor der Umstellung"), _journal_row(second, None, "eine Stunde später")]
+        rows = _journal_rows(_sheet(_data(event, [], journal=journal), ""))
+        assert [(time[-5:], texts) for time, _, texts in rows] == [
+            ("02:30", ["vor der Umstellung"]),
+            ("02:30", ["eine Stunde später"]),
+        ]

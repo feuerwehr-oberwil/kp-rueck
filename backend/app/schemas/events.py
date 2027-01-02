@@ -5,8 +5,17 @@ from enum import Enum
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, computed_field, field_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    field_validator,
+)
 
+from .alarms import storable
 from .fields import STATES_NOT_NULL, StatedText255, reject_null
 
 #: How long after its last activity an open Ereignis counts as running: it takes new alarms, and the
@@ -17,9 +26,11 @@ EVENT_ACTIVE_FOR = timedelta(hours=24)
 #: so only an editor or admin reads them (`EventResponse.for_reader`).
 REPORT_FIELDS = ("einsatzleiter", "rueckmeldung_elz", "partner", "kurzbericht")
 
-ReportName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
-ReportLine = Annotated[str, StringConstraints(strip_whitespace=True, max_length=255)]
-ReportText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+# Texts that people write: a character that no database stores (a zero byte, half an emoji from a
+# paste) is dropped, by the rule of `storable_body.py`, and the rest is saved.
+ReportName = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, max_length=100)]
+ReportLine = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, max_length=255)]
+ReportText = Annotated[str, BeforeValidator(storable), StringConstraints(strip_whitespace=True, max_length=2000)]
 
 
 class EventBase(BaseModel):

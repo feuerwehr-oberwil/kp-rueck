@@ -140,6 +140,7 @@ LABELS: dict[str, str] = {
     # The block of one Einsatz
     "details_title": "Einsatzdetails",
     "block_title": "Titel",
+    "priority": "Priorität",
     "block_times": "Zeiten",
     # Ausgerückt = the first time the Einsatz went to «Disponiert». An Einsatz with no
     # vehicle and no squad on foot says «kein Ausrücken».

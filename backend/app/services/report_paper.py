@@ -230,6 +230,10 @@ def letterhead(logo: Image | None, lines: Sequence[Flowable]) -> list[Flowable]:
 _WRAP_LEAD = 4.0 * mm
 
 
+#: `FormField.max_lines` for a value that must stand in full: it wraps as far as it needs.
+ALL_LINES = 10_000
+
+
 @dataclass(frozen=True)
 class FormField:
     """One field of a form row: «Label: value», or «Label: ······» for the pen when `value`
@@ -454,9 +458,25 @@ def _two_up[T](items: Sequence[T], make_column: Callable[[Sequence[T]], Table], 
     return outer
 
 
+#: How many stints one roster row holds. A row cannot break across pages, so somebody with
+#: more continues in a next row under the same name.
+_STINTS_PER_ROW = 12
+
+
+def _continued(people: Sequence[RosterRow]) -> list[RosterRow]:
+    """`people` with no row over `_STINTS_PER_ROW` stints: the rest follows as rows marked «Forts.»."""
+    rows: list[RosterRow] = []
+    for person in people:
+        rows.append(RosterRow(person.name, person.stints[:_STINTS_PER_ROW], person.note))
+        for start in range(_STINTS_PER_ROW, len(person.stints), _STINTS_PER_ROW):
+            rows.append(RosterRow(person.name, person.stints[start : start + _STINTS_PER_ROW], "Forts."))
+    return rows
+
+
 def roster_table(people: Sequence[RosterRow], st: Styles, width: float = CONTENT_W) -> Table:
     """The roster in two columns: tick box, name, from – to. A named person is ticked; each
     stint has its own line under the one printing of the name."""
+    people = _continued(people)
     ends = [v for p in people for s in p.stints for v in (s.von, s.bis)]
     # The clock column holds what it must: «14:41» or «02.08. 14:41», capped.
     dash_w = 4 * mm

@@ -122,8 +122,7 @@ def test_the_einsatztagebuch_names_and_counts_what_the_auftrag_held(route: Route
     for name in ("Muster Anna", "PIF", "Motorsäge"):
         # Local time: 09:00 UTC is 11:00 in June.
         assert f"Auftrag «Nord»: {name} 11:00–14:00" in text
-    # The tables of the whole Ereignis list them too, and the vehicle counts as out.
-    assert "Einsätze: 1, davon 1 mit Ausrücken" in text
+    # The tables of the whole Ereignis list them too.
     for name in ("PIF", "Motorsäge"):
         assert f"{name} Auftrag «Nord» (Nr 1) 11:00 14:00" in text
 

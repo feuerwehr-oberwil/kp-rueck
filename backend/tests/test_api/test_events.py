@@ -1200,3 +1200,19 @@ async def test_the_values_for_the_einsatztagebuch_save_on_an_archived_ereignis(
     assert typed.status_code == 200, typed.text
     assert typed.json()["einsatzleiter"] == "Beispiel Bea"
     assert typed.json()["archived_at"] is not None
+
+
+@pytest.mark.asyncio
+@pytest.mark.api
+async def test_a_character_no_database_stores_does_not_cost_a_typed_value(
+    editor_client: AsyncClient, test_event: Event
+):
+    """A zero byte or half an emoji from a paste is dropped; the rest is saved."""
+    typed = await editor_client.put(
+        f"/api/events/{test_event.id}",
+        content=b'{"kurzbericht": "Baum\\u0000 entfernt \\ud83d", "partner": "\\u0000"}',
+        headers={"content-type": "application/json"},
+    )
+    assert typed.status_code == 200, typed.text
+    assert typed.json()["kurzbericht"] == "Baum entfernt"
+    assert typed.json()["partner"] is None

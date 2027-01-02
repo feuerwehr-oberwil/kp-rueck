@@ -8,11 +8,17 @@ const mocks = vi.hoisted(() => ({
   getEvent: vi.fn(),
   updateEvent: vi.fn(),
   download: vi.fn(),
-  isEditor: true,
+  role: 'editor',
+  mirror: false,
+  leads: new Map<string, { holder: 'hosted' | 'standby' }>(),
 }))
 
 vi.mock('@/lib/api-client', () => ({ apiClient: { getEvent: mocks.getEvent, updateEvent: mocks.updateEvent } }))
-vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ isEditor: mocks.isEditor }) }))
+// `isEditor` follows the OPEN Ereignis, here one that is led elsewhere: the form must not ask it.
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { role: mocks.role }, isEditor: false }) }))
+vi.mock('@/lib/contexts/standby-context', () => ({
+  useStandby: () => ({ mirror: mocks.mirror, leads: mocks.leads }),
+}))
 vi.mock('./event-export', () => ({ downloadEventExport: mocks.download }))
 
 import { changedValues, useReportExport } from './report-form'
@@ -38,7 +44,9 @@ async function openForm() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.isEditor = true
+  mocks.role = 'editor'
+  mocks.mirror = false
+  mocks.leads = new Map()
   mocks.getEvent.mockResolvedValue(EMPTY)
   mocks.download.mockResolvedValue(undefined)
 })
@@ -81,18 +89,51 @@ describe('«Einsatztagebuch (PDF)»', () => {
   })
 
   it('gives somebody who may not edit the Ereignis the PDF without the form', async () => {
-    mocks.isEditor = false
+    mocks.role = 'viewer'
     await openForm()
 
     await waitFor(() => expect(mocks.download).toHaveBeenCalledWith('ev-1', 'Sturm Ost', 'report'))
     expect(mocks.getEvent).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('gives the PDF without the form for an Ereignis that the other system leads', async () => {
+    mocks.leads = new Map([['ev-1', { holder: 'standby' }]])
+    await openForm()
+
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledOnce())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('opens the form on the standby box for an Ereignis that the box leads', async () => {
+    mocks.mirror = true
+    mocks.leads = new Map([['ev-1', { holder: 'standby' }]])
+    await openForm()
+
+    expect(await screen.findByLabelText('Einsatzleiter')).toBeInTheDocument()
+    expect(mocks.download).not.toHaveBeenCalled()
+  })
+
+  it('stays open through Esc while it saves, so a failed save keeps the text', async () => {
+    let fail: (error: Error) => void = () => {}
+    mocks.updateEvent.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)))
+    const user = await openForm()
+
+    await user.type(await screen.findByLabelText('Kurzbericht'), 'Keller gepumpt')
+    await user.click(screen.getByRole('button', { name: 'Speichern und PDF erstellen' }))
+    await user.keyboard('{Escape}')
+    fail(new Error('Keine Verbindung'))
+
+    expect(await screen.findByText(/nicht gespeichert – kein PDF erstellt/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Kurzbericht')).toHaveValue('Keller gepumpt')
+  })
 })
 
 it('changedValues names only what differs, trimmed, and an emptied value as empty', () => {
   const saved = { einsatzleiter: 'Muster Anna', rueckmeldung_elz: '', partner: 'Polizei', kurzbericht: '' }
   expect(changedValues(saved, { ...saved, einsatzleiter: 'Muster Anna ' })).toBeNull()
+  // A zero byte from a paste is not a change: the server drops it.
+  expect(changedValues(saved, { ...saved, partner: 'Poli\0zei' })).toBeNull()
   expect(changedValues(saved, { ...saved, partner: '', kurzbericht: ' Keller gepumpt ' })).toEqual({
     partner: '',
     kurzbericht: 'Keller gepumpt',
