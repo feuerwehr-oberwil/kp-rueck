@@ -1,5 +1,6 @@
 import type { Query, QueryClient } from "@tanstack/react-query"
 import { wsClient, type WebSocketStatus, type WsEventName, type WsEvents } from "@/lib/websocket-client"
+import { isOwnPush } from "@/lib/own-push"
 import { queryKeys } from "./keys"
 
 /** Which cached reads to refresh: `queryKeys.x.all` or `queryKeys.x.byId(id)`. */
@@ -34,8 +35,11 @@ const ROUTES: readonly Route[] = [
   refetch("divera_responses_update", [queryKeys.eventDiveraResponses.all], (message) =>
     message.event_ids.map(queryKeys.eventDiveraResponses.byId),
   ),
-  // A check-in or check-out changes who is here and who is still «anrückend».
-  refetch("personnel_update", [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all]),
+  // A check-in or check-out changes who is here and who is still «anrückend». Not this tab's own
+  // Appell write: it shows the change already (`lib/own-push.ts`).
+  refetch("personnel_update", [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all, queryKeys.appellRoster.all], (message) =>
+    isOwnPush(message) ? [] : [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all, queryKeys.appellRoster.all],
+  ),
   // The station's switch for the pipe and hydrant layers.
   refetch("settings_update", [queryKeys.mapLayers.all], ({ data }) =>
     data.key === "map.utility_layers" ? [queryKeys.mapLayers.all] : [],

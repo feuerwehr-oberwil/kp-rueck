@@ -488,12 +488,12 @@ aktuellen Divera-Alarm erscheint nichts davon.
 ### Geplante Zeiten: «kommt um» und «geht um»
 
 Wer später kommt oder früher gehen muss, sagt es meist im Voraus. Im Appell hältst du es
-fest, mit der kleinen **Uhr** am Ende der Zeile: bei jemandem, der da ist, setzt sie
-**«Geht um»**, bei jemandem, der noch nicht da ist, **«Kommt um»**. Uhrzeit eintippen oder
-«+1 h» / «+2 h» wählen (ab jetzt, auf die halbe Stunde aufgerundet), dann «Übernehmen»;
-«Zeit löschen» nimmt sie wieder weg.
+fest: die **Uhr** am Ende der Zeile öffnet die Zeiten der Person, zuunterst steht
+**«Geplant»**. Bei jemandem, der da ist, heisst das Feld **«Geht um»**, bei jemandem, der
+noch nicht da ist, **«Kommt um»**. Ein Tipp darauf öffnet das Zeitrad; «OK» übernimmt die
+Zeit, «keine Zeit» nimmt sie wieder weg.
 
-Was **«Geht um»** bewirkt, sagt das Fenster selbst: «Die Auswahllisten zeigen «bis …».
+Was **«Geht um»** bewirkt, steht dort selbst: «Die Auswahllisten zeigen «bis …».
 15 Minuten vorher kommt eine Meldung in die Glocke.» **«Kommt um»** steht als «ab 20:00» bei
 der Person und löst keine Meldung aus.
 
@@ -527,23 +527,56 @@ Normalfall: kein Empfang im Keller, leerer Akku, Handschuhe, oder eine Mannschaf
 die um 02:00 keine App öffnet – dann diktiert der Trupp über Funk, und der KP ist
 das einzige Eingabegerät, das das System noch hat.
 
-**Appell (Anwesenheit).** Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** →
-«Appell öffnen». Auch am Fuss der Personen-Leiste, über die Ereignis-Checkliste und auf
-dem Handy oben im Sheet «Personal».
+**Appell (Anwesenheit).** Der Appell ist eine eigene Seite. Du öffnest ihn über
+Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** → «Appell öffnen», am Fuss der
+Personen-Leiste, über die Ereignis-Checkliste und auf dem Handy oben im Sheet «Personal».
+Zurück zum Board geht es über die Navigation.
 
 - Eine Zeile pro Person, alphabetisch und **stabil** – die Reihenfolge bleibt, auch
   wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:
-  *nicht anwesend → anwesend → gegangen* → wieder *nicht anwesend*.
+  *nicht anwesend → anwesend → gegangen* → wieder *anwesend* (ein neuer Aufenthalt).
+- **Jeder Klick gilt sofort.** Die Zeile ändert sich, bevor der Server geantwortet hat;
+  jede Änderung geht sofort als eine Anfrage an den Server. Bis die Antwort da ist, steht
+  in der Zeile «speichert …», und diese Person nimmt solange keine zweite Änderung an. Kam
+  keine Antwort, ist die Änderung **nicht gespeichert**: die Zeile zeigt wieder den Stand
+  des Servers und «nicht gespeichert». Von selbst wird nichts nachgeschickt – mach die
+  Änderung noch einmal. Lehnt der Server eine Änderung ab, springt die Zeile zurück und
+  eine Meldung sagt es.
+- **Zwei am selben Appell.** Hat inzwischen jemand anders dieselbe Person geändert (ein
+  zweites Gerät, der Check-in-Link), wird deine Änderung nicht gespeichert: die Zeile
+  zeigt den Stand des anderen, und eine Meldung nennt die Person. Nichts wird
+  stillschweigend überschrieben.
+- **Ab Ereignisbeginn.** Hakst du im Appell jemanden ab, der an diesem Ereignis noch
+  nie anwesend war, gilt die Person ab dem Beginn des Ereignisses als anwesend – du holst
+  den Appell ja meist nach. Wer schon einmal da war und wiederkommt, zählt ab jetzt. Wer
+  sich selbst eincheckt (Link, QR, Plakat, `/feld`), über eine Zuweisung dazukommt oder
+  als neue Person erfasst wird, behält die echte Uhrzeit.
+- **Rückgängig:** ↶ über der Liste nimmt den letzten Schritt zurück, ↷ stellt ihn direkt
+  danach wieder her, auch mit ⌘Z / Ctrl+Z. Zurückgenommen wird genau, was der Schritt
+  geändert hat, auch eine geplante Zeit. Hat inzwischen jemand anders eine der Personen
+  geändert, bleibt deren Stand; die Meldung sagt, wie viele zurückgesetzt wurden und wer
+  nicht. Die Schritte gelten, solange du im Appell bleibst.
+- Nach einem Klick auf einen Suchtreffer ist die Suche wieder leer und bereit für den
+  nächsten Namen. «Nur Anwesende» blendet alle anderen aus.
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
   ist, ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht führt
   nur, wer da war – mit Von und Bis.
-- **Zeiten korrigieren:** Der Stift in der Zeile öffnet «Von» und «Bis» mit Datum und
-  Uhrzeit, auch für frühere Aufenthalte am selben Ereignis. Die Stunden im
-  Ereignisbericht folgen. Wer noch da ist, hat nur ein «Von»: zuerst auschecken, dann
-  das «Bis» korrigieren.
+- **Zeiten korrigieren:** Die Uhr am Ende der Zeile öffnet alle Aufenthalte der Person,
+  jeder mit «Von» und «Bis». Ein Tipp auf eine Zeit öffnet das Zeitrad: drehen oder die
+  Uhrzeit eintippen («2339» wird 23:39), dann «OK» – einen Speichern-Knopf gibt es
+  nicht. «Jetzt» setzt die aktuelle Zeit, «ab Beginn» den Ereignisbeginn. Die Stunden
+  im Ereignisbericht folgen.
+- **«Bis» geht auch, solange die Person da ist:** setzt du es, ist sie ab dieser Zeit
+  «gegangen». Ein offenes «Bis» heisst «noch da»; ist das Ereignis beendet, steht dort
+  das Ereignisende. «noch da» im Zeitrad öffnet den letzten Aufenthalt wieder.
+- **Nach dem Ereignisende zählt keine Zeit.** Eine Zeit danach nimmt das Zeitrad nicht
+  an, und wer beim Ereignisende noch da war, steht im Ereignisbericht bis zum
+  Ereignisende – in der Liste und in den Stunden.
+- Der Papierkorb löscht einen Aufenthalt, «Wieder da» beginnt einen neuen.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
-- **«Alle auschecken»** setzt am Ende des Ereignisses alle Anwesenden auf
-  «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt.
+- **«Alle auschecken»** (am Computer) setzt am Ende des Ereignisses alle Anwesenden auf
+  «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt. Ein
+  ↶ holt alle zurück – ausser wer inzwischen geändert wurde; diese nennt eine Meldung.
 - Ist eine Person noch einem Einsatz zugewiesen, fragt der Appell beim Auschecken
   nach. Du kannst trotzdem auschecken; die Zuweisung bleibt, und du entfernst sie
   danach auf dem Board. Ein hartes Verbot würde zwingen, zum Auschecken die Ansicht

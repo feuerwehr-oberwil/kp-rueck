@@ -484,12 +484,12 @@ les observateurs. Sans Divera ou sans alarme Divera récente, rien de tout cela 
 ### Heures prévues : « arrive à » et « part à »
 
 Qui arrive plus tard ou doit partir plus tôt le dit en général à l’avance. Dans l’appel, cela
-se note avec la petite **horloge** au bout de la ligne : pour une personne présente, elle
-règle **« Part à »**, pour une personne pas encore là, **« Arrive à »**. Saisir l’heure ou
-choisir « +1 h » / « +2 h » (à partir de maintenant, arrondi à la demi-heure supérieure),
-puis « Valider » ; « Effacer l’heure » l’enlève.
+se note ainsi : l’**horloge** au bout de la ligne ouvre les heures de la personne, tout en bas
+se trouve **« Prévu »**. Pour une personne présente, le champ s’appelle **« Part à »**, pour
+une personne pas encore là, **« Arrive à »**. Un appui ouvre la roue des heures ; « OK »
+reprend l’heure, « pas d’heure » l’enlève.
 
-Ce que **« Part à »** produit, la fenêtre le dit elle-même : « Les listes de sélection
+Ce que **« Part à »** produit est écrit au même endroit : « Les listes de sélection
 affichent « jusqu’à … ». 15 minutes avant, une annonce arrive dans la cloche. »
 **« Arrive à »** figure comme « dès 20:00 » chez la personne et n’envoie rien dans la cloche.
 
@@ -525,23 +525,57 @@ cas normal : pas de réseau à la cave, batterie vide, gants, ou un effectif qui
 n’ouvre aucune application – alors le groupe dicte par radio, et le PC est le seul
 appareil de saisie qu’il reste au système.
 
-**Appel (présence).** Barre du bas → *Liens & QR* → ligne **Présence** →
-« Ouvrir l’appel ». Aussi au bas de la barre du personnel, depuis la liste de contrôle de
-l’événement et, sur le téléphone, en haut de la feuille « Personnel ».
+**Appel (présence).** L’appel est une page à part. Il s’ouvre par la barre du bas →
+*Liens & QR* → ligne **Présence** → « Ouvrir l’appel », au bas de la barre du personnel,
+depuis la liste de contrôle de l’événement et, sur le téléphone, en haut de la feuille
+« Personnel ». La navigation ramène au tableau.
 
 - Une ligne par personne, par ordre alphabétique et **stable** – la liste ne se
   réordonne pas quand on coche. Un clic sur la ligne fait avancer :
-  *absent → présent → parti* → de nouveau *absent*.
+  *absent → présent → parti* → de nouveau *présent* (une nouvelle présence).
+- **Chaque clic compte tout de suite.** La ligne change avant la réponse du serveur ;
+  chaque changement part tout de suite, comme une seule demande. Jusqu’à la réponse, la
+  ligne indique « enregistrement … », et cette personne n’accepte pas de deuxième
+  changement. Sans réponse, le changement n’est **pas enregistré** : la ligne montre de
+  nouveau l’état du serveur et « non enregistré ». Rien n’est renvoyé tout seul – refais
+  le changement. Si le serveur refuse un changement, la ligne revient en arrière et un
+  message le dit.
+- **À deux sur le même appel.** Si quelqu’un d’autre a modifié la même personne
+  entre-temps (un deuxième appareil, le lien de check-in), ton changement n’est pas
+  enregistré : la ligne montre l’état de l’autre, et un message nomme la personne. Rien
+  n’est écrasé en silence.
+- **Dès le début de l’événement.** Qui est coché dans l’appel sans avoir encore été
+  présent à cet événement compte comme présent dès le début de l’événement – l’appel se
+  fait en général après coup. Qui a déjà été là et revient compte dès maintenant. Qui
+  s’annonce lui-même (lien, QR, affiche, `/feld`), arrive par une affectation ou est
+  saisi comme nouvelle personne garde l’heure réelle.
+- **Annuler :** ↶ au-dessus de la liste annule la dernière étape, ↷ la rétablit juste
+  après, aussi avec ⌘Z / Ctrl+Z. Seul ce que l’étape a changé est remis, aussi une heure
+  prévue. Si quelqu’un d’autre a modifié l’une des personnes entre-temps, son état reste ;
+  le message dit combien ont été remises et qui ne l’a pas été. Les étapes valent tant que
+  tu restes dans l’appel.
+- Après un clic sur un résultat de recherche, la recherche est de nouveau vide et prête
+  pour le nom suivant. « Présents seulement » masque tous les autres.
 - « Parti » veut dire : était là et s’est annoncé partant. Celui qui est rentré à
   20h40 n’est pas la même chose que quelqu’un qui n’est jamais venu. Le rapport
   d’événement ne liste que ceux qui étaient là – avec début et fin.
-- **Corriger les heures :** le crayon sur la ligne ouvre « De » et « À » avec date et heure,
-  aussi pour les présences précédentes au même événement. Les heures du rapport
-  d’événement suivent. Celui qui est encore là n’a qu’un « De » : annonce d’abord son
-  départ, puis corrige le « À ».
+- **Corriger les heures :** l’horloge au bout de la ligne ouvre toutes les présences de
+  la personne, chacune avec « De » et « À ». Un appui sur une heure ouvre la roue des
+  heures : tourner ou taper l’heure (« 2339 » devient 23:39), puis « OK » – il n’y a pas
+  de bouton d’enregistrement. « Maintenant » met l’heure actuelle, « dès le début » le
+  début de l’événement. Les heures du rapport d’événement suivent.
+- **« À » se règle aussi tant que la personne est là :** dès cette heure, elle est
+  « partie ». Un « À » ouvert se lit « encore là » ; une fois l’événement terminé, on y
+  lit la fin de l’événement. « encore là » dans la roue rouvre la dernière présence.
+- **Après la fin de l’événement, aucune heure ne compte.** La roue n’accepte pas une
+  heure plus tardive, et qui était encore là à la fin de l’événement figure dans le
+  rapport d’événement jusqu’à la fin de l’événement – dans la liste et dans les heures.
+- La corbeille supprime une présence, « De retour » en commence une nouvelle.
 - En-tête : `{présents} présents · {partis} partis · {total} effectif`.
-- **« Annoncer tous partants »** met, à la fin de l’événement, tous les présents sur
-  « parti ». Les affectations subsistent, les autres événements ne sont pas touchés.
+- **« Annoncer tous partants »** (à l’ordinateur) met, à la fin de l’événement, tous les
+  présents sur « parti ». Les affectations subsistent, les autres événements ne sont pas
+  touchés. Un ↶ ramène tout le monde – sauf ceux qui ont été modifiés entre-temps ; un
+  message les nomme.
 - Celui qui est encore affecté à une intervention reçoit une question à l’annonce de
   départ – ensuite il est annoncé partant, l’affectation reste. Le tableau est
   l’endroit qui peut la dissoudre ; une interdiction stricte obligerait à changer de

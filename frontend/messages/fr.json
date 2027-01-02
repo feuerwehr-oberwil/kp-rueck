@@ -378,6 +378,16 @@
       "unreachableTitle": "Pas de connexion",
       "unreachableHint": "Le lien n’a pas pu être vérifié. Vérifie le réseau, puis réessaie.",
       "retry": "Réessayer"
+    },
+    "wheel": {
+      "day": "Jour",
+      "hour": "Heure",
+      "minute": "Minute",
+      "time": "Heure",
+      "now": "Maintenant",
+      "ok": "OK",
+      "invalidTime": "Indique une heure comme 23:39.",
+      "skippedTime": "Cette heure n’existe pas ce jour-là (changement d’heure)."
     }
   },
   "display": {
@@ -777,6 +787,8 @@
       "driver_moved": "La personne ne conduit plus l’autre véhicule. Choisis à nouveau.",
       "person_unavailable": "Cette personne est annoncée non disponible.",
       "person_still_assigned": "La personne est encore attribuée.",
+      "guest_check_in_needs_event": "L’annonce à la saisie n’est possible que pour un invité d’un événement.",
+      "attendance_changed": "Quelqu’un a modifié cette présence entre-temps – rien n’a été enregistré.",
       "incident_not_on_board": "Cette intervention n’est plus sur le tableau (supprimée ou fusionnée).",
       "event_not_archived": "L’événement doit être archivé avant d’être supprimé.",
       "notification_changed": "L’annonce a changé entre-temps. Veuillez la relire.",
@@ -2756,7 +2768,6 @@
       "removeFromAuftrag": "Retirer de la mission"
     },
     "attendance": {
-      "title": "Présence · {event}",
       "summary": "{present} présents · {left} partis · {total} effectif",
       "rowLabel": "Présence",
       "rowCount": "{present} présents sur {total}",
@@ -2768,7 +2779,6 @@
       "leftAt": "départ {time}",
       "againClick": "Clic : de nouveau présent",
       "againTap": "Toucher : de nouveau présent",
-      "removeEntry": "Supprimer l’entrée {from} – {to}",
       "assignedChip": "attribuée",
       "assignedTo": "attribuée : {where}",
       "assignedTitle": "{name} est encore attribué",
@@ -2781,18 +2791,41 @@
       "quickAddHint": "Sera présent tout de suite",
       "writeFailed": "La présence n’a pas pu être enregistrée",
       "openButton": "Appel",
+      "pageTitle": "Appel",
+      "timesOf": "Heures de {name}",
+      "unsyncedRow": "non enregistré",
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "onlyPresent": "Présents seulement",
+      "nobodyPresent": "Personne n’est présent",
+      "sheet": {
+        "total": "Présence totale {duration}",
+        "never": "Pas encore venu",
+        "stint": "{number}ᵉ présence",
+        "fromStart": "dès le début",
+        "stillHere": "encore là",
+        "eventEnd": "Fin de l’événement",
+        "remove": "Supprimer la présence {from} – {to}",
+        "addStint": "De retour",
+        "firstStint": "Présent dès le début {time}",
+        "plan": "Prévu",
+        "noPlan": "pas d’heure",
+        "planPast": "Cette heure est déjà passée."
+      },
       "times": {
-        "edit": "Corriger les heures",
-        "title": "Présence · {name}",
-        "hint": "Corrige l’heure d’arrivée et de départ.",
-        "hintHere": "Corrige l’heure d’arrivée. L’heure de départ vient à l’annonce du départ.",
         "from": "De",
         "to": "À",
-        "missing": "Indique la date et l’heure.",
         "order": "Les heures se chevauchent ou sont inversées.",
         "future": "Cette heure est dans le futur.",
-        "conflict": "La présence a changé entre-temps – rien n’a été enregistré."
-      }
+        "afterEnd": "Cette heure est après la fin de l’événement."
+      },
+      "changed": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré : {names}",
+      "changedStep": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré",
+      "notSaved": "Non enregistré : {names}",
+      "notSavedStep": "Non enregistré",
+      "notSavedStepHint": "Veuillez réessayer.",
+      "savingRow": "enregistrement …",
+      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié, car changé entre-temps par quelqu’un d’autre : {names}"
     },
     "diveraIncoming": {
       "title": "En route ({count})",

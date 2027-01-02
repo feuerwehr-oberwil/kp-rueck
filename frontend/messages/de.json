@@ -269,6 +269,16 @@
       "unreachableTitle": "Keine Verbindung",
       "unreachableHint": "Der Link konnte nicht geprüft werden. Netz prüfen, dann erneut versuchen.",
       "retry": "Erneut versuchen"
+    },
+    "wheel": {
+      "day": "Tag",
+      "hour": "Stunde",
+      "minute": "Minute",
+      "time": "Uhrzeit",
+      "now": "Jetzt",
+      "ok": "OK",
+      "invalidTime": "Bitte eine Uhrzeit wie 23:39 eingeben.",
+      "skippedTime": "Diese Uhrzeit gibt es an diesem Tag nicht (Zeitumstellung)."
     }
   },
   "nav": {
@@ -1228,7 +1238,6 @@
       "removeFromAuftrag": "Aus Auftrag entfernen"
     },
     "attendance": {
-      "title": "Anwesenheit · {event}",
       "summary": "{present} anwesend · {left} gegangen · {total} Personal",
       "rowLabel": "Anwesenheit",
       "rowCount": "{present} von {total} anwesend",
@@ -1240,7 +1249,6 @@
       "leftAt": "gegangen {time}",
       "againClick": "Klick: erneut einchecken",
       "againTap": "Tippen: erneut einchecken",
-      "removeEntry": "Eintrag {from} – {to} löschen",
       "assignedChip": "zugewiesen",
       "assignedTo": "zugewiesen: {where}",
       "assignedTitle": "{name} ist noch zugewiesen",
@@ -1253,18 +1261,41 @@
       "quickAddHint": "Ist danach gleich anwesend",
       "writeFailed": "Anwesenheit konnte nicht gespeichert werden",
       "openButton": "Appell",
+      "pageTitle": "Appell",
+      "timesOf": "Zeiten von {name}",
+      "unsyncedRow": "nicht gespeichert",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "onlyPresent": "Nur Anwesende",
+      "nobodyPresent": "Niemand anwesend",
+      "sheet": {
+        "total": "Anwesend total {duration}",
+        "never": "Noch nicht da gewesen",
+        "stint": "{number}. Aufenthalt",
+        "fromStart": "ab Beginn",
+        "stillHere": "noch da",
+        "eventEnd": "Ereignisende",
+        "remove": "Aufenthalt {from} – {to} löschen",
+        "addStint": "Wieder da",
+        "firstStint": "Anwesend ab Beginn {time}",
+        "plan": "Geplant",
+        "noPlan": "keine Zeit",
+        "planPast": "Die Zeit ist schon vorbei."
+      },
       "times": {
-        "edit": "Zeiten korrigieren",
-        "title": "Anwesend · {name}",
-        "hint": "Korrigiert, wann die Person kam und ging.",
-        "hintHere": "Korrigiert, wann die Person kam. Das «Bis» kommt beim Auschecken.",
         "from": "Von",
         "to": "Bis",
-        "missing": "Bitte Datum und Uhrzeit angeben.",
         "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
         "future": "Die Zeit liegt in der Zukunft.",
-        "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
-      }
+        "afterEnd": "Die Zeit liegt nach dem Ereignisende."
+      },
+      "changed": "Inzwischen von jemand anderem geändert – nichts gespeichert: {names}",
+      "changedStep": "Inzwischen von jemand anderem geändert – nichts gespeichert",
+      "notSaved": "Nicht gespeichert: {names}",
+      "notSavedStep": "Nicht gespeichert",
+      "notSavedStepHint": "Bitte nochmals versuchen.",
+      "savingRow": "speichert …",
+      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}"
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",
@@ -4418,6 +4449,8 @@
       "driver_moved": "Die Person fährt das andere Fahrzeug nicht mehr. Bitte neu wählen.",
       "person_unavailable": "Diese Person ist als nicht verfügbar gemeldet.",
       "person_still_assigned": "Die Person ist noch zugewiesen.",
+      "guest_check_in_needs_event": "Einchecken beim Erfassen geht nur für einen Gast eines Ereignisses.",
+      "attendance_changed": "Jemand hat diese Anwesenheit inzwischen geändert – nichts gespeichert.",
       "incident_not_on_board": "Dieser Einsatz ist nicht mehr auf dem Board (gelöscht oder zusammengeführt).",
       "event_not_archived": "Das Ereignis muss vor dem Löschen archiviert werden.",
       "notification_changed": "Die Meldung hat sich inzwischen geändert. Bitte neu lesen.",

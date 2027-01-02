@@ -161,6 +161,10 @@ class AttendancePlanUpdate(BaseModel):
         return self
 
 
+# Far above a real Ereignis (a handful of returns); it only bounds the stored list.
+MAX_STINTS = 50
+
+
 class AttendanceTimes(BaseModel):
     """One «von – bis» as the Appell corrects it; `checked_out_at` is null while the person is here."""
 
@@ -168,12 +172,52 @@ class AttendanceTimes(BaseModel):
     checked_out_at: AwareDatetime | None = None
 
 
-class AttendanceTimesUpdate(BaseModel):
-    """Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
-    oldest first. `expected` is what the editor showed, so a stale one writes nothing."""
+class AttendanceRecord(BaseModel):
+    """A person's whole attendance at one Ereignis as the Appell shows it: every stint, oldest
+    first (none for «war nie da»), and the plan. ONE guard for every Appell write: the write
+    lands only while the stints AND the plan are still these (409 `attendance_changed`)."""
 
-    expected: list[AttendanceTimes] = Field(min_length=1)
-    stints: list[AttendanceTimes] = Field(min_length=1)
+    stints: list[AttendanceTimes] = Field(max_length=MAX_STINTS)
+    planned_from: AwareDatetime | None
+    planned_until: AwareDatetime | None
+
+
+class AttendanceGuard(BaseModel):
+    """The record the Appell showed when the operator ticked a person in or out."""
+
+    expected: AttendanceRecord
+
+
+class AttendanceTimesUpdate(AttendanceRecord):
+    """The record the Appell writes (`crud.correct_attendance_times`) – a corrected time, a
+    plan, an undo – and `expected`, the record it showed when the edit was opened."""
+
+    expected: AttendanceRecord
+
+
+# Far above a station's roster; it only bounds one request.
+MAX_BULK_PEOPLE = 500
+
+
+class AttendanceTimesOfPerson(AttendanceTimesUpdate):
+    """One person's part of a write for several people (`AttendanceTimesBulk`)."""
+
+    personnel_id: UUID
+
+
+class AttendanceTimesBulk(BaseModel):
+    """The records of several people in one step, each guarded by its own `expected`
+    (`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it."""
+
+    people: list[AttendanceTimesOfPerson] = Field(min_length=1, max_length=MAX_BULK_PEOPLE)
+
+
+class AttendanceTimesBulkResult(BaseModel):
+    """`written`: the people whose record was written, as it is now. `skipped`: the people left
+    alone, because their record was not the expected one any more or the write is not allowed."""
+
+    written: list[PersonnelCheckInResponse]
+    skipped: list[UUID]
 
 
 # ZWNJ and ZWJ are format characters too, but some scripts need them inside a name.

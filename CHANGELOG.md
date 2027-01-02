@@ -84,8 +84,20 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 - **A read-only account on a PC says so.** Instead of an empty wall, a page names the account and offers «Mit anderem
   Konto anmelden», which opens Microsoft's list of accounts. A wall screen goes on to the wall view after 20 seconds,
   and one that shows an Ereignis never gets the page. After «Abmelden» Microsoft asks for the account too.
-- **Correct when somebody came and went.** In the Appell, a pencil on each person who came opens «Von» and «Bis» with
-  date and time, also for earlier stays at the same Ereignis. The hours in the report follow. Editors only.
+- **The Appell is a page of its own, and every tap shows at once.** Each «Appell» button opens it; the navigation
+  leads back to the board. A tap goes to the server as one request, and the row says «speichert …» until the answer
+  is there. Without an answer the row says «nicht gespeichert» and nothing is sent again. A first tick counts from
+  the Ereignisbeginn, a return from now.
+- **Correct when somebody came and went.** The clock at the end of a row opens every stay of the person with «Von»
+  and «Bis», also while the person is still there, and «Geht um» / «Kommt um». On a phone the time is a 24 h wheel,
+  at the desk a typed field that reads HH:MM and sets the colon itself. There is no save button: «OK» or «Jetzt» is
+  the change. A time after the Ereignisende is refused, and the hours in the report follow. Editors only.
+- **Two desks on one Appell overwrite nothing.** When somebody else changed the same person meanwhile, a time or a
+  planned time, the change is not saved: the row shows their record and a message names the person.
+- **Undo and redo in the Appell.** ↶ takes the last step back and ↷ brings it again, also with ⌘Z / Ctrl+Z, «Alle
+  auschecken» included. A person who was changed meanwhile keeps their record and is named.
+- **«Alle auschecken» is one step**, and on an ended Ereignis it stores the Ereignisende. **A guest is added and
+  checked in in one step** (`POST /api/personnel/?check_in=true`).
 - **An Ereignis can be renamed.** «Umbenennen» stands in its ⋯ menu on «Ereignisse», for running and archived ones;
   the other screens take the new name at once.
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
@@ -94,6 +106,14 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ### Changed
 
+- **The attendance routes take the record the screen showed.** `POST /api/personnel/check-in/{id}/in` and `…/out`
+  accept an optional `expected` (the stays and both planned times). The new `PUT …/{id}/times` requires it and
+  writes the stays and the plan together. When the stored record differs, the answer of these three routes is 409
+  with the code `attendance_changed` and nothing is written. `PUT /api/personnel/check-in/event/{event_id}/times`
+  takes several people in one request and does not refuse the whole request: it answers 200 with `written` (the
+  people whose record was still as expected) and `skipped` (the ids of the others, left as they were). A call
+  without `expected`, as the check-in link and `/feld` make it, works as before. A station has nothing to do: no
+  data moves and there is no migration.
 - **The Lagekarte moves only when it must.** A click on an Einsatz marks its pin; the map moves only when the pin is out
   of view. Sperrungen, vehicles and «Oberflächenabfluss» are now switched in «Ebenen».
 
@@ -101,6 +121,11 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 - **A login lasts its full 7 days.** After 8 hours with KP Rück closed, or with the laptop asleep, the login form came
   although the login was still good.
+
+### Removed
+
+- **`DELETE /api/personnel/check-in/{id}`** (clear a person's attendance). Nothing called it. To clear an attendance,
+  write an empty list of stays with `PUT /api/personnel/check-in/{id}/times`.
 
 ## [0.10.0] – 2027-01-01
 
