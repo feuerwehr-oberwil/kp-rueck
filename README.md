@@ -375,8 +375,9 @@ app, each with its own URL and its own secret
 ([`docs/RUNNING-BOTH.md` §3](docs/RUNNING-BOTH.md#3-alarm-intake-two-secrets-one-payload)). KP Front's outbound incident
 relay is a different envelope and still needs an adapter to feed KP Rück. The other way, one
 Einsatz at a time: «An KP Front übergeben» sends it to KP Front's intake when
-`KP_FRONT_ALARM_URL` and `KP_FRONT_ALARM_SECRET` are set – no sync after that. Nothing else connects them – separate databases,
-separate auth, separate deployments. See [`docs/ALARM-INTEGRATIONS.md`](docs/ALARM-INTEGRATIONS.md).
+`KP_FRONT_ALARM_URL` and `KP_FRONT_ALARM_SECRET` are set – no sync after that. And KP Rück's
+server can copy KP Front's map layers, read only ([`docs/MAP-LAYERS.md`](docs/MAP-LAYERS.md)).
+Nothing else connects them – separate databases, separate auth, separate deployments. See [`docs/ALARM-INTEGRATIONS.md`](docs/ALARM-INTEGRATIONS.md).
 
 Their sign-in models differ on purpose. KP Rück runs at a desk with a network, so it uses named
 accounts and can defer to an identity provider. KP Front runs on a tablet at the Einsatzort,

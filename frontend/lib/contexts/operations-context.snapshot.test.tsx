@@ -147,6 +147,8 @@ const FULL: ApiIncident = {
   kp_front_handoff_at: null,
   kp_front_status: "correction_unconfirmed",
   kp_front_radio_at: "2026-09-23T09:05:00Z",
+  kp_front_link: null,
+  kp_front_question: null,
   leader_name: "Leader of record",
   effective_leader_id: "p-record",
   source_ref: null,
@@ -154,6 +156,8 @@ const FULL: ApiIncident = {
   possible_duplicate_of_id: null,
   new_address: "Oberwil (BL), Teststrasse 82",
   new_address_display: "Teststrasse 82",
+  new_address_pin: false,
+  new_address_rev: null,
 }
 
 /** The shape an older backend (or a bare row) sends: every optional absent. */
@@ -400,8 +404,10 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       kpFrontHandoffAt: null,
       kpFrontStatus: "correction_unconfirmed",
       kpFrontRadioAt: new Date("2026-09-23T09:05:00Z"),
+      kpFrontLink: null,
+      kpFrontQuestion: null,
       possibleDuplicateOf: null,
-      newAddress: { address: "Oberwil (BL), Teststrasse 82", label: "Teststrasse 82" },
+      newAddress: { address: "Oberwil (BL), Teststrasse 82", label: "Teststrasse 82", pin: false, rev: null },
       fieldRequests: [],
       hasSchadenplatzRapport: true,
       hasSchadenplatzRapportDraft: false,
@@ -473,6 +479,8 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       kpFrontHandoffAt: null,
       kpFrontStatus: null,
       kpFrontRadioAt: null,
+      kpFrontLink: null,
+      kpFrontQuestion: null,
       possibleDuplicateOf: null,
       newAddress: null,
       fieldRequests: [],

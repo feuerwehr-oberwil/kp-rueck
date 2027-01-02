@@ -29,6 +29,14 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **The Lagekarte has swisstopo's map.** A station that never chose a «Kartenstil» gets it by itself; a chosen
+  style stays. To go back: Einstellungen › Allgemein › Kartenstil. Browsers then load from `vectortiles.geo.admin.ch`.
+- New and optional: `KP_FRONT_LAYERS_URL` and `KP_FRONT_LAYERS_KEY`, with a read key that you set in KP Front (it needs
+  the KP Front version with «Kartenebenen für KP Rück»). Set them on KP Rück Offline too. Read the data agreement with your utilities before
+  you switch on «Leitungen und Hydranten». See [`docs/MAP-LAYERS.md`](docs/MAP-LAYERS.md).
+
 ### Added
 
 - **Notizen of an Einsatz are short entries with time and author.** Key `E` on a selected card, or the note sign on
@@ -41,10 +49,23 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
   show none. **Migration, runs on boot:** the text of the old field becomes the first entry of its Einsatz, marked
   «übernommen», and the column `incidents.internal_notes` goes. The way back restores that text; Notizen written
   since stay lines of the Verlauf. Update a standby notebook together with the server.
+- **The Lagekarte shows KP Front's map**: swisstopo's base map, dark at night, and the aerial photo. «Ebenen» switches
+  hydrants, water pipes, valves, sewers, manholes, gas and the Kanton's flood areas, read from your KP Front. While an
+  Elementarereignis is open, sewers, manholes and flood areas are on by themselves; one click switches everything off.
+  The map names the date of the pipe data and every layer that is missing or still loading: streets and pins come first. Layers that are on print along.
+- **Search an address and measure a distance on the Lagekarte.**
+- **«1 Einsatz ausserhalb»** on the Lagekarte when Einsätze lie outside the visible map; a click shows all.
 - **Another system of the station can read the closed Einsätze** with `GET /api/stats/incidents`: type, address and
   times, no names or notes, and no Übungen. Off until you set `INCIDENT_EXPORT_TOKEN`.
 - **An Einsatz opened by hand in KP Front arrives here by itself**, like an alarm. Switched on in KP Front. A new
   address shows on the card as «Neue Adresse». If KP Front names the Divera alarm it belongs to, no second card appears.
+- **A card and its Einsatz in KP Front follow each other.** The card shows who leads, «Vor Ort», the
+  Kurzbericht and the state of the Rapport from KP Front, pale with its time when KP Front does not answer. KP Rück asks for no second
+  Rapport and asks whether to close here too. It connects by itself only when that is certain, else the card asks
+  «Gleicher Einsatz?». Off until `KP_FRONT_LINK` is set here and `KP_RUECK_LINK` in KP Front. Additive migration, runs on boot.
+- **People, contact, address and photos follow between the two as well.** Somebody present in KP Front and free here joins
+  the crew of the card; somebody who stands on another card is a question. People are matched by their Divera id, never by
+  name. A contact says «aus KP Front», another address or a moved pin is a question, and photos from KP Front open on the card. Changed in both apps, the card asks which one counts.
 - **A real alarm opens its Ereignis.** With no running Ereignis an alarm creates one and stands on its board;
   an open Ereignis takes no new alarms after 24 quiet hours. An Ereignis that an alarm opened and nobody touched
   for 24 hours goes to the archive by itself. Additive migration, runs on boot.
@@ -70,6 +91,11 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
   «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
   a card takes the new address at once. Additive migration, runs on boot.
+
+### Changed
+
+- **The Lagekarte moves only when it must.** A click on an Einsatz marks its pin; the map moves only when the pin is out
+  of view. Sperrungen, vehicles and «Oberflächenabfluss» are now switched in «Ebenen».
 
 ### Fixed
 

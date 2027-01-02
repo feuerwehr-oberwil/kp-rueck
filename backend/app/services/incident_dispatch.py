@@ -109,6 +109,7 @@ def rapport_applies(
     has_report: bool,
     reko_not_relevant: bool = False,
     status: str | None = None,
+    front_writes: bool = False,
 ) -> bool:
     """Should this incident show a Schadenplatz-Rapport at all?
 
@@ -125,9 +126,14 @@ def rapport_applies(
     when the *Reko's* vehicle reaches the address, which is a recce, not work.
     Scoped to closed cards — an open card can still be dispatched despite the
     verdict, and the rapport must be there when it is.
+
+    ``front_writes``: the card is connected to an Einsatz of KP Front, whose Rapport is the one for
+    both (``kp_front_link.front_writes_rapport``).
     """
     if has_report:
         return True
+    if front_writes:
+        return False
     if reko_not_relevant and status == "complete":
         return False
     return dispatched

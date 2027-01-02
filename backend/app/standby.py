@@ -75,6 +75,9 @@ SKIPPED_TABLES = frozenset(
         # Wrong Feld-Codes are counted where they were typed; the box and the hosted board each
         # keep their own.
         "feld_code_attempts",
+        # The live link to KP Front belongs to the hosted board and waits while a box leads.
+        "kp_front_links",
+        "kp_front_photos",
     }
 )
 

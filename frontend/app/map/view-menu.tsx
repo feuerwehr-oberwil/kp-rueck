@@ -6,7 +6,6 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { Kbd } from "@/components/ui/kbd"
 import type { ColorByDimension, ColorGroup } from "@/lib/kanban-utils"
 import type { StatusGroup } from "@/lib/types/incidents"
-import { useHostedConfirmed } from "@/lib/hooks/use-deployment"
 import type { MapViewChange, MapViewOptions } from "./map-view-options"
 
 /**
@@ -28,7 +27,7 @@ export const COLOR_BY_SHORTCUTS: ReadonlyArray<readonly [key: string, dim: Color
 export const RAIL_TOOL = 'flex h-7 items-center gap-1.5 rounded-sm border px-2.5 text-xs font-medium transition-colors'
 
 /**
- * Ansicht — every map display option in one popover, on the desk's rail heading and beside the
+ * Ansicht — how the Lagekarte shows its Einsätze, in one popover (what lies on the map is in «Ebenen», `components/map/layer-panel.tsx`), on the desk's rail heading and beside the
  * phone's search. While any option differs from the defaults the button wears the selection
  * (wash + edge, as `variant="selected"`). Desktop: on the heading's row, right-aligned (the view
  * options of the list below it), so the tool row under it holds only the two editor modes and
@@ -42,7 +41,6 @@ export function MapViewMenu({
   options,
   changeView,
   gpsAvailable,
-  hasClosures,
   weatherAvailable,
   isMobile,
   statusGroupCounts,
@@ -51,20 +49,16 @@ export function MapViewMenu({
   options: MapViewOptions
   changeView: (change: MapViewChange) => void
   gpsAvailable: boolean
-  /** «Sperrungen» is offered only while there is one. */
-  hasClosures: boolean
   weatherAvailable: boolean
   isMobile: boolean
   statusGroupCounts: Record<StatusGroup, number>
   colorLegend: ColorGroup[]
 }) {
   const t = useTranslations('map')
-  // KP Rück Offline runs without internet, and this map comes from the federal server only.
-  const surfaceWaterOffered = useHostedConfirmed()
-  const { statusFilters, showLabels, showAssignmentLines, showDistances, showVehicleTrails, showVehicles, showClosures, showGroupRoutes, showWeather, showSurfaceWater, colorBy } = options
+  const { statusFilters, showLabels, showAssignmentLines, showDistances, showVehicleTrails, showGroupRoutes, showWeather, colorBy } = options
   const statusFiltered = isMobile && (!statusFilters.open || !statusFilters.active || statusFilters.completed)
   const viewChanged =
-    !showLabels || (gpsAvailable && (!showAssignmentLines || showDistances || !showVehicleTrails || !showVehicles)) || (hasClosures && !showClosures) || showGroupRoutes || colorBy !== 'priority' || (weatherAvailable && showWeather) || showSurfaceWater || statusFiltered
+    !showLabels || (gpsAvailable && (!showAssignmentLines || showDistances || !showVehicleTrails)) || showGroupRoutes || colorBy !== 'priority' || (weatherAvailable && showWeather) || statusFiltered
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -133,21 +127,7 @@ export function MapViewMenu({
             >
               <span className="flex-1">{t('page.trails')}</span>
             </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={showVehicles}
-              onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showVehicles' }) }}
-            >
-              <span className="flex-1">{t('page.vehicles')}</span>
-            </DropdownMenuCheckboxItem>
           </>
-        )}
-        {hasClosures && (
-          <DropdownMenuCheckboxItem
-            checked={showClosures}
-            onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showClosures' }) }}
-          >
-            <span className="flex-1">{t('page.closures')}</span>
-          </DropdownMenuCheckboxItem>
         )}
         {/* Switching this on also forces "Färben nach" to Auftrag.
             Silently taking over another control is the kind of thing
@@ -175,20 +155,6 @@ export function MapViewMenu({
               {t('weather.layer')}
               <span className="block text-[11px] leading-snug text-muted-foreground">
                 {t('weather.layerHint')}
-              </span>
-            </span>
-          </DropdownMenuCheckboxItem>
-        )}
-        {surfaceWaterOffered && (
-          <DropdownMenuCheckboxItem
-            checked={showSurfaceWater}
-            onSelect={(e) => { e.preventDefault(); changeView({ type: 'toggle', option: 'showSurfaceWater' }) }}
-            className="items-start"
-          >
-            <span className="flex-1">
-              {t('surfaceWater.layer')}
-              <span className="block text-[11px] leading-snug text-muted-foreground">
-                {t('surfaceWater.layerHint')}
               </span>
             </span>
           </DropdownMenuCheckboxItem>

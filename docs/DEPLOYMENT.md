@@ -59,7 +59,7 @@ a ~12 MB file.
 
 So on a small box, do not build tiles on the box. Run the script on a laptop and copy the
 finished `.mbtiles` into the tileserver volume (see [`OFFLINE_MAPS.md`](OFFLINE_MAPS.md)).
-Tiles are optional in any case; without them the map uses online OpenStreetMap.
+Tiles are optional in any case; without them the map uses the online base map.
 
 ### Storage endurance matters more than storage speed
 
@@ -134,10 +134,24 @@ Einsatz of its own from it. It is off unless both are set:
 | --- | --- | --- |
 | `KP_FRONT_ALARM_URL` | empty | KP Front's alarm intake in full, e.g. `https://front.example.org/api/alarms`. Plain `http` only to this machine (a test stub) – the two stacks share no network ([RUNNING-BOTH.md](RUNNING-BOTH.md)); proxy variables in the environment are ignored. |
 | `KP_FRONT_ALARM_SECRET` | empty | **Secret.** KP Front's alarm webhook secret (KP Front: `/admin` → Anbindungen), sent as `X-Webhook-Secret`. |
+| `KP_FRONT_LINK` | empty | **Secret.** A connected card and its Einsatz in KP Front follow each other, names, a phone number and photos included. The value is the link's own secret (`openssl rand -hex 32`), the same as `KP_RUECK_LINK` in KP Front; the two above give the address. Empty or `false` = off. Shorter than 32 characters, or the same as an alarm secret, it stays off and the log says why. Never on a standby box: [`LIVE-LINK.md`](LIVE-LINK.md). |
 
 One without the other stops the boot. The action is switched off in the demo, in an Übung and on
 `DEPLOYMENT_ROLE=staging`. A standby box hands over only an Ereignis it leads; give it the same two
 values. What is sent and what stays: [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md#an-kp-front-übergeben).
+
+### KP Front map layers
+
+Hydrants, pipes, flood areas and an offline copy of the swisstopo map on the Lagekarte. Off unless
+both are set; one without the other stops the boot. Steps, the data agreement and who sees what:
+[`MAP-LAYERS.md`](MAP-LAYERS.md).
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `KP_FRONT_LAYERS_URL` | empty | KP Front's list in full, e.g. `https://front.example.org/api/integrations/map-layers`. |
+| `KP_FRONT_LAYERS_KEY` | empty | **Secret.** KP Front's read key for its map layers (`/admin` → Verbindungen › Kartenebenen für KP Rück, or its `MAP_LAYERS_READ_KEY`). |
+
+The copies are in the volume `map_layers` and need no backup.
 
 ### Weather layer
 

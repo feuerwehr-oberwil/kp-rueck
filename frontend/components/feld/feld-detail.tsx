@@ -276,7 +276,7 @@ export function FeldDetail({
         {token && personnelId && assignment.source === 'crew' && !incidentHasRapport(assignment) && (
           <section className="rounded-xl bg-secondary/30 p-4">
             <h2 className="type-label mb-2 text-muted-foreground">{t('detail.rapportTitle')}</h2>
-            <p className="text-sm text-muted-foreground">{tRapport('notDispatched')}</p>
+            <p className="text-sm text-muted-foreground">{tRapport(assignment.rapport_in_front ? 'inFront' : 'notDispatched')}</p>
           </section>
         )}
         {token && personnelId && assignmentRapportApplies(assignment) && (

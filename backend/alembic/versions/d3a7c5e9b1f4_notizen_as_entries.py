@@ -22,7 +22,7 @@ it, and removes those lines. Notizen written since stay what they are: lines of 
 are linked to their Einsatz.
 
 Revision ID: d3a7c5e9b1f4
-Revises: c6f2a9d4e7b1
+Revises: e5a9c3d7b1f4
 
 """
 
@@ -34,7 +34,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d3a7c5e9b1f4"
-down_revision: str | Sequence[str] | None = "c6f2a9d4e7b1"
+down_revision: str | Sequence[str] | None = "e5a9c3d7b1f4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

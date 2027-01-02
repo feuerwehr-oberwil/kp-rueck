@@ -12,8 +12,8 @@ import { isRecord, readJson, writeJson } from "@/lib/utils/safe-storage"
 
 /**
  * The header link «Karte» and `G M`: the Einsatz stays selected and the map keeps its view. A plain
- * `/map?highlight=<id>` is «auf Karte» on one Einsatz and flies to it. The page reads which of
- * the two from the address of each navigation.
+ * `/map?highlight=<id>` is «auf Karte» on one Einsatz and brings it into view. The page reads which
+ * of the two from the address of each navigation.
  */
 const KEEP_VIEW_PARAM = "view"
 const KEEP_VIEW_VALUE = "keep"

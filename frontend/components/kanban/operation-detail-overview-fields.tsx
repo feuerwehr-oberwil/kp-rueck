@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { PrioritySelect } from "@/components/kanban/priority-select"
+import { ContactFromFront } from '@/components/kanban/kp-front-link'
 import { DetailField, DetailFlags, DENSE_CONTROL } from "@/components/kanban/detail-field"
 import { FieldSaveMarked, FieldSaveStatus, fieldSaveEdgeClass, useFieldSave } from "@/components/kanban/field-save-status"
 import { FieldReportFlags } from "@/components/kanban/field-report-flags"
@@ -196,7 +197,12 @@ export function OverviewFields({
     <DetailField
       label={t('common.contact')}
       htmlFor="contact"
-      footer={<FieldSaveStatus view={contactSave} onRetry={(contact) => onUpdate({ contact })} />}
+      footer={
+        <>
+          <FieldSaveStatus view={contactSave} onRetry={(contact) => onUpdate({ contact })} />
+          <ContactFromFront operation={operation} />
+        </>
+      }
     >
       <FieldSaveMarked view={contactSave}>
         <Input

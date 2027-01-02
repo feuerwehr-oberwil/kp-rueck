@@ -18,6 +18,7 @@ import {
   type ApiIncidentTimelineResponse,
   type ApiIncidentParticipantsResponse,
   type ApiKpFrontPreview,
+  type ApiKpFrontAnswer,
   type ApiKpFrontHandoffResponse,
 } from '../types'
 
@@ -168,11 +169,21 @@ export class IncidentsApi {
   }
 
   /** «Neue Adresse» on a card: take the address (the map point moves with it) or keep the old one.
-   *  409 `new_address_changed` when another board answered differently. */
-  async answerNewAddress(incidentId: string, address: string, take: boolean): Promise<ApiIncident> {
+   *  `shown`: what the board showed. 409 `new_address_changed` when another board answered differently, or it is
+   *  another address or place by now. */
+  async answerNewAddress(incidentId: string, shown: { address: string; rev?: string | null }, take: boolean): Promise<ApiIncident> {
     return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/new-address`, {
       method: 'POST',
-      body: JSON.stringify({ address, take }),
+      body: JSON.stringify({ address: shown.address, rev: shown.rev, take }),
+    })
+  }
+
+  /** One tap on the live link's block. 409 `kp_front_link_changed` when another board answered
+   *  differently or KP Front changed it since. */
+  async answerKpFrontLink(incidentId: string, reply: ApiKpFrontAnswer): Promise<ApiIncident> {
+    return httpRequest<ApiIncident>(`/api/incidents/${incidentId}/kp-front/link`, {
+      method: 'POST',
+      body: JSON.stringify(reply),
     })
   }
 

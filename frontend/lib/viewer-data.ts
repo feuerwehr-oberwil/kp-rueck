@@ -83,7 +83,7 @@ function viewerIncidentToOperation(a: ApiViewerIncident, reko?: ApiViewerRekoSum
     number: a.number ?? null,
     location: a.location_address || a.title,
     locationDisplay: a.location_display ?? undefined,
-    newAddress: a.new_address_display ? { address: a.new_address_display, label: a.new_address_display } : null,
+    newAddress: a.new_address_display ? { address: a.new_address_display, label: a.new_address_display, pin: a.new_address_pin ?? false } : null,
     // From the assignments, as on the board (`reconcileEvent`).
     vehicles: [],
     incidentType: a.type,
