@@ -360,6 +360,11 @@ class TestNothingIsLost:
                 _incident(event, "Im Garten 19", at(9, 30), title="Im Garten 19, Basel"),
                 _incident(event, "Im Hof 3", at(9, 35), title="Im Hof", location_address="Im Hof 3, 4104 Testdorf BL"),
                 _incident(event, "Ahornweg 1", at(9, 40), title="Sturmschaden, Ahornweg 1"),
+                # A word of the address alone is a title of its own.
+                _incident(event, "Im Brand 5", at(9, 45), title="Brand"),
+                _incident(
+                    event, "Eschenweg 7", at(9, 50), title="Testdorf", location_address="Eschenweg 7, 4104 Testdorf BL"
+                ),
             ],
         )
         text = _flat(build_event_report_pdf(data, "u"))
@@ -367,7 +372,9 @@ class TestNothingIsLost:
         assert f"Titel {long_title}" in text
         assert "Titel Sturmschaden, Ahornweg 1" in text
         # A title that holds nothing but the address is not said twice.
-        assert text.count("Titel ") == 3
+        assert "Titel Brand " in text
+        assert "Titel Testdorf " in text
+        assert text.count("Titel ") == 5
 
     def test_a_vehicle_taken_off_before_disponiert_is_no_departure(self) -> None:
         event = _event()
@@ -460,6 +467,26 @@ class TestNothingIsLost:
         inc = _incident(event, "Birkenweg 4", at(9))
         data = _data(event, [inc], transitions=[_step(inc, "incoming", "enroute", at(8, 58))])
         assert "Eingang 11:00 · Ausgerückt 11:00" in _flat(build_event_report_pdf(data, "u"))
+
+    def test_a_merged_einsatz_has_one_eingang_on_the_whole_paper(self) -> None:
+        """A card created «Disponiert» at 12:00 local was merged into one of 13:00: the Eingang
+        of the place is the earlier one, in the overview, the block and the Reaktionszeiten."""
+        event = _event()
+        kept = _incident(event, "Birkenweg 4", at(11), number=2)
+        first = _incident(event, "Birkenweg 4", at(10), number=1, status="enroute", completed_at=None)
+        data = _data(
+            event,
+            [kept],
+            merged_cards=[(first, kept.id)],
+            transitions=[_step(kept, "incoming", "complete", at(12))],
+        )
+        text = _flat(build_event_report_pdf(data, "u"))
+        assert "Eingang 12:00 · Ausgerückt 12:00" in text
+        overview = text[text.index("Einsatzübersicht") : text.index("Reaktionszeiten")]
+        assert "12:00 14:00" in overview and "13:00" not in overview
+        # Disponiert at the Eingang, closed two hours after it.
+        reaction = text[text.index("→ Abschluss") : text.index("Unterschriften")]
+        assert "2 Birkenweg 4, Basel 00:00 02:00" in reaction
 
     def test_the_box_prints_for_a_whole_fleet_and_the_longest_typed_values(self) -> None:
         """30 vehicles with names of 30 characters, and each typed value at its maximum."""

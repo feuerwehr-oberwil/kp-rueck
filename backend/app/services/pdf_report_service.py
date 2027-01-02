@@ -517,6 +517,9 @@ class _Sheet:
     dated: bool
     numbers: dict[uuid.UUID, int]
     refs: dict[uuid.UUID, str]
+    #: The Eingang of each Einsatz: its creation, or that of the earliest card merged into it –
+    #: the one the Reaktionszeiten count from. Every section prints this one.
+    eingang: dict[uuid.UUID, datetime]
     #: When each Einsatz first reached a stage (`reaction_times`), as a moment.
     reached: dict[uuid.UUID, dict[Stage, datetime]]
     seconds_to: dict[uuid.UUID, dict[Stage, float]]
@@ -537,6 +540,10 @@ class _Sheet:
 
     def place(self, incident: Incident) -> str:
         return _place(incident, self.home_city)
+
+    def eingang_of(self, incident: Incident) -> datetime:
+        """The Eingang as printed; a deleted Einsatz has only its own creation."""
+        return self.eingang.get(incident.id) or _as_utc(incident.created_at)
 
     def went_out(self, incident: Incident) -> bool:
         """«Ausgerückt»: the Einsatz reached «Disponiert» by the rule of the Reaktionszeiten (a
@@ -634,6 +641,7 @@ def _sheet(data: EventReportData, home_city: str) -> _Sheet:
     arrivals = _gps_arrivals(data)
     moments: list[datetime | None] = [event.created_at, event.archived_at]
     moments += [at for inc in data.incidents for at in (inc.created_at, inc.completed_at)]
+    moments += begin.values()
     moments += [row.occurred_at for row in data.journal]
     moments += [at for record in data.attendance for stint in record.stints() for at in stint]
     moments += [at for inc in data.deleted_incidents for at in (inc.created_at, inc.deleted_at)]
@@ -652,6 +660,7 @@ def _sheet(data: EventReportData, home_city: str) -> _Sheet:
         dated=_spans_days(moments),
         numbers=_numbers(data),
         refs=_incident_refs(data, home_city),
+        eingang=begin,
         reached=reached,
         seconds_to=seconds_to,
         vehicles={inc.id: _uses(data, inc, "vehicle", arrivals) for inc in data.incidents},
@@ -797,14 +806,14 @@ def _s_overview(sheet: _Sheet) -> list[Flowable]:
             Paragraph(where, style),
             _p(description, style),
             [_p(line, style) for line in notes] or "",
-            _p(sheet.clock(inc.created_at), style),
+            _p(sheet.clock(sheet.eingang_of(inc)), style),
             _p(sheet.clock(inc.deleted_at if deleted else inc.completed_at), style),
             _p(fleet or LABELS["none"], style),
         ]
 
     listed = sorted(
         [(inc, False) for inc in data.incidents] + [(inc, True) for inc in data.deleted_incidents],
-        key=lambda pair: _as_utc(pair[0].created_at),
+        key=lambda pair: sheet.eingang_of(pair[0]),
     )
     header = [
         LABELS["col_nr"],
@@ -1018,7 +1027,7 @@ def _times_line(sheet: _Sheet, inc: Incident) -> str:
     «kein Ausrücken». One that is not closed names its status. The priority closes the line.
     """
     reached = sheet.reached.get(inc.id, {})
-    bits = [f"{LABELS['col_created']} {sheet.clock(inc.created_at)}"]
+    bits = [f"{LABELS['col_created']} {sheet.clock(sheet.eingang_of(inc))}"]
     if not sheet.went_out(inc):
         bits.append(LABELS["no_dispatch"])
     else:
@@ -1040,13 +1049,28 @@ def _times_line(sheet: _Sheet, inc: Incident) -> str:
 
 
 def _title_beside_place(sheet: _Sheet, inc: Incident) -> str:
-    """The title of an Einsatz in full, or "" when it holds nothing but the address: every word
-    of it stands in the stored address or in the place the paper prints (street, with or
-    without house number, postal code, town, canton)."""
+    """The title of an Einsatz in full, or "" when it holds nothing but the address.
+
+    Compared as word sequences (case folded, without punctuation). Nothing but the address:
+    the title is the stored or the printed address, or its front part («Im Hof» of «Im Hof 3»),
+    or it begins with the address or the printed street and every word after that stands in
+    the address too («Im Garten 19, Basel»). A word of the address alone is a title: «Brand»
+    at «Im Brand 5».
+    """
+
+    def words(text: str) -> list[str]:
+        return re.findall(r"\w+", text.casefold())
+
     title = _text(inc.title)
-    address = f"{_text(inc.location_address)} {sheet.place(inc)}".casefold()
-    known = set(re.findall(r"\w+", address))
-    return "" if set(re.findall(r"\w+", title.casefold())) <= known else title
+    place = sheet.place(inc)
+    said, stored, printed = words(title), words(_text(inc.location_address)), words(place)
+    known = {*stored, *printed}
+    if any(base[: len(said)] == said for base in (stored, printed)):
+        return ""
+    for base in (stored, printed, words(place.split(",")[0])):
+        if base and said[: len(base)] == base and set(said[len(base) :]) <= known:
+            return ""
+    return title
 
 
 def _use_line(sheet: _Sheet, use: _Use) -> str:
