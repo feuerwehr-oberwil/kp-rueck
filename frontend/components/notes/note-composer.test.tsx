@@ -10,10 +10,11 @@ const api = vi.hoisted(() => {
       super(message)
     }
   }
-  return { ApiError, appendJournal: vi.fn(), refreshOperations: vi.fn(), requestCompletion: vi.fn(), board: { operations: [] as object[] } }
+  return { ApiError, appendJournal: vi.fn(), refreshOperations: vi.fn(), requestCompletion: vi.fn(), board: { operations: [] as object[], eventId: 'e1', userId: 'u1' } }
 })
 vi.mock('@/lib/api-client', () => ({ apiClient: { appendJournal: api.appendJournal }, ApiError: api.ApiError }))
-vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: { id: 'e1' } }) }))
+vi.mock('@/lib/contexts/event-context', () => ({ useEvent: () => ({ selectedEvent: { id: api.board.eventId } }) }))
+vi.mock('@/lib/contexts/auth-context', () => ({ useAuth: () => ({ user: { id: api.board.userId } }) }))
 vi.mock('@/lib/contexts/operations-context', () => ({
   useOperations: () => ({ settings: {}, operations: api.board.operations, refreshOperations: api.refreshOperations }),
 }))
@@ -60,6 +61,8 @@ beforeEach(() => {
   api.refreshOperations.mockReset()
   api.requestCompletion.mockReset()
   api.board.operations = [EINSATZ]
+  api.board.eventId = 'e1'
+  api.board.userId = 'u1'
   act(() => closeNoteCompose())
 })
 
@@ -206,6 +209,64 @@ describe('the offer to close the Einsatz', () => {
 })
 
 describe('a Notiz the server does not have yet', () => {
+  it('holds the list from the first character: a click beside it or another card keeps the text', async () => {
+    const { line } = await openWithE(['inc-1', 'inc-2'])
+    await userEvent.keyboard('Strom')
+
+    await userEvent.click(document.body)
+    await userEvent.click(screen.getAllByTestId('card-note-button')[1])
+    expect(line).toHaveValue('Strom')
+    expect(list()).toHaveTextContent('Schulstrasse 9')
+
+    // Esc discards a typed line, and Esc after a taken-away offer does not bring it back by paste.
+    await userEvent.clear(line)
+    await userEvent.keyboard('2{Escape}')
+    fireEvent.change(line, { target: { value: '2' } })
+    expect(screen.queryByTestId('note-offer')).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(list()).not.toBeInTheDocument())
+    expect(api.appendJournal).not.toHaveBeenCalled()
+  })
+
+  it('sends every try to the Ereignis the list was opened in, also after another one is on screen', async () => {
+    api.appendJournal.mockRejectedValueOnce(new Error('offline'))
+    const { rerender } = await openWithE()
+    await userEvent.keyboard('Strom aus{Enter}')
+    await screen.findByText('Notiz nicht gespeichert')
+
+    api.board.eventId = 'e2'
+    api.board.operations = []
+    rerender(<Board cards={[]} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Erneut senden' }))
+    await waitFor(() => expect(list()).not.toBeInTheDocument())
+    expect(api.appendJournal.mock.calls.map(([eventId]) => eventId)).toEqual(['e1', 'e1'])
+  })
+
+  it('the offer of an earlier Notiz goes when the next one starts, so it cannot close the list over it', async () => {
+    api.appendJournal.mockResolvedValueOnce(saved('Kein Einsatz nötig')).mockRejectedValueOnce(new Error('offline'))
+    await openWithE()
+    await userEvent.keyboard('1{Enter}')
+    await closeOffer()
+
+    await userEvent.keyboard('N')
+    expect(screen.queryByRole('button', { name: /Einsatz abschliessen/ })).not.toBeInTheDocument()
+    await userEvent.keyboard('achbar hat Schlüssel{Enter}')
+    await screen.findByRole('button', { name: 'Erneut senden' })
+    expect(api.requestCompletion).not.toHaveBeenCalled()
+  })
+
+  it('a lost login keeps «Erneut senden»; another user at the desk starts with an empty list', async () => {
+    api.appendJournal.mockRejectedValueOnce(new api.ApiError('Nicht angemeldet', 401))
+    const { rerender } = await openWithE()
+    await userEvent.keyboard('Strom aus{Enter}')
+    expect(await screen.findByRole('button', { name: 'Erneut senden' })).toBeInTheDocument()
+
+    api.board.userId = 'u2'
+    rerender(<Board />)
+    expect(await screen.findByRole('textbox', { name: 'Notiz schreiben' })).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Erneut senden' })).not.toBeInTheDocument()
+  })
+
   it('holds the list open while it saves: no Esc, no click beside it, no second list', async () => {
     const write = heldWrite()
     const { line } = await openWithE(['inc-1', 'inc-2'])

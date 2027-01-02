@@ -16,7 +16,7 @@ import { useIntlLocale } from "@/lib/date-locale"
 import { formatTime } from "@/lib/format-time"
 import { requestCompletion, useCompletionReadiness } from "@/lib/hooks/use-completion-request"
 import { newClientId } from "@/lib/journal"
-import { closeNoteCompose, setNoteUnsent, type NoteRequest } from "@/lib/note-compose"
+import { closeNoteCompose, setNoteHeld, type NoteRequest } from "@/lib/note-compose"
 import { NOTE_TEXTS_KEY, parseNoteTexts, type NoteText } from "@/lib/note-texts"
 import { cn } from "@/lib/utils"
 
@@ -52,10 +52,10 @@ function anchorOf(request: NoteRequest) {
  * ends a short call makes the list stay and offer «Einsatz abschliessen»: Enter takes it, Esc
  * leaves the Einsatz open. A typed Notiz never offers it.
  *
- * A Notiz is a Verlauf line (`POST /events/{id}/journal` with the Einsatz). The list owns it
- * until the answer: it stays open while the write runs and after it failed – also when its
- * card left the screen – and closes when the Notiz is saved or discarded. Every try carries
- * the same id, so a Notiz is written once.
+ * A Notiz is a Verlauf line (`POST /events/{id}/journal` with the Einsatz). The list is HELD
+ * while it has anything of the operator's – text in the line, a Notiz on its way or one that
+ * failed: then only a saved Notiz or «Verwerfen» closes or retargets it, also when its card
+ * left the screen. Every try carries the same id and goes to the same Ereignis.
  */
 export function NoteComposer({ request }: { request: NoteRequest | null }) {
   return request ? <OpenNoteComposer request={request} /> : null
@@ -64,17 +64,23 @@ export function NoteComposer({ request }: { request: NoteRequest | null }) {
 function OpenNoteComposer({ request }: { request: NoteRequest }) {
   const t = useTranslations("notes")
   const locale = useIntlLocale()
+  // The Ereignis the list was opened in: every try of a Notiz goes there, whichever is on screen.
   const { selectedEvent } = useEvent()
+  const [eventId] = useState(selectedEvent?.id)
   const { operations, settings, refreshOperations } = useOperations()
   const texts = parseNoteTexts(settings[NOTE_TEXTS_KEY])
-  const [anchor] = useState(() => ({ current: anchorOf(request) }))
+  const [anchor] = useState(() => {
+    // A list that starts over (another user) holds nothing.
+    setNoteHeld(false)
+    return { current: anchorOf(request) }
+  })
 
   // The Einsatz as the board has it; the list keeps naming it after it left the board.
   const live = operations.find((operation) => operation.id === request.incidentId)
   const [named, setNamed] = useState(live)
   if (live && live !== named) setNamed(live)
   const canClose =
-    useCompletionReadiness(request.incidentId, selectedEvent?.id) === "ready" && live?.status !== "complete"
+    useCompletionReadiness(request.incidentId, eventId) === "ready" && live?.status !== "complete"
 
   const [line, setLine] = useState("")
   // The digit whose keydown came on the empty line. A digit that got into the line another
@@ -92,29 +98,36 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
   const offeredIndex = armed !== null && line === armed ? Number(armed) - 1 : -1
   const offered = offeredIndex >= 0 ? texts[offeredIndex] : undefined
   const busy = unsent !== null && !unsent.failed
+  // Every change of the line, by the state as it stands: the key that armed the offer may
+  // not be rendered yet when its character comes.
+  const setText = (next: string) => {
+    setLine(next)
+    setNoteHeld(next !== "")
+    setArmed((digit) => (digit === next ? digit : null))
+    setPicked((text) => (text && next.startsWith(text.text) ? text : null))
+    if (next) setWritten(null)
+  }
 
   const write = async (note: Unsent) => {
-    const eventId = selectedEvent?.id
     if (!eventId || sending.current) return
     sending.current = true
-    setNoteUnsent(true)
     setUnsent({ ...note, failed: undefined })
-    setLine(note.text)
+    setText(note.text)
     try {
       const entry = await apiClient.appendJournal(eventId, {
         client_id: note.clientId,
         text: note.text,
         incident_id: request.incidentId,
       })
-      setNoteUnsent(false)
       void refreshOperations()
       if (!note.closes || !canClose) return closeNoteCompose()
       setUnsent(null)
-      setLine("")
+      setText("")
       setWritten({ text: entry.text ?? note.text, at: entry.occurred_at })
     } catch (error) {
-      // The server's own sentence for a refusal (the Einsatz was deleted): a retry fails the same way.
-      const refused = error instanceof ApiError && error.status >= 400 && error.status < 500
+      // The server's own sentence for a refusal (the Einsatz was deleted): a retry fails the
+      // same way. A lost login is not one: the Notiz goes out again once it is back.
+      const refused = error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401
       setUnsent({ ...note, failed: { message: refused ? error.message : t("notSaved"), again: !refused } })
     } finally {
       sending.current = false
@@ -136,7 +149,7 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
     if (e.key === "Tab" && offered) {
       e.preventDefault()
       setPicked(offered)
-      setLine(`${offered.text} `)
+      setText(`${offered.text} `)
     }
     if (e.key !== "Enter") return
     e.preventDefault()
@@ -161,16 +174,16 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
         // The list stands outside the dialog it may be opened from: to that dialog it is not
         // «beside», like a toast.
         data-toast-layer=""
-        // Esc takes an offer away first. An unsent Notiz holds the list open.
+        // Esc takes an offer away first, then discards a typed line. Not a Notiz that was sent.
         onEscapeKeyDown={(event) => {
-          if (offered) setLine("")
+          if (offered) setText("")
           if (offered || unsent) event.preventDefault()
           else closeNoteCompose()
         }}
         onInteractOutside={(event) => {
           // The control of this list closes it itself; another one asks for its own list.
           const onControl = event.target instanceof Element && event.target.closest("[data-note-anchor]")
-          if (unsent || onControl) event.preventDefault()
+          if (line || unsent || onControl) event.preventDefault()
           else closeNoteCompose()
         }}
       >
@@ -209,13 +222,7 @@ function OpenNoteComposer({ request }: { request: NoteRequest }) {
             value={line}
             // Not `disabled`: the line keeps the focus, so Enter answers the offer after the write.
             readOnly={unsent !== null}
-            onChange={(e) => {
-              const next = e.target.value
-              setLine(next)
-              // By the state as it stands: the key that armed the offer may not be rendered yet.
-              setArmed((digit) => (digit === next ? digit : null))
-              setPicked((text) => (text && next.startsWith(text.text) ? text : null))
-            }}
+            onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
             className="pr-9"
           />
