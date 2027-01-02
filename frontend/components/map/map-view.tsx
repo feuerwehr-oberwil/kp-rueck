@@ -847,12 +847,13 @@ export default function MapView({
 
       {/* Top-right control row: the page's controls, then the warning for incidents without a
           location. One flex row that wraps (right-aligned) and keeps clear of the zoom buttons
-          (`left-16`), so nothing in it can overlap at any width. Only its children take clicks. */}
+          (`left-16`), so nothing in it can overlap at any width. Only its children take clicks.
+          On a phone held sideways the open legend reaches under it: there the warnings lie on top. */}
       <div
         ref={topRowRef}
         data-map-top-row
         className={`pointer-events-none absolute z-map-chrome flex flex-wrap items-start gap-2 [&>*]:pointer-events-auto ${
-          floating ? 'top-[62px] left-2.5 right-16 justify-start short:right-[14rem]' : 'top-2.5 right-2.5 left-16 justify-end'
+          floating ? 'top-[62px] left-2.5 right-16 justify-start short:right-[14rem] short:z-map-control' : 'top-2.5 right-2.5 left-16 justify-end'
         }`}
       >
         {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}
