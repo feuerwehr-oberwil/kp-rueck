@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import type { ApiMapLayer } from '@/lib/api/types'
-import { isStorm } from '@/lib/hooks/use-map-layers'
 import { dataDate, drawOrder, groupLayers, layerColor } from './layers'
 import { offlineGround, tileExtent } from './ground'
 import { formatMeasured, pathMeters } from './measure'
@@ -35,11 +34,6 @@ describe('the layers', () => {
     expect(layerColor(layer('a', { night_color: '#eeeeee' }), true)).toBe('#eeeeee')
     expect(layerColor(layer('a', {}), true)).toBe('#111111')
   })
-})
-
-it('a storm is an open Elementarereignis', () => {
-  expect(isStorm([{ type: 'elementarereignis', status: 'active' }])).toBe(true)
-  expect(isStorm([{ type: 'elementarereignis', status: 'complete' }, { type: 'brandbekaempfung', status: 'active' }])).toBe(false)
 })
 
 describe('the base map without internet', () => {

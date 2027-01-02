@@ -12,6 +12,12 @@
 /* While the public demo's corner ribbon shows (`<RootFlag>` in components/demo-banner.tsx). A head
    in the top-left corner moves its start 40px right with `demo:pl-…`, so the ribbon covers no
    Ereignis name. */
+/* A phone on its side: the map's own buttons stand in a row, a column would end below it. */
+@custom-variant short {
+  @media (max-height: 500px) {
+    @slot;
+  }
+}
 @custom-variant demo (html[data-demo] &);
 
 /* Light mode - Professional emergency services theme */

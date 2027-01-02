@@ -56,15 +56,14 @@ import { MapIncidentRail } from "./incident-rail"
 import { ClosuresPanel, type ClosureDraft } from "@/components/map/closures-panel"
 import { useClosures } from "@/lib/hooks/use-closures"
 import { useMapLayers } from "@/lib/hooks/use-map-layers"
+import { useMapViewOptions } from "@/lib/hooks/use-map-view-options"
 import { SURFACE_WATER_ID } from "@/lib/map-layers/layers"
 import type { MapPlace } from "@/components/map/map-place"
 import type { MapTools } from "@/components/map/map-view"
 import { MapPageHeader } from "./map-page-header"
-import { useMapViewOptions } from "./map-view-options"
 import { PhoneMapCountChip, PhoneMapSearch } from "./phone-map-chrome"
 import { useMapIncidentLists } from "./use-map-incident-lists"
 import { useMapShortcuts } from "./use-map-shortcuts"
-import { MapViewMenu } from "./view-menu"
 import { useMapNotificationHandlers } from "./use-map-notification-handlers"
 import { useMarkerColors } from "./use-marker-colors"
 import { useRailWidth } from "./use-rail-width"
@@ -166,10 +165,10 @@ export default function MapPage() {
   }, [selectedOperationId, operations])
   const [resetZoomTrigger, setResetZoomTrigger] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
-  // «Ansicht»: status groups, layers and «Färben nach» – one object, one change function.
+  // What «Ebenen» switches of this page: status groups, marks and «Färben nach» – one object, one change function.
   const [view, changeView, optionsRestored] = useMapViewOptions()
   const { statusFilters, colorBy } = view
-  const layers = useMapLayers(selectedEvent?.id ?? null, incidents)
+  const layers = useMapLayers(selectedEvent?.id ?? null)
   const [place, setPlace] = useState<MapPlace | null>(null)
   // The board's numbering (display_order), so «3» is the same truck on both screens.
   const vehicleTypes = useVehicleShortcuts()
@@ -320,7 +319,7 @@ export default function MapPage() {
   // from a click on a mark (`closureId`: that one comes in selected).
   const enterClosureMode = (closureId: string | null = null) => {
     exitPlanning()
-    // Only an open Reko-Editor gives the colouring back – one picked in «Ansicht» stays.
+    // Only an open Reko-Editor gives the colouring back – one picked in «Ebenen» stays.
     if (rekoModeActive) exitRekoMode()
     setSelectedIncidentId(null)
     setClosureDraft({ kind: "idle" })
@@ -527,7 +526,7 @@ export default function MapPage() {
   // is still standing at the address.
   const pickups = useMemo(() => openPickups(operations), [operations])
   // The selected Einsatz's peek (phone only) – while its pin is on the map: a status group
-  // switched off in «Ansicht» takes the pin and its peek away together.
+  // switched off in «Ebenen» takes the pin and its peek away together.
   const peekOperation =
     isMobile && selectedIncidentId && shownIncidents.some((inc) => inc.id === selectedIncidentId)
       ? operationsById.get(selectedIncidentId)
@@ -560,18 +559,6 @@ export default function MapPage() {
     focusVehicle,
   })
 
-  // Ansicht: on the rail's heading row on the desk, beside the search on the phone.
-  const viewMenu = (
-    <MapViewMenu
-      options={view}
-      changeView={changeView}
-      gpsAvailable={gpsAvailable}
-      weatherAvailable={weatherAvailable}
-      isMobile={isMobile}
-      statusGroupCounts={statusGroupCounts}
-      colorLegend={colorLegend}
-    />
-  )
   const tools: MapTools = {
     layers: {
       ...layers,
@@ -581,15 +568,15 @@ export default function MapPage() {
         layers.toggle(id)
       },
     },
-    // Offered only while there is something to switch: a Sperrung, a vehicle with GPS.
-    situation: [
-      ...(closureList.closures.length > 0
-        ? [{ key: 'closures', label: t('page.closures'), on: view.showClosures, toggle: () => changeView({ type: 'toggle', option: 'showClosures' }) }]
-        : []),
-      ...(gpsAvailable
-        ? [{ key: 'vehicles', label: t('legend.vehiclesGps'), on: view.showVehicles, toggle: () => changeView({ type: 'toggle', option: 'showVehicles' }) }]
-        : []),
-    ],
+    menu: {
+      options: view,
+      changeView,
+      gpsAvailable,
+      weatherAvailable,
+      closureCount: closureList.closures.length,
+      statusGroupCounts: isMobile ? statusGroupCounts : null,
+      colorLegend,
+    },
     place,
     onPlaceChange: setPlace,
   }
@@ -603,7 +590,6 @@ export default function MapPage() {
       hits={searchHits}
       onPick={focusOnPhoneMap}
       onPickPlace={setPlace}
-      viewMenu={viewMenu}
       formatLocation={formatLocation}
     />
   )
@@ -785,7 +771,10 @@ export default function MapPage() {
                   draft={closureDraft}
                   onDraftChange={changeClosureDraft}
                   canEdit={isEditor}
-                  onCreate={closureList.create}
+                  onCreate={async (point, text) => {
+                    await closureList.create(point, text)
+                    changeView({ type: 'closureEntered' })
+                  }}
                   onRename={closureList.rename}
                   onRemove={closureList.remove}
                   onExit={exitClosureMode}
@@ -793,7 +782,6 @@ export default function MapPage() {
               ) : (
               <MapIncidentRail
                 loaded={operationsLoaded}
-                viewMenu={viewMenu}
                 isEditor={isEditor}
                 onEnterPlanning={enterPlanning}
                 onEnterReko={enterRekoMode}

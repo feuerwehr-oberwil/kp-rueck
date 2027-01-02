@@ -29,8 +29,10 @@ export const FLOOD_CLASSES = [
 /** The Kanton's flood hazard map. Another picture layer of «Gefahren» has colours we do not know. */
 export const isFloodMap = (layer: ApiMapLayer) => layer.kind === 'raster' && /hochwasser|gefahrengebiet/i.test(`${layer.id} ${layer.label}`)
 
+/** KP Front's heading of the flood maps. */
+export const HAZARD_GROUP = 'Gefahren'
 /** The panel's headings, in order. A group KP Front adds later comes after them. */
-const GROUP_ORDER = ['Wasser', 'Abwasser', 'Gefahren', 'Gas']
+const GROUP_ORDER = ['Wasser', 'Abwasser', HAZARD_GROUP, 'Gas']
 
 /** How one layer stands: `failed` = not (wholly) loaded, so an empty map says nothing. */
 export type LayerStatus = 'loading' | 'ready' | 'empty' | 'failed'

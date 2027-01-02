@@ -9,22 +9,19 @@ vi.mock("@/components/map/base-map", () => ({
   },
 }))
 vi.mock("@/lib/map-layers/ground", () => ({ isGroundLoaded: () => fixture.groundLoaded }))
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key, useLocale: () => "de" }))
+vi.mock("next-intl", () => ({ useTranslations: () => (key: string, values?: { names?: string }) => [key, values?.names].filter(Boolean).join(" "), useLocale: () => "de" }))
 vi.mock("@/lib/map-view", () => ({ fitTo: vi.fn() }))
 vi.mock("@/components/map/map-layers", () => ({ LayerAnchor: () => null, MapLayers: () => null }))
 vi.mock("@/components/map/surface-water", () => ({ SurfaceWaterLayer: () => null }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: null }) }))
-const layers = vi.hoisted(() => ({ status: new Map<string, string>(), pending: false, signs: [] as unknown[] }))
+const layers = vi.hoisted((): { status: Map<string, string>; names: Record<string, string>; pending: boolean } => ({ status: new Map(), names: {}, pending: false }))
 const SEWER = { id: "sewer", label: "Schmutzwasser", kind: "line", symbol: null, updated_at: null }
 const MANHOLES = { ...SEWER, id: "manholes", label: "Schächte", kind: "point" }
 vi.mock("@/lib/hooks/use-map-layers", () => ({
-  useMapLayers: (_event: string | null, signs: unknown[]) => {
-    layers.signs = signs
-    return {
-      layers: [SEWER, MANHOLES], on: new Set(layers.status.keys()), data: new Map(), status: layers.status, pending: layers.pending,
-      unavailable: [], photo: false, surfaceWater: false, started: true, reportTiles: () => {},
-    }
-  },
+  useMapLayers: () => ({
+    layers: [SEWER, MANHOLES], on: new Set(layers.status.keys()), data: new Map(), status: layers.status, names: layers.names, pending: layers.pending,
+    photo: false, surfaceWater: false, started: true, reportTiles: () => {},
+  }),
 }))
 import PrintableMap from "./printable-map"
 import { makeOperation } from "@/test-utils/operation-fixtures"
@@ -38,7 +35,7 @@ function mount() {
   const onReady = vi.fn()
   const onError = vi.fn()
   const onLoading = vi.fn()
-  const result = render(<PrintableMap board={[operation]} operations={[operation]} numbering={new Map()} onReady={onReady} onError={onError} onLoading={onLoading} />)
+  const result = render(<PrintableMap operations={[operation]} numbering={new Map()} onReady={onReady} onError={onError} onLoading={onLoading} />)
   let idle: (() => void) | undefined
   const map = {
     off: vi.fn(),
@@ -86,29 +83,34 @@ describe("print map readiness", () => {
     view.idle()
     expect(view.onReady).not.toHaveBeenCalled()
     layers.status = new Map([["sewer", "failed"]])
-    view.rerender(<PrintableMap board={[operation]} operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
+    view.rerender(<PrintableMap operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
     expect(view.map.triggerRepaint).toHaveBeenCalled()
     view.idle()
     expect(view.onReady).toHaveBeenCalledOnce()
     expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed")
   })
 
+  it("names a layer that is on and not in the list", () => {
+    layers.status = new Map([["flood", "failed"]])
+    layers.names = { flood: "Hochwasser" }
+    mount()
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed Hochwasser emptyMeansNothing")
+  })
+
   it("says that the sheet is too small for manholes instead of listing them", () => {
     layers.status = new Map([["manholes", "ready"]])
     mount()
-    expect(screen.getByTestId("print-map-layers")).toHaveTextContent(/^tooSmall$/)
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent(/^tooSmall Schächte$/)
   })
 
-  it("waits for the list of layers, and takes the storm from the whole board", () => {
+  it("waits for the list of layers", () => {
     layers.pending = true
     const view = mount()
     view.load()
     view.idle()
     expect(view.onReady).not.toHaveBeenCalled()
     layers.pending = false
-    const closed = makeOperation({ id: "left-out", incidentType: "brandbekaempfung", status: "complete" })
-    view.rerender(<PrintableMap board={[operation, closed]} operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
-    expect(layers.signs).toHaveLength(2)
+    view.rerender(<PrintableMap operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
     view.idle()
     expect(view.onReady).toHaveBeenCalledOnce()
   })
@@ -121,7 +123,7 @@ describe("print map readiness", () => {
     act(() => vi.advanceTimersByTime(20_000))
     expect(view.onReady).toHaveBeenCalledOnce()
     expect(view.onError).not.toHaveBeenCalled()
-    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed emptyMeansNothing")
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed Schmutzwasser emptyMeansNothing")
   })
 
   it("gives all layers one deadline together", () => {
@@ -132,7 +134,7 @@ describe("print map readiness", () => {
     view.load()
     act(() => vi.advanceTimersByTime(15_000))
     layers.pending = false
-    view.rerender(<PrintableMap board={[operation]} operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
+    view.rerender(<PrintableMap operations={[operation]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
     act(() => vi.advanceTimersByTime(5_000))
     expect(view.onReady).toHaveBeenCalledOnce()
   })
@@ -165,7 +167,7 @@ describe("print map readiness", () => {
     view.load()
     view.idle()
     view.onReady.mockClear()
-    view.rerender(<PrintableMap board={[operation]} operations={[{ ...operation, coordinates: [48, 9] }]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
+    view.rerender(<PrintableMap operations={[{ ...operation, coordinates: [48, 9] }]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
     expect(screen.getByTestId("printable-map")).toHaveAttribute("data-map-ready", "false")
     act(() => vi.advanceTimersByTime(20_000))
     expect(view.onError).toHaveBeenCalledOnce()
@@ -178,12 +180,12 @@ describe("print map readiness", () => {
     const view = mount()
     view.load()
     act(() => vi.advanceTimersByTime(15_000))
-    view.rerender(<PrintableMap board={[operation]} operations={[{ ...operation }]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
+    view.rerender(<PrintableMap operations={[{ ...operation }]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
     act(() => vi.advanceTimersByTime(5_000))
     expect(view.onError).toHaveBeenCalledOnce()
     view.idle()
     view.onLoading.mockClear()
-    view.rerender(<PrintableMap board={[operation]} operations={[{ ...operation }]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
+    view.rerender(<PrintableMap operations={[{ ...operation }]} numbering={new Map()} onReady={view.onReady} onError={view.onError} onLoading={view.onLoading} />)
     expect(view.onLoading).not.toHaveBeenCalled()
     expect(screen.getByTestId("printable-map")).toHaveAttribute("data-map-ready", "true")
   })

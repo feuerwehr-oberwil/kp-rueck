@@ -67,7 +67,7 @@ import { usePinClusters } from "./use-pin-clusters"
 import { useVehicleMarks } from "./use-vehicle-marks"
 import { mapChromeBoxes, useVehiclePlacement } from "./use-vehicle-placement"
 import { VehicleSpotMarker } from "./vehicle-marker"
-import { LayerPanel, useDataDate, type SituationRow } from "./layer-panel"
+import { LayerPanel, useDataDate, type MapMenu } from "./layer-panel"
 import { LayerAnchor, MapLayers } from "./map-layers"
 import { MeasureButton, MeasureLine } from "./map-measure"
 import { LayersFailedChip, LayersLoadingChip, OutsideChip } from "./map-notices"
@@ -114,8 +114,8 @@ const FLOATING_FAMILY =
 
 export interface MapTools {
   layers: MapLayersState
-  /** The page's own marks that «Ebenen» switches: Sperrungen, vehicles. */
-  situation: readonly SituationRow[]
+  /** What the page switches in «Ebenen» beside the layers. */
+  menu: MapMenu
   /** The picked address. The desk's search field is the map's own; the phone's is in `floating`. */
   place: MapPlace | null
   onPlaceChange: (place: MapPlace | null) => void
@@ -128,12 +128,12 @@ interface MapViewProps {
   /** Once, when the map has drawn its first complete frame (MapLibre `idle`): style, the
    *  visible tiles and the overlays. The Lagekarte's launch cover waits for it. */
   onFirstIdle?: () => void
-  /** A page's own map controls (the wall display's status pills + «Ansicht»). They share ONE
+  /** A page's own map controls (the wall display's status pills + «Ebenen»). They share ONE
    *  top-right row with the map's «ohne Koordinaten» chip, which wraps instead of overlapping —
    *  laid over the map separately, the two piled onto each other (owner, 03.10.). */
   topRightControls?: ReactNode
   /** The phone Lagekarte (owner pick 3A, 24.11.2026). The map fills its box edge to edge and
-   *  `top` (search + «Ansicht») floats over its top edge. The map's own controls are ONE floating
+   *  `top` (the search) floats over its top edge. The map's own controls are ONE floating
    *  family (consistency 9): 44px tall, one corner (`rounded-md`), one surface – zoom and fit-all
    *  on the right under `top`, the Legende above the ⓘ bottom-right. The chip row
    *  (`topRightControls`, Unwetter, «ohne Koordinaten») moves to the left under `top`. `foot`
@@ -646,8 +646,8 @@ export default function MapView({
   const layerPanel = tools && (
     <LayerPanel
       layers={tools.layers}
-      situation={tools.situation}
-      iconOnly={!!floating}
+      menu={tools.menu}
+      phone={!!floating}
       zoomedIn={zoomedIn}
       open={layersOpen}
       onOpenChange={setLayersOpen}
@@ -662,7 +662,7 @@ export default function MapView({
       ref={rootRef}
       // The legend keeps clear of the top-right chip row while that row holds anything – on the
       // phone Lagekarte of the zoom buttons and fit-all on its own right edge.
-      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:23.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
+      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:23.5rem] short:[--legend-top:4.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
       // One transform for the wall instead of a larger size for each mark: MapLibre and every
       // placement pass keep working in the map's own px (`boxInside`).
       style={
@@ -832,7 +832,7 @@ export default function MapView({
       <FitAllButton map={map} incidents={mappableIncidents} padding={fitPadding} floating={!!floating} />
       {tools && <MeasureButton measuring={measuring} floating={!!floating} />}
       {tools && floating && (
-        <div data-map-chrome className="absolute top-[262px] right-2.5 z-map-control">
+        <div data-map-chrome className="absolute top-[262px] right-2.5 z-map-control short:top-[62px] short:right-[62px]">
           {layerPanel}
         </div>
       )}
@@ -847,12 +847,13 @@ export default function MapView({
 
       {/* Top-right control row: the page's controls, then the warning for incidents without a
           location. One flex row that wraps (right-aligned) and keeps clear of the zoom buttons
-          (`left-16`), so nothing in it can overlap at any width. Only its children take clicks. */}
+          (`left-16`), so nothing in it can overlap at any width. Only its children take clicks.
+          On a phone held sideways the open legend reaches under it: there the warnings lie on top. */}
       <div
         ref={topRowRef}
         data-map-top-row
         className={`pointer-events-none absolute z-map-chrome flex flex-wrap items-start gap-2 [&>*]:pointer-events-auto ${
-          floating ? 'top-[62px] left-2.5 right-16 justify-start' : 'top-2.5 right-2.5 left-16 justify-end'
+          floating ? 'top-[62px] left-2.5 right-16 justify-start short:right-[14rem] short:z-map-control' : 'top-2.5 right-2.5 left-16 justify-end'
         }`}
       >
         {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}

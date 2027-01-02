@@ -49,7 +49,7 @@ export function OutsideChip({
       data-testid="outside-chip"
       title={t("show")}
       onClick={() => fitTo(map, points, { padding: padding(60), maxZoom: 16, duration: 600 })}
-      className={`${CHIP} absolute z-map-control whitespace-nowrap hover:bg-card ${floating ? "top-[266px] left-2.5" : "top-[176px] left-3 pointer-coarse:top-[210px]"}`}
+      className={`${CHIP} absolute z-map-control whitespace-nowrap hover:bg-card ${floating ? "top-[266px] left-2.5 short:top-[114px]" : "top-[176px] left-3 pointer-coarse:top-[210px]"}`}
     >
       <LocateFixed className="size-3.5 shrink-0" aria-hidden />
       <span className="tabular-nums">{t("count", { count })}</span>
@@ -69,18 +69,16 @@ export function LayersLoadingChip({ layers }: { layers: MapLayers }) {
   )
 }
 
-/** Names what the map should show and does not – a layer that is on and did not (wholly) load, a
- *  hazard map a storm cannot have: an empty map then says nothing. */
+/** Names the layers that are on and did not (wholly) load: an empty map then says nothing. */
 export function LayersFailedChip({ layers }: { layers: MapLayers }) {
   const t = useTranslations("map.layers")
-  const { failed, unavailable, hazard } = useMissingLayers(layers)
-  if (failed.length + unavailable.length === 0) return null
+  const { failed, hazard } = useMissingLayers(layers)
+  if (failed.length === 0) return null
   return (
     <p role="status" data-testid="layers-failed" className={`${CHIP} max-w-80 rounded-md`}>
       <AlertTriangle className="size-3.5 shrink-0 text-warning" aria-hidden />
       <span>
-        {failed.length > 0 && <span className="block">{t("failed", { names: failed.join(", ") })}</span>}
-        {unavailable.length > 0 && <span className="block">{t("unavailable", { names: unavailable.join(", ") })}</span>}
+        <span className="block">{t("failed", { names: failed.join(", ") })}</span>
         {hazard && <span className="block font-normal">{t("failedHazard")}</span>}
       </span>
     </p>

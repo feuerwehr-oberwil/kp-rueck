@@ -109,8 +109,6 @@ const DEADLINE_MS = 20_000
 
 interface PrintableMapProps {
   operations: Operation[]
-  /** Every Einsatz of the board, also those the sheet leaves out: they say whether there is a storm. */
-  board: Operation[]
   /** incident id → the number it carries in the printed incident list, so a pin
    *  can be looked up in the list and vice versa. */
   numbering: Map<string, number>
@@ -141,16 +139,13 @@ interface PrintableMapProps {
  * setting — this used to hardcode online OSM tiles and printed an empty frame on
  * an offline station.
  */
-export default function PrintableMap({ operations, board, numbering, onReady, onError, onLoading }: PrintableMapProps) {
+export default function PrintableMap({ operations, numbering, onReady, onError, onLoading }: PrintableMapProps) {
   const t = useTranslations("print.map")
   const tWater = useTranslations("map.surfaceWater")
   const tFlood = useTranslations("map.flood")
-  // The layers that are on in this tab's Lagekarte print along, by its own rules (storm included).
+  // The layers that are on in this tab's Lagekarte print along.
   const { selectedEvent } = useEvent()
-  const layers = useMapLayers(
-    selectedEvent?.id ?? null,
-    useMemo(() => board.map((one) => ({ type: one.incidentType, status: one.status })), [board]),
-  )
+  const layers = useMapLayers(selectedEvent?.id ?? null)
   const { reportTiles } = layers
   const reportSurfaceWater = useCallback((state: TilesState) => reportTiles(SURFACE_WATER_ID, state), [reportTiles])
   const shownLayers = layers.layers.filter((layer) => layers.on.has(layer.id))
@@ -380,7 +375,7 @@ export default function PrintableMap({ operations, board, numbering, onReady, on
         </div>
       </div>
 
-      {(shownNames.length > 0 || failedNames.length > 0 || missing.unavailable.length > 0 || late?.list) && (
+      {(shownNames.length > 0 || failedNames.length > 0 || late?.list) && (
         <div className="mt-1 text-[9px] leading-tight" style={{ width: MAP_WIDTH }} data-testid="print-map-layers">
           <div className="flex flex-wrap gap-x-3">
             {shownLayers.filter((layer) => !isStreetLevel(layer)).map((layer) => (
@@ -407,11 +402,10 @@ export default function PrintableMap({ operations, board, numbering, onReady, on
             {tooSmall.length > 0 && <span>{t("tooSmall", { names: tooSmall.map((layer) => layer.label).join(", ") })}</span>}
             {dataDate && <span>{t("dataDate", { date: dataDate })}</span>}
           </div>
-          {(failedNames.length > 0 || missing.unavailable.length > 0 || late?.list) && (
+          {(failedNames.length > 0 || late?.list) && (
             <p className="font-semibold">
               {[
                 failedNames.length > 0 && t("failed", { names: failedNames.join(", ") }),
-                missing.unavailable.length > 0 && t("unavailable", { names: missing.unavailable.join(", ") }),
                 late?.list && t("listMissing"),
                 t("emptyMeansNothing"),
               ].filter(Boolean).join(" ")}

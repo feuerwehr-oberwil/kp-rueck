@@ -50,8 +50,8 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
   «übernommen», and the column `incidents.internal_notes` goes. The way back restores that text; Notizen written
   since stay lines of the Verlauf. Update a standby notebook together with the server.
 - **The Lagekarte shows KP Front's map**: swisstopo's base map, dark at night, and the aerial photo. «Ebenen» switches
-  hydrants, water pipes, valves, sewers, manholes, gas and the Kanton's flood areas, read from your KP Front. While an
-  Elementarereignis is open, sewers, manholes and flood areas are on by themselves; one click switches everything off.
+  hydrants, water pipes, valves, sewers, manholes, gas and the Kanton's flood areas, read from your KP Front.
+  All are off until somebody switches them on.
   The map names the date of the pipe data and every layer that is missing or still loading: streets and pins come first. Layers that are on print along.
 - **Search an address and measure a distance on the Lagekarte.**
 - **«1 Einsatz ausserhalb»** on the Lagekarte when Einsätze lie outside the visible map; a click shows all.
@@ -124,12 +124,20 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
   without `expected`, as the check-in link and `/feld` make it, works as before. A station has nothing to do: no
   data moves and there is no migration.
 - **The Lagekarte moves only when it must.** A click on an Einsatz marks its pin; the map moves only when the pin is out
-  of view. Sperrungen, vehicles and «Oberflächenabfluss» are now switched in «Ebenen».
+  of view.
+- **One menu on the Lagekarte: «Ebenen».** It holds what «Ansicht» held as well: vehicles, Linien, Sperrungen,
+  Aufträge, Wetter, labels and «Färben nach».
+- **The Lagekarte starts quiet**: base map, vehicles, Sperrungen and the Einsätze with their labels. Everything else is off
+  until somebody switches it on, and every device starts once with these defaults. Where somebody hid the Sperrungen,
+  entering one shows them again, and «Ebenen» says how many there are.
 
 ### Fixed
 
 - **A login lasts its full 7 days.** After 8 hours with KP Rück closed, or with the laptop asleep, the login form came
   although the login was still good.
+- **A layer that is on and missing is always named**, also after a reload without KP Front's list, on the map and on
+  paper.
+- **A phone on its side reaches «Ebenen»**, «Messen» and «Alle Einsätze einpassen»: they stand in one row.
 
 ### Removed
 

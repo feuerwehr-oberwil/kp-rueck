@@ -50,7 +50,7 @@ export function FitAllButton({
       // at 88px over the «−» for as long as nobody saw it: the button never rendered until the
       // map fired `load`, and that never happened before the worker fix (base-map.tsx).
       className={`absolute z-map-control flex items-center justify-center rounded-md border border-border bg-card/95 shadow-md backdrop-blur-sm hover:bg-card ${
-        floating ? `right-2.5 top-[158px] size-11` : 'left-3 top-[88px] h-9 w-9 pointer-coarse:top-[106px] pointer-coarse:size-11'
+        floating ? `right-2.5 top-[158px] size-11 short:top-[62px] short:right-[114px]` : 'left-3 top-[88px] h-9 w-9 pointer-coarse:top-[106px] pointer-coarse:size-11'
       }`}
       title={t('fitAll')}
       aria-label={t('fitAll')}

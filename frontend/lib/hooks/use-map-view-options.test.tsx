@@ -2,9 +2,8 @@ import { createContext, useContext, type ReactNode } from "react"
 import { beforeEach, describe, expect, it } from "vitest"
 import { act, renderHook } from "@testing-library/react"
 import { COLOR_BY_STORAGE_KEY } from "@/lib/kanban-utils"
-import { WEATHER_LAYER_STORAGE_KEY } from "@/lib/weather"
 import { LEGEND_OPEN_STORAGE_KEY, useLegendOpen } from "@/lib/hooks/use-map-memory"
-import { changeMapView, DEFAULT_MAP_VIEW_OPTIONS, MAP_SWITCHES_STORAGE_KEY, useMapViewOptions, type MapViewChange, type MapViewOptions } from "./map-view-options"
+import { changeMapView, DEFAULT_MAP_VIEW_OPTIONS, MAP_SWITCHES_STORAGE_KEY, OUTDATED_SWITCHES_STORAGE_KEY, useMapViewOptions, type MapViewChange, type MapViewOptions } from "./use-map-view-options"
 
 const apply = (...changes: MapViewChange[]) => changes.reduce(changeMapView, DEFAULT_MAP_VIEW_OPTIONS)
 
@@ -29,10 +28,36 @@ describe("changeMapView", () => {
     expect(changeMapView(rekoOff, { type: 'toggle', option: 'showGroupRoutes' }).colorBy).toBe('priority')
   })
 
-  it("switches Linien on with Distanz, and leaves them on when Distanz goes off", () => {
-    const distanceOn = apply({ type: 'toggle', option: 'showAssignmentLines' }, { type: 'toggle', option: 'showDistances' })
+  it("leaves no trace of the routes' colouring when they go off under the Reko-Editor", () => {
+    const allOff = apply(
+      { type: 'colorBy', colorBy: 'vehicle' },
+      { type: 'toggle', option: 'showGroupRoutes' },
+      { type: 'rekoColors', on: true },
+      { type: 'allOff' },
+    )
+    expect(allOff.colorBy).toBe('reko')
+    expect(changeMapView(allOff, { type: 'rekoColors', on: false }).colorBy).toBe('vehicle')
+  })
+
+  it("switches Linien on with Distanz, leaves them on when Distanz goes off, and takes Distanz off with them", () => {
+    const distanceOn = apply({ type: 'toggle', option: 'showDistances' })
     expect(distanceOn).toMatchObject({ showDistances: true, showAssignmentLines: true })
     expect(changeMapView(distanceOn, { type: 'toggle', option: 'showDistances' })).toMatchObject({ showDistances: false, showAssignmentLines: true })
+    expect(changeMapView(distanceOn, { type: 'toggle', option: 'showAssignmentLines' })).toMatchObject({ showDistances: false, showAssignmentLines: false })
+  })
+
+  it("goes back to the quiet map with «Alle Ebenen aus», and keeps vehicles, labels and the colouring picked before", () => {
+    const busy = apply(
+      { type: 'colorBy', colorBy: 'vehicle' },
+      { type: 'toggle', option: 'showLabels' },
+      { type: 'toggle', option: 'showDistances' },
+      { type: 'toggle', option: 'showVehicleTrails' },
+      { type: 'toggle', option: 'showGroupRoutes' },
+      { type: 'toggle', option: 'showWeather' },
+    )
+    expect(changeMapView(busy, { type: 'allOff' })).toMatchObject({
+      ...DEFAULT_MAP_VIEW_OPTIONS, showLabels: false, colorBy: 'vehicle', pickedColor: 'vehicle',
+    })
   })
 })
 
@@ -46,6 +71,43 @@ function PageOptions({ children }: { children: ReactNode }) {
 
 describe("useMapViewOptions", () => {
   beforeEach(() => localStorage.clear())
+
+  it("starts on the quiet map, whatever this device stored against the defaults before it", () => {
+    localStorage.setItem(OUTDATED_SWITCHES_STORAGE_KEY, JSON.stringify({ showClosures: false, showVehicleTrails: true, showVehicles: false }))
+    const { result } = renderHook(() => useMapViewOptions())
+    expect(result.current[0]).toMatchObject({
+      showVehicles: true, showLabels: true, showClosures: true, showAssignmentLines: false, showDistances: false,
+      showVehicleTrails: false, showGroupRoutes: false, showWeather: false,
+    })
+    expect(localStorage.getItem(OUTDATED_SWITCHES_STORAGE_KEY)).toBeNull()
+  })
+
+  it("switches hidden Sperrungen on, also on the next visit, once one was entered here", () => {
+    const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showClosures' }))
+    act(() => first.result.current[1]({ type: 'closureEntered' }))
+    first.unmount()
+    expect(renderHook(() => useMapViewOptions()).result.current[0].showClosures).toBe(true)
+  })
+
+  it("stores an entered Sperrung also when another window switched them off meanwhile", () => {
+    const first = renderHook(() => useMapViewOptions())
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showClosures: false }))
+    act(() => first.result.current[1]({ type: 'closureEntered' }))
+    first.unmount()
+    expect(renderHook(() => useMapViewOptions()).result.current[0].showClosures).toBe(true)
+  })
+
+  it("keeps Auftrag picked by hand over «Alle Ebenen aus», here and on the next visit", () => {
+    localStorage.setItem(COLOR_BY_STORAGE_KEY, 'vehicle')
+    const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showGroupRoutes' }))
+    act(() => first.result.current[1]({ type: 'colorBy', colorBy: 'auftrag' }))
+    act(() => first.result.current[1]({ type: 'allOff' }))
+    expect(first.result.current[0]).toMatchObject({ showGroupRoutes: false, colorBy: 'auftrag' })
+    first.unmount()
+    expect(renderHook(() => useMapViewOptions()).result.current[0]).toMatchObject({ showGroupRoutes: false, colorBy: 'auftrag' })
+  })
 
   it("does not open a closed legend with the remembered routes, and opens it for a live switch", () => {
     localStorage.setItem(LEGEND_OPEN_STORAGE_KEY, 'false')
@@ -63,9 +125,8 @@ describe("useMapViewOptions", () => {
 
   it("restores this device's picks and remembers the operator's, never the automatic colourings", () => {
     localStorage.setItem(COLOR_BY_STORAGE_KEY, 'vehicle')
-    localStorage.setItem(WEATHER_LAYER_STORAGE_KEY, '1')
     const { result } = renderHook(() => useMapViewOptions())
-    expect(result.current[0]).toMatchObject({ colorBy: 'vehicle', showWeather: true })
+    expect(result.current[0]).toMatchObject({ colorBy: 'vehicle' })
 
     act(() => result.current[1]({ type: 'toggle', option: 'showGroupRoutes' }))
     act(() => result.current[1]({ type: 'rekoColors', on: true }))
@@ -73,9 +134,7 @@ describe("useMapViewOptions", () => {
     expect(localStorage.getItem(COLOR_BY_STORAGE_KEY)).toBe('vehicle')
 
     act(() => result.current[1]({ type: 'colorBy', colorBy: 'type' }))
-    act(() => result.current[1]({ type: 'weather', on: false }))
     expect(localStorage.getItem(COLOR_BY_STORAGE_KEY)).toBe('type')
-    expect(localStorage.getItem(WEATHER_LAYER_STORAGE_KEY)).toBe('0')
   })
 
   it("comes back with the switches the operator left, on the next visit", () => {
@@ -87,7 +146,7 @@ describe("useMapViewOptions", () => {
 
     const { result } = renderHook(() => useMapViewOptions())
     expect(result.current[0]).toMatchObject({
-      showVehicleTrails: false,
+      showVehicleTrails: true,
       showLabels: false,
       statusFilters: { open: true, active: true, completed: true },
       // Untouched switches keep their defaults.
@@ -121,8 +180,8 @@ describe("useMapViewOptions", () => {
   })
 
   it("ignores a stored switch that is not a boolean", () => {
-    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: 'no', showDistances: true }))
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: 'no', showLabels: false }))
     const { result } = renderHook(() => useMapViewOptions())
-    expect(result.current[0]).toMatchObject({ showVehicles: true, showDistances: true })
+    expect(result.current[0]).toMatchObject({ showVehicles: true, showLabels: false })
   })
 })

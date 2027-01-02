@@ -5,30 +5,32 @@
  * Lagekarte shows, and a way to the board or to another Ereignis and back keeps it. A new Ereignis
  * starts clean.
  *
- * `picked` holds only what the operator decided. A layer not in it follows the storm rule
- * (`isLayerOn`), so «off» stays off however many storm Einsätze come in. After «Alle Ebenen aus»
- * (`quiet`) the storm switches nothing on in this Ereignis, a layer that arrives later included.
+ * Every layer is off until somebody switches it on. `picked` holds those that are on, each with its
+ * name: a map without KP Front's list can then still say which layer it lacks.
  */
 import { useSyncExternalStore } from 'react'
 
 export interface LayerSelection {
-  picked: Readonly<Record<string, boolean>>
+  picked: Readonly<Record<string, string>>
   photo: boolean
-  quiet: boolean
 }
 type Selections = Readonly<Record<string, LayerSelection>>
 
-const KEY = 'kp-map-layers'
-const EMPTY: LayerSelection = { picked: {}, photo: false, quiet: false }
+const KEY = 'kp-map-layer-picks'
+/** Holds choices of a map that switched layers on by itself: removed unread. */
+const OUTDATED_KEY = 'kp-map-layers'
+const EMPTY: LayerSelection = { picked: {}, photo: false }
 const NONE: Selections = {}
 
 const isSelection = (value: unknown): value is LayerSelection =>
   typeof value === 'object' && value !== null &&
   'picked' in value && typeof value.picked === 'object' && value.picked !== null &&
-  'photo' in value && typeof value.photo === 'boolean' && 'quiet' in value && typeof value.quiet === 'boolean'
+  Object.values(value.picked).every((name) => typeof name === 'string') &&
+  'photo' in value && typeof value.photo === 'boolean'
 
 function read(): Selections {
   try {
+    sessionStorage.removeItem(OUTDATED_KEY)
     const stored: unknown = JSON.parse(sessionStorage.getItem(KEY) ?? 'null')
     return typeof stored === 'object' && stored !== null
       ? Object.fromEntries(Object.entries(stored).filter((entry): entry is [string, LayerSelection] => isSelection(entry[1])))
@@ -57,13 +59,18 @@ function write(eventId: string | null, change: Partial<LayerSelection>): void {
   listeners.forEach((listener) => listener())
 }
 
-export function pickLayer(eventId: string | null, id: string, on: boolean): void {
-  write(eventId, { picked: { ...of(snapshot(), eventId).picked, [id]: on } })
+export function pickLayer(eventId: string | null, id: string, name: string): void {
+  write(eventId, { picked: { ...of(snapshot(), eventId).picked, [id]: name } })
+}
+
+export function dropLayer(eventId: string | null, id: string): void {
+  const { [id]: _, ...picked } = of(snapshot(), eventId).picked
+  write(eventId, { picked })
 }
 
 /** «Alle Ebenen aus»: the aerial photo is a base map and stays. */
 export function allLayersOff(eventId: string | null): void {
-  write(eventId, { picked: {}, quiet: true })
+  write(eventId, { picked: {} })
 }
 
 export function pickPhoto(eventId: string | null, photo: boolean): void {
@@ -72,9 +79,4 @@ export function pickPhoto(eventId: string | null, photo: boolean): void {
 
 export function useLayerSelection(eventId: string | null): LayerSelection {
   return of(useSyncExternalStore(subscribe, snapshot, () => NONE), eventId)
-}
-
-/** On by the operator, or by the storm where the operator has not decided. */
-export function isLayerOn(selection: Pick<LayerSelection, 'picked' | 'quiet'>, layer: { id: string; storm: boolean }, storm: boolean): boolean {
-  return selection.picked[layer.id] ?? (storm && layer.storm && !selection.quiet)
 }

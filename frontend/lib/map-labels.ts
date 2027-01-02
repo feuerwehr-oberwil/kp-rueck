@@ -35,7 +35,7 @@ export function labelMode({
   compact,
   zoom,
 }: {
-  /** The «Beschriftungen» switch in the Ansicht menu. Off means off, on every device. */
+  /** The «Beschriftungen» switch in «Ebenen». Off means off, on every device. */
   showLabels: boolean
   /** Phone width or coarse pointer – see `COMPACT_MAP_QUERY`. */
   compact: boolean

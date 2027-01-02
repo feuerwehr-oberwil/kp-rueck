@@ -1,6 +1,5 @@
 "use client"
 
-import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Truck } from "lucide-react"
 import { IncidentNumber } from "@/components/ui/incident-number"
@@ -15,8 +14,8 @@ import { isIncidentStatus } from "@/lib/types/incidents"
 
 /**
  * The phone Lagekarte's search row (owner pick 3A, 24.11.2026; MapView `floating.top`): the field
- * on the floating family's card surface, «Ansicht» beside it, and the hits hanging under both:
- * the Einsätze, then the addresses.
+ * on the floating family's card surface, and the hits hanging under it: the Einsätze, then the
+ * addresses.
  * A picked hit closes the hits, empties the field and goes to `onPick`.
  */
 export function PhoneMapSearch({
@@ -27,7 +26,6 @@ export function PhoneMapSearch({
   hits,
   onPick,
   onPickPlace,
-  viewMenu,
   formatLocation,
 }: {
   query: string
@@ -37,7 +35,6 @@ export function PhoneMapSearch({
   hits: MapIncident[]
   onPick: (incidentId: string) => void
   onPickPlace: (place: MapPlace) => void
-  viewMenu: ReactNode
   formatLocation: (fullAddress: string) => string
 }) {
   const t = useTranslations('map')
@@ -50,25 +47,22 @@ export function PhoneMapSearch({
   }
   return (
     <div className="relative min-w-0 flex-1">
-      <div className="flex items-center gap-2">
-        <SearchInput
-          id="map-search-input"
-          // The surface on the wrapper: on the field it would cover the magnifier drawn under it.
-          containerClassName="min-w-0 flex-1 rounded-md bg-card/95 shadow-md backdrop-blur-sm"
-          className="border-border"
-          placeholder={t('page.searchPlaceholderPhone')}
-          value={query}
-          onValueChange={(value) => {
-            onQueryChange(value)
-            onHitsOpenChange(true)
-          }}
-          onFocus={() => onHitsOpenChange(true)}
-          // Escape closes the hits with the keyboard (the page's handler blurs the field).
-          onKeyDown={(event) => { if (event.key === 'Escape') onHitsOpenChange(false) }}
-          aria-controls="map-search-hits"
-        />
-        {viewMenu}
-      </div>
+      <SearchInput
+        id="map-search-input"
+        // The surface on the wrapper: on the field it would cover the magnifier drawn under it.
+        containerClassName="rounded-md bg-card/95 shadow-md backdrop-blur-sm"
+        className="border-border"
+        placeholder={t('page.searchPlaceholderPhone')}
+        value={query}
+        onValueChange={(value) => {
+          onQueryChange(value)
+          onHitsOpenChange(true)
+        }}
+        onFocus={() => onHitsOpenChange(true)}
+        // Escape closes the hits with the keyboard (the page's handler blurs the field).
+        onKeyDown={(event) => { if (event.key === 'Escape') onHitsOpenChange(false) }}
+        aria-controls="map-search-hits"
+      />
       {hitsOpen && query && (
         <ul
           id="map-search-hits"
