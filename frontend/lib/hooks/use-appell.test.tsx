@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import type { ApiPersonnelListItem } from '@/lib/api-client'
+import { makeQueryClient } from '@/lib/query/client'
+
+const api = vi.hoisted(() => ({ getEventCheckInList: vi.fn(), correctAttendanceTimes: vi.fn(), createPersonnel: vi.fn() }))
+const refreshOperations = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('@/lib/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api-client')>()),
+  apiClient: api,
+}))
+vi.mock('@/lib/contexts/operations-context', () => ({ useOperations: () => ({ refreshOperations }) }))
+
+import { useAppell } from './use-appell'
+
+const START = '2027-01-01T17:26:00.000Z'
+const anna: ApiPersonnelListItem = {
+  id: 'anna', name: 'Anna', role: 'AdF', status: 'available', checked_in: true, checked_in_at: START, checked_out_at: null,
+  is_assigned: false, kennung: null, tags: null, planned_from: null, planned_until: null, earlier_stints: [],
+}
+const says = { onRefused: vi.fn(), onUnsaved: vi.fn(), onPartial: vi.fn() }
+
+function open() {
+  const client = makeQueryClient()
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  return { client, ...renderHook(() => useAppell('ev-1', START, says), { wrapper }) }
+}
+
+beforeEach(() => {
+  Object.values(api).forEach((call) => call.mockReset())
+  refreshOperations.mockClear()
+  api.getEventCheckInList.mockImplementation(async () => ({ personnel: [{ ...anna }] }))
+})
+
+describe('useAppell', () => {
+  it('takes every fetched list, also one that equals the list the query had before', async () => {
+    const { client, result } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+
+    // This desk sets a plan: the store has it, the query's list does not.
+    const until = '2027-01-01T22:00:00.000Z'
+    api.correctAttendanceTimes.mockResolvedValue({ ...anna, planned_until: until, changed: true })
+    act(() => void result.current.store.act(result.current.rows[0], { kind: 'set', planned_until: until }))
+    await waitFor(() => expect(result.current.busy.size).toBe(0))
+    expect(result.current.rows[0].planned_until).toBe(until)
+
+    // Another desk cleared it. The list that comes equals the one the query had all along.
+    await act(() => client.invalidateQueries())
+    await waitFor(() => expect(result.current.rows[0].planned_until).toBeNull())
+  })
+
+  it('leaving with a guest on its way: the board is read after the answer, not before', async () => {
+    const { result, unmount } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    let land: (guest: unknown) => void = () => {}
+    api.createPersonnel.mockReturnValue(new Promise((resolve) => (land = resolve)))
+    act(() => void result.current.store.addGuest('Gast Muster'))
+
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(refreshOperations).not.toHaveBeenCalled()
+
+    land({ ...anna, id: 'gast', name: 'Gast Muster' })
+    await waitFor(() => expect(refreshOperations).toHaveBeenCalledTimes(1))
+  })
+})

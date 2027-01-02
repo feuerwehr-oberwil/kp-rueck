@@ -159,6 +159,24 @@ describe('the Appell page', () => {
     })
   })
 
+  it('the question about an assigned person waits while that person’s other write is on its way', async () => {
+    const people = [person(3)]
+    await openAppell(people)
+    api.checkInPersonnelForEvent.mockResolvedValue(answer(people[0], here))
+    api.correctAttendanceTimesOfMany.mockReturnValue(new Promise(() => {}))
+    tick('p-03')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rückgängig' })).toBeEnabled())
+    // Past the double-tap window: this tap is a check-out, and it asks.
+    vi.setSystemTime(new Date(new Date(NOW).getTime() + 1000))
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    tick('p-03')
+    const confirm = await screen.findByRole('button', { name: 'Trotzdem auschecken' })
+
+    fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
+    await waitFor(() => expect(confirm).toBeDisabled())
+    expect(api.checkOutPersonnelForEvent).not.toHaveBeenCalled()
+  })
+
   it('the clock opens the stretches; «Bis» on the running one ends it at once, with no save button', async () => {
     const user = userEvent.setup()
     const people = [person(1, here)]

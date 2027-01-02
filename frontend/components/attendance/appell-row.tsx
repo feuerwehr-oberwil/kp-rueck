@@ -24,8 +24,8 @@ import { cn } from '@/lib/utils'
  * desk row keeps one line, with «zugewiesen» as a chip before the time.
  *
  * Memoised on primitive props and the person's own object: a tap renders the tapped row and no
- * other (`appell-view.test.tsx` pins it). So `onCycle` and `onTimes` take the id and must keep
- * their identity.
+ * other (`appell-view.test.tsx` pins it). So `onCycle` and `onTimes` must keep their identity; `onCycle` gets
+ * the person as this row shows them, the record the tap is made on.
  *
  * `busy`: the person's write is on its way. The row says so and takes no tap until it settled –
  * one write per person at a time.
@@ -46,7 +46,7 @@ export const AppellRow = memo(function AppellRow({
   busy: boolean
   /** The last change to this person got no answer from the server: it is not saved. */
   unsynced: boolean
-  onCycle: (personId: string) => void
+  onCycle: (person: ApiPersonnelListItem) => void
   onTimes: (personId: string) => void
 }) {
   const t = useTranslations('kanban.attendance')
@@ -143,7 +143,7 @@ export const AppellRow = memo(function AppellRow({
     >
       <button
         type="button"
-        onClick={() => onCycle(person.id)}
+        onClick={() => onCycle(person)}
         disabled={unavailable || busy}
         aria-pressed={state === 'present'}
         className={cn(

@@ -59,7 +59,9 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
   })
   useEffect(() => {
     if (roster.data) store.setList(roster.data)
-  }, [store, roster.data])
+    // Every fetch counts: a list equal to the cached one keeps its reference, and the store may
+    // show something newer than that cache.
+  }, [store, roster.data, roster.dataUpdatedAt])
 
   const readAgain = useEffectEvent(() => void queryClient.invalidateQueries({ queryKey, exact: true }))
   // The last ones stay after the page is left: a write that is answered late still says so.
@@ -82,7 +84,7 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
   useEffect(() => {
     const writesAtOpen = store.writes
     const guard = (event: BeforeUnloadEvent) => {
-      if (store.getSnapshot().busy.size > 0) event.preventDefault()
+      if (store.inFlight > 0) event.preventDefault()
     }
     window.addEventListener('beforeunload', guard)
     store.closed = false

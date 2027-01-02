@@ -113,15 +113,16 @@ export class AppellStore {
   private confirmed = new Map<string, AppellRow>()
   /** The rows of the people with a write on its way, as they will be when it lands. */
   private pending = new Map<string, AppellRow>()
-  /** People about whom a list arrived while their write was on its way. */
+  /** People whom a list showed changed by somebody else while their write was on its way. */
   private doubt = new Set<string>()
   /** People whose last write got no answer, with the row it was made on. */
   private unsaved = new Map<string, AppellRow>()
-  private order: string[] = []
   private undoStack: Step[] = []
   private redoStack: Step[] = []
   private listeners = new Set<() => void>()
   private snapshot = EMPTY
+  /** Requests on their way, a guest's included. */
+  inFlight = 0
   /** Moves on when a write is sent and when it settles: a list that was asked for before is out
    *  of date, and a visit that sent one owes the board a read. */
   writes = 0
@@ -152,8 +153,15 @@ export class AppellStore {
 
   /** The list as the server answered it. */
   setList(rows: AppellRow[]): void {
-    this.confirmed = new Map(rows.map((row) => [row.id, row]))
-    for (const personId of this.pending.keys()) this.doubt.add(personId)
+    const arrived = new Map(rows.map((row) => [row.id, row]))
+    // A write on its way is in doubt when the list shows its person as neither the record the
+    // edit saw nor the one it makes: somebody else changed them.
+    const same = (a?: AppellRow, b?: AppellRow) => (a && b ? sameRecord(recordOf(a), recordOf(b)) : a === b)
+    for (const [personId, shown] of this.pending) {
+      const now = arrived.get(personId)
+      if (!same(now, this.confirmed.get(personId)) && !same(now, shown)) this.doubt.add(personId)
+    }
+    this.confirmed = arrived
     for (const [personId, seen] of this.unsaved) {
       const row = this.confirmed.get(personId)
       if (!row || !sameRecord(recordOf(row), recordOf(seen))) this.unsaved.delete(personId)
@@ -223,10 +231,10 @@ export class AppellStore {
 
   /** Resolves once no write is on its way. */
   settled(): Promise<void> {
-    if (this.pending.size === 0) return Promise.resolve()
+    if (this.inFlight === 0) return Promise.resolve()
     return new Promise((resolve) => {
       const off = this.subscribe(() => {
-        if (this.pending.size > 0) return
+        if (this.inFlight > 0) return
         off()
         resolve()
       })
@@ -260,12 +268,13 @@ export class AppellStore {
   }
 
   /** Sends ONE request about `seen`; their rows show `shown` until it settles. Returns the
-   *  answers it applied: those of people no list arrived about meanwhile. */
+   *  answers it applied: those of people nobody else changed meanwhile. */
   private async send(seen: AppellRow[], shown: AppellRow[], request: () => Promise<ApiCheckInResponse[]>): Promise<ApiCheckInResponse[]> {
     if (this.closed) return []
     for (const row of shown) this.pending.set(row.id, row)
     for (const row of seen) this.unsaved.delete(row.id)
     this.writes++
+    this.inFlight++
     this.emit()
     let answers: ApiCheckInResponse[] = []
     let read = false
@@ -286,6 +295,7 @@ export class AppellStore {
       this.doubt.delete(row.id)
     }
     this.writes++
+    this.inFlight--
     this.emit()
     if (read || sure.length < answers.length) this.hooks.reload()
     return sure

@@ -106,9 +106,9 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
   }, [rows, onlyPresent, search, matchesPerson, boardPersonnel])
 
   const cycle = useCallback(
-    (personId: string) => {
-      const person = store.row(personId)
-      if (!person || person.status === 'unavailable') return
+    (person: ApiPersonnelListItem) => {
+      const personId = person.id
+      if (person.status === 'unavailable') return
       const tapped = performance.now()
       if (tapped - (lastTap.current.get(personId) ?? -Infinity) < DOUBLE_TAP_MS) return
       lastTap.current.set(personId, tapped)
@@ -278,6 +278,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
         onOpenChange={(next) => !next && setConfirmOut(null)}
         name={confirmOut?.person.name ?? ''}
         where={confirmOut?.where ?? ''}
+        waiting={!!confirmOut && busy.has(confirmOut.person.id)}
         onConfirm={() => {
           if (!confirmOut) return
           const { person, stints } = confirmOut

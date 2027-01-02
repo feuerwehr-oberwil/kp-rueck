@@ -13,6 +13,7 @@ export function CheckOutAssignedDialog({
   onOpenChange,
   name,
   where,
+  waiting = false,
   onConfirm,
 }: {
   open: boolean
@@ -22,6 +23,8 @@ export function CheckOutAssignedDialog({
    *  the surface does not know yet (a refused check-out it had not caught up with): the
    *  question then says only that they are still bound. */
   where: string
+  /** The person's other write is on its way: the answer waits for it. */
+  waiting?: boolean
   onConfirm: () => Promise<void> | void
 }) {
   const t = useTranslations('kanban.attendance')
@@ -32,6 +35,7 @@ export function CheckOutAssignedDialog({
       title={open ? t('assignedTitle', { name }) : ''}
       description={open ? (where ? t('assignedDescription', { name, where }) : t('assignedDescriptionUnknown', { name })) : ''}
       confirmText={t('checkOutAnyway')}
+      confirmDisabled={waiting}
       onConfirm={onConfirm}
     />
   )

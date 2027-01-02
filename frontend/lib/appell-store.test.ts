@@ -313,6 +313,42 @@ describe('the Appell on this device', () => {
     expect(store.getSnapshot()).toMatchObject({ canUndo: false, busy: new Set() })
   })
 
+  it('a list about somebody else leaves a write on its way alone: its step stays and nothing is read again', async () => {
+    const { server, store, row, act, reload } = appell([person('Anna', OPEN), person('Bruno', OPEN)])
+    act('Anna', { kind: 'set', planned_until: at('22:00') })
+    // Another desk sent Bruno home; the list for it shows Anna as this edit saw her.
+    store.setList([person('Anna', OPEN), person('Bruno', GONE)])
+    await server.answer()
+
+    expect(row('Anna').planned_until).toBe(at('22:00'))
+    expect(row('Bruno').checked_in).toBe(false)
+    expect(reload).not.toHaveBeenCalled()
+    expect(store.getSnapshot().canUndo).toBe(true)
+  })
+
+  it('a list that shows the record the write makes leaves it alone too', async () => {
+    const { server, store, act, reload } = appell([person('Anna', OPEN)])
+    act('Anna', { kind: 'set', planned_until: at('22:00') })
+    store.setList([{ ...person('Anna', OPEN), planned_until: at('22:00') }])
+    await server.answer()
+    expect(reload).not.toHaveBeenCalled()
+    expect(store.getSnapshot().canUndo).toBe(true)
+  })
+
+  it('a guest on its way counts as a write on its way: the store has not settled before the answer', async () => {
+    const { server, store } = appell([person('Anna', OPEN)])
+    void store.addGuest('Gast Muster')
+    expect(store.inFlight).toBe(1)
+    const settled = vi.fn()
+    void store.settled().then(settled)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(settled).not.toHaveBeenCalled()
+
+    await server.answer()
+    expect(settled).toHaveBeenCalled()
+    expect(store.inFlight).toBe(0)
+  })
+
   it('an answer that changed nothing leaves no step', async () => {
     const { server, store, act } = appell([person('Aebi', OPEN)])
     vi.spyOn(server.api, 'checkOutPersonnelForEvent').mockResolvedValueOnce({ ...server.rowOf('Aebi'), changed: false })
