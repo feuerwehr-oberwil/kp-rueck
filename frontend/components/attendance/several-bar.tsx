@@ -8,13 +8,14 @@
  * get the time and who is left out, with the reason; what is possible is the single editor's
  * rule (`timeForSeveral`).
  *
- * The edit is made on the people as the page showed them when the field OPENED: those records
- * are the guards of the one request, so somebody who was changed meanwhile is left alone.
+ * The edit is made on the people as the page showed them when the field OPENED: the count, the
+ * line above «OK» and the write all come from that snapshot, and its records are the guards of
+ * the one request, so somebody who was changed meanwhile is left alone.
  * A «Bis» for somebody who is still bound is a check-out that keeps the assignment: the field
  * names them, and «OK» is the answer.
  */
 
-import { useRef, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { X } from 'lucide-react'
 
@@ -23,7 +24,7 @@ import { DateTimeField } from '@/components/ui/wheel-picker'
 import type { ApiAttendanceTimes, ApiPersonnelListItem } from '@/lib/api-client'
 import { timeForSeveral, type LeftOut } from '@/lib/attendance-times'
 import { formatTime } from '@/lib/format-time'
-import { daysBetween } from '@/lib/wheel-time'
+import { daysBetween, pickedIso } from '@/lib/wheel-time'
 
 type Person = ApiPersonnelListItem
 type End = 'checked_in_at' | 'checked_out_at'
@@ -54,7 +55,7 @@ export function SeveralBar({
   const today = new Date()
   const days = daysBetween(eventStart ? new Date(eventStart) : today, today)
   // The people as shown when the field that is open now was opened.
-  const opened = useRef(people)
+  const [opened, setOpened] = useState(people)
   const names = (list: readonly Person[]) => list.map((person) => person.name.trim() || tCommon('unknownResource')).join(', ')
 
   const why = (out: LeftOut<Person>): string => {
@@ -64,7 +65,8 @@ export function SeveralBar({
   }
 
   const field = (end: End, label: string, action: string) => {
-    const plan = (at: Date) => timeForSeveral(opened.current, end, at.toISOString(), Date.now(), eventEnd)
+    // «Von» opens on the Ereignisbeginn; its minute, confirmed, is that instant with its seconds.
+    const plan = (at: Date) => timeForSeveral(opened, end, pickedIso(at, end === 'checked_in_at' ? eventStart : null), Date.now(), eventEnd)
     const preview = (at: Date | null): ReactNode => {
       if (!at) return null
       const { take, leftOut } = plan(at)
@@ -92,18 +94,16 @@ export function SeveralBar({
     return (
       <DateTimeField
         label={label}
-        subject={t('several.barCount', { count: people.length })}
-        heading={t('several.heading', { end: label, count: people.length })}
+        subject={t('several.barCount', { count: opened.length })}
+        heading={t('several.heading', { end: label, count: opened.length })}
         value={null}
         // «Von» opens where most of the ticked people stand: the Ereignisbeginn.
         opensOn={end === 'checked_in_at' ? eventStart : null}
         days={days}
-        onOpen={() => {
-          opened.current = people
-        }}
+        onOpen={() => setOpened(people)}
         note={(at) => (plan(at).take.length === 0 ? t('several.nobody') : null)}
         preview={preview}
-        onCommit={(iso) => onSet(timeForSeveral(opened.current, end, iso, Date.now(), eventEnd).take)}
+        onCommit={(iso) => onSet(plan(new Date(iso)).take)}
         trigger={
           <Button type="button" variant="secondary" className="h-9 shrink-0 max-md:h-11" disabled={busy || people.length === 0}>
             {action}

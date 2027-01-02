@@ -235,7 +235,7 @@ export class AppellStore {
    *  Who changed since is left alone and named. False when it is not taken: a write is on its
    *  way, or the page was left. */
   setMany(changes: { seen: AppellRow; stints: ApiAttendanceTimes[] }[]): boolean {
-    if (this.closed || this.pending.size > 0) return false
+    if (this.closed || this.inFlight > 0) return false
     const parts = changes
       .map(({ seen, stints }) => ({ seen, shown: applyOp(seen, { kind: 'set', stints }, this.eventStart) }))
       .filter(({ seen, shown }) => shown !== seen)
@@ -297,7 +297,9 @@ export class AppellStore {
       return written
     })
     if (left.length > 0) {
-      const rows = (ids: Iterable<string>) => [...ids].flatMap((id) => this.confirmed.get(id) ?? [])
+      // Somebody the list does not show any more is still named: as the step saw them.
+      const sent = new Map(seen.map((row) => [row.id, row]))
+      const rows = (ids: Iterable<string>) => [...ids].flatMap((id) => this.confirmed.get(id) ?? sent.get(id) ?? [])
       this.hooks.onPartial(rows(answers.map((answer) => answer.id)), rows(left))
       this.hooks.reload()
     }

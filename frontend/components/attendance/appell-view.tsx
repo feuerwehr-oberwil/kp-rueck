@@ -324,7 +324,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
             <SeveralBar
               people={tickedRows}
               held={held}
-              busy={busy.size > 0}
+              busy={store.inFlight > 0}
               eventStart={eventStart}
               eventEnd={eventEnd}
               // One request and one step; the job is done, so the mode ends.

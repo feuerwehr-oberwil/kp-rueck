@@ -8,7 +8,8 @@
  *
  * - A finger gets the wheels; a tap on the time under the band swaps them for a typed field
  *   («23:39», the colon comes by itself). A mouse gets the typed field first.
- * - «Jetzt» stamps the clock, «OK» takes what the wheels show; both close. There is no save
+ * - «Jetzt» stamps the clock, «OK» takes what the wheels show; both close. With a `preview`,
+ *   «Jetzt» only puts the clock into the field: «OK» takes what the preview said. There is no save
  *   button beside the field: the commit is the change.
  * - `shortcut` and `clear` are answers that are no clock reading («ab Beginn 17:26», «noch da»):
  *   tabs above the wheels, pressed while they are the value.
@@ -259,7 +260,7 @@ function WheelPanel({ initial, days, onCommit, shortcut, clear, note, preview }:
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" className="h-11 px-4" onClick={() => take(new Date())}>
+        <Button type="button" variant="outline" className="h-11 px-4" onClick={() => (preview ? showNow() : take(new Date()))}>
           {t('now')}
         </Button>
         <Button type="button" data-testid="wheel-ok" className="h-11 px-5" onClick={commit}>
@@ -268,6 +269,13 @@ function WheelPanel({ initial, days, onCommit, shortcut, clear, note, preview }:
       </div>
     </div>
   )
+
+  function showNow() {
+    const now = new Date()
+    setValue(wheelValueOf(now))
+    setTyped(`${two(now.getHours())}:${two(now.getMinutes())}`)
+    setProblem(null)
+  }
 
   function startTyping() {
     setTyped(`${two(value.h)}:${two(value.mi)}`)

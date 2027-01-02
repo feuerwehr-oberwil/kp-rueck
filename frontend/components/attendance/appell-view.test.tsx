@@ -434,5 +434,52 @@ describe('the Appell page', () => {
       // Somebody was left alone: the list is read again.
       await waitFor(() => expect(api.getEventCheckInList).toHaveBeenCalledTimes(2))
     })
+
+    it('«Jetzt» only puts the clock into the field: the line says who gets it, and «OK» writes', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const people = crew()
+      await openAppell(people)
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      tick('p-04')
+      tick('p-05')
+      await user.click(screen.getByRole('button', { name: 'Bis setzen' }))
+      const typed = await screen.findByTestId('wheel-typed')
+      await user.clear(typed)
+      await user.type(typed, '0000')
+      await user.click(screen.getByRole('button', { name: 'Jetzt' }))
+
+      expect(api.correctAttendanceTimesOfMany).not.toHaveBeenCalled()
+      expect(typed).toHaveValue(clock(NOW))
+      expect(screen.getByTestId('several-preview')).toHaveTextContent(`1 Person erhält Bis ${clock(NOW)}.`)
+      expect(screen.getByTestId('several-preview')).toHaveTextContent('Ausgelassen: Person 05 – nicht eingecheckt.')
+      api.correctAttendanceTimesOfMany.mockReturnValue(new Promise(() => {}))
+      await user.click(screen.getByTestId('wheel-ok'))
+      expect(api.correctAttendanceTimesOfMany).toHaveBeenCalledTimes(1)
+    })
+
+    it('the minute of the Ereignisbeginn, confirmed, is the Ereignisbeginn with its seconds; the count is the one the field opened with', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const start = '2027-01-01T17:26:37.000Z'
+      const late = '2027-01-01T18:10:00.000Z'
+      api.getEventCheckInList.mockResolvedValue({
+        personnel: [person(1, { checked_in: true, checked_in_at: start }), person(4, { checked_in: true, checked_in_at: late })],
+      })
+      renderWithIntl(<AppellView eventId={`ev-${++events}`} eventStart={start} eventEnd={null} />)
+      await screen.findByTestId('appell-list')
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      await user.click(screen.getByRole('button', { name: 'Alle Anwesenden' }))
+      await user.click(screen.getByRole('button', { name: 'Von setzen' }))
+      await screen.findByTestId('wheel-typed')
+      expect(screen.getByText('Von für 2 Personen')).toBeInTheDocument()
+
+      api.correctAttendanceTimesOfMany.mockReturnValue(new Promise(() => {}))
+      await user.click(screen.getByTestId('wheel-ok'))
+      // Person 1 stands there already and is not written; person 4 gets the exact instant.
+      expect(api.correctAttendanceTimesOfMany).toHaveBeenCalledWith(
+        expect.any(String),
+        [{ personnel_id: 'p-04', ...seen([{ checked_in_at: start, checked_out_at: null }]), expected: seen([{ checked_in_at: late, checked_out_at: null }]) }],
+        { origin: expect.any(String) },
+      )
+    })
   })
 })

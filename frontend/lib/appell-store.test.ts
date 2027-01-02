@@ -524,6 +524,27 @@ describe('the Appell on this device', () => {
     expect(server.stintsOf('Aebi')).toEqual(early)
   })
 
+  it('a step for several names who was left alone also when the list does not show them any more', async () => {
+    const { server, store, row, onPartial } = appell([person('Aebi', OPEN), person('Frey', OPEN)])
+    const seen = ['Aebi', 'Frey'].map(row)
+    const other = operator(server)
+    other.act('Frey', leave('18:40'))
+    await server.answer()
+    // Frey left the roster of this page meanwhile.
+    store.setList(server.list().filter((one) => one.id !== 'Frey'))
+
+    store.setMany(seen.map((person) => ({ seen: person, stints: [{ checked_in_at: at('16:00'), checked_out_at: null }] })))
+    await server.answer()
+    expect(onPartial).toHaveBeenCalledWith(named('Aebi'), named('Frey'))
+  })
+
+  it('a step for several waits for a guest who is on the way', async () => {
+    const { server, store, row } = appell([person('Aebi', OPEN)])
+    void store.addGuest('Gast')
+    expect(store.setMany([{ seen: row('Aebi'), stints: [{ checked_in_at: at('16:00'), checked_out_at: null }] }])).toBe(false)
+    expect(server.waiting()).toEqual(['guest Gast'])
+  })
+
   it('«Alle auschecken» takes its step from the server’s rows: somebody this list did not have is in it', async () => {
     const server = fakeServer([person('Aebi', OPEN), person('Neu', OPEN)])
     const page = operator(server)
