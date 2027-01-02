@@ -60,6 +60,11 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
   «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
   a card takes the new address at once. Additive migration, runs on boot.
+- **Every picker also lists the people who are not checked in.** Mannschaft on an Einsatz or an Auftrag, the Fahrer of
+  a vehicle, the Reko and the Reko handover show them in a group of their own, «Nicht eingecheckt», after the people
+  who are here; each tile says «wird eingecheckt». Picking one assigns them and checks them in from that minute, and
+  the toast says so: «… eingecheckt und zugewiesen». Releasing them later does not check them out. A Kennung shows
+  beside the name when an absent person has the same name. The person bar still shows only who is checked in.
 
 ### Fixed
 
