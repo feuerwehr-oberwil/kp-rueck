@@ -11,6 +11,7 @@ const api = vi.hoisted(() => ({
   correctAttendanceTimes: vi.fn(),
   correctAttendanceTimesOfMany: vi.fn(),
   checkOutPersonnelForEvent: vi.fn(),
+  checkInPersonnelForEvent: vi.fn(),
   createPersonnel: vi.fn(),
 }))
 const refreshOperations = vi.hoisted(() => vi.fn(async () => true))
@@ -124,6 +125,70 @@ describe('useAppell', () => {
     await act(async () => land({ personnel: [{ ...anna }] }))
     await waitFor(() => expect(result.current.rows).toHaveLength(1))
     expect(result.current.loading).toBe(false)
+  })
+
+  it('opened again before the last visit’s write settled: the new visit ends with the write', async () => {
+    const client = makeQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const gone = { ...anna, checked_in: false, checked_in_at: null }
+    api.getEventCheckInList.mockImplementation(async () => ({ personnel: [{ ...gone }] }))
+    const first = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    await waitFor(() => expect(first.result.current.rows).toHaveLength(1))
+    let land: (answer: unknown) => void = () => {}
+    api.checkInPersonnelForEvent.mockReturnValue(new Promise((resolve) => (land = resolve)))
+    act(() => void first.result.current.store.act(first.result.current.rows[0], { kind: 'in', at: START, fromStart: true }))
+    first.unmount()
+
+    // The new visit reads while the write is on its way: the roster without it.
+    const { result } = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    expect(result.current.rows[0].checked_in).toBe(false)
+
+    api.getEventCheckInList.mockImplementation(async () => ({ personnel: [{ ...anna }] }))
+    await act(async () => land({ ...anna, changed: true }))
+    await waitFor(() => expect(result.current.rows[0].checked_in).toBe(true))
+  })
+
+  it('the read after an outdated list fails: the page says so and can retry', async () => {
+    const client = makeQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    const first = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    await waitFor(() => expect(first.result.current.rows).toHaveLength(1))
+    const until = '2027-01-01T22:00:00.000Z'
+    api.correctAttendanceTimes.mockResolvedValue({ ...anna, planned_until: until, changed: true })
+    act(() => void first.result.current.store.act(first.result.current.rows[0], { kind: 'set', planned_until: until }))
+    await waitFor(() => expect(first.result.current.busy.size).toBe(0))
+    first.unmount()
+
+    api.getEventCheckInList.mockRejectedValue(new TypeError('Failed to fetch'))
+    const { result } = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    await waitFor(() => expect(result.current.failed).toBe(true), { timeout: 10_000 })
+    expect(result.current.loading).toBe(false)
+    expect(result.current.rows).toHaveLength(0)
+
+    api.getEventCheckInList.mockImplementation(async () => ({ personnel: [{ ...anna, planned_until: until }] }))
+    await act(() => result.current.reload())
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    expect(result.current.failed).toBe(false)
+  })
+
+  it('a read after an own write does not blank the roster, also when it fails', async () => {
+    const { client, result } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    const until = '2027-01-01T22:00:00.000Z'
+    api.correctAttendanceTimes.mockResolvedValue({ ...anna, planned_until: until, changed: true })
+    act(() => void result.current.store.act(result.current.rows[0], { kind: 'set', planned_until: until }))
+    await waitFor(() => expect(result.current.busy.size).toBe(0))
+
+    let fail: (error: unknown) => void = () => {}
+    api.getEventCheckInList.mockReturnValue(new Promise((_, reject) => (fail = reject)))
+    const reading = client.invalidateQueries()
+    expect(result.current).toMatchObject({ loading: false, failed: false })
+    expect(result.current.rows).toHaveLength(1)
+    fail(new TypeError('Failed to fetch'))
+    await act(() => reading.catch(() => {}))
+    expect(result.current).toMatchObject({ loading: false, failed: false })
+    expect(result.current.rows[0].planned_until).toBe(until)
   })
 
   it('⌘Z is the Appell’s only with a step to take back; else the app’s listener gets it', async () => {

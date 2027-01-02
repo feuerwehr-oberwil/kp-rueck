@@ -82,13 +82,18 @@ export function useAppell(eventId: string, eventStart: string | null, says: Appe
 
   // Every fetch, also one with an equal list, goes to the store of the page that shows now – if
   // no write moved since it was read. Else it is read again.
+  const [listed, setListed] = useState(false)
   useEffect(() => {
     if (!roster.data) return
-    if (roster.data.stamp === writeGeneration()) store.setList(roster.data.personnel)
-    else readAgain()
+    if (roster.data.stamp !== writeGeneration()) return readAgain()
+    store.setList(roster.data.personnel)
+    setListed(true)
   }, [store, roster.data, roster.dataUpdatedAt])
 
+  // Also the Appell's own list: a visit that opened before this one's last write settled read
+  // the roster without it, and the echo was skipped.
   const catchUp = useEffectEvent(() => {
+    readAgain()
     void queryClient.invalidateQueries({ predicate: queryKeys.eventRoster.byId(eventId) })
     void queryClient.invalidateQueries({ predicate: queryKeys.eventDiveraResponses.byId(eventId) })
     void refreshOperations()
@@ -129,9 +134,9 @@ export function useAppell(eventId: string, eventStart: string | null, says: Appe
   return {
     ...snapshot,
     store,
-    // No list yet, or one that a write outdated and that is read again.
-    loading: !roster.isError && (roster.data === undefined || (roster.isFetching && snapshot.rows.length === 0)),
-    failed: roster.isError && roster.data === undefined,
+    // Both say what this page's store has: once it took a list, a later read hides nothing.
+    loading: !listed && !roster.isError,
+    failed: !listed && roster.isError,
     reload: async () => void (await roster.refetch()),
   }
 }
