@@ -34,7 +34,6 @@ export const SAVED_TEXT_FIELDS = [
   "notes",
   "contact",
   "contactPhone",
-  "internalNotes",
   "nachbarhilfeNote",
   "amWartenNote",
 ] as const
@@ -49,7 +48,6 @@ export const SAVED_TEXT_API_FIELD = {
   notes: "description",
   contact: "contact",
   contactPhone: "contact_phone",
-  internalNotes: "internal_notes",
   nachbarhilfeNote: "nachbarhilfe_note",
   amWartenNote: "am_warten_note",
 } as const satisfies Record<SavedTextField, IncidentTextField>

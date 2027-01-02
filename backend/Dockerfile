@@ -24,14 +24,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # The app runs as this user: entrypoint.sh drops to it with gosu. It owns only what the app
-# writes: its home (the uv cache), /mnt/data (photos and snapshots – a mounted volume is chowned
+# writes: its home (the uv cache), /mnt/data (photos, map layers and snapshots – a mounted volume is chowned
 # again by entrypoint.sh) and /app/data (the photo directory while PHOTOS_DIR is unset).
 # Code and virtualenv below stay root's, so the app can read them and cannot change them.
 # No `chown -R` over /app: it rewrites every file, and the layer then holds a second copy of
 # the virtualenv and the code (223 MB of a 706 MB image, 04.12.2026).
 RUN groupadd -r appuser && useradd -r -g appuser -m appuser \
     && install -d -o appuser -g appuser \
-       /home/appuser/.cache /home/appuser/.cache/uv /mnt/data /mnt/data/photos /app/data
+       /home/appuser/.cache /home/appuser/.cache/uv /mnt/data /mnt/data/photos /mnt/data/map-layers /app/data
 
 # Copy dependency files
 COPY pyproject.toml uv.lock ./

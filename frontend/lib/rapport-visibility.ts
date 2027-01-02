@@ -12,6 +12,8 @@
  * four surfaces cannot drift apart.
  */
 
+import type { Operation } from "@/lib/contexts/operations/types"
+
 /** The working statuses — mirrors `DISPATCHED_STATUSES` in the backend service,
  *  `complete` deliberately included in neither. Used here for the optimistic
  *  case only: dragging a card into *Disponiert* has to reveal the rapport on
@@ -44,6 +46,7 @@ export function rapportApplies({
   status,
   hasReport,
   rekoNotRelevant,
+  frontWrites,
 }: {
   hasBeenDispatched?: boolean
   /** The card's current status — covers the optimistic move described above. */
@@ -52,9 +55,23 @@ export function rapportApplies({
   hasReport?: boolean
   /** The latest submitted Reko says «Kein Einsatz nötig». */
   rekoNotRelevant?: boolean
+  /** KP Front writes the Rapport of this Einsatz (the live link, docs/LIVE-LINK.md). */
+  frontWrites?: boolean
 }): boolean {
   if (hasReport) return true
+  if (frontWrites) return false
   if (rekoNotRelevant && status === "complete") return false
   if (hasBeenDispatched) return true
   return status !== undefined && isDispatchedStatus(status)
+}
+
+/** KP Front writes this card's Rapport, and none was started here. */
+export function rapportIsInFront(
+  operation: Pick<Operation, "kpFrontLink" | "hasSchadenplatzRapport" | "hasSchadenplatzRapportDraft">,
+): boolean {
+  return (
+    operation.kpFrontLink?.rapport_in_front === true &&
+    !operation.hasSchadenplatzRapport &&
+    !operation.hasSchadenplatzRapportDraft
+  )
 }

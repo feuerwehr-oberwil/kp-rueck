@@ -49,6 +49,7 @@ from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
 from .einsatz_resources import ResourceRow, leader_now, rows_now
 from .incident_leader import effective_leader_ids
+from .incident_notes import notes_text
 from .journal import open_pendenzen
 from .notification_params import danger_words, duration_hours_de
 from .pdf_report_service import logo_flowable, photo_grid
@@ -455,7 +456,7 @@ def _detail_rows(data: EventReportData, inc: Incident, home_city: str) -> list[t
         since = _dt_full(inc.pickup_requested_at) if inc.pickup_requested_at else "–"
         rows.append(("Abholung offen", f"seit {since}{note}"))
 
-    rows.append(("Interne Notizen", inc.internal_notes or "–"))
+    rows.append(("Notizen", notes_text(data.notes.get(inc.id, []), with_date=True) or "–"))
     rows.append(("Abgeschlossen", _dt_full(inc.completed_at)))
     return rows
 
@@ -481,10 +482,11 @@ def _detail_block(
     usable = A4[0] - 16 * mm
     rows: list[list[Any]] = [[Paragraph(escape(head), _DETAIL_HEAD), ""]]
     rows.extend(
-        [Paragraph(escape(label), _DETAIL_LABEL), Paragraph(escape(value), _DETAIL_VALUE)]
+        [Paragraph(escape(label), _DETAIL_LABEL), Paragraph(escape(value).replace("\n", "<br/>"), _DETAIL_VALUE)]
         for label, value in _detail_rows(data, inc, home_city)
     )
-    card = LongTable(rows, colWidths=[usable * 0.16, usable * 0.84], repeatRows=1)
+    # `splitInRow`: many Notizen make one row taller than a page, and it must run on overleaf.
+    card = LongTable(rows, colWidths=[usable * 0.16, usable * 0.84], repeatRows=1, splitInRow=1)
     card.setStyle(
         TableStyle(
             [

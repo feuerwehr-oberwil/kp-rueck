@@ -132,6 +132,9 @@ INCIDENT_AUDIT_ACTIONS: dict[str, str] = {
     # «Ändern» / × on the band «Neue Adresse» (services/new_address)
     "new_address_taken": "new_address_taken",
     "new_address_refused": "new_address_refused",
+    # The live link to KP Front: connected, and «Verbindung lösen» (services/kp_front_link)
+    "kp_front_linked": "kp_front_linked",
+    "kp_front_link_released": "kp_front_link_released",
 }
 
 #: Every audit action that is a journal fact (incident-scoped only).

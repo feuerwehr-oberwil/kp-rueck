@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { ApiVehiclePosition } from "@/lib/api-client"
 import { isLocatedIncident, type MapIncident } from "@/lib/map-incident"
-import { boxInside, fitTo, type LatLngPoint } from "@/lib/map-view"
+import { boxInside, fitTo, inView, VIEW_MARGIN, type ClientBox, type LatLngPoint } from "@/lib/map-view"
 import { focusOffset } from "@/lib/map-labels"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
 import { SELECTED_LABEL_ATTR } from "./incident-label"
@@ -67,9 +67,6 @@ export function useFitBoundsOnce(map: MlMap | null, incidents: MapIncident[], pa
 const MIN_FOCUS_ZOOM = 13
 export const MAX_FOCUS_ZOOM = 17
 
-/** The phone camera's margin around pin + card, inside the map's own chrome. */
-const FOCUS_MARGIN = 12
-
 /**
  * Pin + the selected label (its card on the board) as a box around the pin's anchor, px – read
  * from the rendered bubble, so the card's real width, side and height count, not a guess. Just
@@ -91,16 +88,19 @@ function selectedLabelBox(map: MlMap, lngLat: [number, number]) {
 }
 
 /**
- * Pan to the selected incident, KEEPING the operator's zoom. On the desktop the pin is centred; on
- * a phone (`compact`) the pin AND its card are – the pin lands left of centre so the card ends
- * inside the map, clear of the chrome (`focusOffset`, owner pick 6A).
+ * Bring the selected incident into view, KEEPING the operator's zoom. A pin in view stays where it
+ * is: the map moves only for one outside, or under the map's chrome. Then the desktop centres the
+ * pin; a phone (`compact`) the pin AND its card – the pin lands left of centre so the card ends
+ * inside the map, clear of the chrome (`focusOffset`).
  *
  * `quietId`: the Einsatz that came selected with the header link «Karte» or `G M`. It is selected
- * without a flight – the map keeps the view the operator left – until `trigger` asks for one.
+ * without a flight, in view or not – the map keeps the view the operator left – until `trigger`
+ * asks for one.
  *
- * `waitForTarget` (`/map`): a link can select the Einsatz before the Einsätze have loaded, so the
- * flight waits until it is on the map, and then happens once per selection and `trigger`. Without
- * it (the wall screen) a selection whose pin is not there leaves the camera where it is.
+ * `waitForTarget` (`/map`): a link can select the Einsatz before the Einsätze have loaded, so it
+ * waits until the Einsatz is on the map, and is then used up: once per selection and `trigger`,
+ * whether the map had to move or not. Without it (the wall screen) a selection whose pin is not
+ * there leaves the camera where it is.
  */
 export function usePanToSelected(
   map: MlMap | null,
@@ -109,6 +109,7 @@ export function usePanToSelected(
   trigger: number,
   compact: boolean,
   padding: FitPadding,
+  covers: () => ClientBox[],
   quietId: string | null = null,
   waitForTarget = false,
 ) {
@@ -123,31 +124,33 @@ export function usePanToSelected(
       ? focusOffset({
           width: map.getContainer().clientWidth,
           height: map.getContainer().clientHeight,
-          padding: padding(FOCUS_MARGIN),
+          padding: padding(VIEW_MARGIN),
           box: selectedLabelBox(map, center),
         })
       : undefined,
   )
 
+  const isInView = useEffectEvent((point: LatLngPoint) => map !== null && inView(map, point, covers()))
   // Read, not depended on: the page lets the quiet id go when the selection moves on, and that
   // alone must not fly the map.
   const staysQuiet = useEffectEvent(() => selectedIncidentId === quietId)
 
-  // Waited for, then not flown to again: the same Einsatz coming back under a status filter
+  // Waited for, then not moved to again: the same Einsatz coming back under a status filter
   // keeps the view.
   const targetOnMap = waitForTarget && incidents.some((inc) => inc.id === selectedIncidentId && isLocatedIncident(inc))
-  const flownFor = useRef<string | null>(null)
+  const shownFor = useRef<string | null>(null)
 
   useEffect(() => {
     if (!selectedIncidentId) {
-      flownFor.current = null
+      shownFor.current = null
       return
     }
-    const flight = `${selectedIncidentId}:${trigger}`
-    if (!map || staysQuiet() || (waitForTarget && flownFor.current === flight)) return
+    const request = `${selectedIncidentId}:${trigger}`
+    if (!map || staysQuiet() || (waitForTarget && shownFor.current === request)) return
     const incident = incidentsRef.current.find((inc) => inc.id === selectedIncidentId)
     if (!incident || !incident.location_lat || !incident.location_lng) return
-    flownFor.current = flight
+    shownFor.current = request
+    if (isInView([incident.location_lat, incident.location_lng])) return
 
     // This used to fly to 16 every time, so clicking down a list of incidents zoomed in, out, in
     // again — the operator set a working scale and every click threw it away. The zoom is only

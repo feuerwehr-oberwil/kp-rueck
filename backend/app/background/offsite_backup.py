@@ -74,7 +74,8 @@ async def named_photos(db: AsyncConnection) -> set[str]:
             "SELECT incident_id || '/' || jsonb_array_elements_text(photos_json) FROM reko_reports "
             "WHERE jsonb_typeof(photos_json) = 'array' UNION "
             "SELECT incident_id || '/' || jsonb_array_elements_text(photos_json) FROM schadenplatz_reports "
-            "WHERE jsonb_typeof(photos_json) = 'array'"
+            "WHERE jsonb_typeof(photos_json) = 'array' UNION "
+            "SELECT incident_id || '/' || photo_id || '.jpg' FROM kp_front_photos"
         )
     )
     return set(rows.scalars())

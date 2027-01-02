@@ -74,7 +74,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
       .filter((name) => name !== 'constructor' && !INTERNAL.has(name))
       .sort()
     expect(names).toEqual([
-    'addStopsToGroup', 'answerNewAddress', 'appendJournal', 'applyRapportMaterialDecisions', 'archiveEvent',
+    'addStopsToGroup', 'answerKpFrontLink', 'answerNewAddress', 'appendJournal', 'applyRapportMaterialDecisions', 'archiveEvent',
     'archiveMaterialResource', 'archiveVehicle', 'assignGroupResource', 'assignRekoPersonnel',
     'assignResource', 'assignSpecialFunction', 'attachEmergencyToEvent', 'bulkAttachEmergencies',
     'checkInByPoster', 'checkInGuest', 'checkInPersonnel', 'checkInPersonnelForEvent', 'checkOutAllPersonnel', 'checkOutPersonnel',
@@ -101,7 +101,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getFeldRapport', 'getFieldRequests', 'getGpsSimulations',
     'getIncident', 'getIncidentGroups', 'getIncidentParticipants',
     'getIncidentRapport', 'getIncidentRekoReports', 'getIncidentTimeline',
-    'getIntakeContext', 'getIntegrations', 'getJournal', 'getKpFrontPreview',
+    'getIntakeContext', 'getIntegrations', 'getJournal', 'getKpFrontPreview', 'getMapLayerData', 'getMapLayers',
     'getMaterialGroups', 'getNotificationSettings', 'getNotifications', 'getOpenPendenzen',
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
@@ -166,6 +166,8 @@ const rows: Row[] = [
   ['setRekoArrived(now)', () => apiClient.setRekoArrived('i1'), 'POST', '/api/incidents/i1/reko-arrived', {}],
   ['setRekoArrived(clear)', () => apiClient.setRekoArrived('i1', null), 'POST', '/api/incidents/i1/reko-arrived', { arrived_at: null }],
   ['getKpFrontPreview', () => apiClient.getKpFrontPreview('i1'), 'GET', '/api/incidents/i1/kp-front'],
+  ['getMapLayers', () => apiClient.getMapLayers(), 'GET', '/api/map-layers/'],
+  ['getMapLayerData', () => apiClient.getMapLayerData('a b'), 'GET', '/api/map-layers/a%20b/data'],
   ['handOverToKpFront', () => apiClient.handOverToKpFront('i1', 'fp'), 'POST', '/api/incidents/i1/kp-front', { fingerprint: 'fp' }],
   ['markKpFrontRadio', () => apiClient.markKpFrontRadio('i1', 'fp'), 'POST', '/api/incidents/i1/kp-front/radio', { fingerprint: 'fp' }],
   ['clearKpFrontRadio', () => apiClient.clearKpFrontRadio('i1'), 'DELETE', '/api/incidents/i1/kp-front/radio'],
@@ -243,7 +245,8 @@ const rows: Row[] = [
   ['mergeReport', () => apiClient.mergeReport('i1', { title: 'Keller' } as never), 'POST', '/api/incidents/merge-report', { target_id: 'i1', incident: { title: 'Keller' } }],
   ['mergeIncidentInto', () => apiClient.mergeIncidentInto('i2', 'i1'), 'POST', '/api/incidents/i2/merge', { target_id: 'i1' }],
   ['unmergeIncident', () => apiClient.unmergeIncident('i2'), 'POST', '/api/incidents/i2/unmerge'],
-  ['answerNewAddress', () => apiClient.answerNewAddress('i2', 'Teststrasse 82', true), 'POST', '/api/incidents/i2/new-address', { address: 'Teststrasse 82', take: true }],
+  ['answerNewAddress', () => apiClient.answerNewAddress('i2', { address: 'Teststrasse 82', rev: 'r1' }, true), 'POST', '/api/incidents/i2/new-address', { address: 'Teststrasse 82', rev: 'r1', take: true }],
+  ['answerKpFrontLink', () => apiClient.answerKpFrontLink('i2', { front_id: 'f1', action: 'connect' }), 'POST', '/api/incidents/i2/kp-front/link', { front_id: 'f1', action: 'connect' }],
   ['dismissDuplicate', () => apiClient.dismissDuplicate('i2'), 'POST', '/api/incidents/i2/not-duplicate'],
   ['transferAssignments(undo)', () => apiClient.transferAssignments('i2', 'i1', ['a1']), 'POST', '/api/incidents/i2/transfer', { target_incident_id: 'i1', assignment_ids: ['a1'] }],
   ['transferAssignments(exclusive)', () => apiClient.transferAssignments('i1', 'i2', ['a1'], { exclusive: true }), 'POST', '/api/incidents/i1/transfer', { target_incident_id: 'i2', assignment_ids: ['a1'], exclusive: true }],

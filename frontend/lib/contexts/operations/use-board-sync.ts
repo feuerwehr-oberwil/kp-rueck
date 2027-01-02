@@ -609,6 +609,10 @@ export function useBoardSync(input: BoardSyncInput) {
       }
       reloadParts('assignment_update', update)
     })
+    // A Verlauf line that names an Einsatz is a Notiz on its card; any other line is not the board's.
+    const unsubscribeNotes = wsClient.on('journal_update', (update) => {
+      if (update.data.incident_id) reloadParts('journal_update', update)
+    })
     const unsubscribeAssignmentsTransferred = wsClient.on('assignments_transferred', () => {
       reloadParts('assignments_transferred')
     })
@@ -784,6 +788,7 @@ export function useBoardSync(input: BoardSyncInput) {
       unsubscribeReloads.forEach((unsubscribe) => unsubscribe())
       unsubscribeAssignmentUpdate()
       unsubscribeAssignmentsTransferred()
+      unsubscribeNotes()
       unsubscribeDemoReset()
       statusUnsubscribe()
       stopPolling()

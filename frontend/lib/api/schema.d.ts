@@ -280,6 +280,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alarms/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow Kp Front
+         * @description The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.
+         *
+         *     A repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version
+         *     without the link, so KP Front asks again much later. The secret is the link's own, in the header
+         *     only: the alarm secret makes alarms and never changes an Einsatz.
+         */
+        post: operations["follow_kp_front_api_alarms_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alarms/link/{incident_id}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Link Photo
+         * @description One photo a connected card names in its state, for KP Front. Any other one is a 404.
+         */
+        get: operations["read_link_photo_api_alarms_link__incident_id__photos__photo_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -1433,8 +1477,8 @@ export interface paths {
         put?: never;
         /**
          * Append Journal Line
-         * @description A manual line — something that happened and belongs to no card, or one that the
-         *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         * @description A manual line — something that happened and belongs to no card, or a Notiz of one
+         *     Einsatz (`incident_id`, `services/incident_notes.py`). Idempotent on `client_id`.
          *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
          *     `event_archived_no_new`; a plain line stays allowed.
          */
@@ -2394,6 +2438,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/incidents/{incident_id}/kp-front/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer Kp Front Link
+         * @description One tap on the live link's block: connect or not, which Einsatz counts, release, the end in KP Front.
+         */
+        post: operations["answer_kp_front_link_api_incidents__incident_id__kp_front_link_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/incidents/{incident_id}/kp-front": {
         parameters: {
             query?: never;
@@ -3111,6 +3175,107 @@ export interface paths {
          * @description «Text ändern» (editor only). 404 when it is gone.
          */
         patch: operations["update_closure_api_closures__closure_id__patch"];
+        trace?: never;
+    };
+    "/api/map-layers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Map Layers
+         * @description The layers this board may show, in KP Front's order. Pipes and hydrants are missing while the station's
+         *     switch is off.
+         */
+        get: operations["list_map_layers_api_map_layers__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/{layer_id}/data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Map Layer Data
+         * @description One utility layer as GeoJSON, geometry only. The first reader of a version waits for KP Front.
+         */
+        get: operations["get_map_layer_data_api_map_layers__layer_id__data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/own-map/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Own Map
+         * @description Whether this server holds its own copy of the swisstopo base map and aerial photo (open).
+         */
+        get: operations["get_own_map_api_map_layers_own_map__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/own-map/{kind}/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Own Map Tile
+         * @description One tile of the own copy: a vector tile (`base`) or a JPEG (`photo`). Open.
+         */
+        get: operations["get_own_map_tile_api_map_layers_own_map__kind___z___x___y__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map-layers/{layer_id}/tiles/{z}/{x}/{y}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Map Layer Tile
+         * @description One picture tile of a flood layer, handed through from the Kanton's map service.
+         */
+        get: operations["get_map_layer_tile_api_map_layers__layer_id__tiles__z___x___y__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/personnel/": {
@@ -6638,6 +6803,24 @@ export interface components {
              */
             only_unassigned?: boolean;
         };
+        /**
+         * Address
+         * @description The text and the position. "" without a position: there is none.
+         */
+        Address: {
+            /** Address */
+            address: string;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /**
+             * Rough
+             * @default false
+             */
+            rough?: boolean;
+            mark?: components["schemas"]["Mark"];
+        };
         /** AddressSuggestion */
         AddressSuggestion: {
             /** Id */
@@ -6719,6 +6902,16 @@ export interface components {
             upstream_id?: string | null;
         };
         /**
+         * AlarmRef
+         * @description An alarm both apps may know: its sender and the sender's id.
+         */
+        AlarmRef: {
+            /** Source */
+            source: string;
+            /** Id */
+            id: string;
+        };
+        /**
          * AlarmWebhookSecret
          * @description The shared secret for POST /api/alarms, handed back to an admin who asked for it.
          *
@@ -6736,6 +6929,30 @@ export interface components {
             source: "env" | "database";
             /** Configured */
             configured: boolean;
+        };
+        /** Answer */
+        Answer: {
+            /** Steps */
+            steps?: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "linked" | "unknown" | "waiting" | "paused" | "apart";
+            /** Incident */
+            incident?: string | null;
+            /** Number */
+            number?: number | null;
+            /**
+             * Have
+             * @default 0
+             */
+            have?: number;
+            /**
+             * Digest
+             * @default
+             */
+            digest?: string;
         };
         /**
          * AssignRekoPersonnelRequest
@@ -7591,6 +7808,28 @@ export interface components {
             /** Consent */
             consent: string;
         };
+        /**
+         * Contact
+         * @description Who called or is the Kontaktperson, and the number: one value, never two.
+         */
+        Contact: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone?: string;
+            /**
+             * None
+             * @default false
+             */
+            none?: boolean;
+            mark?: components["schemas"]["Mark"];
+        };
         /** CostSnapshotEntry */
         CostSnapshotEntry: {
             /** Kind */
@@ -8348,11 +8587,39 @@ export interface components {
             /** Is Active */
             is_active: boolean;
         };
+        /** Envelope */
+        Envelope: {
+            /** Steps */
+            steps?: string[];
+            /**
+             * Sender
+             * @enum {string}
+             */
+            sender: "kp-front" | "kp-rueck";
+            /** Incident */
+            incident: string | null;
+            /** Peer */
+            peer?: string | null;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+            /**
+             * Digest
+             * @default
+             */
+            digest?: string;
+            state?: components["schemas"]["State"] | null;
+            place?: components["schemas"]["Place"] | null;
+            /** Alarms */
+            alarms?: components["schemas"]["AlarmRef"][];
+        };
         /**
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "guest_check_in_needs_event" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "guest_check_in_needs_event" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "kp_front_link_changed" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -8805,6 +9072,11 @@ export interface components {
             /** Contact Phone */
             contact_phone?: string | null;
             /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
              * Crew
              * @default []
              */
@@ -8852,6 +9124,11 @@ export interface components {
              * @default false
              */
             has_been_dispatched?: boolean;
+            /**
+             * Rapport In Front
+             * @default false
+             */
+            rapport_in_front?: boolean;
             /** Arrived At */
             arrived_at?: string | null;
             /**
@@ -9789,6 +10066,85 @@ export interface components {
             trigger: components["schemas"]["FireHubTrigger"];
         };
         /**
+         * FrontContact
+         * @description KP Front's contact, while the card has another one. Empty: it was deleted there.
+         */
+        FrontContact: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Phone
+             * @default
+             */
+            phone?: string;
+            /**
+             * None
+             * @default false
+             */
+            none?: boolean;
+            /** At */
+            at?: string | null;
+            /**
+             * Ask
+             * @default true
+             */
+            ask?: boolean;
+            /** Rev */
+            rev: string;
+        };
+        /**
+         * FrontElsewhere
+         * @description Somebody who is present in KP Front and assigned somewhere else here.
+         */
+        FrontElsewhere: {
+            /**
+             * Personnel Id
+             * Format: uuid
+             */
+            personnel_id: string;
+            /** Name */
+            name: string;
+            /** Since */
+            since?: string | null;
+            /**
+             * Holder Id
+             * Format: uuid
+             */
+            holder_id: string;
+            /** Holder */
+            holder: string;
+            /** Stay */
+            stay: number;
+        };
+        /** FrontPerson */
+        FrontPerson: {
+            /** Name */
+            name: string;
+            /**
+             * Leads
+             * @default false
+             */
+            leads?: boolean;
+        };
+        /**
+         * FrontPhoto
+         * @description A photo from KP Front, read like any other at `/api/photos/{incident_id}/{filename}`.
+         */
+        FrontPhoto: {
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Filename */
+            filename: string;
+            /** At */
+            at?: string | null;
+        };
+        /**
          * GaugeOut
          * @description The one configured BAFU river gauge (block 35 B). Fields are None until a reading came in.
          */
@@ -10068,8 +10424,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10211,6 +10565,34 @@ export interface components {
             notes?: string | null;
         };
         /**
+         * IncidentNote
+         * @description One Notiz of an Einsatz: a manual line of the Verlauf that is linked to it, in its
+         *     newest wording (`services/incident_notes.py`).
+         */
+        IncidentNote: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author?: string | null;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected?: boolean;
+            /** Origin */
+            origin?: ("taken_over" | "alarm" | "field" | "merge") | null;
+        };
+        /**
          * IncidentParticipant
          * @description One resource that was on an incident at some point — the "Beteiligt" roll-up.
          *
@@ -10307,8 +10689,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10439,6 +10819,8 @@ export interface components {
             kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
             /** Kp Front Radio At */
             kp_front_radio_at?: string | null;
+            kp_front_link?: components["schemas"]["KpFrontLinkView"] | null;
+            kp_front_question?: components["schemas"]["KpFrontLinkView"] | null;
             /**
              * Field Requests
              * @default []
@@ -10456,6 +10838,18 @@ export interface components {
             new_address?: string | null;
             /** New Address Display */
             new_address_display?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
+             * New Address Pin
+             * @default false
+             */
+            new_address_pin?: boolean;
+            /** New Address Rev */
+            new_address_rev?: string | null;
             /**
              * From Real Alarm
              * @description This incident came from a genuine dispatch alarm, not a simulated drill one.
@@ -10481,7 +10875,7 @@ export interface components {
          *                       operator typing what came over the radio)
          *     - kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,
          *                       going the OTHER way — sweep 27 §P3.2)
-         *     - journal       → journal_kind ('field' | 'reko'), journal_data (the journal row's
+         *     - journal       → journal_kind ('field' | 'reko' | 'manual' for a Notiz), journal_data (the journal row's
          *                       `data`: `type` + `source` for a field fact, `relevant` for a
          *                       Reko report), message (its text), actor_name (who reported it).
          *                       A fact a notification announced (`services/journal`).
@@ -10555,9 +10949,7 @@ export interface components {
          * @description Schema for updating incident: the create rules (`IncidentFields`), every field optional.
          *
          *     The free-text fields, the coordinates, `group_id` and the two move fields may be sent
-         *     as null; the other columns cannot be emptied. `internal_notes` carries no length cap:
-         *     merges and `/feld` append to it on the server, so a note may already be past any
-         *     limit a form would set.
+         *     as null; the other columns cannot be emptied.
          */
         IncidentUpdate: {
             /** Title */
@@ -10579,8 +10971,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /** Nachbarhilfe */
             nachbarhilfe?: boolean;
             /** Nachbarhilfe Note */
@@ -10631,8 +11021,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10763,6 +11151,8 @@ export interface components {
             kp_front_status?: ("same" | "changed" | "unconfirmed" | "correction_unconfirmed" | "unknown" | "radio") | null;
             /** Kp Front Radio At */
             kp_front_radio_at?: string | null;
+            kp_front_link?: components["schemas"]["KpFrontLinkView"] | null;
+            kp_front_question?: components["schemas"]["KpFrontLinkView"] | null;
             /**
              * Field Requests
              * @default []
@@ -10780,6 +11170,18 @@ export interface components {
             new_address?: string | null;
             /** New Address Display */
             new_address_display?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
+             * New Address Pin
+             * @default false
+             */
+            new_address_pin?: boolean;
+            /** New Address Rev */
+            new_address_rev?: string | null;
             /**
              * Kept Elsewhere
              * @default []
@@ -10829,9 +11231,9 @@ export interface components {
          *     untouched.
          *
          *     ``internal_notes`` is the one exception to "the field is the value": it is
-         *     *appended* to «Notizen» rather than assigned (see ``append_reporter_note``),
-         *     because that column is shared with the operator and the read half does not
-         *     hand it back.
+         *     written as a new Notiz of the Einsatz (``services/incident_notes.add_note``),
+         *     because the Notizen are the operator's too and the read half does not hand
+         *     them back.
          *
          *     The validators are ``PublicIncidentCreate``'s, not ``FeldIncidentUpdate``'s:
          *     this is the same login-less door the create path is, so the same 2000-char
@@ -11193,6 +11595,95 @@ export interface components {
             corrected?: boolean;
         };
         /**
+         * KpFrontLinkView
+         * @description What the card shows of its link to KP Front.
+         */
+        KpFrontLinkView: {
+            /**
+             * Front Id
+             * Format: uuid
+             */
+            front_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "linked" | "same" | "which" | "released";
+            /** Title */
+            title?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** As Of */
+            as_of?: string | null;
+            /**
+             * Silent
+             * @default false
+             */
+            silent?: boolean;
+            /** Leader Name */
+            leader_name?: string | null;
+            /** On Site Since */
+            on_site_since?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /**
+             * Rapport In Front
+             * @default false
+             */
+            rapport_in_front?: boolean;
+            /** Rapport Open */
+            rapport_open?: number | null;
+            /**
+             * Rapport Done
+             * @default false
+             */
+            rapport_done?: boolean;
+            /**
+             * Offer Own Rapport
+             * @default false
+             */
+            offer_own_rapport?: boolean;
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Ask End
+             * @default false
+             */
+            ask_end?: boolean;
+            /**
+             * Open There
+             * @default false
+             */
+            open_there?: boolean;
+            /** Present */
+            present?: components["schemas"]["FrontPerson"][];
+            /** Elsewhere */
+            elsewhere?: components["schemas"]["FrontElsewhere"][];
+            /** Photos */
+            photos?: components["schemas"]["FrontPhoto"][];
+            /**
+             * Contact From Front
+             * @default false
+             */
+            contact_from_front?: boolean;
+            /** Contact From Front At */
+            contact_from_front_at?: string | null;
+            /**
+             * Contact None
+             * @default false
+             */
+            contact_none?: boolean;
+            contact_question?: components["schemas"]["FrontContact"] | null;
+            /** Address Differs */
+            address_differs?: string | null;
+            /** Address Rev */
+            address_rev?: string | null;
+            /** Pin Differs M */
+            pin_differs_m?: number | null;
+        };
+        /**
          * KpFrontPreview
          * @description What the confirm shows, and the fingerprint the send carries back (`hand_over`).
          */
@@ -11231,6 +11722,37 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
+        /**
+         * LinkAnswer
+         * @description One tap on the card.
+         */
+        LinkAnswer: {
+            /**
+             * Front Id
+             * Format: uuid
+             */
+            front_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "connect" | "decline" | "count" | "release" | "reconnect" | "keep_open" | "close" | "own_rapport" | "contact" | "address" | "person";
+            /** Closed At */
+            closed_at?: string | null;
+            /**
+             * Take
+             * @default false
+             */
+            take?: boolean;
+            /** Rev */
+            rev?: string | null;
+            /** Personnel Id */
+            personnel_id?: string | null;
+            /** Holder Id */
+            holder_id?: string | null;
+            /** Stay */
+            stay?: number | null;
+        };
         /** LogoutResponse */
         LogoutResponse: {
             /** Message */
@@ -11261,6 +11783,62 @@ export interface components {
             longitude?: number | null;
             /** Address */
             address?: string | null;
+        };
+        /** MapLayerOut */
+        MapLayerOut: {
+            /** Id */
+            id: string;
+            /** Group */
+            group: string;
+            /** Label */
+            label: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "point" | "line" | "raster";
+            /** Symbol */
+            symbol: string | null;
+            /** Color */
+            color: string | null;
+            /** Night Color */
+            night_color: string | null;
+            /** Opacity */
+            opacity: number | null;
+            /** Max Zoom */
+            max_zoom: number | null;
+            /** Attribution */
+            attribution: string | null;
+            /** Storm */
+            storm: boolean;
+            /** Version */
+            version: number | null;
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /** MapLayersOut */
+        MapLayersOut: {
+            /** Configured */
+            configured: boolean;
+            /** Reachable */
+            reachable: boolean;
+            /** Known */
+            known: boolean;
+            /** Layers */
+            layers: components["schemas"]["MapLayerOut"][];
+        };
+        /**
+         * Mark
+         * @description Which edits of something both may write a value knows, in either app. Ids and no counters: an app
+         *     that was restored from a backup, and typed in since, does not seem to know what it lost.
+         */
+        Mark: {
+            /** Edits */
+            edits?: string[];
+            /** Kept */
+            kept?: string[] | null;
+            /** When */
+            when?: string | null;
         };
         /**
          * Material
@@ -11644,11 +12222,13 @@ export interface components {
         /**
          * NewAddressAnswer
          * @description «Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board
-         *     showed: an answer to another one is refused (409 `new_address_changed`).
+         *     showed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`).
          */
         NewAddressAnswer: {
             /** Address */
             address: string;
+            /** Rev */
+            rev?: string | null;
             /** Take */
             take: boolean;
         };
@@ -11928,6 +12508,52 @@ export interface components {
              */
             created_at: string;
         };
+        /** OwnMapCopyOut */
+        OwnMapCopyOut: {
+            /** Version */
+            version: string;
+            /** Bounds */
+            bounds: [
+                number,
+                number,
+                number,
+                number
+            ];
+            /** Min Zoom */
+            min_zoom: number;
+            /** Max Zoom */
+            max_zoom: number;
+        };
+        /**
+         * OwnMapOut
+         * @description This server's own copies of the swisstopo map; None without one.
+         */
+        OwnMapOut: {
+            base: components["schemas"]["OwnMapCopyOut"] | null;
+            photo: components["schemas"]["OwnMapCopyOut"] | null;
+        };
+        /**
+         * Person
+         * @description A person, by the ids external systems gave them («divera:123»), and the name to show.
+         */
+        Person: {
+            /** Name */
+            name: string;
+            /** Ids */
+            ids?: string[];
+            /** Since */
+            since?: string | null;
+            /**
+             * Stay
+             * @default 1
+             */
+            stay?: number;
+            /**
+             * Ref
+             * @default
+             */
+            ref?: string;
+        };
         /**
          * Personnel
          * @description Full personnel schema with database fields.
@@ -12166,6 +12792,38 @@ export interface components {
             status?: "available" | "unavailable";
             /** Tags */
             tags?: string[] | null;
+        };
+        /**
+         * Photo
+         * @description A photo taken in the sender's app, by the sender's id. Never one it got from the receiver.
+         */
+        Photo: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** At */
+            at?: string | null;
+        };
+        /**
+         * Place
+         * @description What an Einsatz without a certain partner is compared by.
+         */
+        Place: {
+            /** Title */
+            title: string;
+            /** Address */
+            address?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
         };
         /**
          * PlannedAssignmentCreate
@@ -12507,7 +13165,8 @@ export interface components {
          *     The two free-text columns are NOT interchangeable, and the form's two text
          *     fields land in them the way the board reads them: ``description`` is what the
          *     board labels «Meldung» — what the caller said the thing IS — and
-         *     ``internal_notes`` is «Notizen», the extra hints that came with the call.
+         *     ``internal_notes`` is «Weitere Hinweise», the extra hints that came with the call: it
+         *     becomes the first Notiz of the Einsatz (``services/incident_notes.py``).
          *     Before this, the form's Meldung went into ``title``, which the board only ever
          *     shows as a fallback for a missing address, so the one sentence the caller
          *     actually gave was invisible on a card that had an address.
@@ -13414,6 +14073,21 @@ export interface components {
             /** Incident Ids */
             incident_ids: string[];
         };
+        /** Report */
+        Report: {
+            /**
+             * Summary
+             * @default
+             */
+            summary?: string;
+            /** Open */
+            open?: number | null;
+            /**
+             * Done
+             * @default false
+             */
+            done?: boolean;
+        };
         /** ResolveIn */
         ResolveIn: {
             /**
@@ -14163,6 +14837,28 @@ export interface components {
             detached?: components["schemas"]["StandbyDetached"][] | null;
             /** Leads */
             leads: components["schemas"]["StandbyLead"][];
+        };
+        /**
+         * State
+         * @description The parts one app says about its Einsatz. None: it does not say.
+         */
+        State: {
+            /** Number */
+            number?: number | null;
+            /** Closed At */
+            closed_at?: string | null;
+            leader?: components["schemas"]["Person"] | null;
+            /** On Site Since */
+            on_site_since?: string | null;
+            report?: components["schemas"]["Report"] | null;
+            address?: components["schemas"]["Address"] | null;
+            contact?: components["schemas"]["Contact"] | null;
+            /** People */
+            people?: components["schemas"]["Person"][] | null;
+            /** Vehicles */
+            vehicles?: string[] | null;
+            /** Photos */
+            photos?: components["schemas"]["Photo"][] | null;
         };
         /**
          * StationDeviceCreate
@@ -15010,7 +15706,7 @@ export interface components {
          *     The situation — where, what, how urgent, how far along — and nothing about
          *     the person who reported it. See the module docstring for the full omission
          *     list; the two that the audit found rendered are `contact`/`contact_phone`
-         *     (the Melder block) and `internal_notes` (the detail dialog).
+         *     (the Melder block) and the Notizen (the detail dialog).
          */
         ViewerIncident: {
             /**
@@ -15036,6 +15732,11 @@ export interface components {
             location_display?: string | null;
             /** New Address Display */
             new_address_display?: string | null;
+            /**
+             * New Address Pin
+             * @default false
+             */
+            new_address_pin?: boolean;
             /** Location Lat */
             location_lat?: string | null;
             /** Location Lng */
@@ -15968,6 +16669,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    follow_kp_front_api_alarms_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Envelope"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Answer"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The link's secret is missing or wrong. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The live link is off here. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
+                };
+            };
+        };
+    };
+    read_link_photo_api_alarms_link__incident_id__photos__photo_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description The part or parts of the photo that `Range` asked for. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "multipart/byteranges": string;
+                };
+            };
+            /** @description An id is not valid. Or `Range` cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The link's secret is missing or wrong. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The link is off, or the card does not name this photo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The photo has no such part. */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Too many requests from this address. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimited"];
                 };
             };
         };
@@ -19173,7 +20040,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Ereignis is archived, or the client id belongs to another entry. */
+            /** @description The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22154,6 +23021,95 @@ export interface operations {
             };
         };
     };
+    answer_kp_front_link_api_incidents__incident_id__kp_front_link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. A standby mirror is look-only until it leads an Ereignis. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Einsatz does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description Another board answered differently, or KP Front changed it since. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
     kp_front_preview_api_incidents__incident_id__kp_front_get: {
         parameters: {
             query?: never;
@@ -24910,6 +25866,264 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    list_map_layers_api_map_layers__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapLayersOut"];
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_map_layer_data_api_map_layers__layer_id__data_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-none-match"?: string | null;
+                "accept-encoding"?: string;
+            };
+            path: {
+                layer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        type: "FeatureCollection";
+                        /** @description The copy's own version; older than the list's while KP Front is away. */
+                        version: number;
+                        /** Format: date-time */
+                        updated_at: string;
+                        features: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            /** @description The browser's copy is current. */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The station's switch is off. No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The layer does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The source does not answer and there is no copy. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_own_map_api_map_layers_own_map__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnMapOut"];
+                };
+            };
+        };
+    };
+    get_own_map_tile_api_map_layers_own_map__kind___z___x___y__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "base" | "photo";
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description The copy does not hold this tile. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+        };
+    };
+    get_map_layer_tile_api_map_layers__layer_id__tiles__z___x___y__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                layer_id: string;
+                z: number;
+                x: number;
+                y: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                };
+            };
+            /** @description Not signed in, or the session has ended. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No administrator allowed the account yet, or it reads only and the Ereignis is archived. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description No such tile. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"] | components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The Kanton's map service does not answer, or the layer is not known. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
         };
@@ -32176,7 +33390,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The setting has a route of its own. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
+            /** @description The setting has a route of its own, or only an admin changes it. No administrator allowed the account yet, or it reads only and the Ereignis is archived. The account may only read. The public demo does not change station data. A standby mirror is look-only until it leads an Ereignis. */
             403: {
                 headers: {
                     [name: string]: unknown;

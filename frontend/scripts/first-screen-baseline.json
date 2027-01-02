@@ -1,7 +1,7 @@
 {
   "budgetPercent": 5,
   "gzipBytes": {
-    "/": 584841,
+    "/": 614314,
     "/admin/audit": 411626,
     "/admin/import": 411630,
     "/alarm": 467544,
@@ -15,7 +15,7 @@
     "/display/status": 466944,
     "/divera-pool": 427339,
     "/events": 450585,
-    "/feld": 469445,
+    "/feld": 493004,
     "/help": 481840,
     "/login": 434833,
     "/map": 528084,

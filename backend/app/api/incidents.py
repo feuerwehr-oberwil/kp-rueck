@@ -38,7 +38,8 @@ from ..crud.locking import lock_incident, lock_incident_with_group, lock_pair
 from ..crud.repeats import already_sent
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
-from ..services import duplicates, incident_display, incident_history, kp_front_handoff, new_address
+from ..schemas.kp_front_link import LinkAnswer
+from ..services import duplicates, incident_display, incident_history, kp_front_handoff, kp_front_link, new_address
 from ..services.audit import log_action
 from ..services.board_cards import board_response, broadcast_repointed
 from ..services.rapport_rows import STATUS_LABELS
@@ -251,6 +252,14 @@ async def get_sync_version(
         *_count_and_latest(models.Setting.updated_at),
         *_count_and_latest(models.EventAttendance.updated_at, models.EventAttendance.event_id == event_id),
         *_count_and_latest(models.EventSpecialFunction.assigned_at, models.EventSpecialFunction.event_id == event_id),
+        # «Notizen» on the cards: a hand-written Verlauf line on an Einsatz, and its correction,
+        # touch no incident row.
+        *_count_and_latest(
+            models.JournalEntry.created_at,
+            models.JournalEntry.event_id == event_id,
+            models.JournalEntry.kind == "manual",
+            models.JournalEntry.incident_id.is_not(None),
+        ),
         # An archive or restore (mock pick 14): the polling board reads the Ereignis again.
         select(models.Event.archived_at).where(models.Event.id == event_id).scalar_subquery(),
     ]
@@ -1531,6 +1540,25 @@ async def answer_new_address(
     if incident is None or incident.deleted_at is not None:
         raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
     await new_address.answer(db, incident, reply, user=current_user, request=request)
+    return await board_response(db, incident)
+
+
+@router.post(
+    "/{incident_id}/kp-front/link",
+    response_model=schemas.IncidentResponse,
+    responses=refusals({404: NO_INCIDENT, 409: "Another board answered differently, or KP Front changed it since."}),
+)
+async def answer_kp_front_link(
+    incident_id: uuid.UUID,
+    reply: LinkAnswer,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: CurrentEditor,
+) -> schemas.IncidentResponse:
+    """One tap on the live link's block: connect or not, which Einsatz counts, release, the end in KP Front."""
+    incident = await kp_front_link.answer(db, incident_id, reply, user=current_user, request=request)
+    if incident is None:
+        raise CodedHTTPException(404, ErrorCode.INCIDENT_NOT_FOUND, ErrorMessages.INCIDENT_NOT_FOUND)
     return await board_response(db, incident)
 
 

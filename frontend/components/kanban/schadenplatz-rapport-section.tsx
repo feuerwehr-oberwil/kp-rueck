@@ -42,6 +42,8 @@ interface SchadenplatzRapportSectionProps {
    *  an empty form nobody can fill in meaningfully. Computed by the caller
    *  through `rapportApplies`, which never hides an already-filed rapport. */
   applies?: boolean
+  /** …because KP Front writes it (`rapportIsInFront`): the sentence then says so. */
+  inFront?: boolean
   /** The material assignments the board still has open here (`operation.materialAssignments`):
    *  tells a unit still «vor Ort» from one collected since. */
   activeAssignmentIds?: readonly string[]
@@ -55,6 +57,7 @@ export function SchadenplatzRapportSection({
   canEdit = true,
   hasRapport = false,
   applies = true,
+  inFront = false,
   boxed = true,
   activeAssignmentIds,
   autoFocusKurzbericht,
@@ -115,7 +118,7 @@ export function SchadenplatzRapportSection({
         icon={<FileText className="h-3.5 w-3.5 shrink-0" />}
         action={
           <span className="text-xs text-muted-foreground">
-            {!applies ? t('stateNotDispatched') : filed ? t('stateSubmitted') : t('stateMissing')}
+            {inFront ? t('stateInFront') : !applies ? t('stateNotDispatched') : filed ? t('stateSubmitted') : t('stateMissing')}
           </span>
         }
       >
@@ -131,7 +134,7 @@ export function SchadenplatzRapportSection({
         // A plain sentence, no dashed box («Nur Abstand») — the same empty-state
         // grammar the timeline and the dense Reko row use.
         <p className="text-sm italic text-muted-foreground">
-          {t('notDispatched')}
+          {t(inFront ? 'inFront' : 'notDispatched')}
         </p>
       ) : (
         // No box in the detail: the tab column already frames this, and the

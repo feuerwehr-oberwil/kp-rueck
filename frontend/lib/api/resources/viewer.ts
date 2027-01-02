@@ -28,7 +28,7 @@ import type {
  * The share-link view of an incident – the situation, never the Melder.
  *
  * Mirrors the backend's `schemas.ViewerIncident`: `contact`, `contact_phone`
- * and `internal_notes` are not in the payload, and neither is the workflow
+ * and the Notizen (`notes`) are not in the payload, and neither is the workflow
  * bookkeeping (rapport flags, `pickup_note`, field/user ids). `pickup_needed` /
  * `pickup_requested_at` are the exception and are here on purpose: a crew that
  * cannot get itself back is the situation, and the flag names nobody. Built
@@ -47,6 +47,7 @@ export type ApiViewerIncident = Pick<
   | 'location_address'
   | 'location_display'
   | 'new_address_display'
+  | 'new_address_pin'
   | 'location_lat'
   | 'location_lng'
   | 'description'
@@ -214,7 +215,7 @@ export class ViewerApi {
     description?: string | null
     contact?: string | null
     contact_phone?: string | null
-    /** The board's «Notizen» — the further hints that came with the call. */
+    /** «Weitere Hinweise» — the first Notiz of the card, by «Alarmannahme». */
     internal_notes?: string | null
   }): Promise<{ id: string }> {
     return linkRequest<{ id: string }>(

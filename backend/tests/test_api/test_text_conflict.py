@@ -53,14 +53,12 @@ async def test_a_save_over_newer_text_is_refused_with_the_stored_text_and_its_wr
 
 
 async def test_keeping_my_text_sends_theirs_as_the_base(editor_client: AsyncClient, test_incident: Incident):
-    await _patch(editor_client, test_incident.id, {"internal_notes": "Theirs", "text_base": {"internal_notes": ""}})
+    await _patch(editor_client, test_incident.id, {"contact": "Theirs", "text_base": {"contact": ""}})
 
-    mine = await _patch(
-        editor_client, test_incident.id, {"internal_notes": "Mine", "text_base": {"internal_notes": "Theirs"}}
-    )
+    mine = await _patch(editor_client, test_incident.id, {"contact": "Mine", "text_base": {"contact": "Theirs"}})
 
     assert mine.status_code == 200
-    assert mine.json()["internal_notes"] == "Mine"
+    assert mine.json()["contact"] == "Mine"
 
 
 async def test_edits_to_different_fields_never_clash(editor_client: AsyncClient, test_incident: Incident):

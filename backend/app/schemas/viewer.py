@@ -14,7 +14,7 @@ What is deliberately NOT here, per model:
 
 * **Incident** — `contact` / `contact_phone` (a resident's name and phone
   number: the caller is not part of the situation, the address is) and
-  `internal_notes` (by its own name not for sharing). Also the workflow fields
+  `notes` («Notizen», the KP's own entries: not for sharing). Also the workflow fields
   the display never draws: the Schadenplatz-Rapport flags (whether the KP has
   filed its paperwork is the office's state, not the situation's), `pickup_note`
   (unbounded operator free text that only ever surfaces in a tooltip, and nobody
@@ -85,7 +85,7 @@ class ViewerIncident(BaseModel):
     The situation — where, what, how urgent, how far along — and nothing about
     the person who reported it. See the module docstring for the full omission
     list; the two that the audit found rendered are `contact`/`contact_phone`
-    (the Melder block) and `internal_notes` (the detail dialog).
+    (the Melder block) and the Notizen (the detail dialog).
     """
 
     model_config = ConfigDict(from_attributes=True)
@@ -106,6 +106,8 @@ class ViewerIncident(BaseModel):
     location_display: str | None = None
     # «Neue Adresse», to read: the place may be another one. The raw text stays behind.
     new_address_display: str | None = None
+    # The same address, and only its point on the map is another one.
+    new_address_pin: bool = False
     location_lat: str | Decimal | None = None
     location_lng: str | Decimal | None = None
     # "Meldung" — what came in. The situation, and the reason the link exists.

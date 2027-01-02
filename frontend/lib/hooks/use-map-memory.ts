@@ -125,8 +125,8 @@ export function useMapSession(
  * The Lagekarte's selected Einsatz and what the camera does about it. Every navigation to the
  * page carries its own intent in the address (`lib/map-memory.ts`), read when the address changes:
  *
- * - `?highlight=<id>` («auf Karte» on one Einsatz): selected, and the map flies to it – also when
- *   it is selected already (`panTrigger`);
+ * - `?highlight=<id>` («auf Karte» on one Einsatz): selected, and the map brings it into view – also
+ *   when it is selected already (`panTrigger`). A pin in view needs no move (`usePanToSelected`);
  * - `?highlight=<id>&view=keep` (the header link «Karte», `G M`): selected, and the map stays
  *   (`quietSelectionId`) for as long as that Einsatz stays selected;
  * - no `highlight` (Back to the plain page): the selection stays, and a flight an earlier link

@@ -254,10 +254,12 @@ function LightboxArrow({ side, disabled, label, onClick }: { side: 'prev' | 'nex
   )
 }
 
+const GROUP_LABEL = { reko: 'groupReko', rapport: 'groupRapport', front: 'groupFront' } as const
+
 /** «Reko · Suter Beat · 18:13» – the group, the report's author and time when known. */
 function PhotoCaption({ photo }: { photo: ViewerPhoto }) {
   const t = useTranslations('photoViewer')
-  const group = photo.group === 'reko' ? t('groupReko') : t('groupRapport')
+  const group = t(GROUP_LABEL[photo.group])
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm sm:text-base">
       <Camera className="size-4 shrink-0" aria-hidden="true" />
@@ -299,7 +301,7 @@ function ThumbStrip({ photos, index, onShow }: { photos: ViewerPhoto[]; index: n
       {groupRuns(photos).map((run, runIndex) => (
         <div key={run.group} className={cn('shrink-0', runIndex > 0 && 'border-l border-white/20 pl-4')}>
           <div className="mb-1.5 text-xs opacity-60">
-            {run.group === 'reko' ? t('groupReko') : t('groupRapport')} · {run.items.length}
+            {t(GROUP_LABEL[run.group])} · {run.items.length}
           </div>
           <div className="flex gap-2">
             {run.items.map(({ photo, index: at }) => (

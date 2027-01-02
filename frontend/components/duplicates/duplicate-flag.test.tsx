@@ -33,6 +33,16 @@ describe('DuplicateFlag', () => {
     expect(ops.mergeExistingOperation).toHaveBeenCalledWith('dup', 'target')
   })
 
+  it('asks in the words of the live link when KP Front opened the card by hand', async () => {
+    const user = userEvent.setup()
+    ops.operations.push({ id: 'front', location: 'X', incidentType: 'elementarereignis', status: 'incoming', crew: [], vehicles: [], materials: [], kpFrontLink: { status: 'linked' } } as never)
+    renderWithIntl(<DuplicateFlag operationId="front" targetId="target" />)
+    expect(screen.getByTestId('duplicate-flag')).toHaveTextContent('Gleicher Einsatz wie Mühleweg 12?')
+    expect(screen.getByRole('button', { name: 'Eigener Einsatz' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Verbinden' }))
+    expect(ops.mergeExistingOperation).toHaveBeenCalledWith('front', 'target')
+  })
+
   it('«Kein Duplikat» clears the flag and keeps the card', async () => {
     const user = userEvent.setup()
     renderWithIntl(<DuplicateFlag operationId="dup" targetId="target" />)

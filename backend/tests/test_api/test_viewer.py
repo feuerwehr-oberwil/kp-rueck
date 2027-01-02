@@ -35,6 +35,7 @@ from app.models import (
 )
 from app.services.photo_storage import photo_storage
 from app.services.tokens import generate_form_token, generate_link_token
+from tests.notes import operator_note
 
 
 @pytest.mark.asyncio
@@ -93,10 +94,10 @@ async def submitted_reko(db_session: AsyncSession, test_incident: Incident) -> R
 
 @pytest_asyncio.fixture
 async def melder_incident(db_session: AsyncSession, test_incident: Incident) -> Incident:
-    """The test incident with a Melder, their phone number and internal notes."""
+    """The test incident with a Melder, their phone number and a Notiz."""
     test_incident.contact = "Meier Ruth (Bewohnerin)"
     test_incident.contact_phone = "061 222 22 22"
-    test_incident.internal_notes = "Schlüsseldepot Code 4711, Nachbarin hat Zweitschlüssel"
+    await operator_note(db_session, test_incident, "Schlüsseldepot Code 4711, Nachbarin hat Zweitschlüssel")
     await db_session.commit()
     await db_session.refresh(test_incident)
     return test_incident
@@ -104,7 +105,7 @@ async def melder_incident(db_session: AsyncSession, test_incident: Incident) -> 
 
 @pytest.mark.asyncio
 @pytest.mark.api
-async def test_viewer_data_omits_the_melder_and_the_internal_notes(
+async def test_viewer_data_omits_the_melder_and_the_notizen(
     client: AsyncClient,
     test_event: Event,
     melder_incident: Incident,
@@ -119,7 +120,7 @@ async def test_viewer_data_omits_the_melder_and_the_internal_notes(
     assert response.status_code == 200
 
     incident = next(i for i in response.json()["incidents"] if i["id"] == str(melder_incident.id))
-    for field in ("contact", "contact_phone", "internal_notes"):
+    for field in ("contact", "contact_phone", "notes"):
         assert field not in incident
 
     assert "Meier Ruth" not in response.text
@@ -229,7 +230,7 @@ async def test_viewer_data_omits_the_operator_and_the_workflow_bookkeeping(
         "reko_arrived_by_kp",
         "contact",
         "contact_phone",
-        "internal_notes",
+        "notes",
     ):
         assert field not in incident, field
 

@@ -5,7 +5,8 @@ import { cookieHeaderFor, createEventWithIncident, dismissOverlays, selectEvent 
 /**
  * Opening the Lagekarte with an Einsatz selected.
  *
- * «Auf Karte zeigen» on one Einsatz (`/map?highlight=`) flies to it. On a desktop that flight was
+ * «Auf Karte zeigen» on one Einsatz (`/map?highlight=`) brings it into view: a pin in view stays
+ * where it is, one outside is flown to. On a desktop that flight was
  * `flyTo({ offset: undefined })`; MapLibre spreads the options over its own `offset: [0, 0]`, so
  * the explicit undefined won and `Point.convert(undefined)` threw – «Kartenfehler». Only on the
  * client-side hop from the board: a fresh load of /map has no incidents yet when the map is
@@ -27,7 +28,7 @@ const pinSpot = async (page: Page) => {
   return { x: Math.round(box!.x + box!.width / 2), y: Math.round(box!.y + box!.height / 2) };
 };
 
-test('«Auf Karte zeigen» flies to the Einsatz, the header link keeps the view', async ({ authenticatedPage, request }) => {
+test('«Auf Karte zeigen» brings the Einsatz into view, the header link keeps the view', async ({ authenticatedPage, request }) => {
   const fixture = await createEventWithIncident(request, await cookieHeaderFor(authenticatedPage), 'Kartenflug');
   await selectEvent(authenticatedPage, '/', fixture.eventId);
   await dismissOverlays(authenticatedPage);
@@ -49,9 +50,16 @@ test('«Auf Karte zeigen» flies to the Einsatz, the header link keeps the view'
       .toBeLessThan(20);
   };
 
+  /** The operator left the map somewhere else: the Einsatz is out of view when it opens. */
+  const leaveElsewhere = () =>
+    authenticatedPage.evaluate((id) => {
+      localStorage.setItem('kp-map-camera', JSON.stringify({ [id]: { longitude: 8.2, latitude: 46.9, zoom: 13 } }));
+    }, fixture.eventId);
+
   // Three hops: whether the flight fires depends on the map getting ready after the
   // incidents, so a single hop went red only about every other run.
   for (let hop = 0; hop < 3; hop++) {
+    await leaveElsewhere();
     await authenticatedPage.getByText(fixture.address).first().click({ button: 'right' });
     await authenticatedPage.getByRole('menuitem', { name: 'Auf Karte zeigen' }).click();
     await authenticatedPage.waitForURL('**/map?highlight=*');
@@ -94,5 +102,14 @@ test('«Auf Karte zeigen» flies to the Einsatz, the header link keeps the view'
   await authenticatedPage.waitForTimeout(1_500);
   const back = await pinSpot(authenticatedPage);
   expect(Math.hypot(back.x - left.x, back.y - left.y)).toBeLessThan(4);
+
+  // «Auf Karte zeigen» with the pin in view: marked, and the map stays too.
+  await toBoard();
+  await authenticatedPage.getByText(fixture.address).first().click({ button: 'right' });
+  await authenticatedPage.getByRole('menuitem', { name: 'Auf Karte zeigen' }).click();
+  await expect(railCard).toHaveAttribute('aria-current', 'true', { timeout: 20_000 });
+  await authenticatedPage.waitForTimeout(1_500);
+  const shown = await pinSpot(authenticatedPage);
+  expect(Math.hypot(shown.x - left.x, shown.y - left.y)).toBeLessThan(4);
   await expect(authenticatedPage.getByRole('heading', { name: 'Kartenfehler', exact: true })).toHaveCount(0);
 });

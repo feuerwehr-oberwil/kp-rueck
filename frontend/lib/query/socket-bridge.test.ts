@@ -136,6 +136,11 @@ describe('bridgeSocketToQueries', () => {
 
     socket.emit('incident_update', { action: 'refresh', data: {} })
     await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(2))
+
+    // A Notiz written or corrected on another desk names its Einsatz: that Chronik only.
+    socket.emit('journal_update', { action: 'created', data: { event_id: 'ev', seq: 7, incident_id: 'i-a' } })
+    await vi.waitFor(() => expect(reads[0]).toHaveBeenCalledTimes(3))
+    expect(reads[1]).toHaveBeenCalledTimes(3)
     stop()
   })
 

@@ -56,6 +56,7 @@ from ...models import (
     Personnel,
     StatusTransition,
 )
+from ...services import incident_notes
 from ...services import notification_params as texts
 from ...services.audit import log_action
 from ...services.duplicates import merge_report
@@ -258,8 +259,6 @@ async def create_field_report(
         type=payload.type,
         priority=payload.priority,
         description=payload.description,
-        # «Weitere Hinweise» is not the Meldung — see FeldIncidentCreate.
-        internal_notes=payload.internal_notes,
         location_address=payload.location_address,
         location_lat=payload.location_lat,
         location_lng=payload.location_lng,
@@ -281,6 +280,8 @@ async def create_field_report(
     )
     db.add(incident)
     await db.flush()
+    # «Weitere Hinweise» is not the Meldung (see FeldIncidentCreate): it is the first Notiz.
+    await incident_notes.add_note(db, incident, payload.internal_notes, author=person.name, origin="field")
 
     mode: TakeoverMode = "none"
     if merge_target is not None:
@@ -518,7 +519,7 @@ async def never_left_the_window(db: AsyncSession, incident: Incident) -> bool:
     edits, and `description` is assign-semantics: the phone sends its whole
     cached form back, so a stale tab pressing «Korrektur senden» would replace
     the KP's refined text with the reporter's original sentence, silently.
-    «Notizen» is safe (it appends, see `append_reporter_note`); this closes the
+    The Notizen are safe (a Nachtrag is a new entry); this closes the
     same hole one column over.
 
     Reko does not count as leaving: a reporter still typing while the Trupp is
@@ -613,55 +614,6 @@ async def own_reports(
     ]
 
 
-def reporter_note_prefix(reporter: str) -> str:
-    """What marks a line in «Notizen» as a later addition by the reporter.
-
-    `/alarm` writes a fixed «Nachtrag Melder: » because it has nobody to name.
-    Here the reporter is a known crew member (`reported_by_personnel_id`), so
-    the column says which one — an operator reading «Nachtrag Brunner Marco:
-    Zufahrt doch frei» knows who to ask back, and that is worth the two words.
-    Only the person a Meldung names may correct it, so the marker is stable for
-    the whole column and the dedup below can split on it.
-    """
-    return f"Nachtrag {reporter}: "
-
-
-def append_reporter_note(existing: str | None, addition: str, *, reporter: str) -> str | None:
-    """«Notizen» grows from the field door; it is never overwritten through it.
-
-    The column is shared with the KP — an operator types into «Notizen» while
-    the Meldung sits in «Eingegangen» — and the phone sends its whole cached
-    form back on every correction. Assigning here therefore replaced whatever
-    the operator had written since, silently and with neither side told.
-    Appending keeps the one legitimate reason to touch the column (the reporter
-    fixing their own Hinweis) without ever costing the operator a word, and it
-    is what a correction over the radio does anyway: you send a Nachtrag, you do
-    not un-say what the KP already read.
-
-    Empty text is *not* a clear: `""` clears the reporter's own fields, but this
-    column is not theirs alone. A note that already stands in the column *as its
-    own entry* is dropped, which is what makes a double tap – or a page that
-    resends its whole draft – add nothing. Entry-exact, not substring: a short
-    genuine Nachtrag («12») must not be swallowed just because those two
-    characters occur somewhere inside an existing line.
-
-    The twin of `api/intake.py::append_reporter_note`. The two doors share
-    `report_is_editable`, so they share this resolution too.
-    """
-    text = addition.strip()
-    if not text:
-        return existing
-    if not existing:
-        return text
-    # The column is the original Hinweis followed by prefixed Nachträge, so
-    # splitting on the prefix recovers the entries a resend could duplicate.
-    # Only an exact entry match dedups; everything else is new information.
-    prefix = reporter_note_prefix(reporter)
-    if text in existing.split(f"\n{prefix}"):
-        return existing
-    return f"{existing}\n{prefix}{text}"
-
-
 async def update_field_report(
     db: AsyncSession,
     incident: Incident,
@@ -677,9 +629,9 @@ async def update_field_report(
     Meldung that only had its description fixed must not have its address
     blanked by an omitted key.
 
-    **«Notizen» is appended, never assigned** (`append_reporter_note`): it is
-    the one column here the KP writes into as well, so the reporter's correction
-    arrives as a marked Nachtrag instead of as a blind overwrite.
+    **«Weitere Hinweise» becomes a new Notiz** under the reporter's name
+    (`services/incident_notes.add_note`): the Notizen are the KP's too, so the
+    reporter's correction never replaces one.
 
     **The title follows the address** when it was the address: a crew's Meldung
     is titled with the street it is at (`create_field_report`), so correcting the
@@ -692,7 +644,7 @@ async def update_field_report(
         "priority": incident.priority,
         "location_address": incident.location_address,
         "description": incident.description,
-        "internal_notes": incident.internal_notes,
+        "note_added": None,
     }
     old_address = incident.location_address
 
@@ -702,12 +654,7 @@ async def update_field_report(
         incident.priority = payload.priority
     if payload.description is not None:
         incident.description = payload.description or None
-    # Appended, never assigned — «Notizen» is shared with the operator, so a set
-    # here would be a blind overwrite of text the reporter cannot even see.
-    if payload.internal_notes is not None:
-        incident.internal_notes = append_reporter_note(
-            incident.internal_notes, payload.internal_notes, reporter=person.name
-        )
+    note = await incident_notes.add_note(db, incident, payload.internal_notes, author=person.name, origin="field")
     if payload.location_address is not None:
         incident.location_address = payload.location_address or None
     # The shared validator hands a coordinate over as a string; the column is
@@ -742,10 +689,7 @@ async def update_field_report(
                 "priority": incident.priority,
                 "location_address": incident.location_address,
                 "description": incident.description,
-                # Same keys before and after, so a Nachtrag in «Notizen» is
-                # readable as one in the trail rather than as a column that
-                # changed for no recorded reason.
-                "internal_notes": incident.internal_notes,
+                "note_added": note.text if note is not None else None,
             },
             "corrected_by": person.name,
             "source": "feld",

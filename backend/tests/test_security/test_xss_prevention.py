@@ -119,21 +119,24 @@ async def test_incident_contact_xss_stored_safely(editor_client: AsyncClient, te
 @pytest.mark.asyncio
 @pytest.mark.security
 @pytest.mark.parametrize("payload", XSS_PAYLOADS)
-async def test_incident_internal_notes_xss_stored_safely(editor_client: AsyncClient, test_event: Event, payload: str):
-    """Test that XSS payloads in incident internal notes are stored as literal text."""
+async def test_incident_note_xss_stored_safely(editor_client: AsyncClient, test_event: Event, payload: str):
+    """Test that XSS payloads in a Notiz of an Einsatz are stored as literal text."""
     incident_data = {
         "event_id": str(test_event.id),
-        "title": "XSS Internal Notes Test",
+        "title": "XSS Notiz Test",
         "type": "brandbekaempfung",
         "priority": "medium",
-        "internal_notes": payload,
     }
-    response = await editor_client.post("/api/incidents/", json=incident_data)
+    incident_id = (await editor_client.post("/api/incidents/", json=incident_data)).json()["id"]
+    response = await editor_client.post(
+        f"/api/events/{test_event.id}/journal",
+        json={"client_id": "xss", "text": payload, "incident_id": incident_id},
+    )
 
     assert response.status_code == 201
 
-    data = response.json()
-    assert data["internal_notes"] == payload
+    data = (await editor_client.get(f"/api/incidents/{incident_id}")).json()
+    assert [note["text"] for note in data["notes"]] == [payload.strip()]
 
 
 # ============================================

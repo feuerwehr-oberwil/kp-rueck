@@ -16,6 +16,9 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   Auftrag lock): «Undo never restores a snapshot blindly».
 - A new free-text incident field joins `IncidentTextField` (`text_base`, 409 `text_conflict`):
   «Synchronisiert».
+- «Notizen» of an Einsatz are manual Verlauf lines linked to it (`services/incident_notes.py`): write one
+  with `add_note`, read them with `notes_for_incidents`. Token payloads (share link, viewer, wall) carry none,
+  and no socket push does: a push says which Einsatz got one, and a signed-in board reads it.
 - A duration the backend writes (`duration_de`) uses the board's notation (`12'`, `1h 23'`):
   «Durations go through `lib/duration.ts`».
 
@@ -95,7 +98,8 @@ checks with its own sentence is only stated in the schema (`Stated…` in `app/s
 Swagger UI while the backend runs:
 http://localhost:8000/docs
 
-**Integration seams** (provider-neutral, see [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md)):
+**Integration seams** (provider-neutral, see [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md); KP
+Front's map layers: [`MAP-LAYERS.md`](MAP-LAYERS.md)):
 - Inbound alarms funnel through `services/divera_intake.py` (shared inference) and `services/alarm_attach.py` (every attach: single, bulk, auto). The pool table carries `source`/`source_id` provenance; incidents carry `source`/`source_ref`.
 - Outbound alerting (Ausalarmierung) goes through the `AlarmProvider` protocol in `services/alerting/` (Divera = first adapter).
 - `services/roster_snapshot_sync.py` reads a published roster file (`STATION_INDEX_SOURCE` → `index.json`, fallback `ROSTER_SNAPSHOT_SOURCE`; [`ROSTER-SNAPSHOT.md`](ROSTER-SNAPSHOT.md)). The contracts and the reading rules (`app/roster_snapshot.py`, `app/roster_snapshot_ingest.py`, `app/station_index.py`, `scripts/roster_snapshot_from_csv.py`, `scripts/station_index_build.py`) are byte-identical with kp-front. Edit them THERE first. They are listed in `shared/MANIFEST.json` (see [`../AGENTS.md`](../AGENTS.md#shared-with-kp-front) «Shared with KP Front»).

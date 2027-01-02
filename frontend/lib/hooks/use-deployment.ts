@@ -36,8 +36,13 @@ export function useDeployment(): ApiDeployment {
  * offered only then, never on a guess.
  */
 export function useHostedConfirmed(): boolean {
-  const { data } = useDeploymentQuery()
-  return data != null && data.role !== 'standby'
+  return useHosted() === true
+}
+
+/** The same with «not known yet» (undefined) apart from «no»: false is KP Rück Offline, or a server that did not say. */
+export function useHosted(): boolean | undefined {
+  const { data, isPending } = useDeploymentQuery()
+  return isPending ? undefined : data != null && data.role !== 'standby'
 }
 
 const isLabel = (value: unknown): value is string => typeof value === 'string'

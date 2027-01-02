@@ -11,7 +11,9 @@
 
 import { vehicleLabel } from "@/lib/vehicle-label"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
+import { translateOutsideReact } from "@/lib/i18n-messages"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
+import { notesText } from "@/lib/notes"
 import { sortCrewByLeader } from "@/lib/crew-order"
 import { plainName, type PersonText } from "@/lib/person-label"
 import {
@@ -75,7 +77,7 @@ export function formatAlarmMessage({ operation, materials, template, personText 
     location,
     notes: operation.notes?.trim() || "",
     contact: operation.contact?.trim() || "",
-    internal_notes: operation.internalNotes?.trim() || "",
+    internal_notes: notesText(operation.noteEntries, translateOutsideReact("notes.takenOver")),
     vehicles: buildVehicles(operation),
     // EL first (decision 23): the alarm text is read on a phone on the way out.
     crew: operation.crew.length > 0

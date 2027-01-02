@@ -28,7 +28,7 @@ import {
 } from "lucide-react"
 import { type LucideIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { rapportApplies } from "@/lib/rapport-visibility"
+import { rapportApplies, rapportIsInFront } from "@/lib/rapport-visibility"
 import { useIncidentTimeline, type IncidentTimelineState } from "@/lib/hooks/use-incident-timeline"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import RekoReportSection from "@/components/reko/reko-report-section"
@@ -41,6 +41,7 @@ import { PersonName } from "@/components/person-name"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { LeaderBadge } from "@/components/kanban/leader-badge"
 import { vehicleLabel } from "@/lib/vehicle-label"
+import { NoteList } from "@/components/notes/note-lines"
 
 /**
  * Read-only incident detail dialog shared by all /display views (board, status,
@@ -333,13 +334,13 @@ export function IncidentDetailModal({
             </div>
           )}
 
-          {/* Internal Notes */}
-          {operation.internalNotes && (
+          {/* Notizen, to read. A wall opened by token gets none from the server. */}
+          {operation.noteEntries.length > 0 && (
             <div className="space-y-1">
               <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
                 <MessageSquare className="h-4 w-4" /> {t('board.notes')}
               </div>
-              <p className="text-sm whitespace-pre-wrap">{operation.internalNotes}</p>
+              <NoteList notes={operation.noteEntries} />
             </div>
           )}
 
@@ -589,12 +590,14 @@ export function IncidentDetailModal({
                   canEdit={false}
                   hasRapport={operation.hasSchadenplatzRapport}
                   activeAssignmentIds={[...operation.materialAssignments.values()]}
+                  inFront={rapportIsInFront(operation)}
                   applies={rapportApplies({
                     hasBeenDispatched: operation.hasBeenDispatched,
                     status: operation.status,
                     hasReport: operation.hasSchadenplatzRapport || operation.hasSchadenplatzRapportDraft,
                     // «Kein Einsatz nötig» + closed = no rapport is due (§P2.7).
                     rekoNotRelevant: operation.rekoSummary?.isRelevant === false,
+                    frontWrites: operation.kpFrontLink?.rapport_in_front,
                   })}
                 />
                 )}

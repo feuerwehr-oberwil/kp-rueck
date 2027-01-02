@@ -297,6 +297,7 @@ export function FeldActions({
     status: assignment.incident_status,
     hasReport: assignment.rapport_state !== 'none',
     rekoNotRelevant: assignment.reko?.is_relevant === false,
+    frontWrites: assignment.rapport_in_front,
   })
   const timeOf = (value: string | null): string | null => {
     const date = toDate(value)

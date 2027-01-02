@@ -232,12 +232,15 @@ dieses Endpunkts und dem Alarm-Webhook-Secret von KP Rück (`KP_RUECK_ALARM_URL`
   Karten, und die spätere trägt «mögliches Duplikat», wenn Adresse oder Ort passen.
 - **KP Rück nicht erreichbar:** KP Front versucht es bis zu 24 Stunden lang wieder.
 
+Mit `KP_FRONT_LINK` folgen sich Karte und Einsatz danach gegenseitig: [`LIVE-LINK.md`](LIVE-LINK.md).
+
 ## An KP Front übergeben
 
 Der umgekehrte Weg, ein Einsatz nach dem anderen: «An KP Front übergeben» in der Fusszeile des
 Einsatz-Details schickt diesen Einsatz an KP Fronts `POST /api/alarms`, und KP Front legt daraus
 einen eigenen Einsatz an. Der Einsatz bleibt hier auf dem Board. Danach wird nichts
-synchronisiert – ausser einer Korrektur der Adresse (unten).
+synchronisiert – ausser einer Korrektur der Adresse (unten) und dem, was die
+[Live-Verbindung](LIVE-LINK.md) überträgt, wenn sie eingeschaltet ist.
 
 - **Einschalten:** `KP_FRONT_ALARM_URL` (KP Fronts Endpunkt vollständig,
   `https://front.example.org/api/alarms`) und `KP_FRONT_ALARM_SECRET` (KP Fronts

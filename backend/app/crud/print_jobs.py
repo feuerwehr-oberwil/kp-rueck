@@ -27,7 +27,7 @@ from ..models import (
     RekoReport,
     Vehicle,
 )
-from ..services import print_signal
+from ..services import incident_notes, print_signal
 from ..services.einsatz_resources import leader_now, rows_now
 from ..services.notification_params import danger_words
 from ..services.person_label import person_text, roster_namesakes
@@ -481,7 +481,8 @@ async def build_assignment_payload(db: AsyncSession, incident: Incident) -> dict
         "contact_phone": incident.contact_phone or "",
         "nachbarhilfe": incident.nachbarhilfe,
         "nachbarhilfe_note": incident.nachbarhilfe_note or "",
-        "internal_notes": incident.internal_notes or "",
+        # The Notizen, one per line, newest first: the agent prints the text as it comes.
+        "internal_notes": incident_notes.notes_text(await incident_notes.notes_of(db, incident.id)),
         "zu_fuss": incident.zu_fuss,
         "reko_summary": reko_summary,
         # The second QR (decision 19). None when the incident has no event or the

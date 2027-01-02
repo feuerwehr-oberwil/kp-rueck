@@ -2,14 +2,15 @@
  * useMapMode Hook
  *
  * Manages map tile source mode (auto/online/offline) with automatic fallback.
- * Also manages tile style selection (OSM, topo, satellite).
+ * Also manages tile style selection.
  *
  * Modes:
  * - auto: Try online tiles first, fall back to offline on error
  * - online: Always use online tiles
- * - offline: Always use offline tiles (the bundled tileserver)
+ * - offline: Always use what this server holds (`offlineSources`)
  *
  * Styles (online only):
+ * - swisstopo: the official map of Switzerland, drawn by us (lib/swisstopo-style.ts) – the default
  * - osm: OpenStreetMap standard
  * - topo: Esri World Topo Map
  * - carto-light: CARTO Voyager (light, clean labels)
@@ -17,7 +18,7 @@
  *
  * The hook answers in MapLibre's shape: `getOnlineRasterBasemap()` hands out an explicit list of
  * tile URLs (a GL source lists its hosts rather than templating them), and
- * `getOfflineStyleUrl()`/`offlineBasemapFor()` hand out the tileserver's vector style document.
+ * `offlineSources()` hands out the own copy and the tileserver's vector style document.
  *
  * `<BaseMap>` is the only consumer, and the surface is kept to what it actually asks for: which
  * source to draw, and what to do when its tiles fail. Anything else that was once returned here
@@ -26,11 +27,13 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { getApiUrl, getCartoApiKey, getTileBaseUrl } from '@/lib/env';
+import type { ApiOwnMap } from '@/lib/api/types';
 import type { TileAvailability } from '@/lib/hooks/use-tile-availability';
 
 export type MapMode = 'auto' | 'online' | 'offline';
 export type EffectiveMode = 'online' | 'offline';
-export type MapStyle = 'osm' | 'topo' | 'carto-light' | 'carto-dark';
+export type MapStyle = 'swisstopo' | RasterMapStyle;
+type RasterMapStyle = 'osm' | 'topo' | 'carto-light' | 'carto-dark';
 
 interface TileConfig {
   /** XYZ URL template. `{s}` is the classic subdomain placeholder – MapLibre has no such thing,
@@ -55,7 +58,7 @@ interface TileConfig {
   carto?: boolean;
 }
 
-const TILE_STYLES: Record<MapStyle, TileConfig> = {
+const TILE_STYLES: Record<RasterMapStyle, TileConfig> = {
   osm: {
     url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
     subdomains: ['a', 'b', 'c'],
@@ -105,6 +108,10 @@ export interface RasterBasemap {
   attribution: string;
   /** These tiles are already dark – the renderer has to lift them, not mute them. */
   dark: boolean;
+  /** What the provider covers, where a tile outside it is an error. */
+  bounds?: [number, number, number, number];
+  /** The widest zoom the source has tiles for. */
+  minzoom?: number;
 }
 
 /** `https://{s}.host/{z}/{x}/{y}.png` + `['a','b']` → one URL per subdomain. */
@@ -140,7 +147,7 @@ export type MapLibreBasemap =
  * to (`/data/{id}/…png` 404s as well). Rendering "offline" against it produces a blank
  * rectangle with no error – exactly the failure the availability check exists to prevent.
  */
-export function offlineBasemapFor(availability: TileAvailability): MapLibreBasemap | null {
+function offlineBasemapFor(availability: TileAvailability): MapLibreBasemap | null {
   if (availability.status !== 'installed') return null
 
   if (availability.format === 'vector') {
@@ -169,6 +176,15 @@ export function offlineBasemapFor(availability: TileAvailability): MapLibreBasem
     },
   }
 }
+
+/**
+ * What can draw the map without internet, whatever the online style is: this server's own copy of
+ * swisstopo's map and the tileserver. The map and the settings («Nur Offline») both ask here.
+ */
+export const offlineSources = (own: ApiOwnMap | null, availability: TileAvailability) => ({
+  own: own?.base ?? null,
+  tileserver: offlineBasemapFor(availability),
+})
 
 /** A hung settings request must not hold a map on its defaults for longer than a glance. */
 const SETTINGS_TIMEOUT_MS = 5000;
@@ -222,6 +238,8 @@ function readMapSettings(): Promise<Record<string, string> | null> {
   return pendingSettings;
 }
 
+const isMapStyle = (style: string): style is MapStyle => style === 'swisstopo' || style in TILE_STYLES;
+
 interface MapModeState {
   preferredMode: MapMode;
   effectiveMode: EffectiveMode;
@@ -232,7 +250,7 @@ export function useMapMode() {
   const [state, setState] = useState<MapModeState>({
     preferredMode: 'auto',
     effectiveMode: 'online',
-    mapStyle: 'osm',
+    mapStyle: 'swisstopo',
   });
 
   // Fetch map mode and style preferences from settings
@@ -243,11 +261,11 @@ export function useMapMode() {
       // No settings – no preference. The defaults above already are `auto`/online.
       if (!mounted || !settings) return;
       const mode = (settings.map_mode || 'auto') as MapMode;
-      const style = (settings.map_style || 'osm') as MapStyle;
+      const style = settings.map_style || 'swisstopo';
       setState({
         preferredMode: mode,
         effectiveMode: mode === 'offline' ? 'offline' : 'online',
-        mapStyle: TILE_STYLES[style] ? style : 'osm',
+        mapStyle: isMapStyle(style) ? style : 'swisstopo',
       });
     });
 
@@ -266,14 +284,16 @@ export function useMapMode() {
     });
   }, []);
 
-  /** The selected online style as a MapLibre raster source, whatever the effective mode is. */
+  /** The selected online style as a MapLibre raster source, whatever the effective mode is.
+   *  OpenStreetMap stands in for swisstopo, which is no raster and ends at the border. */
   const getOnlineRasterBasemap = useCallback(
-    (): RasterBasemap => asRasterBasemap(TILE_STYLES[state.mapStyle] ?? TILE_STYLES.osm),
+    (): RasterBasemap => asRasterBasemap(TILE_STYLES[state.mapStyle === 'swisstopo' ? 'osm' : state.mapStyle]),
     [state.mapStyle],
   );
 
   return {
     isOnline: state.effectiveMode === 'online',
+    mapStyle: state.mapStyle,
     handleTileError,
     getOnlineRasterBasemap,
   };

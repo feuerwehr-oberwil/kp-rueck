@@ -59,7 +59,7 @@ function viewerRekoSummary(summary: ApiViewerRekoSummary): RekoSummary {
  * Map an API incident (from the share-token payload) onto an Operation.
  *
  * The share payload is narrower than the board's own row on purpose: the Melder
- * (`contact` / `contact_phone`) and the `internal_notes` are not in it, so the
+ * (`contact` / `contact_phone`) and the Notizen are not in it, so the
  * three Operation fields that carry them stay empty here and the display's
  * Melder block and Notiz section simply do not render. See
  * `backend/app/schemas/viewer.py` for the full allowlist.
@@ -83,7 +83,7 @@ function viewerIncidentToOperation(a: ApiViewerIncident, reko?: ApiViewerRekoSum
     number: a.number ?? null,
     location: a.location_address || a.title,
     locationDisplay: a.location_display ?? undefined,
-    newAddress: a.new_address_display ? { address: a.new_address_display, label: a.new_address_display } : null,
+    newAddress: a.new_address_display ? { address: a.new_address_display, label: a.new_address_display, pin: a.new_address_pin ?? false } : null,
     // From the assignments, as on the board (`reconcileEvent`).
     vehicles: [],
     incidentType: a.type,
@@ -98,7 +98,7 @@ function viewerIncidentToOperation(a: ApiViewerIncident, reko?: ApiViewerRekoSum
     // internal notes are not part of a shared situation.
     contact: "",
     contactPhone: "",
-    internalNotes: "",
+    noteEntries: [],
     nachbarhilfe: a.nachbarhilfe ?? false,
     nachbarhilfeNote: a.nachbarhilfe_note ?? "",
     amWarten: a.am_warten ?? false,

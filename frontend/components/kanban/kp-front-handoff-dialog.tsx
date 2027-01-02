@@ -29,13 +29,15 @@ import { failedRead } from '@/lib/query/failed-read'
  * on a training laptop too, where KP Front is not set up. `offReason`: the sentence the confirm
  * puts above a disabled «An KP Front senden» – an Übung (in the demo too: its words replace «Im
  * Demo aus»), the demo, a deployment role that refuses it. `null` = it sends. A card KP Front
- * already has is the dialog's own call: its preview says whether a correction goes.
+ * already has is the dialog's own call: its preview says whether a correction goes. Not shown while the
+ * live link connects the card: KP Front has the Einsatz and follows it, and a send could open a second one.
  */
-export function useKpFrontHandoffOffer(canEdit: boolean): { shown: boolean; offReason: string | null } {
+export function useKpFrontHandoffOffer(operation: Operation, canEdit: boolean): { shown: boolean; offReason: string | null } {
   const t = useTranslations('kanban.kpFront')
   const state = useKpFrontHandoff()?.state
   const training = !!useEvent().selectedEvent?.training_flag
-  const shown = canEdit && (training || state === 'ready' || state === 'demo' || state === 'blocked')
+  const connected = operation.kpFrontLink?.status === 'linked'
+  const shown = canEdit && !connected && (training || state === 'ready' || state === 'demo' || state === 'blocked')
   const offReason = training
     ? t('offTraining')
     : state === 'demo'

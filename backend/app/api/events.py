@@ -20,7 +20,7 @@ from ..demo_scope import refuse_past_login_cap
 from ..environment import ROLE_STANDBY, deployment_role
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Event, EventLead, User
-from ..services import alarm_event, share_links
+from ..services import alarm_event, kp_front_link, share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
 from ..utils.answers import NO_EVENT, refusals
@@ -165,6 +165,8 @@ async def update_event(
     current_user: CurrentEditor,
 ) -> schemas.EventResponse:
     """Update an event (editor only)."""
+    if event_data.training_flag:
+        await kp_front_link.becomes_exercise(db, event_id)
     event = await crud.update_event(db, event_id, event_data)
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)

@@ -30,8 +30,10 @@ from ..models import (
     User,
     Vehicle,
 )
+from ..schemas.incidents import IncidentNote
 from ..schemas.journal import JournalEntryOut
 from .einsatz_resources import ResourceRow
+from .incident_notes import notes_for_incidents
 from .journal import journal_rows
 from .merge_links import merged_cards_of_event
 from .person_label import person_text, roster_namesakes
@@ -57,6 +59,8 @@ class EventReportData:
     # The Einsatztagebuch: the Ereignis' journal log (`journal_entries`), oldest seq first,
     # read through the same function as the board's journal drawer.
     journal: list[JournalEntryOut] = field(default_factory=list)
+    # «Notizen» per Einsatz, newest first (`services/incident_notes.py`).
+    notes: dict[uuid.UUID, list[IncidentNote]] = field(default_factory=dict)
     # Schadenplatz-Rapporte (plan 25), at most one per incident. Drafts included:
     # a half-filled rapport is still what the crew said, and the outputs mark it.
     schadenplatz_reports: list[SchadenplatzReport] = field(default_factory=list)
@@ -295,6 +299,7 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
 
     # The Einsatztagebuch — one read, shared with the journal drawer (single source).
     journal = await journal_rows(db, event_id)
+    notes = await notes_for_incidents(db, [incident.id for incident in incidents])
 
     # ========== 6. Batch load resources and users ==========
     personnel_map: dict[uuid.UUID, Personnel] = {}
@@ -324,6 +329,7 @@ async def collect_event_report_data(db: AsyncSession, event_id: uuid.UUID) -> Ev
         transitions=transitions,
         reko_reports=reko_reports,
         journal=journal,
+        notes=notes,
         schadenplatz_reports=schadenplatz_reports,
         merged_rapports=merged_rapports,
         merged_cards=merged_cards,
