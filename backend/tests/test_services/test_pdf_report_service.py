@@ -875,6 +875,14 @@ class TestEinsatztagebuch:
         row = _row(kind, datetime(2026, 6, 1, 9, 0, tzinfo=UTC), data=data | {"other_title": "Keller"}, text=text)
         assert journal_row_text(row) == line
 
+    @pytest.mark.parametrize(
+        ("action", "line"),
+        [("kp_front_linked", "Mit KP Front verbunden"), ("kp_front_link_released", "Verbindung zu KP Front gelöst")],
+    )
+    def test_the_link_to_kp_front_is_not_printed_as_a_new_einsatz(self, action: str, line: str):
+        row = _row("incident", datetime(2026, 6, 1, 9, 0, tzinfo=UTC), data={"action": action}, title="Keller")
+        assert journal_row_text(row) == line
+
     def test_pdf_renders_journal_chapter_with_full_mix(self, simple_event: Event, simple_incident: Incident):
         data = _journal_fixture_data(simple_event, simple_incident)
         pdf_bytes = build_event_report_pdf(data, generated_by="tester")

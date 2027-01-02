@@ -97,6 +97,8 @@ LABELS: dict[str, str] = {
     "journal_incident_kp_front_handoff_kept_earlier": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
     "journal_incident_kp_front_radio": "Per Funk mit KP Front abgeglichen",
     "journal_incident_kp_front_radio_undone": "«Per Funk abgeglichen» zurückgenommen",
+    "journal_incident_kp_front_linked": "Mit KP Front verbunden",
+    "journal_incident_kp_front_link_released": "Verbindung zu KP Front gelöst",
     "journal_incident_new_address_taken": "Neue Adresse übernommen: {old} → {new}",
     "journal_incident_new_address_refused": "Neue Adresse abgelehnt: {new} (bleibt {old})",
     "journal_message_from_field": "Meldung vom Feld ({name}): {text}",

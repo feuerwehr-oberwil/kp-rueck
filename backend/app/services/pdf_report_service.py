@@ -386,7 +386,7 @@ def journal_row_text(row: JournalEntryOut) -> str:
         if action == "kp_front_handoff":
             kept = "_kept_earlier" if data.get("kept_earlier") else ""
             return LABELS[f"journal_incident_kp_front_handoff{kept}"]
-        if action in ("kp_front_radio", "kp_front_radio_undone"):
+        if action in ("kp_front_radio", "kp_front_radio_undone", "kp_front_linked", "kp_front_link_released"):
             return LABELS[f"journal_incident_{action}"]
         if action in ("new_address_taken", "new_address_refused"):
             return LABELS[f"journal_incident_{action}"].format(
