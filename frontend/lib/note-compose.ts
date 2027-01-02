@@ -9,6 +9,8 @@
 
 import { useSyncExternalStore } from "react"
 
+import { isTypingTarget } from "@/lib/typing-target"
+
 /** Where the list stands: beside the board card, or under the detail's «+». */
 export type NoteAnchor = "card" | "detail"
 
@@ -53,10 +55,14 @@ export function setNoteHeld(next: boolean): void {
 /** For a shortcut handler, first thing: true while a Notiz is being written – no key is the page's. */
 export const isNoteComposing = () => request !== null
 
-/** The board's form of `isNoteComposing`: `E` brings the open list back to the front. */
+/** The board's form of `isNoteComposing`: `E` pressed outside a field brings the open list back
+ *  to the front, and that key press types nothing into its line. */
 export function noteComposeHoldsKey(event: KeyboardEvent): boolean {
   if (!request) return false
-  if (event.key.toLowerCase() === "e" && !event.metaKey && !event.ctrlKey && !event.altKey) focusLine()
+  if (event.key.toLowerCase() === "e" && !event.metaKey && !event.ctrlKey && !event.altKey && !isTypingTarget(event.target)) {
+    event.preventDefault()
+    focusLine()
+  }
   return true
 }
 
