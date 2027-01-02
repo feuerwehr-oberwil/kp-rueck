@@ -3794,6 +3794,8 @@
       "notLoaded": "Angaben nicht geladen",
       "notLoadedDetail": "Das PDF enthält, was gespeichert ist.",
       "endBeforeBegin": "Das Einsatzende liegt vor dem Beginn des Ereignisses ({begin}).",
+      "endAsArchived": "wie archiviert",
+      "endByHand": "von Hand",
       "notSaved": "Angaben nicht gespeichert – kein PDF erstellt",
       "pdfFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "cancel": "Abbrechen",

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
-import { toLocalInput } from '@/lib/attendance-times'
 import { renderWithIntl } from '@/test-utils/render-with-intl'
 
 const mocks = vi.hoisted(() => ({
@@ -138,13 +137,22 @@ describe('«Einsatztagebuch (PDF)»', () => {
 })
 
 describe('the Einsatzende in the form', () => {
-  const field = () => screen.findByLabelText('Einsatzende')
+  const two = (value: number) => String(value).padStart(2, '0')
+  /** The clock of `iso` on this device, as the field shows it («22:00») and as it is typed («2200»). */
+  const clock = (iso: string, colon = ':') => `${two(new Date(iso).getHours())}${colon}${two(new Date(iso).getMinutes())}`
+  const field = (time: string) => screen.findByRole('button', { name: new RegExp(`^Einsatzende – Sturm Ost: .*${time}$`) })
+  async function type(user: ReturnType<typeof userEvent.setup>, iso: string) {
+    const typed = await screen.findByTestId('wheel-typed')
+    await user.clear(typed)
+    await user.type(typed, clock(iso, ''))
+    await user.click(screen.getByTestId('wheel-ok'))
+  }
 
   it('starts with the archive time and saves nothing while it is left so', async () => {
     mocks.getEvent.mockResolvedValue(ARCHIVED)
     const user = await openForm()
 
-    expect(await field()).toHaveValue(toLocalInput(ARCHIVED.archived_at))
+    await field(clock(ARCHIVED.archived_at))
     await user.click(screen.getByRole('button', { name: 'PDF erstellen' }))
 
     await waitFor(() => expect(mocks.download).toHaveBeenCalledOnce())
@@ -152,36 +160,54 @@ describe('the Einsatzende in the form', () => {
   })
 
   it('shows the stored one and saves a later time that was typed', async () => {
-    mocks.getEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-01T22:00:00Z' })
-    mocks.updateEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-02T01:30:00Z' })
+    mocks.getEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-01T21:00:00Z' })
+    mocks.updateEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-01T21:30:00Z' })
     const user = await openForm()
 
-    expect(await field()).toHaveValue(toLocalInput('2026-06-01T22:00:00Z'))
-    fireEvent.change(await field(), { target: { value: toLocalInput('2026-06-02T01:30:00Z') } })
+    await user.click(await field(clock('2026-06-01T21:00:00Z')))
+    await type(user, '2026-06-01T21:30:00Z')
     await user.click(screen.getByRole('button', { name: 'Speichern und PDF erstellen' }))
 
     await waitFor(() => expect(mocks.download).toHaveBeenCalledOnce())
-    expect(mocks.updateEvent).toHaveBeenCalledWith('ev-1', { einsatzende: '2026-06-02T01:30:00.000Z' })
+    expect(mocks.updateEvent).toHaveBeenCalledWith('ev-1', { einsatzende: '2026-06-01T21:30:00.000Z' })
   })
 
-  it('refuses a time before the Ereignis began, says why and saves nothing', async () => {
-    mocks.getEvent.mockResolvedValue(ARCHIVED)
-    await openForm()
+  it('takes a stored one away with «wie archiviert»: the archive time stands again', async () => {
+    mocks.getEvent.mockResolvedValue({ ...ARCHIVED, einsatzende: '2026-06-01T21:00:00Z' })
+    mocks.updateEvent.mockResolvedValue(ARCHIVED)
+    const user = await openForm()
 
-    fireEvent.change(await field(), { target: { value: toLocalInput('2026-06-01T07:59:00Z') } })
+    await user.click(await field(clock('2026-06-01T21:00:00Z')))
+    await user.click(await screen.findByRole('button', { name: /wie archiviert/ }))
+    await field(clock(ARCHIVED.archived_at))
+    await user.click(screen.getByRole('button', { name: 'Speichern und PDF erstellen' }))
+
+    await waitFor(() => expect(mocks.download).toHaveBeenCalledOnce())
+    expect(mocks.updateEvent).toHaveBeenCalledWith('ev-1', { einsatzende: null })
+  })
+
+  it('does not take a time before the Ereignis began, and says why', async () => {
+    mocks.getEvent.mockResolvedValue(ARCHIVED)
+    const user = await openForm()
+
+    await user.click(await field(clock(ARCHIVED.archived_at)))
+    await type(user, '2026-06-01T07:59:00Z')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Das Einsatzende liegt vor dem Beginn des Ereignisses')
-    expect(screen.getByRole('button', { name: 'Speichern und PDF erstellen' })).toBeDisabled()
-    expect(mocks.updateEvent).not.toHaveBeenCalled()
+    // The wheel stays open and the form has nothing to save.
+    expect(screen.getByTestId('wheel-ok')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'PDF erstellen', hidden: true })).toBeInTheDocument()
   })
 })
 
-it('changedEnd compares moments, and an emptied field takes the Einsatzende away', () => {
-  expect(changedEnd('2026-06-01T20:00:00Z', undefined)).toBeNull()
-  // The same minute typed back: the server's spelling of it is no change.
-  expect(changedEnd('2026-06-01T20:00:00+00:00', '2026-06-01T20:00:00.000Z')).toBeNull()
-  expect(changedEnd('2026-06-01T20:00:00Z', '')).toEqual({ einsatzende: null })
-  expect(changedEnd('', '')).toBeNull()
+it('changedEnd compares moments; taking the Einsatzende away saves null only when one is stored', () => {
+  const archived = '2026-06-01T20:00:00Z'
+  expect(changedEnd(null, archived, undefined)).toBeNull()
+  // The archive time picked again prints anyway: nothing to save.
+  expect(changedEnd(null, '2026-06-01T20:00:00+00:00', '2026-06-01T20:00:00.000Z')).toBeNull()
+  expect(changedEnd(null, archived, '2026-06-01T22:00:00.000Z')).toEqual({ einsatzende: '2026-06-01T22:00:00.000Z' })
+  expect(changedEnd('2026-06-01T22:00:00Z', archived, null)).toEqual({ einsatzende: null })
+  expect(changedEnd(null, archived, null)).toBeNull()
 })
 
 it('changedValues names only what differs, trimmed, and an emptied value as empty', () => {

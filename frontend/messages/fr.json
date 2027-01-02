@@ -4024,6 +4024,8 @@
       "notLoaded": "Données non chargées",
       "notLoadedDetail": "Le PDF contient ce qui est enregistré.",
       "endBeforeBegin": "La fin de l’intervention est avant le début de l’événement ({begin}).",
+      "endAsArchived": "comme à l’archivage",
+      "endByHand": "à la main",
       "notSaved": "Données non enregistrées – aucun PDF créé",
       "pdfFailed": "Échec de l’export du journal d’intervention",
       "cancel": "Annuler",

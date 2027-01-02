@@ -7,7 +7,6 @@ import { toast } from "sonner"
 
 import { DetailField } from "@/components/kanban/detail-field"
 import { Button } from "@/components/ui/button"
-import { FormMessage } from "@/components/ui/form-message"
 import { Input } from "@/components/ui/input"
 import {
   ResponsiveDialog,
@@ -18,13 +17,15 @@ import { RetryNotice } from "@/components/ui/retry-notice"
 import { LoadingStatus, ShellLoader } from "@/components/ui/shell-loader"
 import { Textarea } from "@/components/ui/textarea"
 import { UnsavedChangesDialog } from "@/components/ui/unsaved-changes-dialog"
+import { DateTimeField } from "@/components/ui/wheel-picker"
 import { apiClient } from "@/lib/api-client"
-import { fromLocalInput, toLocalInput } from "@/lib/attendance-times"
 import type { ApiEvent } from "@/lib/api/types/events"
 import { useUnsavedChangesWarning } from "@/lib/hooks/use-unsaved-changes-warning"
 import { queryKeys } from "@/lib/query/keys"
 import { useReader } from "@/lib/query/reader"
+import { formatTime } from "@/lib/format-time"
 import { storable } from "@/lib/utils/storable-text"
+import { daysBetween } from "@/lib/wheel-time"
 
 import { downloadEventExport } from "./event-export"
 
@@ -62,13 +63,18 @@ export function changedValues(saved: Values, typed: Values): Partial<Values> | n
   return changed.length > 0 ? Object.fromEntries(changed) : null
 }
 
-/** The Einsatzende to save – an instant, or null to take it away – when `typed` (ISO, "" for an
- *  emptied field, undefined while untouched) is another moment than `shown`, the one the field
- *  started with: the stored Einsatzende, else the archive time, which the paper prints anyway. */
-export function changedEnd(shown: string, typed: string | undefined): { einsatzende: string | null } | null {
+/** The Einsatzende to save – an instant, or null to take it away – or null when nothing is to
+ *  save. `typed` is undefined while the field is untouched and null when the operator took the
+ *  Einsatzende away. The archive time prints anyway, so it is not saved as one. */
+export function changedEnd(
+  stored: string | null,
+  archived: string | null,
+  typed: string | null | undefined,
+): { einsatzende: string | null } | null {
   if (typed === undefined) return null
-  const same = typed === "" || shown === "" ? typed === shown : new Date(typed).getTime() === new Date(shown).getTime()
-  return same ? null : { einsatzende: typed || null }
+  if (typed === null) return stored === null ? null : { einsatzende: null }
+  const shown = stored ?? archived
+  return shown !== null && new Date(shown).getTime() === new Date(typed).getTime() ? null : { einsatzende: typed }
 }
 
 /** The form: loads the saved values, saves what was changed, then makes the PDF and closes.
@@ -86,12 +92,15 @@ export function ReportForm({ event, onClose }: { event: ReportEvent; onClose: ()
   const saved = read.data ? valuesOf(read.data) : null
   // The Einsatzende starts with the archive time: the last Einsatz is closed before the cleaning
   // up is done, so the operator moves it later. Untouched, nothing is saved for it.
-  const shownEnd = read.data?.einsatzende ?? read.data?.archived_at ?? ""
-  const [typedEnd, setTypedEnd] = useState<string>()
-  const end = typedEnd ?? shownEnd
+  const storedEnd = read.data?.einsatzende ?? null
+  const archived = read.data?.archived_at ?? null
+  const [typedEnd, setTypedEnd] = useState<string | null>()
+  const ownEnd = typedEnd === undefined ? storedEnd : typedEnd
+  const end = ownEnd ?? archived
   const begin = read.data?.created_at
-  const endBeforeBegin = end !== "" && begin !== undefined && new Date(end) < new Date(begin)
   const locale = useLocale()
+  const [opened] = useState(() => Date.now())
+  const days = begin ? daysBetween(new Date(begin), new Date(Math.max(opened, end ? Date.parse(end) : 0))) : []
   // What the operator typed; null until the first key, so the fields show `saved`.
   const [typed, setTyped] = useState<Values | null>(null)
   const values = typed ?? saved
@@ -105,20 +114,20 @@ export function ReportForm({ event, onClose }: { event: ReportEvent; onClose: ()
     kurzbericht: t("fields.kurzbericht"),
   }
   const textChanges = saved && typed ? changedValues(saved, typed) : null
-  const endChange = read.data ? changedEnd(shownEnd, typedEnd) : null
+  const endChange = read.data ? changedEnd(storedEnd, archived, typedEnd) : null
   const changes = textChanges || endChange ? { ...textChanges, ...endChange } : null
   // Dirty until the save succeeded: a reload during a save that then fails would lose the text.
   const guard = useUnsavedChangesWarning({ isDirty: changes !== null, isOpen: true, onClose })
 
   const submit = async () => {
-    if (busy || endBeforeBegin) return
+    if (busy) return
     setBusy(true)
     setSaveFailed(null)
     try {
       if (changes) {
         try {
           queryClient.setQueryData(key, await apiClient.updateEvent(event.id, changes))
-          // The field follows what is stored now (an emptied one shows the archive time again).
+          // The field follows what is stored now.
           setTypedEnd(undefined)
         } catch (error) {
           setSaveFailed(error instanceof Error ? error.message : "")
@@ -155,24 +164,32 @@ export function ReportForm({ event, onClose }: { event: ReportEvent; onClose: ()
           {!values && read.isError && (
             <RetryNotice title={t("notLoaded")} detail={t("notLoadedDetail")} onRetry={() => void read.refetch()} />
           )}
-          {values && (
-            <DetailField label={t("fields.einsatzende")} htmlFor="report-einsatzende">
-              <Input
-                id="report-einsatzende"
-                type="datetime-local"
-                value={toLocalInput(end)}
+          {values && begin && (
+            <div className="flex pb-2">
+              <DateTimeField
+                label={t("fields.einsatzende")}
+                subject={event.name}
+                value={end}
+                days={days}
+                token={end ? undefined : { label: t("endByHand") }}
+                // No own Einsatzende: the paper prints the archive time, or a line while the Ereignis runs.
+                clear={{
+                  label: t(archived ? "endAsArchived" : "endByHand"),
+                  value: archived ? formatTime(archived) : undefined,
+                  active: ownEnd === null,
+                  onPick: () => setTypedEnd(null),
+                }}
+                note={(at) =>
+                  at < new Date(begin)
+                    ? t("endBeforeBegin", {
+                        begin: new Date(begin).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }),
+                      })
+                    : null
+                }
+                onCommit={(iso) => setTypedEnd(iso)}
                 disabled={busy}
-                aria-invalid={endBeforeBegin || undefined}
-                aria-describedby={endBeforeBegin ? "report-einsatzende-problem" : undefined}
-                onChange={(change) => setTypedEnd(fromLocalInput(change.target.value, shownEnd))}
               />
-              <FormMessage id="report-einsatzende-problem" className="mt-1.5">
-                {endBeforeBegin &&
-                  t("endBeforeBegin", {
-                    begin: new Date(begin).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" }),
-                  })}
-              </FormMessage>
-            </DetailField>
+            </div>
           )}
           {values &&
             FIELDS.map(({ key, maxLength, lines }) => {
@@ -199,7 +216,7 @@ export function ReportForm({ event, onClose }: { event: ReportEvent; onClose: ()
           <Button variant="outline" onClick={guard.requestClose} disabled={busy}>
             {t("cancel")}
           </Button>
-          <Button onClick={() => void submit()} disabled={busy || endBeforeBegin || (!values && !read.isError)}>
+          <Button onClick={() => void submit()} disabled={busy || (!values && !read.isError)}>
             {busy && <ShellLoader className="size-4" />}
             {t(busy ? "working" : changes ? "saveAndCreate" : "create")}
           </Button>
