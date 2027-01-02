@@ -338,9 +338,12 @@ const contactWords = (name: string, phone: string) => [name, phone].map((part) =
 function TakeTheirs({ busy, onTake }: { busy: boolean; onTake: () => void }) {
   const t = useTranslations('kanban.kpFrontLink')
   return (
-    <Button size="xs" variant="outline" className="ml-2" disabled={busy} onClick={onTake}>
-      {t('takeTheirs')}
-    </Button>
+    <>
+      {' '}
+      <Button size="xs" variant="outline" disabled={busy} onClick={onTake}>
+        {t('takeTheirs')}
+      </Button>
+    </>
   )
 }
 
