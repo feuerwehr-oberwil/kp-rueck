@@ -37,18 +37,25 @@ export function pickedIso(picked: Date, original: string | null | undefined): st
   return picked.toISOString()
 }
 
-/** The digits typed so far with their colon: «2339» reads «23:39». Three digits wait without
- *  one: «705» is 7:05. A deletion is left alone, so the colon can be removed again. */
+/**
+ * A typed clock is HH:MM, in every field a time is typed into – the same rule as KP Front's
+ * `typedTime.ts`. The field keeps the phone's digit pad, which has no colon key, so the colon
+ * comes by itself; what is saved is what stood in the field. Hours need two digits: «0930»,
+ * never «930».
+ *
+ * What the field shows after a keystroke: the colon stands after the second digit («2», «3» →
+ * «23:»; a pasted «2353» or «23.53» → «23:53»). Backspace over the colon takes the hour's last
+ * digit with it («23:» → «2»), or the colon would come straight back.
+ */
 export function autoColon(previous: string, next: string): string {
-  if (next.length < previous.length) return next
-  const digits = next.replace(/\D/g, '').slice(0, 4)
-  if (next.includes(':') && !/^\d{3,}$/.test(next)) return next.slice(0, 5)
-  return digits.length <= 3 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`
+  let digits = next.replace(/\D/g, '').slice(0, 4)
+  if (next.length < previous.length && previous.endsWith(':') && !next.includes(':')) digits = digits.slice(0, -1)
+  return digits.length < 2 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`
 }
 
-/** «23:39», «7:05» or «2339» as [hour, minute]; null for anything that is not a clock. */
+/** «23:39» as [hour, minute]; null while it is still typed («23:3») or out of range («24:00»). */
 export function parseTypedTime(text: string): [number, number] | null {
-  const match = /^(\d{1,2}):?(\d{2})$/.exec(text.trim())
+  const match = /^(\d{2}):(\d{2})$/.exec(text.trim())
   if (!match) return null
   const hour = Number(match[1])
   const minute = Number(match[2])

@@ -2,17 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { autoColon, daysBetween, parseTypedTime, pickedIso, wallInstant, withDayOf } from './wheel-time'
 
 describe('the time wheel', () => {
-  it('reads a typed clock, with or without its colon, and nothing else', () => {
+  it('a typed clock is HH:MM and nothing else', () => {
     expect(parseTypedTime('23:39')).toEqual([23, 39])
-    expect(parseTypedTime('705')).toEqual([7, 5])
-    expect(parseTypedTime('24:00')).toBeNull()
-    expect(parseTypedTime('7')).toBeNull()
-    // Three digits wait without a colon: «705» is a whole time.
-    expect(autoColon('70', '705')).toBe('705')
-    expect(parseTypedTime(autoColon('70', '705'))).toEqual([7, 5])
-    expect(autoColon('233', '2339')).toBe('23:39')
-    // A deletion is left alone: the colon can go again.
-    expect(autoColon('23:3', '23:')).toBe('23:')
+    expect(parseTypedTime('09:30')).toEqual([9, 30])
+    for (const noTime of ['705', '7:05', '2339', '23:3', '24:00', '23:60', '7']) expect(parseTypedTime(noTime)).toBeNull()
+  })
+
+  it('the colon comes by itself after the second digit, and goes with the digit before it', () => {
+    expect(autoColon('', '2')).toBe('2')
+    expect(autoColon('2', '23')).toBe('23:')
+    expect(autoColon('23:', '23:5')).toBe('23:5')
+    expect(autoColon('23:5', '23:53')).toBe('23:53')
+    // Pasted whole, with or without a separator.
+    expect(autoColon('', '2353')).toBe('23:53')
+    expect(autoColon('', '23.53')).toBe('23:53')
+    // Backspace over the colon takes the hour's last digit with it.
+    expect(autoColon('23:', '23')).toBe('2')
+    expect(autoColon('23:5', '23:')).toBe('23:')
+    // Three digits are an hour and half a minute, not «7:05».
+    expect(autoColon('70:', '70:5')).toBe('70:5')
+    expect(parseTypedTime('70:5')).toBeNull()
   })
 
   it('an OK on the minute the record already lies in keeps its seconds', () => {
