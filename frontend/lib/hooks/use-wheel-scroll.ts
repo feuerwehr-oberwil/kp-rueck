@@ -15,9 +15,10 @@ const SETTLE_MS = 90
  *
  * - The strip follows `index` when it is set from outside, without fighting the finger: a looping
  *   wheel that shows the value in ANY copy stays where it is.
- * - The strip snaps by proximity, so a flick sails through several rows. Once it rests, `onScroll`
- *   lands the row exactly and reports it through `onIndex`.
- * - Near an end of its strip a looping wheel hops back to the middle copy: same rows, unseen.
+ * - The strip snaps by proximity, so a flick sails through several rows. Every scroll reports the
+ *   row under the band through `onIndex`: «OK» takes what shows, also while the strip still moves.
+ * - Once it rests, a looping wheel hops back to the middle copy (same rows, unseen), where it
+ *   also opens: there is runway both ways, and the selected row is the one in that copy.
  *
  * `base` is the row of value 0 in the copy the wheel rests in (0 for a wheel that does not loop).
  */
@@ -36,6 +37,7 @@ export function useWheelScroll({
 }): { ref: RefObject<HTMLDivElement | null>; base: number; onScroll: () => void } {
   const ref = useRef<HTMLDivElement>(null)
   const settle = useRef<number | undefined>(undefined)
+  const placed = useRef(false)
   const base = loop ? MID * count : 0
 
   useEffect(() => {
@@ -43,24 +45,29 @@ export function useWheelScroll({
     if (!el) return
     const at = Math.round(el.scrollTop / rowHeight)
     const shown = loop ? ((at % count) + count) % count : at
-    if (shown !== index) el.scrollTop = (base + index) * rowHeight
+    if (!placed.current || shown !== index) el.scrollTop = (base + index) * rowHeight
+    placed.current = true
   }, [index, loop, count, base, rowHeight])
   useEffect(() => () => window.clearTimeout(settle.current), [])
 
   const onScroll = () => {
+    const el = ref.current
+    if (!el) return
+    const rowAt = () => {
+      const at = Math.round(el.scrollTop / rowHeight)
+      return { at, next: loop ? ((at % count) + count) % count : Math.max(0, Math.min(count - 1, at)) }
+    }
+    const { next } = rowAt()
+    if (next !== index) onIndex(next)
     window.clearTimeout(settle.current)
     settle.current = window.setTimeout(() => {
-      const el = ref.current
-      if (!el) return
-      const at = Math.round(el.scrollTop / rowHeight)
-      const next = loop ? ((at % count) + count) % count : Math.max(0, Math.min(count - 1, at))
-      const target = (base + next) * rowHeight
-      if (loop && (at < count || at >= (WHEEL_LOOPS - 1) * count)) el.scrollTop = target
+      const rest = rowAt()
+      const target = (base + rest.next) * rowHeight
+      if (loop && Math.floor(rest.at / count) !== MID) el.scrollTop = target
       else if (!loop && Math.round(el.scrollTop) !== target) {
         const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
         el.scrollTo({ top: target, behavior: calm ? 'auto' : 'smooth' })
       }
-      if (next !== index) onIndex(next)
     }, SETTLE_MS)
   }
 

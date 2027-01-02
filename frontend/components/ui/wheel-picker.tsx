@@ -8,11 +8,11 @@
  *
  * - A finger gets the wheels; a tap on the time under the band swaps them for a typed field
  *   («23:39», the colon comes by itself). A mouse gets the typed field first.
- * - «Jetzt» stamps the clock and closes, «OK» takes what the wheels show. There is no save
+ * - «Jetzt» stamps the clock, «OK» takes what the wheels show; both close. There is no save
  *   button beside the field: the commit is the change.
  * - `shortcut` and `clear` are answers that are no clock reading («ab Beginn 17:26», «noch da»):
  *   tabs above the wheels, pressed while they are the value.
- * - `note` says what is wrong with the selection and keeps «OK» from taking it.
+ * - `note` says what is wrong with a time and keeps «OK» and «Jetzt» from taking it.
  *
  * Always 24 h, on every device and in every language: a native picker shows AM/PM on an
  * English device.
@@ -128,15 +128,13 @@ interface WheelPanelProps {
   /** The days on offer, oldest first. The day of `initial` is always among them. */
   days: readonly Date[]
   onCommit: (value: Date) => void
-  /** «Jetzt». Without it the wheels' own clock is stamped. */
-  onNow?: () => void
   shortcut?: WheelTab
   clear?: WheelTab
-  /** What is wrong with `at`, or null. While it says something, «OK» takes nothing. */
+  /** What is wrong with `at`, or null. While it says something, nothing is taken. */
   note?: (at: Date) => string | null
 }
 
-function WheelPanel({ initial, days, onCommit, onNow, shortcut, clear, note }: WheelPanelProps) {
+function WheelPanel({ initial, days, onCommit, shortcut, clear, note }: WheelPanelProps) {
   const t = useTranslations('common.wheel')
   const locale = useIntlLocale()
   const errorId = useId()
@@ -166,6 +164,10 @@ function WheelPanel({ initial, days, onCommit, onNow, shortcut, clear, note }: W
     if (!clock) return setProblem(t('invalidTime'))
     const at = wallInstant({ ...value, h: clock[0], mi: clock[1] })
     if (!at) return setProblem(t('skippedTime'))
+    take(at)
+  }
+  /** «OK» and «Jetzt»: `note` refuses, in words, or the time is taken. */
+  const take = (at: Date) => {
     const refused = note?.(at) ?? null
     if (refused) return setProblem(refused)
     onCommit(at)
@@ -251,7 +253,7 @@ function WheelPanel({ initial, days, onCommit, onNow, shortcut, clear, note }: W
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" className="h-11 px-4" onClick={() => (onNow ? onNow() : onCommit(new Date()))}>
+        <Button type="button" variant="outline" className="h-11 px-4" onClick={() => take(new Date())}>
           {t('now')}
         </Button>
         <Button type="button" data-testid="wheel-ok" className="h-11 px-5" onClick={commit}>

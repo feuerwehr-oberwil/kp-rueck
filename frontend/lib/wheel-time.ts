@@ -26,23 +26,24 @@ export function wallInstant(value: WheelValue): Date | null {
   return at.getHours() === value.h && at.getMinutes() === value.mi ? at : null
 }
 
-/** The picked instant as ISO. The minute `original` already lies in is `original`: an «OK» on an
- *  unchanged wheel keeps the recorded seconds. */
+/** The picked instant as ISO. A pick that reads the same day and clock as `original` is
+ *  `original`: an «OK» on an unchanged wheel keeps the recorded seconds, and in the hour the
+ *  autumn change repeats it keeps the instant (the wheels cannot tell the two 02:30 apart). */
 export function pickedIso(picked: Date, original: string | null | undefined): string {
   const before = original ? new Date(original) : null
-  if (before && !Number.isNaN(before.getTime()) && Math.floor(before.getTime() / 60_000) === Math.floor(picked.getTime() / 60_000)) {
-    return original as string
+  if (original && before && !Number.isNaN(before.getTime()) && Object.entries(wheelValueOf(before)).join() === Object.entries(wheelValueOf(picked)).join()) {
+    return original
   }
   return picked.toISOString()
 }
 
-/** The digits typed so far with their colon: «2339» reads «23:39». A deletion is left alone, so
- *  the colon can be removed again. */
+/** The digits typed so far with their colon: «2339» reads «23:39». Three digits wait without
+ *  one: «705» is 7:05. A deletion is left alone, so the colon can be removed again. */
 export function autoColon(previous: string, next: string): string {
   if (next.length < previous.length) return next
   const digits = next.replace(/\D/g, '').slice(0, 4)
   if (next.includes(':') && !/^\d{3,}$/.test(next)) return next.slice(0, 5)
-  return digits.length <= 2 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`
+  return digits.length <= 3 ? digits : `${digits.slice(0, 2)}:${digits.slice(2)}`
 }
 
 /** «23:39», «7:05» or «2339» as [hour, minute]; null for anything that is not a clock. */
