@@ -162,7 +162,7 @@ function WheelPanel({ initial, days, onCommit, shortcut, clear, note }: WheelPan
   const commit = () => {
     const clock = typing ? parseTypedTime(typed) : ([value.h, value.mi] as const)
     if (!clock) return setProblem(t('invalidTime'))
-    const at = wallInstant({ ...value, h: clock[0], mi: clock[1] })
+    const at = wallInstant({ ...value, h: clock[0], mi: clock[1] }, initial)
     if (!at) return setProblem(t('skippedTime'))
     take(at)
   }

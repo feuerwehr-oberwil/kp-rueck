@@ -31,16 +31,26 @@ describe('the time wheel', () => {
     expect(pickedIso(new Date(2027, 0, 1, 18, 53), null)).toBe(new Date(2027, 0, 1, 18, 53).toISOString())
   })
 
-  it('an OK on an unchanged wheel keeps the instant in the hour the autumn change repeats', () => {
+  it('a wall time keeps the hour it was opened on where the autumn change repeats it; one the spring change skips has no instant', () => {
     const zone = process.env.TZ
     process.env.TZ = 'Europe/Zurich'
     try {
-      // The second 02:30 of that night. The wheels read 02:30, which alone names the first.
+      const first = '2026-10-25T00:15:00.000Z'
+      const second = '2026-10-25T01:15:00.000Z'
+      const v = { y: 2026, mo: 10, d: 25, h: 2, mi: 15 }
+      expect(wallInstant(v, new Date(second))?.toISOString()).toBe(second)
+      expect(wallInstant(v, new Date(first))?.toISOString()).toBe(first)
+      expect(wallInstant(v)?.toISOString()).toBe(first)
+      expect(wallInstant({ y: 2026, mo: 3, d: 29, h: 2, mi: 15 })).toBeNull()
+      expect(wallInstant({ y: 2026, mo: 3, d: 29, h: 3, mi: 15 })?.toISOString()).toBe('2026-03-29T01:15:00.000Z')
+
+      // The second 02:30, opened and corrected to 02:35: still in the second hour. Unchanged,
+      // it keeps its seconds.
       const original = '2026-10-25T01:30:31.000Z'
-      const shown = new Date(original)
-      const picked = new Date(shown.getFullYear(), shown.getMonth(), shown.getDate(), shown.getHours(), shown.getMinutes())
-      expect(picked.toISOString()).toBe('2026-10-25T00:30:00.000Z')
-      expect(pickedIso(picked, original)).toBe(original)
+      const opened = new Date(original)
+      expect(wallInstant({ ...v, mi: 35 }, opened)?.toISOString()).toBe('2026-10-25T01:35:00.000Z')
+      const same = wallInstant({ ...v, mi: 30 }, opened)
+      expect(same && pickedIso(same, original)).toBe(original)
     } finally {
       process.env.TZ = zone
     }

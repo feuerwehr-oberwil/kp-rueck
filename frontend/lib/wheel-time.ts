@@ -20,18 +20,26 @@ export const wheelValueOf = (at: Date): WheelValue => ({
   mi: at.getMinutes(),
 })
 
-/** The instant the wheels name, or null for a clock the spring change skips (02:30 does not exist). */
-export function wallInstant(value: WheelValue): Date | null {
-  const at = new Date(value.y, value.mo - 1, value.d, value.h, value.mi, 0, 0)
-  return at.getHours() === value.h && at.getMinutes() === value.mi ? at : null
+const HOUR_MS = 3_600_000
+
+/** The instant the wheels name – the same rule as KP Front's `wallInstant`. Null for a clock the
+ *  spring change skips (02:30 does not exist). The autumn change shows 02:30 twice: `prefer`, the
+ *  time the wheel opened on, keeps its own hour, else it is the first. */
+export function wallInstant(value: WheelValue, prefer?: Date): Date | null {
+  const guess = new Date(value.y, value.mo - 1, value.d, value.h, value.mi, 0, 0).getTime()
+  const hits = [-HOUR_MS, 0, HOUR_MS]
+    .map((shift) => new Date(guess + shift))
+    .map((at) => ({ at, shows: wheelValueOf(at) }))
+    .filter(({ shows }) => shows.y === value.y && shows.mo === value.mo && shows.d === value.d && shows.h === value.h && shows.mi === value.mi)
+    .map(({ at }) => at)
+  return hits.find((at) => prefer && at.getTimezoneOffset() === prefer.getTimezoneOffset()) ?? hits[0] ?? null
 }
 
-/** The picked instant as ISO. A pick that reads the same day and clock as `original` is
- *  `original`: an «OK» on an unchanged wheel keeps the recorded seconds, and in the hour the
- *  autumn change repeats it keeps the instant (the wheels cannot tell the two 02:30 apart). */
+/** The picked instant as ISO. The minute `original` already lies in is `original`: an «OK» on an
+ *  unchanged wheel keeps the recorded seconds. */
 export function pickedIso(picked: Date, original: string | null | undefined): string {
   const before = original ? new Date(original) : null
-  if (original && before && !Number.isNaN(before.getTime()) && Object.entries(wheelValueOf(before)).join() === Object.entries(wheelValueOf(picked)).join()) {
+  if (original && before && !Number.isNaN(before.getTime()) && Math.floor(before.getTime() / 60_000) === Math.floor(picked.getTime() / 60_000)) {
     return original
   }
   return picked.toISOString()
