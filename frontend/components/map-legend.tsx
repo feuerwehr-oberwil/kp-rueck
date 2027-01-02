@@ -191,7 +191,7 @@ export function MapLegend({
 
   // `--legend-top` (set by MapView while its top-right chip row holds something): the panel never
   // reaches that row (10px + a 32px chip + a gap), however tall the key grows – it scrolls instead.
-  // On the phone Lagekarte (`floating`) it is 17rem: the panel's top stays under fit-all (202px).
+  // On the phone Lagekarte (`floating`) the panel's top stays under the column of map buttons.
   // `bottom-11 right-2.5`: the legend stands just ABOVE the map's attribution ⓘ (bottom-right,
   // 10px in), never on it. They used to overlap and the ⓘ only won because map controls leaked
   // above everything; now that the map is isolated (MAP_STACKING in base-map.tsx) the legend

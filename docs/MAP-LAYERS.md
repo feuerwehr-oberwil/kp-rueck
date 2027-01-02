@@ -45,6 +45,15 @@ The demo never reads KP Front.
 
 ## What the map does
 
+- The base map and the pins come first. The layers load once the base map of the first view is there, after
+  4 seconds at the latest. A layer that is on and not there yet is named on the map («Wird geladen»).
+- Further out than zoom 15.75, manholes and valves are left out («erst beim Hineinzoomen sichtbar» in
+  «Ebenen»; the A4 sheet says it too) and the pipes are faint. Hydrants show at every zoom. KP Front draws all
+  of them at every zoom.
+- The names of the base map lie above the layers, pins above all. On the aerial photo and on a raster base
+  map there are no names of their own to lift.
+- The legend explains the flood areas in the words of the federal model for hazard maps, whose colours the
+  cantons use. It does so for a picture layer with «Hochwasser» or «gefahrengebiet» in its name or id.
 - A layer loads when somebody switches it on. This server fetches a file from KP Front once per
   version and keeps it; while KP Front is away the last copy serves, and «Ebenen» says so.
 - While an Elementarereignis is open, sewers, manholes and flood areas are on by themselves. A

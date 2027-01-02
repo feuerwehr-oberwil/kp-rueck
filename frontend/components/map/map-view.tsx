@@ -662,7 +662,7 @@ export default function MapView({
       ref={rootRef}
       // The legend keeps clear of the top-right chip row while that row holds anything – on the
       // phone Lagekarte of the zoom buttons and fit-all on its own right edge.
-      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:19.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
+      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:23.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
       // One transform for the wall instead of a larger size for each mark: MapLibre and every
       // placement pass keep working in the map's own px (`boxInside`).
       style={

@@ -42,7 +42,7 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 - **The Lagekarte shows KP Front's map**: swisstopo's base map, dark at night, and the aerial photo. «Ebenen» switches
   hydrants, water pipes, valves, sewers, manholes, gas and the Kanton's flood areas, read from your KP Front. While an
   Elementarereignis is open, sewers, manholes and flood areas are on by themselves; one click switches everything off.
-  The map names the date of the pipe data and every layer that is missing. Layers that are on print along.
+  The map names the date of the pipe data and every layer that is missing or still loading: streets and pins come first. Layers that are on print along.
 - **Search an address and measure a distance on the Lagekarte.**
 - **«1 Einsatz ausserhalb»** on the Lagekarte when Einsätze lie outside the visible map; a click shows all.
 - **Another system of the station can read the closed Einsätze** with `GET /api/stats/incidents`: type, address and
