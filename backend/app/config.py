@@ -9,6 +9,7 @@ import httpx
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from . import live_link
 from .offsite_store import PUBLIC_KEY
 from .telemetry.dsn import UPSTREAM_DSN
 
@@ -415,6 +416,11 @@ class Settings(BaseSettings):
     kp_front_alarm_url: str = ""
     kp_front_alarm_secret: str = ""
 
+    # The live link (services/kp_front_link.py, docs/LIVE-LINK.md): two connected Einsätze follow each
+    # other. The value is the link's own secret, the same as KP_RUECK_LINK in KP Front, and the switch.
+    # Off until set: names and the Rapport travel with it.
+    kp_front_link: str = ""
+
     @property
     def kp_front_handoff_configured(self) -> bool:
         """Both halves of the KP Front hand-over are set (the validator refuses one alone)."""
@@ -453,6 +459,17 @@ class Settings(BaseSettings):
             switches="the map layers from KP Front",
             example="https://front.example.org/api/integrations/map-layers",
         )
+        return self
+
+    @model_validator(mode="after")
+    def read_kp_front_link(self) -> "Settings":
+        """A value that cannot be the link's secret switches the link off with a warning. It never
+        stops the boot: the board works without the link."""
+        key = self.kp_front_link.strip()
+        problem = live_link.key_problem(key, self.alarm_webhook_secret.strip(), self.kp_front_alarm_secret.strip())
+        if problem:
+            logger.warning("The live link to KP Front is off: KP_FRONT_LINK – %s", problem)
+        self.kp_front_link = "" if problem or key.casefold() == "false" else key
         return self
 
     # Traccar GPS Integration

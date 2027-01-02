@@ -242,7 +242,7 @@ almost always one of these refusing a weak or missing value, and the message nam
 Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
 `INCIDENT_EXPORT_TOKEN` (a secret; `GET /api/stats/incidents`, the closed Einsätze for another system),
 `KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
-staging), `KP_FRONT_LAYERS_URL` + `KP_FRONT_LAYERS_KEY` (a secret; [`MAP-LAYERS.md`](MAP-LAYERS.md)), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
+staging), `KP_FRONT_LINK` (a secret; [`LIVE-LINK.md`](LIVE-LINK.md)), `KP_FRONT_LAYERS_URL` + `KP_FRONT_LAYERS_KEY` (a secret; [`MAP-LAYERS.md`](MAP-LAYERS.md)), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
 [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md) and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs

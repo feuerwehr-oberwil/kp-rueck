@@ -47,6 +47,7 @@ def test_the_hosted_board_runs_every_job_but_the_mirror_watch_and_the_demo_reset
     assert _running(standby=False, demo=False) == EVERYWHERE | {
         "divera_retention",
         "untouched_events",
+        "kp_front_link",
         "roster_snapshot",
         "offsite_backup",
         "audit_cleanup",

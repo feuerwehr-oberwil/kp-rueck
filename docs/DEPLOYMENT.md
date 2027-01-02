@@ -134,6 +134,7 @@ Einsatz of its own from it. It is off unless both are set:
 | --- | --- | --- |
 | `KP_FRONT_ALARM_URL` | empty | KP Front's alarm intake in full, e.g. `https://front.example.org/api/alarms`. Plain `http` only to this machine (a test stub) – the two stacks share no network ([RUNNING-BOTH.md](RUNNING-BOTH.md)); proxy variables in the environment are ignored. |
 | `KP_FRONT_ALARM_SECRET` | empty | **Secret.** KP Front's alarm webhook secret (KP Front: `/admin` → Anbindungen), sent as `X-Webhook-Secret`. |
+| `KP_FRONT_LINK` | empty | **Secret.** A connected card and its Einsatz in KP Front follow each other. The value is the link's own secret (`openssl rand -hex 32`), the same as `KP_RUECK_LINK` in KP Front; the two above give the address. Empty or `false` = off. Shorter than 32 characters, or the same as an alarm secret, it stays off and the log says why. Never on a standby box: [`LIVE-LINK.md`](LIVE-LINK.md). |
 
 One without the other stops the boot. The action is switched off in the demo, in an Übung and on
 `DEPLOYMENT_ROLE=staging`. A standby box hands over only an Ereignis it leads; give it the same two

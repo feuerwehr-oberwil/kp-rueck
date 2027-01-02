@@ -37,6 +37,7 @@ export function OverviewForces({
   assignedRekoPersonnel,
   banners,
   ownResources,
+  fromKpFront,
   resourcesRef,
   isResourceDropOver,
   vehicleDrivers,
@@ -56,6 +57,8 @@ export function OverviewForces({
   assignedRekoPersonnel: Operation['assignedReko']
   banners: ReactNode
   ownResources: ReactNode
+  /** «Aus KP Front» (kp-front-link.tsx), under the resources. */
+  fromKpFront: ReactNode
   resourcesRef: RefObject<HTMLDivElement | null>
   isResourceDropOver: boolean
   vehicleDrivers: VehicleDrivers
@@ -259,6 +262,7 @@ export function OverviewForces({
 
     </div>
     </div>
+    {fromKpFront}
     </div>
   )
 }

@@ -108,6 +108,7 @@ export function incidentHasRapport(assignment: ApiFeldAssignment): boolean {
     hasReport: assignment.rapport_state !== 'none',
     // «Kein Einsatz nötig» + closed = nothing was done here, no rapport (§P2.7).
     rekoNotRelevant: assignment.reko?.is_relevant === false,
+    frontWrites: assignment.rapport_in_front,
   })
 }
 

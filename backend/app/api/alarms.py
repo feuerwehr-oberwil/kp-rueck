@@ -23,17 +23,20 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from .. import schemas
+from .. import live_link, schemas
 from ..auth.schemes import webhook_header, webhook_query
 from ..crud import divera as divera_crud
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import DiveraEmergency
 from ..schemas.alarms import RESERVED_ALARM_SOURCES
+from ..services import kp_front_link
 from ..services.alarm_attach import try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
-from ..services.divera_intake import broadcast_emergency_received, check_webhook_secret
+from ..services.divera_intake import broadcast_emergency_received, check_link_secret, check_webhook_secret
+from ..services.kp_front_link_view import enabled
 from ..services.new_address import take_version
+from ..storable_body import StorableRoute
 from ..utils.answers import refusals
 from ..utils.errors import ErrorMessages
 from ..value_refusal import refusal_for
@@ -45,6 +48,8 @@ logger = logging.getLogger(__name__)
 KP_FRONT = "kp-front"
 
 router = APIRouter(prefix="/alarms", tags=["alarms"])
+#: The live link carries texts people wrote; `AlarmPayload` above cleans its own.
+link_router = APIRouter(route_class=StorableRoute)
 
 
 async def _check_webhook_secret(db: AsyncSession, request: Request) -> None:
@@ -168,3 +173,30 @@ async def receive_alarm(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Alarm konnte nicht verarbeitet werden"
         ) from None
+
+
+@link_router.post(
+    "/link",
+    response_model=live_link.Answer,
+    dependencies=[Security(webhook_header)],
+    responses=refusals({403: "The link's secret is missing or wrong.", 404: "The live link is off here."}),
+)
+@limiter.limit(RateLimits.LINK)
+async def follow_kp_front(
+    envelope: live_link.Envelope,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    request: Request,
+) -> live_link.Answer:
+    """The live link (docs/LIVE-LINK.md): KP Front says what one of its Einsätze holds now.
+
+    A repeat or a late envelope changes nothing. 404 while `KP_FRONT_LINK` is off, as from a version
+    without the link, so KP Front asks again much later. The secret is the link's own, in the header
+    only: the alarm secret makes alarms and never changes an Einsatz.
+    """
+    if envelope.sender != live_link.FRONT or not enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
+    await check_link_secret(db, request)
+    return await kp_front_link.receive(db, envelope)
+
+
+router.include_router(link_router)

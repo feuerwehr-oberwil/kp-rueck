@@ -58,6 +58,7 @@ OWN_DOOR: dict[str, list[str]] = {
     ],
     "machines with a shared secret: alarm webhooks, the standby box": [
         "POST /api/alarms",
+        "POST /api/alarms/link",
         "POST /api/divera/webhook",
         "POST /api/firehub/webhook",
         "POST /api/standby/sync",

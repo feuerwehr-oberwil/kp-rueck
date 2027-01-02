@@ -26,6 +26,7 @@ from ..models import (
     User,
     Vehicle,
 )
+from ..services import kp_front_link_view
 from ..services.address_display import same_place
 from ..services.audit import calculate_changes, log_action
 from ..services.incident_dispatch import dispatched_incident_ids, is_dispatched
@@ -522,6 +523,7 @@ async def get_incidents(
         incident.effective_leader_id = leader_id
         incident.leader_name = leader_names.get(leader_id) if leader_id else None
 
+    await kp_front_link_view.attach(db, incidents)
     return incidents
 
 
@@ -602,6 +604,7 @@ async def get_incident(db: AsyncSession, incident_id: uuid.UUID) -> Incident | N
         incident.leader_name = (
             await db.scalar(select(Personnel.name).where(Personnel.id == leader_id)) if leader_id else None
         )
+        await kp_front_link_view.attach(db, [incident])
 
     return incident
 
@@ -1086,6 +1089,7 @@ async def update_incident(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 
@@ -1226,6 +1230,7 @@ async def update_incident_status(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 
@@ -1487,6 +1492,7 @@ async def restore_incident(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 

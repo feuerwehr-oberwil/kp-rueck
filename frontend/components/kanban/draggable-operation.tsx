@@ -9,6 +9,7 @@ import Link from "next/link"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { DuplicateFlag } from '@/components/duplicates/duplicate-flag'
+import { KpFrontLinkBand, linkMark } from '@/components/kanban/kp-front-link-band'
 import { NewAddressBand, NewAddressQuestion } from '@/components/kanban/new-address-band'
 import { PickupBadge } from "@/components/kanban/pickup-badge"
 import { FieldRequestCardRows } from "@/components/kanban/field-requests"
@@ -643,6 +644,7 @@ function DraggableOperationBase({
             ) : (
               <NewAddressBand newAddress={operation.newAddress} />
             ))}
+          <KpFrontLinkBand operation={operation} onOpen={openDetailFrom('overview')} />
 
           {/* Above «Am Warten» and everything else in this stack: "the thing at
               this address is real" outranks every other qualifier on the card. */}
@@ -870,6 +872,7 @@ function DraggableOperationBase({
                   status: operation.status,
                   hasReport: operation.hasSchadenplatzRapportDraft,
                   rekoNotRelevant: operation.rekoSummary?.isRelevant === false,
+                  frontWrites: operation.kpFrontLink?.rapport_in_front,
                 }) ? (
                 <button
                   type="button"
@@ -1204,6 +1207,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     prevProps.operation.fromRealAlarm === nextProps.operation.fromRealAlarm &&
     prevProps.operation.possibleDuplicateOf === nextProps.operation.possibleDuplicateOf &&
     prevProps.operation.newAddress?.address === nextProps.operation.newAddress?.address &&
+    linkMark(prevProps.operation) === linkMark(nextProps.operation) &&
     // The field reports drive two card badges; without them here a card that
     // just got "Abholung nötig" over the WebSocket would not repaint.
     prevProps.operation.pickupNeeded === nextProps.operation.pickupNeeded &&

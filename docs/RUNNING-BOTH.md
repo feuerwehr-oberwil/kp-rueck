@@ -8,7 +8,8 @@ put both on the same Docker host without them fighting each other.
 shared library, and either runs perfectly well without the other. Three calls between them exist, each off
 until you set it: KP Rück reads KP Front's map layers ([MAP-LAYERS.md](MAP-LAYERS.md)), KP Rück can hand an Einsatz to KP Front
 ([DEPLOYMENT.md](DEPLOYMENT.md#kp-front-hand-over)), and KP Front sends an Einsatz opened there by hand
-to KP Rück ([ALARM-INTEGRATIONS.md](ALARM-INTEGRATIONS.md#aus-kp-front-von-hand-eröffnete-einsätze)). This page is about the three places
+to KP Rück ([ALARM-INTEGRATIONS.md](ALARM-INTEGRATIONS.md#aus-kp-front-von-hand-eröffnete-einsätze)). A third switch makes the
+two follow each other while both run ([LIVE-LINK.md](LIVE-LINK.md)). This page is about the three places
 where two otherwise-unrelated stacks collide on one machine: **host ports**, **environment
 variable names that mean different things**, and **alarm intake secrets**.
 

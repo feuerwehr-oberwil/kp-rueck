@@ -88,6 +88,7 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
     ("POST", "/api/setup"): Gate("works once, on an unclaimed board, with the Einrichtungscode where required"),
     # --- Machines -------------------------------------------------------------------------
     ("POST", "/api/alarms"): WEBHOOK,
+    ("POST", "/api/alarms/link"): WEBHOOK,
     ("POST", "/api/divera/webhook"): WEBHOOK,
     ("POST", "/api/firehub/webhook"): WEBHOOK,
     ("GET", "/api/stats/incidents"): INCIDENT_EXPORT,

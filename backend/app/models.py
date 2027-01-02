@@ -760,6 +760,9 @@ class Incident(Base):
     # FieldRequest rows. `Any`, not the class: SQLAlchemy resolves these
     # annotations at mapping time, and FieldRequest is defined further down.
     field_requests: list[Any]
+    # What KP Front says about this Einsatz (services/kp_front_link.attach).
+    kp_front_link: Any
+    kp_front_question: Any
 
     id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
 
@@ -1047,6 +1050,50 @@ sa_event.listen(Incident.__table__, "after_create", _install_incident_number_tri
 # ============================================
 # INCIDENT GROUPS (Aufträge — multi-stop routes)
 # ============================================
+
+
+class KpFrontLink(Base):
+    """One Einsatz of KP Front that knows this board (services/kp_front_link.py, docs/LIVE-LINK.md)."""
+
+    __tablename__ = "kp_front_links"
+
+    #: KP Front's own id of its Einsatz: it belongs to one card at most.
+    front_id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True)
+    #: The card it was connected to first; a merge moves nothing here (`merge_links`). None: no card yet.
+    incident_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    #: The card that is asked «Gleicher Einsatz?».
+    candidate_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    #: Two Einsätze of KP Front on one merged card: the card this one was chosen for.
+    chosen_card: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
+    #: The decision about the connection (live_link.Decision): its steps, and what follows from them.
+    released: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+    withdrawn: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+    steps: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False, server_default="[]")
+    #: KP Front holds exactly this decision (live_link.heard).
+    told: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default="true")
+    #: What KP Front said about itself before the two were connected (live_link.Place).
+    place: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    #: What people answered here, so no question comes twice (services/kp_front_link.Answers).
+    answers: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, nullable=False, server_default="{}")
+
+    in_state: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    in_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    in_digest: Mapped[str] = mapped_column(String(64), default="", nullable=False, server_default="")
+    in_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: What the boards were last told about the connection, to redraw them when it breaks.
+    told_silent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
+
+    out_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    #: The state KP Front confirmed last (live_link.digest).
+    sent_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class IncidentGroup(Base):

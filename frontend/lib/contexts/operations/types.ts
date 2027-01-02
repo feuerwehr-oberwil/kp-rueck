@@ -186,6 +186,10 @@ export interface Operation {
   kpFrontStatus?: ApiIncident["kp_front_status"]
   /** When the KP last read the card out to KP Front («per Funk hh:mm», on `radio`). */
   kpFrontRadioAt?: Date | null
+  /** What the connected Einsatz of KP Front says, and the question whether another one is this
+   *  card (`components/kanban/kp-front-link.tsx`). */
+  kpFrontLink?: ApiIncident["kp_front_link"]
+  kpFrontQuestion?: ApiIncident["kp_front_question"]
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]
