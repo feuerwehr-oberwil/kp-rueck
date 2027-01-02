@@ -80,15 +80,49 @@ describe('useAppell', () => {
     expect(result.current.rows[0].planned_until).toBe(until)
   })
 
-  it('a list the board read already shows at once', () => {
+  it('a page opened again shows the list the last visit read, at once', async () => {
     const client = makeQueryClient()
     const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    api.getEventCheckInList.mockReturnValue(new Promise(() => {}))
     const first = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    await waitFor(() => expect(first.result.current.rows).toHaveLength(1))
     first.unmount()
-    client.setQueriesData({}, [{ ...anna }])
+
+    api.getEventCheckInList.mockReturnValue(new Promise(() => {}))
     const { result } = renderHook(() => useAppell('ev-1', START, says), { wrapper })
     expect(result.current.rows).toHaveLength(1)
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('two reads overlap and the older one answers last: the roster stays the newer one', async () => {
+    const { client, result } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    const lists: ((list: { personnel: ApiPersonnelListItem[] }) => void)[] = []
+    api.getEventCheckInList.mockImplementation(() => new Promise((resolve) => lists.push(resolve)))
+
+    // Two remote changes, one read each; the second read replaces the first.
+    void client.invalidateQueries()
+    await waitFor(() => expect(lists).toHaveLength(1))
+    void client.invalidateQueries()
+    await waitFor(() => expect(lists).toHaveLength(2))
+    const newer = '2027-01-01T23:00:00.000Z'
+    await act(async () => lists[1]({ personnel: [{ ...anna, planned_until: newer }] }))
+    await waitFor(() => expect(result.current.rows[0].planned_until).toBe(newer))
+    await act(async () => lists[0]({ personnel: [{ ...anna, planned_until: '2027-01-01T21:00:00.000Z' }] }))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(result.current.rows[0].planned_until).toBe(newer)
+  })
+
+  it('left and opened again during the first read: the new page has the list', async () => {
+    const client = makeQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    let land: (list: { personnel: ApiPersonnelListItem[] }) => void = () => {}
+    api.getEventCheckInList.mockReturnValue(new Promise((resolve) => (land = resolve)))
+    renderHook(() => useAppell('ev-1', START, says), { wrapper }).unmount()
+    const { result } = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    expect(result.current.loading).toBe(true)
+
+    await act(async () => land({ personnel: [{ ...anna }] }))
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
     expect(result.current.loading).toBe(false)
   })
 

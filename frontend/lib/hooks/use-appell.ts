@@ -6,10 +6,11 @@
  * - The store lives for one visit of the page (the page keys it by Ereignis and signed-in user).
  *   Leaving closes it: it sends nothing after that. A write that is still on its way then is
  *   waited for; a «no» or a missing answer still reaches the operator as a toast.
- * - The list is the shared roster read (`queryKeys.eventRoster`). Another device's change comes in
- *   through the socket bridge; this tab's own writes carry `TAB_ORIGIN`, so their echo reads
- *   nothing again (`lib/own-push.ts`) – the page applied the answer itself. After a write
- *   without an answer no echo is skipped any more.
+ * - The list is a query of its own (`queryKeys.appellRoster`): the list and the write generation
+ *   it was read at. One effect hands every fetch to the store, unless a write moved since.
+ * - Another device's change comes in through the socket bridge. This tab's own writes carry
+ *   `TAB_ORIGIN`, so their echo reads nothing again (`lib/own-push.ts`) – the page applied the
+ *   answer itself. After a write without an answer no echo is skipped any more.
  * - Leaving the page reads the board and the roster once when the visit SENT a write, answered
  *   or not, because those echoes were skipped.
  * - A tab that closes while a write is on its way asks first.
@@ -20,8 +21,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { apiClient, type ApiPersonnelListItem } from '@/lib/api-client'
-import { AppellStore, type AppellHooks, type AppellSnapshot } from '@/lib/appell-store'
+import { apiClient } from '@/lib/api-client'
+import { AppellStore, writeGeneration, type AppellHooks, type AppellSnapshot } from '@/lib/appell-store'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useOperations } from '@/lib/contexts/operations-context'
 import { skipOwnEcho, TAB_ORIGIN } from '@/lib/own-push'
@@ -47,28 +48,20 @@ export type AppellSays = Pick<AppellHooks, 'onUnsaved' | 'onPartial'> & {
 export function useAppell(eventId: string, eventStart: string | null, says: AppellSays): Appell {
   const queryClient = useQueryClient()
   const { refreshOperations } = useOperations()
-  const queryKey = queryKeys.eventRoster.of(useReader(), eventId)
+  const queryKey = queryKeys.appellRoster.of(useReader(), eventId)
 
-  // A list the board read already shows at once; the page's own read follows.
-  const [store] = useState(() => {
-    const made = new AppellStore(eventId, eventStart, apiClient, TAB_ORIGIN)
-    const cached = queryClient.getQueryData<ApiPersonnelListItem[]>(queryKey)
-    if (cached) made.setList(cached)
-    return made
-  })
+  const [store] = useState(() => new AppellStore(eventId, eventStart, apiClient, TAB_ORIGIN))
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 
   const roster = useQuery({
     queryKey,
-    // A list asked for before a write was answered shows the row as it was: read again. The
-    // store takes the list here, in the tick that checked it: no answer can come between.
+    // A list asked for before a write was answered shows the row as it was: read again. `stamp`
+    // is the write generation the list belongs to.
     queryFn: async () => {
       for (;;) {
-        const writes = store.writes
+        const stamp = writeGeneration()
         const { personnel } = await apiClient.getEventCheckInList(eventId)
-        if (writes !== store.writes) continue
-        store.setList(personnel)
-        return personnel
+        if (stamp === writeGeneration()) return { personnel, stamp }
       }
     },
   })
@@ -87,13 +80,21 @@ export function useAppell(eventId: string, eventStart: string | null, says: Appe
     }
   }, [store, says])
 
+  // Every fetch, also one with an equal list, goes to the store of the page that shows now – if
+  // no write moved since it was read. Else it is read again.
+  useEffect(() => {
+    if (!roster.data) return
+    if (roster.data.stamp === writeGeneration()) store.setList(roster.data.personnel)
+    else readAgain()
+  }, [store, roster.data, roster.dataUpdatedAt])
+
   const catchUp = useEffectEvent(() => {
-    readAgain()
+    void queryClient.invalidateQueries({ predicate: queryKeys.eventRoster.byId(eventId) })
     void queryClient.invalidateQueries({ predicate: queryKeys.eventDiveraResponses.byId(eventId) })
     void refreshOperations()
   })
   useEffect(() => {
-    const writesAtOpen = store.writes
+    const writesAtOpen = writeGeneration()
     const guard = (event: BeforeUnloadEvent) => {
       if (store.inFlight > 0) event.preventDefault()
     }
@@ -104,7 +105,7 @@ export function useAppell(eventId: string, eventStart: string | null, says: Appe
       store.closed = true
       void store.settled().then(() => {
         window.removeEventListener('beforeunload', guard)
-        if (store.writes !== writesAtOpen) catchUp()
+        if (writeGeneration() !== writesAtOpen) catchUp()
       })
     }
   }, [store])
@@ -128,7 +129,8 @@ export function useAppell(eventId: string, eventStart: string | null, says: Appe
   return {
     ...snapshot,
     store,
-    loading: roster.data === undefined && !roster.isError,
+    // No list yet, or one that a write outdated and that is read again.
+    loading: !roster.isError && (roster.data === undefined || (roster.isFetching && snapshot.rows.length === 0)),
     failed: roster.isError && roster.data === undefined,
     reload: async () => void (await roster.refetch()),
   }

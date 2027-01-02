@@ -37,8 +37,8 @@ const ROUTES: readonly Route[] = [
   ),
   // A check-in or check-out changes who is here and who is still «anrückend». Not this tab's own
   // Appell write: it shows the change already (`lib/own-push.ts`).
-  refetch("personnel_update", [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all], (message) =>
-    isOwnPush(message) ? [] : [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all],
+  refetch("personnel_update", [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all, queryKeys.appellRoster.all], (message) =>
+    isOwnPush(message) ? [] : [queryKeys.eventDiveraResponses.all, queryKeys.eventRoster.all, queryKeys.appellRoster.all],
   ),
   refetch("gps_sim_status", [queryKeys.gpsSimulations.all]),
   // A manual line, a correction or an «Erledigt»: the only writes that open or close a Pendenz.

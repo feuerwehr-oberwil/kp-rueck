@@ -108,6 +108,12 @@ const isChanged = (error: unknown) => error instanceof ApiError && error.code ==
 /** The server answered, and the answer is no. */
 const isRefusal = (error: unknown): error is ApiError => error instanceof ApiError && [400, 403, 404, 409, 422].includes(error.status)
 
+/** Moves on when an Appell write of this tab is sent and when it settles. A list that was asked
+ *  for at another generation is out of date, whichever page asked; a visit during which it
+ *  moved owes the board a read. */
+let generation = 0
+export const writeGeneration = (): number => generation
+
 export class AppellStore {
   /** Each person as the server last answered. */
   private confirmed = new Map<string, AppellRow>()
@@ -125,9 +131,6 @@ export class AppellStore {
   private snapshot = EMPTY
   /** Requests on their way, a guest's included. */
   inFlight = 0
-  /** Moves on when a write is sent and when it settles: a list that was asked for before is out
-   *  of date, and a visit that sent one owes the board a read. */
-  writes = 0
   /** The page was left: nothing is sent any more. */
   closed = false
   /** What the page does with a «no», a missing answer and a stale list. The page sets it. */
@@ -278,7 +281,7 @@ export class AppellStore {
     if (this.closed) return []
     for (const row of shown) this.pending.set(row.id, row)
     for (const row of seen) this.unsaved.delete(row.id)
-    this.writes++
+    generation++
     this.inFlight++
     this.emit()
     let answers: ApiCheckInResponse[] = []
@@ -300,7 +303,7 @@ export class AppellStore {
       this.doubt.delete(row.id)
       if (this.reread.delete(row.id)) read = true
     }
-    this.writes++
+    generation++
     this.inFlight--
     this.emit()
     if (read || sure.length < answers.length) this.hooks.reload()

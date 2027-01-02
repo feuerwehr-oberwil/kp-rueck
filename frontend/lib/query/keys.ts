@@ -84,6 +84,8 @@ export const queryKeys = {
   eventFigures: scoped("event-figures"),
   /** The whole roster with who is here: the start panel's «Wer ist da?». */
   eventRoster: scoped("event-roster"),
+  /** The Appell's list, with the write generation it was read at (`lib/hooks/use-appell.ts`). */
+  appellRoster: scoped("appell-roster"),
   /** The address behind the QR of an empty Personal sidebar (a POST that mints or returns it). */
   checkInLink: scoped("check-in-link"),
   checkInPoster: privateKind("check-in-poster"),
