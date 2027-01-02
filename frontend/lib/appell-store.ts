@@ -115,6 +115,8 @@ export class AppellStore {
   private pending = new Map<string, AppellRow>()
   /** People whom a list showed changed by somebody else while their write was on its way. */
   private doubt = new Set<string>()
+  /** People whom a list showed unchanged while their write was on its way: read once after it. */
+  private reread = new Set<string>()
   /** People whose last write got no answer, with the row it was made on. */
   private unsaved = new Map<string, AppellRow>()
   private undoStack: Step[] = []
@@ -154,12 +156,15 @@ export class AppellStore {
   /** The list as the server answered it. */
   setList(rows: AppellRow[]): void {
     const arrived = new Map(rows.map((row) => [row.id, row]))
-    // A write on its way is in doubt when the list shows its person as neither the record the
-    // edit saw nor the one it makes: somebody else changed them.
+    // A list during a write: the record the edit makes is certain. The record the edit saw is an
+    // old list, or a change and a change back: read once after the write. Anything else is
+    // somebody else's change: doubt.
     const same = (a?: AppellRow, b?: AppellRow) => (a && b ? sameRecord(recordOf(a), recordOf(b)) : a === b)
     for (const [personId, shown] of this.pending) {
       const now = arrived.get(personId)
-      if (!same(now, this.confirmed.get(personId)) && !same(now, shown)) this.doubt.add(personId)
+      if (same(now, shown)) continue
+      if (same(now, this.confirmed.get(personId))) this.reread.add(personId)
+      else this.doubt.add(personId)
     }
     this.confirmed = arrived
     for (const [personId, seen] of this.unsaved) {
@@ -293,6 +298,7 @@ export class AppellStore {
     for (const row of shown) {
       this.pending.delete(row.id)
       this.doubt.delete(row.id)
+      if (this.reread.delete(row.id)) read = true
     }
     this.writes++
     this.inFlight--

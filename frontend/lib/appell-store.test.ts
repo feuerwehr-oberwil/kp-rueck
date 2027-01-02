@@ -313,8 +313,9 @@ describe('the Appell on this device', () => {
     expect(store.getSnapshot()).toMatchObject({ canUndo: false, busy: new Set() })
   })
 
-  it('a list about somebody else leaves a write on its way alone: its step stays and nothing is read again', async () => {
+  it('a list about somebody else leaves a write on its way alone: its answer and its step stay, with one read after it', async () => {
     const { server, store, row, act, reload } = appell([person('Anna', OPEN), person('Bruno', OPEN)])
+    reload.mockImplementation(() => {})
     act('Anna', { kind: 'set', planned_until: at('22:00') })
     // Another desk sent Bruno home; the list for it shows Anna as this edit saw her.
     store.setList([person('Anna', OPEN), person('Bruno', GONE)])
@@ -322,8 +323,21 @@ describe('the Appell on this device', () => {
 
     expect(row('Anna').planned_until).toBe(at('22:00'))
     expect(row('Bruno').checked_in).toBe(false)
-    expect(reload).not.toHaveBeenCalled()
+    // Anna as the edit saw her may be an old list: one read after the write, and the step stays.
+    expect(reload).toHaveBeenCalledTimes(1)
     expect(store.getSnapshot().canUndo).toBe(true)
+  })
+
+  it('a list that shows the person as the edit saw them is no proof: the read after the write shows a change back', async () => {
+    const { server, store, row, act, reload } = appell([person('Anna', OPEN)])
+    act('Anna', { kind: 'set', planned_until: at('22:00') })
+    // The write landed; another desk cleared the plan; the list for that comes before the answer.
+    reload.mockImplementation(() => store.setList([person('Anna', OPEN)]))
+    store.setList([person('Anna', OPEN)])
+    await server.answer()
+
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(row('Anna').planned_until).toBeNull()
   })
 
   it('a list that shows the record the write makes leaves it alone too', async () => {

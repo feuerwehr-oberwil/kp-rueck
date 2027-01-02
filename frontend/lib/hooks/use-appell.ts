@@ -19,7 +19,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { apiClient } from '@/lib/api-client'
+import { apiClient, type ApiPersonnelListItem } from '@/lib/api-client'
 import { AppellStore, type AppellHooks, type AppellSnapshot } from '@/lib/appell-store'
 import { useEffectEvent } from '@/lib/hooks/use-effect-event'
 import { useOperations } from '@/lib/contexts/operations-context'
@@ -43,25 +43,29 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
   const { refreshOperations } = useOperations()
   const queryKey = queryKeys.eventRoster.of(useReader(), eventId)
 
-  const [store] = useState(() => new AppellStore(eventId, eventStart, apiClient, TAB_ORIGIN))
+  // A list the board read already shows at once; the page's own read follows.
+  const [store] = useState(() => {
+    const made = new AppellStore(eventId, eventStart, apiClient, TAB_ORIGIN)
+    const cached = queryClient.getQueryData<ApiPersonnelListItem[]>(queryKey)
+    if (cached) made.setList(cached)
+    return made
+  })
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot)
 
   const roster = useQuery({
     queryKey,
-    // A list asked for before a write was answered shows the row as it was: read again.
+    // A list asked for before a write was answered shows the row as it was: read again. The
+    // store takes the list here, in the tick that checked it: no answer can come between.
     queryFn: async () => {
       for (;;) {
         const writes = store.writes
         const { personnel } = await apiClient.getEventCheckInList(eventId)
-        if (writes === store.writes) return personnel
+        if (writes !== store.writes) continue
+        store.setList(personnel)
+        return personnel
       }
     },
   })
-  useEffect(() => {
-    if (roster.data) store.setList(roster.data)
-    // Every fetch counts: a list equal to the cached one keeps its reference, and the store may
-    // show something newer than that cache.
-  }, [store, roster.data, roster.dataUpdatedAt])
 
   const readAgain = useEffectEvent(() => void queryClient.invalidateQueries({ queryKey, exact: true }))
   // The last ones stay after the page is left: a write that is answered late still says so.
@@ -115,9 +119,6 @@ export function useAppell(eventId: string, eventStart: string | null, says: Omit
     store,
     loading: roster.data === undefined && !roster.isError,
     failed: roster.isError && roster.data === undefined,
-    reload: async () => {
-      const { data } = await roster.refetch()
-      if (data) store.setList(data)
-    },
+    reload: async () => void (await roster.refetch()),
   }
 }

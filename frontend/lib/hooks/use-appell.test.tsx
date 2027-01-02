@@ -51,6 +51,40 @@ describe('useAppell', () => {
     await waitFor(() => expect(result.current.rows[0].planned_until).toBeNull())
   })
 
+  it('never applies a list that was asked for before a write settled: it reads again', async () => {
+    const { client, result } = open()
+    await waitFor(() => expect(result.current.rows).toHaveLength(1))
+    const setList = vi.spyOn(result.current.store, 'setList')
+
+    // A read is on its way; this desk's write is sent and answered before the read comes back.
+    let landOld: (list: { personnel: ApiPersonnelListItem[] }) => void = () => {}
+    api.getEventCheckInList.mockReturnValueOnce(new Promise((resolve) => (landOld = resolve)))
+    const reading = client.invalidateQueries()
+    const until = '2027-01-01T22:00:00.000Z'
+    api.correctAttendanceTimes.mockResolvedValue({ ...anna, planned_until: until, changed: true })
+    api.getEventCheckInList.mockImplementation(async () => ({ personnel: [{ ...anna, planned_until: until }] }))
+    act(() => void result.current.store.act(result.current.rows[0], { kind: 'set', planned_until: until }))
+    await waitFor(() => expect(result.current.busy.size).toBe(0))
+
+    const old = [{ ...anna }]
+    landOld({ personnel: old })
+    await act(() => reading)
+    expect(setList).not.toHaveBeenCalledWith(old)
+    expect(result.current.rows[0].planned_until).toBe(until)
+  })
+
+  it('a list the board read already shows at once', () => {
+    const client = makeQueryClient()
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    api.getEventCheckInList.mockReturnValue(new Promise(() => {}))
+    const first = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    first.unmount()
+    client.setQueriesData({}, [{ ...anna }])
+    const { result } = renderHook(() => useAppell('ev-1', START, says), { wrapper })
+    expect(result.current.rows).toHaveLength(1)
+    expect(result.current.loading).toBe(false)
+  })
+
   it('leaving with a guest on its way: the board is read after the answer, not before', async () => {
     const { result, unmount } = open()
     await waitFor(() => expect(result.current.rows).toHaveLength(1))
