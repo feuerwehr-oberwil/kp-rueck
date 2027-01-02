@@ -253,7 +253,7 @@ export function AssignRekoDialog({
   const matchesPerson = usePersonMatcher()
   /** What the server knows about the Reko people: how busy, how far. Who IS one comes from the board. */
   const [loaded, setLoaded] = useState<ApiAvailableRekoPersonnel[]>([])
-  /** The operator ticked a tile themselves – the tick the dialog opens with is not a pick. */
+  /** The Reko the Einsatz has now: the dialog opens with them ticked, and keeping them sends nothing. */
   const [currentlyAssignedId, setCurrentlyAssignedId] = useState<string | null>(null)
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [pickMessage, setPickMessage] = useState<string | null>(null)
