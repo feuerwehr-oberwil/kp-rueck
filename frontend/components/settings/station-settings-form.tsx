@@ -305,7 +305,7 @@ export function StationSettingsForm({
       return (
         <Switch
           id={config.key}
-          checked={value === 'true' || value === ''}
+          checked={value === 'true'}
           onCheckedChange={(checked) => void updateSetting(config.key, String(checked))}
           disabled={!isEditor || isCurrentlySaving}
         />

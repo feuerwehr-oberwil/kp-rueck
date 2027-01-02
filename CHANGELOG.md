@@ -29,8 +29,22 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **The Lagekarte has swisstopo's map.** A station that never chose a «Kartenstil» gets it by itself; a chosen
+  style stays. To go back: Einstellungen › Allgemein › Kartenstil. Browsers then load from `vectortiles.geo.admin.ch`.
+- New and optional: `KP_FRONT_LAYERS_URL` and `KP_FRONT_LAYERS_KEY`, with a read key that you set in KP Front (it needs
+  the KP Front version with «Kartenebenen für KP Rück»). Set them on KP Rück Offline too. Read the data agreement with your utilities before
+  you switch on «Leitungen und Hydranten». See [`docs/MAP-LAYERS.md`](docs/MAP-LAYERS.md).
+
 ### Added
 
+- **The Lagekarte shows KP Front's map**: swisstopo's base map, dark at night, and the aerial photo. «Ebenen» switches
+  hydrants, water pipes, valves, sewers, manholes, gas and the Kanton's flood areas, read from your KP Front. While an
+  Elementarereignis is open, sewers, manholes and flood areas are on by themselves; one click switches everything off.
+  The map names the date of the pipe data and every layer that is missing or still loading: streets and pins come first. Layers that are on print along.
+- **Search an address and measure a distance on the Lagekarte.**
+- **«1 Einsatz ausserhalb»** on the Lagekarte when Einsätze lie outside the visible map; a click shows all.
 - **Another system of the station can read the closed Einsätze** with `GET /api/stats/incidents`: type, address and
   times, no names or notes, and no Übungen. Off until you set `INCIDENT_EXPORT_TOKEN`.
 - **An Einsatz opened by hand in KP Front arrives here by itself**, like an alarm. Switched on in KP Front. A new
@@ -67,6 +81,11 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 - **A Divera alarm that comes again with another address says so on its card.** The band «Neue Adresse» offers it:
   «Ändern» takes it and moves the map point, × keeps the old one. The Chronik notes who answered. An alarm without
   a card takes the new address at once. Additive migration, runs on boot.
+
+### Changed
+
+- **The Lagekarte moves only when it must.** A click on an Einsatz marks its pin; the map moves only when the pin is out
+  of view. Sperrungen, vehicles and «Oberflächenabfluss» are now switched in «Ebenen».
 
 ### Fixed
 

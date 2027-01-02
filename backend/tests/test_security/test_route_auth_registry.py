@@ -166,6 +166,8 @@ OPEN_ROUTES: dict[tuple[str, str], Gate] = {
         "each, timestamps, pending and conflict counts – no incident content"
     ),
     ("GET", "/api/weather/radar/{key}.png"): Gate("public by design: MeteoSwiss's public radar frame"),
+    ("GET", "/api/map-layers/own-map/"): Gate("public by design: whether this server has a copy of swisstopo's map"),
+    ("GET", "/api/map-layers/own-map/{kind}/{z}/{x}/{y}"): Gate("public by design: a public swisstopo tile from disk"),
     ("POST", "/api/diag/client-error"): Gate(
         "public by design: rate-limited sink for browser errors; logged and buffered locally, "
         "forwarded as telemetry only with consent"

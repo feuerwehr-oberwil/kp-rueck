@@ -4,16 +4,19 @@ import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Truck } from "lucide-react"
 import { IncidentNumber } from "@/components/ui/incident-number"
+import { PlaceHits, type MapPlace } from "@/components/map/map-place"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { SearchInput } from "@/components/ui/search-input"
 import type { Operation } from "@/lib/contexts/operations/types"
+import { useAddressHits } from "@/lib/hooks/use-address-hits"
 import { getIncidentRefLabel } from "@/lib/incident-types"
 import type { MapIncident } from "@/lib/map-incident"
 import { isIncidentStatus } from "@/lib/types/incidents"
 
 /**
  * The phone Lagekarte's search row (owner pick 3A, 24.11.2026; MapView `floating.top`): the field
- * on the floating family's card surface, «Ansicht» beside it, and the hits hanging under both.
+ * on the floating family's card surface, «Ansicht» beside it, and the hits hanging under both:
+ * the Einsätze, then the addresses.
  * A picked hit closes the hits, empties the field and goes to `onPick`.
  */
 export function PhoneMapSearch({
@@ -23,6 +26,7 @@ export function PhoneMapSearch({
   onHitsOpenChange,
   hits,
   onPick,
+  onPickPlace,
   viewMenu,
   formatLocation,
 }: {
@@ -32,16 +36,17 @@ export function PhoneMapSearch({
   onHitsOpenChange: (open: boolean) => void
   hits: MapIncident[]
   onPick: (incidentId: string) => void
+  onPickPlace: (place: MapPlace) => void
   viewMenu: ReactNode
   formatLocation: (fullAddress: string) => string
 }) {
   const t = useTranslations('map')
   const tKanban = useTranslations('kanban')
-  const pick = (incidentId: string) => {
+  const addresses = useAddressHits(hitsOpen ? query : "")
+  const close = () => {
     onHitsOpenChange(false)
     onQueryChange("")
     ;(document.activeElement as HTMLElement | null)?.blur()
-    onPick(incidentId)
   }
   return (
     <div className="relative min-w-0 flex-1">
@@ -80,7 +85,10 @@ export function PhoneMapSearch({
             <li key={incident.id}>
               <button
                 type="button"
-                onClick={() => pick(incident.id)}
+                onClick={() => {
+                  close()
+                  onPick(incident.id)
+                }}
                 className="flex min-h-11 w-full items-center gap-2 rounded-sm px-2 text-left hover:bg-muted"
               >
                 <PriorityGlyph priority={incident.priority ?? 'low'} size="wall" />
@@ -99,6 +107,18 @@ export function PhoneMapSearch({
           ))}
           {hits.length === 0 && (
             <li className="px-2 py-3 text-center text-sm text-muted-foreground">{t('page.noSearchHits')}</li>
+          )}
+          {addresses.status !== 'idle' && (
+            <>
+              <li className="border-t border-border px-2 pt-2 text-xs font-semibold text-muted-foreground">{t('place.hits')}</li>
+              <PlaceHits
+                found={addresses}
+                onPick={(place) => {
+                  close()
+                  onPickPlace(place)
+                }}
+              />
+            </>
           )}
         </ul>
       )}
