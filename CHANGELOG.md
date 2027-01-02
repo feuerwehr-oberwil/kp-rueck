@@ -77,10 +77,12 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 - **The attendance routes take the record the screen showed.** `POST /api/personnel/check-in/{id}/in` and `…/out`
   accept an optional `expected` (the stays and both planned times). The new `PUT …/{id}/times` requires it and
-  writes the stays and the plan together; `PUT /api/personnel/check-in/event/{event_id}/times` does the same for
-  several people in one request. When the stored record differs, the answer is 409 with the code
-  `attendance_changed` and nothing is written. A call without `expected`, as the check-in link and `/feld` make it,
-  works as before. A station has nothing to do: no data moves and there is no migration.
+  writes the stays and the plan together. When the stored record differs, the answer of these three routes is 409
+  with the code `attendance_changed` and nothing is written. `PUT /api/personnel/check-in/event/{event_id}/times`
+  takes several people in one request and does not refuse the whole request: it answers 200 with `written` (the
+  people whose record was still as expected) and `skipped` (the ids of the others, left as they were). A call
+  without `expected`, as the check-in link and `/feld` make it, works as before. A station has nothing to do: no
+  data moves and there is no migration.
 
 ### Fixed
 
