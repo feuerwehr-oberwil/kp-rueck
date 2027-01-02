@@ -311,6 +311,27 @@ describe("useKanbanShortcuts", () => {
       expect(actions.onToggleVehicle).toHaveBeenCalledTimes(1);
     });
 
+    it("E outside a field brings the open Notiz list to the front and types nothing; E in its line is a letter", () => {
+      const line = document.createElement("input");
+      line.setAttribute("data-note-line", "");
+      line.value = "Pumpe läuft noch";
+      document.body.append(line);
+      renderHook(() => useKanbanShortcuts(baseState({ selectedOperationId: "op-1" }), actions));
+      openNoteCompose("op-1", "card");
+
+      const outside = press("e");
+      expect(outside.defaultPrevented).toBe(true);
+      expect(line).toHaveFocus();
+      expect(line.value).toBe("Pumpe läuft noch");
+
+      const inside = new KeyboardEvent("keydown", { key: "e", bubbles: true, cancelable: true });
+      line.dispatchEvent(inside);
+      expect(inside.defaultPrevented).toBe(false);
+
+      closeNoteCompose();
+      line.remove();
+    });
+
     it("vehicle number key toggles assignment via onToggleVehicle", () => {
       const vehicleTypes = [{ key: "1", id: "v1", name: "TLF" }];
       renderHook(() =>
