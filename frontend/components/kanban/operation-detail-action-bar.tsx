@@ -131,7 +131,7 @@ export function OperationDetailActionBar({
   const { dense } = detailTabLayout(layout)
   const { isCopying: isCopyingWhatsApp, copy: handleCopyWhatsApp } =
     useWhatsAppCopy({ operation, materials })
-  const kpFront = useKpFrontHandoffOffer(canEdit)
+  const kpFront = useKpFrontHandoffOffer(operation, canEdit)
   const [kpFrontOpen, setKpFrontOpen] = useState(false)
   const diveraShown = canEdit && diveraEnabled && onSendDivera !== undefined
   const panelWord = (word: string) => (kpFront.shown && diveraShown ? undefined : word)

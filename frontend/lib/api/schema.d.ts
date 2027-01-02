@@ -9936,6 +9936,8 @@ export interface components {
             holder_id: string;
             /** Holder */
             holder: string;
+            /** Stay */
+            stay: number;
         };
         /** FrontPerson */
         FrontPerson: {
@@ -11540,6 +11542,8 @@ export interface components {
             personnel_id?: string | null;
             /** Holder Id */
             holder_id?: string | null;
+            /** Stay */
+            stay?: number | null;
         };
         /** LogoutResponse */
         LogoutResponse: {

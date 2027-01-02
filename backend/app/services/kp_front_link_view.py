@@ -281,7 +281,7 @@ def _view(
             ],
             "elsewhere": []
             if complete
-            else [FrontElsewhere(**row.model_dump(exclude={"on_auftrag", "stay"})) for row in answers.elsewhere],
+            else [FrontElsewhere(**row.model_dump(exclude={"on_auftrag"})) for row in answers.elsewhere],
             "photos": [
                 FrontPhoto(incident_id=p.incident_id, filename=f"{p.file_id}.jpg", at=p.taken_at) for p in photos
             ],

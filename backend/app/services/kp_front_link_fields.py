@@ -486,9 +486,9 @@ def _write_contact(card: Incident, contact: Contact, now: datetime) -> None:
 # ---------------------------------------------------------------- photos
 
 
-async def _drop_photos(db: AsyncSession) -> set[uuid.UUID]:
-    """Remove the photos KP Front names no more, and those of a link that is released. Their files go
-    after the commit. Returns the cards they were on."""
+async def _match_photos(db: AsyncSession) -> set[uuid.UUID]:
+    """Remove the photos KP Front names no more, and those of a link that is released, and take a
+    corrected time. The files go after the commit. Returns the cards that changed."""
     links = (
         await db.scalars(
             select(KpFrontLink)
@@ -497,13 +497,13 @@ async def _drop_photos(db: AsyncSession) -> set[uuid.UUID]:
             .with_for_update(skip_locked=True)
         )
     ).all()
-    named: dict[uuid.UUID, set[uuid.UUID] | None] = {}
+    named: dict[uuid.UUID, dict[uuid.UUID, datetime | None] | None] = {}
     for link in links:
         connected = not (link.released or link.withdrawn or link.incident_id is None)
         state = state_of(link) if connected else None
         # None: connected, and KP Front does not say.
         named[link.front_id] = (
-            set() if not connected else {p.id for p in state.photos} if state and state.photos is not None else None
+            {} if not connected else {p.id: p.at for p in state.photos} if state and state.photos is not None else None
         )
     changed: set[uuid.UUID] = set()
     for photo in await db.scalars(select(KpFrontPhoto).where(KpFrontPhoto.front_id.in_(named))):
@@ -511,6 +511,9 @@ async def _drop_photos(db: AsyncSession) -> set[uuid.UUID]:
         if keep is not None and photo.photo_id not in keep:
             await db.delete(photo)
             after_commit(db, photo_storage.delete_photo, photo.incident_id, f"{photo.file_id}.jpg")
+            changed.add(photo.incident_id)
+        elif keep is not None and photo.taken_at != keep[photo.photo_id]:
+            photo.taken_at = keep[photo.photo_id]
             changed.add(photo.incident_id)
     return changed
 
@@ -524,7 +527,7 @@ async def photo_tick(factory: async_sessionmaker[AsyncSession] | None = None, *,
         return
     session, at = factory or async_session_maker, now or datetime.now(UTC)
     async with session() as db:
-        changed = await _drop_photos(db)
+        changed = await _match_photos(db)
         wanted = await _missing(db)
         for card_id in changed:
             await kp_front_link.tell_card(db, card_id)

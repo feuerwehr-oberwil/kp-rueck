@@ -185,7 +185,7 @@ export function KpFrontLinkBlock({
 
       {linked &&
         link.elsewhere.map((person) => {
-          const reply = { front_id: link.front_id, action: 'person', personnel_id: person.personnel_id, holder_id: person.holder_id } as const
+          const reply = { front_id: link.front_id, action: 'person', personnel_id: person.personnel_id, holder_id: person.holder_id, stay: person.stay } as const
           return (
             <Question
               key={person.personnel_id}

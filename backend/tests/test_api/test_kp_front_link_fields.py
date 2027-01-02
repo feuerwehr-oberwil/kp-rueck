@@ -540,7 +540,7 @@ async def test_somebody_at_two_places_is_asked_and_never_moved_by_itself(
     assert (asked["holder"], asked["holder_id"]) == ("Poststrasse 6", str(other.id)) and asked["since"]
     assert await _crew(db_session, card.id) == set()
 
-    body = {"take": take, "personnel_id": str(anna.id), "holder_id": str(other.id)}
+    body = {"take": take, "personnel_id": str(anna.id), "holder_id": str(other.id), "stay": 1}
     wrong = await tap(editor_client, card, "person", **(body | {"holder_id": str(uuid4())}))
     assert wrong.status_code == 409
     done = await tap(editor_client, card, "person", **body)
@@ -565,11 +565,16 @@ async def test_left_where_they_are_holds_for_one_stay(
         return len((await _link(editor_client, card))["elsewhere"])
 
     assert await asked(1, someone("Muster Anna")) == 1
-    body = {"take": False, "personnel_id": str(anna.id), "holder_id": str(other.id)}
+    body = {"take": False, "personnel_id": str(anna.id), "holder_id": str(other.id), "stay": 1}
     assert (await tap(editor_client, card, "person", **body)).status_code == 200
     assert await asked(2, someone("Muster Anna", since=NOW.isoformat())) == 0
     assert await asked(3) == 0
     assert await asked(4, someone("Muster Anna", stay=2)) == 1
+    for take in (True, False):  # a desk that still shows the first stay
+        assert (await tap(editor_client, card, "person", **(body | {"take": take}))).status_code == 409
+    assert await _crew(db_session, other.id) == {anna.id}
+    assert len((await _link(editor_client, card))["elsewhere"]) == 1
+    assert (await tap(editor_client, card, "person", **(body | {"stay": 2}))).status_code == 200
 
 
 async def test_the_crew_from_kp_front_goes_with_a_merge_and_back(
@@ -606,7 +611,12 @@ async def test_photos_come_once_and_go_with_their_source(
     got = await editor_client.get(f"/api/photos/{seen['incident_id']}/{seen['filename']}")
     assert got.content == JPEG
 
-    await say(editor_client, envelope(version=2, state=state(photos=[])))
+    corrected = (NOW - timedelta(hours=3)).isoformat()
+    await say(editor_client, envelope(version=2, state=state(photos=[{"id": photo, "at": corrected}])))
+    await _photo_tick(db_session)
+    (again,) = (await _link(editor_client, card))["photos"]
+    assert again["at"][:16] == corrected[:16] and again["filename"] == seen["filename"] and asked == [photo]
+    await say(editor_client, envelope(version=3, state=state(photos=[])))
     await _photo_tick(db_session)
     assert (await _link(editor_client, card))["photos"] == []
     assert await db_session.scalar(select(func.count()).select_from(KpFrontPhoto)) == 0

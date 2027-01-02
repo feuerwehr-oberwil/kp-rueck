@@ -38141,6 +38141,10 @@
           "holder": {
             "type": "string",
             "title": "Holder"
+          },
+          "stay": {
+            "type": "integer",
+            "title": "Stay"
           }
         },
         "type": "object",
@@ -38148,7 +38152,8 @@
           "personnel_id",
           "name",
           "holder_id",
-          "holder"
+          "holder",
+          "stay"
         ],
         "title": "FrontElsewhere",
         "description": "Somebody who is present in KP Front and assigned somewhere else here."
@@ -42398,6 +42403,17 @@
               }
             ],
             "title": "Holder Id"
+          },
+          "stay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay"
           }
         },
         "type": "object",

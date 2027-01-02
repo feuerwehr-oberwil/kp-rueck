@@ -20,6 +20,8 @@ class FrontElsewhere(BaseModel):
     since: datetime | None = None
     holder_id: uuid.UUID
     holder: str
+    #: Which stay in KP Front this is about: the answer sends it back.
+    stay: int
 
 
 class FrontContact(BaseModel):
@@ -116,6 +118,7 @@ class LinkAnswer(BaseModel):
     take: bool = False
     #: contact, address: the `rev` of what was shown.
     rev: str | None = None
-    #: person: who, and where they were shown.
+    #: person: who, where they were shown, and in which stay. Another one is another question.
     personnel_id: uuid.UUID | None = None
     holder_id: uuid.UUID | None = None
+    stay: int | None = None

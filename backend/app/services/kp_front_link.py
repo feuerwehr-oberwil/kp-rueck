@@ -636,7 +636,7 @@ async def answer(
 def _elsewhere(link: KpFrontLink, reply: LinkAnswer) -> Elsewhere:
     """The question about a person that was answered, or a 409."""
     for row in answers_of(link).elsewhere:
-        if (row.personnel_id, row.holder_id) == (reply.personnel_id, reply.holder_id):
+        if (row.personnel_id, row.holder_id, row.stay) == (reply.personnel_id, reply.holder_id, reply.stay):
             return row
     raise fields.stale()
 

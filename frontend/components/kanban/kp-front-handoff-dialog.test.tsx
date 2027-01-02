@@ -77,7 +77,7 @@ const preview = (text: string, fingerprint: string): ApiKpFrontPreview => ({
 
 /** The footer's button, reduced to what the offer decides: shown or not, and the dialog. */
 function Footer({ operation }: { operation: Operation }) {
-  const offer = useKpFrontHandoffOffer(true)
+  const offer = useKpFrontHandoffOffer(operation, true)
   const [open, setOpen] = useState(true)
   if (!offer.shown) return <p>kein Knopf</p>
   return (
@@ -120,6 +120,15 @@ describe('KpFrontHandoffDialog', () => {
     expect(api.handOverToKpFront).toHaveBeenCalledWith('op-14', 'fp-1')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(toast.warning).not.toHaveBeenCalled()
+  })
+
+  it('offers nothing while the live link connects the card, and again after it was released', () => {
+    const connected = { front_id: 'f1', status: 'linked' } as NonNullable<Operation['kpFrontLink']>
+    const { unmount } = renderWithIntl(<Footer operation={{ ...op, kpFrontLink: connected }} />)
+    expect(screen.getByText('kein Knopf')).toBeInTheDocument()
+    unmount()
+    renderWithIntl(<Footer operation={{ ...op, kpFrontLink: { ...connected, status: 'released' } }} />)
+    expect(screen.getByText('öffnen')).toBeInTheDocument()
   })
 
   // Fable hunt 11.12.2026 (kp-rueck-X1): a Divera alarm reaches both apps – the confirm names it
