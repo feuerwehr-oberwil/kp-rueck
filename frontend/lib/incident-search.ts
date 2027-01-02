@@ -156,6 +156,7 @@ export function matchesIncidentQuery(
       return !!material && material.name.toLowerCase().includes(needle)
     }) ||
     operation.notes.toLowerCase().includes(needle) ||
+    operation.noteEntries.some(({ text }) => text.toLowerCase().includes(needle)) ||
     operation.contact.toLowerCase().includes(needle) ||
     matchesCodedField(operation.status, labels.status, needle) ||
     (!!operation.assignedReko && operation.assignedReko.name.toLowerCase().includes(needle)) ||

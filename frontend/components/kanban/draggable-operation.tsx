@@ -17,6 +17,8 @@ import { FieldStatusNudge } from "@/components/kanban/field-status-nudge"
 import { CardResources } from "@/components/kanban/card-resources"
 import { DanachBand } from "@/components/kanban/danach-band"
 import { CardContextMenu } from "@/components/kanban/card-context-menu"
+import { CardNote } from "@/components/notes/card-note"
+import { NewestNote } from "@/components/notes/newest-note"
 import { CardFlagPopoverContent, type CardFlag, type FlagEdit } from "@/components/kanban/card-flag-popover"
 import { KpFrontChip, KpFrontRadioPopover } from "@/components/kanban/kp-front-chip"
 import { Popover, PopoverAnchor } from "@/components/ui/popover"
@@ -42,6 +44,7 @@ import { AddressText } from "./address-text"
 import { PRIORITY_CARD_CLASSES } from "@/lib/priority"
 import { PriorityGlyph } from "@/components/ui/priority-glyph"
 import { DEFAULT_CARD_VIEW, cardViewEquals, type CardViewSettings } from "@/lib/card-view"
+import { sameNotes } from "@/lib/notes"
 import type { OperationDetailSection, OperationDetailTab } from "@/lib/hooks/use-operation-detail-shortcuts"
 import { telHref } from "@/lib/phone"
 import { isContextMenuKey, openContextMenuAt } from "@/lib/keyboard-context-menu"
@@ -884,6 +887,9 @@ function DraggableOperationBase({
                   <FileText className="h-3.5 w-3.5 text-muted-foreground/40" />
                 </button>
               ) : null}
+              {canDrag && (
+                <CardNote incidentId={operation.id} className={CARD_ACTION} />
+              )}
               <Link
                 href={`/map?highlight=${operation.id}`}
                 onClick={(e) => e.stopPropagation()}
@@ -919,6 +925,10 @@ function DraggableOperationBase({
               </p>
             </div>
           )}
+
+          {/* The newest Notiz with its time: why the card stands as it does («Kein Einsatz
+              nötig»). In every card view – it is the newest word on this Einsatz. */}
+          {operation.noteEntries.length > 0 && <NewestNote note={operation.noteEntries[0]} />}
 
           {/* Melder — who called, and the number to call back. Off in Standard
               because the card never showed it; on in Alles, where an operator
@@ -1181,6 +1191,7 @@ export const DraggableOperation = memo(DraggableOperationBase, (prevProps, nextP
     // repaints it.
     prevProps.operation.locationDisplay === nextProps.operation.locationDisplay &&
     prevProps.operation.notes === nextProps.operation.notes &&
+    sameNotes(prevProps.operation.noteEntries, nextProps.operation.noteEntries) &&
     // The Melder block reads both — without them a corrected callback number
     // would sit stale on the card until something else forced a repaint.
     prevProps.operation.contact === nextProps.operation.contact &&

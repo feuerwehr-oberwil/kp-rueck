@@ -38,7 +38,8 @@ vi.mock("./operations/use-resource-lists", () => ({
   useRosterNames: ((names: ReadonlyMap<string, string>) => () => names)(new Map()),
   usePersonnelList: () => {
     const [personnel, setPersonnel] = useState<unknown[]>([])
-    return { personnel, setPersonnel, refreshPersonnel }
+    const [notCheckedIn, setNotCheckedIn] = useState<unknown[]>([])
+    return { personnel, setPersonnel, notCheckedIn, setNotCheckedIn, refreshPersonnel }
   },
   useMaterialList: () => {
     const [materials, setMaterials] = useState<unknown[]>([])
@@ -116,7 +117,7 @@ const FULL: ApiIncident = {
   description: "Keller 20 cm",
   contact: "Frau Muster",
   contact_phone: "+41 61 000 00 00",
-  internal_notes: "Hund im Haus",
+  notes: [{ id: "note-1", text: "Hund im Haus", at: "2026-06-01T09:00:00Z", author: "Keller Max", corrected: false, origin: null }],
   nachbarhilfe: true,
   nachbarhilfe_note: "Nachbar hilft pumpen",
   am_warten: true,
@@ -178,7 +179,7 @@ const BARE = {
   description: null,
   contact: null,
   contact_phone: null,
-  internal_notes: null,
+  notes: [],
   nachbarhilfe: false,
   nachbarhilfe_note: null,
   am_warten: false,
@@ -330,7 +331,7 @@ beforeEach(() => {
   api.getAssignmentsByEvent.mockReset().mockResolvedValue(ASSIGNMENTS)
   api.getEventRekoSummaries.mockReset().mockResolvedValue(REKO_SUMMARIES)
   api.getIncidentGroups.mockReset().mockResolvedValue([])
-  refreshPersonnel.mockReset().mockResolvedValue(PERSONNEL)
+  refreshPersonnel.mockReset().mockResolvedValue({ checkedIn: PERSONNEL, notCheckedIn: [] })
   refreshMaterials.mockReset().mockResolvedValue(MATERIALS)
 })
 
@@ -365,7 +366,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       notes: "Keller 20 cm",
       contact: "Frau Muster",
       contactPhone: "+41 61 000 00 00",
-      internalNotes: "Hund im Haus",
+      noteEntries: [{ id: "note-1", text: "Hund im Haus", at: new Date("2026-06-01T09:00:00Z"), author: "Keller Max", corrected: false, origin: null }],
       nachbarhilfe: true,
       nachbarhilfeNote: "Nachbar hilft pumpen",
       amWarten: true,
@@ -451,7 +452,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       notes: "",
       contact: "",
       contactPhone: "",
-      internalNotes: "",
+      noteEntries: [],
       nachbarhilfe: false,
       nachbarhilfeNote: "",
       amWarten: false,
@@ -1038,7 +1039,7 @@ describe("OperationsProvider — driver role after an Ereignis switch", () => {
 // exactly that one's assignment.
 describe("OperationsProvider — namesakes on one Einsatz", () => {
   async function loadedWithNamesakes() {
-    refreshPersonnel.mockResolvedValue([...PERSONNEL, person("p-twin", "Anna Crew")])
+    refreshPersonnel.mockResolvedValue({ checkedIn: [...PERSONNEL, person("p-twin", "Anna Crew")], notCheckedIn: [] })
     api.getVehicles.mockResolvedValue([...VEHICLES, vehicle("v-mtw2", "MTW", 4)])
     api.getAssignmentsByEvent.mockResolvedValue({
       "inc-full": [

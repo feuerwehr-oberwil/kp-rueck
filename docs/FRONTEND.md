@@ -373,6 +373,10 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
     this tab with `lib/utils/tab-draft.ts`, one key per person and Ereignis (`/alarm`: per link).
   - A new free-text incident field goes into `SAVED_TEXT_FIELDS` and the backend's
     `IncidentTextField`.
+  - «Notizen» of an Einsatz are not such a field: they are entries, written through `NoteComposer`
+    (`components/notes/`, `lib/notes.ts`) as lines of the Verlauf. Append-only, so no conflict. One
+    list for every page (`NoteHost` in the root layout, opened through `lib/note-compose.ts`); it
+    owns its text until the server has it, and page shortcuts are off while it is open.
 - **Connection notice** (`components/connection-notice.tsx`): it stands IN the page head, never as a
   band above the page, which pushed everything down. Every page has one head with a
   `<ConnectionNotice />`. The head's TOP row carries `data-page-head`; a search, a filter, a title
@@ -413,6 +417,15 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   sel wash; the current holder shows «aktuell». A tap ticks, «Übernehmen» applies. When nothing
   is ticked, a line above the list says so. Used in: Driver, Reko zuweisen/übertragen, Reko-Modus
   and the assignment dialog's crew.
+- **A picker lists the whole roster of the Ereignis**: the people checked in, then the block
+  «Nicht eingecheckt» (`useOperations().notCheckedIn`, `lib/not-checked-in.ts`; nobody «nicht
+  verfügbar»). Their tile says «wird eingecheckt», and the pick sends `check_in: true` with the
+  assignment: the server assigns and checks in in one transaction, a toast says both. The search
+  covers both blocks, in every mode of a picker, and everybody who is not checked in stands in
+  the last group (a Reko holder too: `notCheckedIn` carries `isReko`). The person bar and every other list keep `personnel`, the people checked
+  in. A new picker of people takes both lists. Only a picker says `checkIn` to the shared assign
+  actions: a drop or the undo of a release checks nobody in. The board load writes both lists
+  with the snapshot it accepts.
 - **Empty lists** (`components/ui/empty-state.tsx`): say WHY and offer the one way out:
   - search: `SearchEmptyState` («Keine Treffer für «q»» + «Suche leeren»), under every
     `SearchInput`;

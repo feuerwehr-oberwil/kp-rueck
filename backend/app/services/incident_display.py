@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import schemas
 from .address_display import format_location_for_display, same_place
+from .incident_notes import notes_for_incidents
 from .settings import HOME_CITY, read
 
 
@@ -50,9 +51,14 @@ def with_location_display(incident: Any, home_city: str) -> schemas.IncidentResp
 
 
 async def incident_with_display(db: AsyncSession, incident: Any) -> schemas.IncidentResponse:
-    return with_location_display(incident, await get_home_city(db))
+    return (await incidents_with_display(db, [incident]))[0]
 
 
 async def incidents_with_display(db: AsyncSession, incidents: Iterable[Any]) -> list[schemas.IncidentResponse]:
+    """The cards as the board reads them: the location label and the Notizen filled in."""
     home_city = await get_home_city(db)
-    return [with_location_display(incident, home_city) for incident in incidents]
+    responses = [with_location_display(incident, home_city) for incident in incidents]
+    notes = await notes_for_incidents(db, [response.id for response in responses])
+    for response in responses:
+        response.notes = notes.get(response.id, [])
+    return responses

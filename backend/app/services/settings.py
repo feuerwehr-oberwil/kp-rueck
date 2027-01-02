@@ -310,6 +310,24 @@ FELD_DRIVER_MESSAGE_CHIPS = LinesSetting(
     ("Bin vor Ort", "Fahrzeug parkiert", "Fahre zurück ins Magazin", "Warte auf Einsatz"),
 )
 
+# «Notizen»: the one-tap texts of the small list at a card (keys 1–8, in this order). Station
+# config like the chips above. A line that ends in « *» is a text that ends a short call:
+# after it the board offers «Einsatz abschliessen». The default must match
+# `DEFAULT_NOTE_TEXTS` in frontend/lib/note-texts.ts.
+NOTE_QUICK_TEXTS = LinesSetting(
+    "notes.quick_texts",
+    (
+        "Kein Einsatz nötig *",
+        "Eigentümer erledigt selbst *",
+        "Rückruf folgt",
+        "Fehlalarm *",
+        "An Werkhof übergeben *",
+        "An Förster übergeben *",
+        "Melder nicht erreichbar",
+        "Vor Ort nichts festgestellt *",
+    ),
+)
+
 # Two ways to tidy the text an alarm provider puts into every alarm, both applied to the
 # INCIDENT's description only and both EMPTY BY DEFAULT: what a dispatch system prepends is
 # that station's arrangement with its Leitstelle. Applied by `services/divera_intake`.

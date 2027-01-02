@@ -8,7 +8,9 @@
 
 import type { VehicleDrivers } from "@/lib/hooks/use-vehicle-drivers"
 import { type Operation, type Material } from "@/lib/contexts/operations-context"
+import { translateOutsideReact } from "@/lib/i18n-messages"
 import { getIncidentTypeLabel } from "@/lib/incident-types"
+import { notesText } from "@/lib/notes"
 import { type ApiRekoReportResponse } from "@/lib/api-client"
 import { sortCrewByLeader } from "@/lib/crew-order"
 import { vehicleLabel } from "@/lib/vehicle-label"
@@ -188,7 +190,7 @@ export function formatWhatsAppMessage({
     location: operation.location?.trim() || "",
     notes: operation.notes?.trim() || "",
     contact: operation.contact?.trim() || "",
-    internal_notes: operation.internalNotes?.trim() || "",
+    internal_notes: notesText(operation.noteEntries, translateOutsideReact("notes.takenOver")),
     vehicles: buildVehicles(vehicles, operation.zuFuss, vehicleDrivers, personText),
     crew: formatCrew(crew, leaderId, personText),
     materials: buildMaterials(materialIds, materials),

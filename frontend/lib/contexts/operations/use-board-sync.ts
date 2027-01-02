@@ -16,6 +16,7 @@ import { topLoading } from "@/components/ui/top-loading-bar"
 import { decideCooldownClearAction, decidePollTickAction, decideRemoteUpdateAction, shouldStartPollingOnMount } from "@/lib/sync-cooldown"
 import { partsOfPush, type BoardPart, type BoardPush, type BoardScope } from "@/lib/board-parts"
 import { ReloadScheduler } from "@/lib/reload-scheduler"
+import { isOwnPush } from "@/lib/own-push"
 import { toMaterialOnSite } from "./mapping"
 import { buildEventState, withDeployment, withRekoSummaries } from "./reconcile"
 import type { IncidentGroup } from "@/lib/types/groups"
@@ -48,6 +49,8 @@ export interface BoardSyncInput {
   loadMaterialGroups: ReturnType<typeof useMaterialList>["loadMaterialGroups"]
   setMaterialGroups: ReturnType<typeof useMaterialList>["setMaterialGroups"]
   setPersonnel: Dispatch<SetStateAction<Person[]>>
+  /** The roster's other half: written with the snapshot the board accepts, never before. */
+  setNotCheckedIn: Dispatch<SetStateAction<Person[]>>
   setMaterials: Dispatch<SetStateAction<Material[]>>
   setOperations: Dispatch<SetStateAction<Operation[]>>
   setGroups: Dispatch<SetStateAction<IncidentGroup[]>>
@@ -84,6 +87,7 @@ export function useBoardSync(input: BoardSyncInput) {
     refreshMaterials,
     loadMaterialGroups,
     setPersonnel,
+    setNotCheckedIn,
     setMaterialGroups,
     setMaterials,
     setOperations,
@@ -234,6 +238,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setOperations([])
       setGroups([])
       setPersonnel([])
+      setNotCheckedIn([])
       setMaterials([])
       setSpecialFunctions([])
       // No Ereignis, no board to be fresh or stale about.
@@ -296,6 +301,7 @@ export function useBoardSync(input: BoardSyncInput) {
       setOperations([])
       setGroups([])
       setPersonnel([])
+      setNotCheckedIn([])
       setMaterials([])
       setMaterialOnSite(new Map())
       setSpecialFunctions([])
@@ -367,7 +373,7 @@ export function useBoardSync(input: BoardSyncInput) {
         const readCards = async () => {
           const [
             apiIncidents,
-            personnelList,
+            { checkedIn: personnelList, notCheckedIn },
             vehiclesList,
             specialFunctions,
             assignmentsByIncident,
@@ -381,7 +387,7 @@ export function useBoardSync(input: BoardSyncInput) {
             apiClient.getAssignmentsByEvent(eventId),
             apiClient.getIncidentGroups(eventId),
           ])
-          return { apiIncidents, personnelList, vehiclesList, specialFunctions, assignmentsByIncident, apiGroups }
+          return { apiIncidents, personnelList, notCheckedIn, vehiclesList, specialFunctions, assignmentsByIncident, apiGroups }
         }
         const [cards, materialsList, restliste, readSummaries, settings] = await Promise.all([
           reads("cards") ? readCards() : null,
@@ -439,6 +445,7 @@ export function useBoardSync(input: BoardSyncInput) {
           operationsRef.current = board.ops
           setGroups(board.groups)
           setPersonnel(board.eventScopedPersonnel)
+          setNotCheckedIn(cards.notCheckedIn)
           setOutOfServiceVehicleIds(new Set(vehiclesList.filter(v => v.out_of_service).map(v => v.id)))
           setSpecialFunctions(cards.specialFunctions)
           setVehicles((prev) => keepIfSame(prev, vehiclesList))
@@ -593,13 +600,24 @@ export function useBoardSync(input: BoardSyncInput) {
         'group_update',
         'settings_update',
       ] as const
-    ).map((push) => wsClient.on(push, (payload) => reloadParts(push, payload)))
+    ).map((push) =>
+      wsClient.on(push, (payload) => {
+        // The echo of this tab's own Appell write: the Appell shows it, and reads the board once
+        // when it closes (`lib/own-push.ts`).
+        if (isOwnPush(payload)) return
+        reloadParts(push, payload)
+      }),
+    )
     const unsubscribeAssignmentUpdate = wsClient.on('assignment_update', (update) => {
       if (update.action === 'driver_stay') {
         applyDriverStayUpdate(update.data)
         return
       }
       reloadParts('assignment_update', update)
+    })
+    // A Verlauf line that names an Einsatz is a Notiz on its card; any other line is not the board's.
+    const unsubscribeNotes = wsClient.on('journal_update', (update) => {
+      if (update.data.incident_id) reloadParts('journal_update', update)
     })
     const unsubscribeAssignmentsTransferred = wsClient.on('assignments_transferred', () => {
       reloadParts('assignments_transferred')
@@ -776,6 +794,7 @@ export function useBoardSync(input: BoardSyncInput) {
       unsubscribeReloads.forEach((unsubscribe) => unsubscribe())
       unsubscribeAssignmentUpdate()
       unsubscribeAssignmentsTransferred()
+      unsubscribeNotes()
       unsubscribeDemoReset()
       statusUnsubscribe()
       stopPolling()
@@ -797,6 +816,7 @@ export function useBoardSync(input: BoardSyncInput) {
     refreshMaterials,
     loadMaterialGroups,
     setPersonnel,
+    setNotCheckedIn,
     setMaterialGroups,
     setMaterials,
     // Stable (state setters and refs handed in by the provider): listed only

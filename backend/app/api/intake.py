@@ -35,7 +35,7 @@ from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..schemas.fields import Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle
 from ..schemas.incidents import IncidentFields, IncidentPriority, IncidentType, check_free_text
-from ..services import duplicates, incident_display, share_links
+from ..services import duplicates, incident_display, incident_notes, share_links
 from ..services.audit import log_action
 from ..services.tokens import (
     generate_form_token,
@@ -183,45 +183,6 @@ async def create_intake_alarm(
 # because there is no person here to bind to.
 
 
-#: What marks a line in «Notizen» as having come from the reporter after the
-#: fact. Everything the create call wrote is the reporter's; everything an
-#: operator has typed since is not — and the two now share the column, so the
-#: later arrivals say who they are.
-INTAKE_NOTE_PREFIX = "Nachtrag Melder: "
-
-
-def append_reporter_note(existing: str | None, addition: str) -> str | None:
-    """«Notizen» grows from this door; it is never overwritten through it.
-
-    The read half deliberately withholds ``internal_notes`` because an operator
-    may have typed into that column since the call — so a correction that *set*
-    it would be a blind write over content the caller is not even allowed to
-    see, silently, with neither side told. Appending keeps the one legitimate
-    reason to touch the column (the reporter fixing their own Hinweis) without
-    ever costing the operator a word, and it is what a correction over the radio
-    does anyway: you send a Nachtrag, you do not un-say what the KP already read.
-
-    Empty text is *not* a clear: a public caller has no way to empty this column.
-    A note that already stands in the column *as its own entry* is dropped, which
-    is what makes a double tap – or an older page that resends its whole draft –
-    add nothing. Entry-exact, not substring: a short genuine Nachtrag («12») must
-    not be swallowed just because those two characters occur somewhere inside an
-    existing line.
-    """
-    text = addition.strip()
-    if not text:
-        return existing
-    if not existing:
-        return text
-    # The column is the original note followed by prefixed Nachträge, so splitting
-    # on the prefix recovers the entries a resend could duplicate. Only an exact
-    # entry match dedups; everything else is new information and appends.
-    entries = existing.split(f"\n{INTAKE_NOTE_PREFIX}")
-    if text in entries:
-        return existing
-    return f"{existing}\n{INTAKE_NOTE_PREFIX}{text}"
-
-
 class IntakeAlarmUpdate(IncidentFields):
     """A correction to an alarm that has not been disponiert yet.
 
@@ -238,9 +199,9 @@ class IntakeAlarmUpdate(IncidentFields):
     untouched.
 
     ``internal_notes`` is the one exception to "the field is the value": it is
-    *appended* to «Notizen» rather than assigned (see ``append_reporter_note``),
-    because that column is shared with the operator and the read half does not
-    hand it back.
+    written as a new Notiz of the Einsatz (``services/incident_notes.add_note``),
+    because the Notizen are the operator's too and the read half does not hand
+    them back.
 
     The validators are ``PublicIncidentCreate``'s, not ``FeldIncidentUpdate``'s:
     this is the same login-less door the create path is, so the same 2000-char
@@ -257,7 +218,7 @@ class IntakeAlarmUpdate(IncidentFields):
     location_lat: Latitude | None = None
     location_lng: Longitude | None = None
     description: StatedFreeText | None = None  # «Meldung»
-    internal_notes: StatedFreeText | None = None  # «Notizen» — appended, never replaced
+    internal_notes: StatedFreeText | None = None  # a new Notiz, never a replacement
     contact: str | None = None
     contact_phone: OptionalText50 | None = None  # the column is 50 wide
 
@@ -326,8 +287,8 @@ async def _never_left_the_window(db: AsyncSession, incident: models.Incident) ->
     may carry operator edits, and `description` is assign-semantics: the phone
     sends its whole cached form back, so a stale tab pressing «Korrektur
     senden» would replace the operator's refined text with the reporter's
-    original sentence, silently. «Notizen» is safe (it appends, see
-    `append_reporter_note`); this closes the same hole one column over.
+    original sentence, silently. The Notizen are safe (a Nachtrag is a new
+    entry); this closes the same hole one column over.
 
     Reko does not count as leaving: a caller still typing while the Trupp is
     looking is adding information, which is the point. Only a card that has
@@ -451,7 +412,7 @@ async def correct_intake_alarm(
         "location_lat": str(incident.location_lat) if incident.location_lat is not None else None,
         "location_lng": str(incident.location_lng) if incident.location_lng is not None else None,
         "description": incident.description,
-        "internal_notes": incident.internal_notes,
+        "note_added": None,
     }
     old_address = incident.location_address
 
@@ -461,10 +422,11 @@ async def correct_intake_alarm(
         incident.priority = payload.priority
     if payload.description is not None:
         incident.description = payload.description or None
-    # Appended, never assigned — «Notizen» is shared with the operator and the
-    # read half withholds it, so a set here would be a blind overwrite.
-    if payload.internal_notes is not None:
-        incident.internal_notes = append_reporter_note(incident.internal_notes, payload.internal_notes)
+    # A Nachtrag is a new Notiz: the Notizen are the operator's too, and the read half
+    # withholds them.
+    note = await incident_notes.add_note(
+        db, incident, payload.internal_notes, author=incident_notes.ALARM_AUTHOR, origin="alarm"
+    )
     if payload.location_address is not None:
         incident.location_address = payload.location_address or None
     # The validator hands a coordinate over as a string; the column is Numeric,
@@ -506,10 +468,7 @@ async def correct_intake_alarm(
                 "location_lat": str(incident.location_lat) if incident.location_lat is not None else None,
                 "location_lng": str(incident.location_lng) if incident.location_lng is not None else None,
                 "description": incident.description,
-                # Same keys before and after, so a Nachtrag in «Notizen» is
-                # readable as one in the trail rather than as a column that
-                # changed for no recorded reason.
-                "internal_notes": incident.internal_notes,
+                "note_added": note.text if note is not None else None,
             },
             "source": "intake",
         },

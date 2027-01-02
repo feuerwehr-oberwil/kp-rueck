@@ -76,12 +76,9 @@ FIELD_SURFACES: dict[str, dict[str, str]] = {
         # «‹Name› als Gast einchecken» (phone sweep 24.11., 7A): the walk-in at the door.
         "POST /guest": "token",
         "POST /event/{event_id}/out-all": "session",
-        # The roll-call cycle's third click, built after §4.2 was answered on
-        # 2026-08-10 — and it landed as "session", exactly as predicted there. A
-        # phone can say it arrived and that it left; "I was never here" corrects
-        # the record, which belongs to whoever keeps it.
-        "DELETE /{personnel_id}": "session",
-        # The Appell's pencil: corrects the recorded times, so the same rule as the delete.
+        # The Appell corrects the record, also to «war nie da». A phone can say it arrived and
+        # that it left; correcting the record belongs to whoever keeps it.
+        "PUT /event/{event_id}/times": "session",
         "PUT /{personnel_id}/times": "session",
     },
     "checkin_poster": {

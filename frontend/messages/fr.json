@@ -323,7 +323,14 @@
       "planUntil": "jusqu’à {time}",
       "planFrom": "dès {time}",
       "leavesSoon": "Part à {time} – dans {duration}. L’attribution reste possible.",
-      "leftAlready": "Voulait partir à {time}. L’attribution reste possible."
+      "leftAlready": "Voulait partir à {time}. L’attribution reste possible.",
+      "notCheckedInSection": "Arrivée non enregistrée · {count}",
+      "checksIn": "sera enregistré",
+      "notCheckedIn": "arrivée non enregistrée",
+      "checksInFull": "Arrivée non enregistrée – elle le sera avec l’attribution.",
+      "checkedInAndAssigned": "{name} enregistré et attribué",
+      "alreadyKnown": "{name} existe déjà et est maintenant choisi. «Valider» l’attribue.",
+      "severalKnown": "Plusieurs personnes s’appellent {name}. Choisissez la bonne."
     },
     "surfaceStep": {
       "back": "Retour",
@@ -378,6 +385,16 @@
       "unreachableTitle": "Pas de connexion",
       "unreachableHint": "Le lien n’a pas pu être vérifié. Vérifie le réseau, puis réessaie.",
       "retry": "Réessayer"
+    },
+    "wheel": {
+      "day": "Jour",
+      "hour": "Heure",
+      "minute": "Minute",
+      "time": "Heure",
+      "now": "Maintenant",
+      "ok": "OK",
+      "invalidTime": "Indique une heure comme 23:39.",
+      "skippedTime": "Cette heure n’existe pas ce jour-là (changement d’heure)."
     }
   },
   "display": {
@@ -767,6 +784,7 @@
       "transfer_already_stop": "L’intervention est déjà une étape d’une mission.",
       "transfer_auftrag_closed": "Toutes les étapes de la mission sont clôturées – transfert impossible.",
       "transfer_nothing": "L’intervention n’a aucune ressource active à transférer.",
+      "reko_handover_nothing": "La personne n’a plus de reconnaissance ouverte à remettre.",
       "transfer_conflict": "Transfert impossible – déjà attribué à l’intervention cible : {names}",
       "incident_other_event": "L’intervention appartient à un autre événement",
       "driver_needs_vehicle": "Un conducteur a besoin d’un véhicule.",
@@ -776,6 +794,8 @@
       "driver_moved": "La personne ne conduit plus l’autre véhicule. Choisis à nouveau.",
       "person_unavailable": "Cette personne est annoncée non disponible.",
       "person_still_assigned": "La personne est encore attribuée.",
+      "guest_check_in_needs_event": "L’annonce à la saisie n’est possible que pour un invité d’un événement.",
+      "attendance_changed": "Quelqu’un a modifié cette présence entre-temps – rien n’a été enregistré.",
       "incident_not_on_board": "Cette intervention n’est plus sur le tableau (supprimée ou fusionnée).",
       "event_not_archived": "L’événement doit être archivé avant d’être supprimé.",
       "notification_changed": "L’annonce a changé entre-temps. Veuillez la relire.",
@@ -1649,7 +1669,7 @@
       "removeConfirmDescription": "<strong>{name}</strong> ne sera alors plus conducteur de <strong>{vehicle}</strong> et redeviendra un intervenant ordinaire.",
       "removeConfirmAction": "Retirer le conducteur",
       "addPersonButton": "Ajouter une personne",
-      "addPersonHint": "Saisir directement comme conducteur un renfort non présent (p. ex. un ancien conducteur)",
+      "addPersonHint": "Saisir directement comme conducteur un renfort qui n’est pas dans le personnel (p. ex. un ancien conducteur)",
       "addNamePlaceholder": "Nom de la personne",
       "addAndAssign": "Ajouter et désigner conducteur",
       "adding": "Ajout en cours …",
@@ -2756,7 +2776,6 @@
       "removeFromAuftrag": "Retirer de la mission"
     },
     "attendance": {
-      "title": "Présence · {event}",
       "summary": "{present} présents · {left} partis · {total} effectif",
       "rowLabel": "Présence",
       "rowCount": "{present} présents sur {total}",
@@ -2768,7 +2787,6 @@
       "leftAt": "départ {time}",
       "againClick": "Clic : de nouveau présent",
       "againTap": "Toucher : de nouveau présent",
-      "removeEntry": "Supprimer l’entrée {from} – {to}",
       "assignedChip": "attribuée",
       "assignedTo": "attribuée : {where}",
       "assignedTitle": "{name} est encore attribué",
@@ -2781,17 +2799,64 @@
       "quickAddHint": "Sera présent tout de suite",
       "writeFailed": "La présence n’a pas pu être enregistrée",
       "openButton": "Appel",
+      "pageTitle": "Appel",
+      "timesOf": "Heures de {name}",
+      "unsyncedRow": "non enregistré",
+      "undo": "Annuler",
+      "redo": "Rétablir",
+      "onlyPresent": "Présents seulement",
+      "nobodyPresent": "Personne n’est présent",
+      "sheet": {
+        "total": "Présence totale {duration}",
+        "never": "Pas encore venu",
+        "stint": "{number}ᵉ présence",
+        "fromStart": "dès le début",
+        "stillHere": "encore là",
+        "eventEnd": "Fin de l’événement",
+        "remove": "Supprimer la présence {from} – {to}",
+        "addStint": "De retour",
+        "firstStint": "Présent dès le début {time}",
+        "plan": "Prévu",
+        "noPlan": "pas d’heure",
+        "planPast": "Cette heure est déjà passée."
+      },
       "times": {
-        "edit": "Corriger les heures",
-        "title": "Présence · {name}",
-        "hint": "Corrige l’heure d’arrivée et de départ.",
-        "hintHere": "Corrige l’heure d’arrivée. L’heure de départ vient à l’annonce du départ.",
         "from": "De",
         "to": "À",
-        "missing": "Indique la date et l’heure.",
         "order": "Les heures se chevauchent ou sont inversées.",
         "future": "Cette heure est dans le futur.",
-        "conflict": "La présence a changé entre-temps – rien n’a été enregistré."
+        "afterEnd": "Cette heure est après la fin de l’événement."
+      },
+      "changed": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré : {names}",
+      "changedStep": "Modifié entre-temps par quelqu’un d’autre – rien n’a été enregistré",
+      "notSaved": "Non enregistré : {names}",
+      "notSavedStep": "Non enregistré",
+      "notSavedStepHint": "Veuillez réessayer.",
+      "savingRow": "enregistrement …",
+      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié : {names} – vérifier l’état et l’heure.",
+      "several": {
+        "toggle": "Plusieurs",
+        "count": "{count} sur {total} sélectionnés",
+        "allPresent": "Tous les présents",
+        "none": "Aucun",
+        "sinceStart": "Dès le début {time}",
+        "barCount": "{count} sélectionnés",
+        "setFrom": "Définir « De »",
+        "setTo": "Définir « À »",
+        "heading": "{end} pour {count, plural, one {# personne} other {# personnes}}",
+        "gets": "{count, plural, one {# personne reçoit} other {# personnes reçoivent}} {end} {time}.",
+        "nobody": "Aucune des personnes sélectionnées ne peut recevoir cette heure.",
+        "leftOut": "Laissé de côté :",
+        "assigned": "Encore attribué – l’attribution est conservée :",
+        "why": {
+          "never": "pas annoncé présent",
+          "unavailable": "indisponible",
+          "earlier": "était déjà là de {from} à {to}",
+          "left": "est parti à {time}",
+          "came": "n’est là que depuis {time}",
+          "future": "cette heure est dans le futur",
+          "afterEnd": "cette heure est après la fin de l’événement"
+        }
       }
     },
     "diveraIncoming": {
@@ -4021,7 +4086,7 @@
       "feldReported": "Annoncé depuis le terrain",
       "since": "depuis {time}",
       "meldung": "Annonce",
-      "interneNotizen": "Notes internes",
+      "interneNotizen": "Notes",
       "personalHeading": "PERSONNEL ({count} présents)",
       "statusCol": "Statut",
       "nameCol": "Nom",
@@ -5884,5 +5949,27 @@
     "hintDesktop": "← → parcourir · Échap fermer",
     "hintPhone": "Balayer : parcourir · tirer vers le bas : fermer",
     "open": "Ouvrir la photo {number}"
+  },
+  "notes": {
+    "title": "Notes",
+    "one": "Note",
+    "placeholder": "Note …",
+    "write": "Écrire une note",
+    "takenOver": "repris",
+    "corrected": "corrigé",
+    "none": "Aucune note",
+    "earlier": "{count, plural, =1 {1 plus ancienne} other {# plus anciennes}}",
+    "fewer": "Moins",
+    "textKey": "Touche {key} : {text}",
+    "offerSave": "enregistre",
+    "offerExtend": "compléter",
+    "closeOffer": "Clôturer l’intervention",
+    "closeHint": "Échap la laisse ouverte",
+    "notSaved": "Note non enregistrée",
+    "retry": "Renvoyer",
+    "saving": "Enregistrement …",
+    "discard": "Rejeter",
+    "fromKp": "Notes du PC",
+    "settingLabel": "Textes de note, un par ligne (« * » à la fin : proposer « Clôturer l’intervention »)"
   }
 }

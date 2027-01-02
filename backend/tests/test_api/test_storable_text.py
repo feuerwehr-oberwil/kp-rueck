@@ -157,7 +157,7 @@ async def test_a_journal_line_and_its_correction_are_stored_once(
 async def test_a_new_einsatz_is_created(
     editor_client: AsyncClient, db_session: AsyncSession, ids: dict[str, str], door: str, bad: str
 ):
-    texts = ("title", "location_address", "description", "internal_notes")
+    texts = ("title", "location_address", "description")
     body = {"type": "elementarereignis", "priority": "low", "event_id": ids["event"], **dict.fromkeys(texts, bad)}
 
     response = await _send(editor_client, "POST", door.format(**ids), body)

@@ -72,6 +72,7 @@ const TAB_OF_PAGE = {
   training: 'more',
   settings: null,
   personnel: 'personnel',
+  appell: 'personnel',
   help: null,
 } as const satisfies Record<string, NavTab | null>
 

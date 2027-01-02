@@ -10,6 +10,7 @@ import { apiClient, ApiError, type GroupResourceType } from "@/lib/api-client"
 import { refusalReason } from "@/lib/assignment-refusal"
 import { driverNotCheckedToast } from "@/lib/driver-check-toast"
 import { translateOutsideReact } from "@/lib/i18n-messages"
+import { checkedInNow } from "@/lib/not-checked-in"
 import type { GroupAssignment, IncidentGroup } from "@/lib/types/groups"
 import { isValidUUID, randomId } from "@/lib/utils/validation"
 import { apiGroupAssignmentToAssignment, apiIncidentGroupToGroup } from "./mapping"
@@ -20,6 +21,9 @@ import type { CreateGroupInput, GroupActions, StopRestoreResult, UpdateGroupInpu
 export function createGroupActions(board: BoardMutationContext): GroupActions {
   const {
     selectedEvent,
+    personnel,
+    notCheckedIn,
+    setPersonnel,
     outOfServiceVehicleIds,
     vehicles,
     groupsRef,
@@ -317,7 +321,7 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
     }
   }
 
-  const assignResource = (groupId: string, resourceType: GroupResourceType, resourceId: string): Promise<boolean> => {
+  const assignResource = (groupId: string, resourceType: GroupResourceType, resourceId: string, checkIn = false): Promise<boolean> => {
     const previous = groupById(groupId)
     if (!previous) return Promise.resolve(false)
     // Already on the route – no-op (the backend would 409).
@@ -336,14 +340,25 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
     const settled = resourceType === "vehicle" ? beginAssignmentSettling() : () => {}
     const tempId = `temp-${randomId()}`
     const optimistic: GroupAssignment = { id: tempId, resourceType, resourceId, driverStay: false, isLeader: false }
+    // `checkIn`, said by a picker only: a person picked from «Nicht eingecheckt», whom the
+    // server checks in with the assignment. An undo never checks anybody in.
+    const absent =
+      checkIn && resourceType === "personnel" && !personnel.some((p) => p.id === resourceId)
+        ? notCheckedIn.find((p) => p.id === resourceId)
+        : undefined
     return held(async () => {
       setGroups((gs) => gs.map((g) => (g.id === groupId ? { ...g, assignments: [...g.assignments, optimistic] } : g)))
+      if (absent) setPersonnel((people) => [...people.filter((p) => p.id !== resourceId), checkedInNow(absent)])
       try {
         // The server's row replaces the placeholder (its id is what a release names) – or joins
         // the route when a newer copy of it (a rename's answer, an R reload) dropped the
         // placeholder. The group_update broadcast brings the rest, in its turn.
         const created = apiGroupAssignmentToAssignment(
-          await apiClient.assignGroupResource(groupId, { resource_type: resourceType, resource_id: resourceId }),
+          await apiClient.assignGroupResource(groupId, {
+            resource_type: resourceType,
+            resource_id: resourceId,
+            ...(absent && { check_in: true }),
+          }),
         )
         setGroups((gs) =>
           gs.map((g) => {
@@ -353,10 +368,12 @@ export function createGroupActions(board: BoardMutationContext): GroupActions {
           }),
         )
         if (resourceType === "vehicle") void promptIfDriverless(groupId, resourceId).finally(settled)
+        if (absent) toast.success(translateOutsideReact("common.personPick.checkedInAndAssigned", { name: absent.name }))
         return true
       } catch (error) {
         settled()
         console.error("Failed to assign route resource:", error)
+        if (absent) setPersonnel((people) => people.filter((p) => p.id !== resourceId))
         setGroups((gs) =>
           gs.map((g) => (g.id === groupId ? { ...g, assignments: g.assignments.filter((a) => a.id !== tempId) } : g)),
         )

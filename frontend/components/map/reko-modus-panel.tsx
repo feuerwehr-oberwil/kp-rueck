@@ -28,11 +28,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useIsMobile } from "@/components/ui/use-mobile"
 import { RESOURCE_FREE_TEXT_CLASS } from "@/lib/resource-status"
-import { apiClient } from "@/lib/api-client"
 import { useEvent } from "@/lib/contexts/event-context"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import type { Person } from "@/lib/contexts/personnel-context"
-import { REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
+import { markAsReko, REKO_PICK_MESSAGE_ID, useRekoCandidatePicker } from "@/components/incidents/assign-reko-dialog"
 import { RouteStopList, RouteTimelineItem, TIMELINE_ROW, TimelineNode } from "./route-stop-list"
 import { RailHeader } from "./rail-header"
 
@@ -89,11 +88,7 @@ export function RekoModusPanel({
     if (!selectedEvent) return
     setMarking(true)
     try {
-      await apiClient.assignSpecialFunction(selectedEvent.id, {
-        personnel_id: person.id,
-        function_type: "reko",
-        vehicle_id: null,
-      })
+      await markAsReko(selectedEvent.id, person)
       await refreshOperations()
       onSelectPerson(person.id)
       setMarkMode(false)

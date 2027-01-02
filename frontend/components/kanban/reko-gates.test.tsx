@@ -17,6 +17,7 @@ const getIncidentRekoReports = vi.hoisted(() => vi.fn())
 const createRekoReportAsEditor = vi.hoisted(() => vi.fn())
 const assignSpecialFunction = vi.hoisted(() => vi.fn())
 // The Ereignis' checked-in people: one Reko person, two others.
+const absent = vi.hoisted(() => ({ people: [] as Array<Record<string, unknown>> }))
 const checkedIn = vi.hoisted(() => [
   { id: "p1", name: "Brunner Sarah", role: "Wm", status: "available", roleSortOrder: 0, isReko: true },
   { id: "p2", name: "Moser Lea", role: "Kpl", status: "available", roleSortOrder: 0, isReko: false },
@@ -28,7 +29,7 @@ vi.mock("@/lib/api-client", () => ({
 }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: { id: "event-1" } }) }))
 vi.mock("@/lib/contexts/operations-context", () => ({
-  useOperations: () => ({ personnel: checkedIn, operations: [], refreshOperations: vi.fn(), formatLocation: (a: string) => a }),
+  useOperations: () => ({ personnel: checkedIn, notCheckedIn: absent.people, operations: [], refreshOperations: vi.fn(), formatLocation: (a: string) => a }),
 }))
 vi.mock("@/lib/contexts/groups-context", () => ({ useGroups: () => ({ groups: [] }) }))
 vi.mock("@/lib/contexts/auth-context", () => ({ useAuth: () => ({ user: { id: "user-1" } }) }))
@@ -86,6 +87,7 @@ function renderBoard(initial: Operation) {
 }
 
 beforeEach(() => {
+  absent.people = []
   getAvailableRekoPersonnel.mockReset().mockResolvedValue({
     personnel: [{ personnel_id: "p1", name: "Brunner Sarah", role: "Wm", open_count: 0, done_count: 0, distance_m: null, distance_source: null, open_assignments: [] }],
     currently_assigned_id: null,
@@ -121,8 +123,41 @@ describe("Reko gate – into «Reko» without a Reko person", () => {
     await user.click(screen.getByRole("button", { name: "Zuweisen" }))
 
     await waitFor(() => expect(ref.controller!.rekoAssignmentOperation).toBeNull())
-    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p1")
+    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p1", { checkIn: false })
     expect(changeStatusToTop).toHaveBeenCalledTimes(1)
+  })
+
+  it("puts everybody who is not checked in last, the Reko holder once, and one search covers all groups", async () => {
+    const user = userEvent.setup()
+    absent.people = [
+      { id: "p8", name: "Weg Rita", role: "Wm", status: "available", roleSortOrder: 0, isReko: true, notCheckedIn: true },
+      { id: "p9", name: "Daheim Dora", role: "Sdt", status: "available", roleSortOrder: 0, notCheckedIn: true },
+    ]
+    getAvailableRekoPersonnel.mockResolvedValue({
+      personnel: [
+        { personnel_id: "p8", name: "Weg Rita", role: "Wm", assignment_count: 0, open_count: 0, done_count: 0, open_assignments: [], distance_m: null, distance_source: null },
+        { personnel_id: "p1", name: "Brunner Sarah", role: "Wm", assignment_count: 1, open_count: 1, done_count: 0, open_assignments: [], distance_m: null, distance_source: null },
+      ],
+      currently_assigned_id: null,
+    })
+    const { ref } = renderBoard(operation())
+
+    act(() => ref.controller!.requestStatusChange("incident-1", "reko"))
+    await screen.findByRole("heading", { name: "Reko-Personen" })
+    expect(screen.getByText("Nicht eingecheckt · 2")).toBeInTheDocument()
+    expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+      expect.stringContaining("Brunner Sarah"),
+      expect.stringContaining("Moser Lea"),
+      expect.stringContaining("Steiner Lukas"),
+      expect.stringContaining("Weg Rita"),
+      expect.stringContaining("Daheim Dora"),
+    ])
+
+    await user.type(screen.getByPlaceholderText("Person suchen …"), "Rita")
+    expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([expect.stringContaining("Weg Rita")])
+    await user.click(screen.getByRole("radio", { name: /Weg Rita/ }))
+    await user.click(screen.getByRole("button", { name: "Zuweisen" }))
+    await waitFor(() => expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p8", { checkIn: true }))
   })
 
   it("lists «Andere Anwesende» below the Reko people; one «Zuweisen» makes the pick Reko and assigns", async () => {
@@ -145,8 +180,8 @@ describe("Reko gate – into «Reko» without a Reko person", () => {
 
     await user.click(screen.getByRole("button", { name: "Zuweisen" }))
     await waitFor(() => expect(ref.controller!.rekoAssignmentOperation).toBeNull())
-    expect(assignSpecialFunction).toHaveBeenCalledWith("event-1", { personnel_id: "p2", function_type: "reko", vehicle_id: null })
-    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p2")
+    expect(assignSpecialFunction).not.toHaveBeenCalled()
+    expect(assignRekoPersonnel).toHaveBeenCalledWith("incident-1", "p2", { markAsReko: true, checkIn: false })
     expect(changeStatusToTop).toHaveBeenCalledTimes(1)
   })
 

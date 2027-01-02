@@ -16,6 +16,9 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   Auftrag lock): «Undo never restores a snapshot blindly».
 - A new free-text incident field joins `IncidentTextField` (`text_base`, 409 `text_conflict`):
   «Synchronisiert».
+- «Notizen» of an Einsatz are manual Verlauf lines linked to it (`services/incident_notes.py`): write one
+  with `add_note`, read them with `notes_for_incidents`. Token payloads (share link, viewer, wall) carry none,
+  and no socket push does: a push says which Einsatz got one, and a signed-in board reads it.
 - A duration the backend writes (`duration_de`) uses the board's notation (`12'`, `1h 23'`):
   «Durations go through `lib/duration.ts`».
 
@@ -46,7 +49,11 @@ Five rules in [`FRONTEND.md`](FRONTEND.md) bind backend code too. Read the one y
   (`lock_incident`), so a duplicate flag that points at it does not wait. The helpers and the reasoning are in
   `backend/app/crud/locking.py`. A new writer that locks must use the
   helpers, or it deadlocks against completion/reorder. New assignments go through
-  `ensure_assignable`.
+  `ensure_assignable`. An assign that also checks the person in (`check_in` on the Einsatz,
+  Auftrag, function and Reko routes) holds its Einsatz FOR NO KEY UPDATE and takes the check-in's
+  numbering lock before the person's row: `open_event_for_check_in`, then `check_in_assignee`
+  (`crud/assignments.py`). What such a pick does is one transaction: the Reko assign and the
+  handover take `mark_as_reko` and `check_in` instead of a request before them.
 - **The public demo isolates its visitors** (`backend/app/demo_scope.py`): in demo mode a logged-in
   request sees only the Ereignisse of its own login and the rows under them, and a broadcast about
   one reaches only that login. A new model with a foreign key to an Ereignis, Einsatz, Auftrag or

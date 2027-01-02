@@ -1477,8 +1477,8 @@ export interface paths {
         put?: never;
         /**
          * Append Journal Line
-         * @description A manual line — something that happened and belongs to no card, or one that the
-         *     operator wants on record next to a card (`incident_id`). Idempotent on `client_id`.
+         * @description A manual line — something that happened and belongs to no card, or a Notiz of one
+         *     Einsatz (`incident_id`, `services/incident_notes.py`). Idempotent on `client_id`.
          *     A Pendenz (`due_at`) is open work: an archived Ereignis refuses it with 409
          *     `event_archived_no_new`; a plain line stays allowed.
          */
@@ -2767,6 +2767,7 @@ export interface paths {
          *     The resource is shared across ALL the Auftrag's stops and may be assigned
          *     even when the Auftrag has zero stops. A duplicate active assignment on the
          *     same Auftrag, or a resource ``ensure_assignable`` refuses (archived), is a 409.
+         *     ``check_in``: a person who is not checked in is checked in with the assignment.
          */
         post: operations["assign_group_resource_api_incident_groups__group_id__assign_post"];
         delete?: never;
@@ -2925,6 +2926,9 @@ export interface paths {
          *     A missing incident or resource is a 404 (``LookupError``) — previously the first
          *     crashed on a foreign-key violation and the second quietly stored an orphan row.
          *     A resource ``crud.ensure_assignable`` refuses (archived inventory) is a 409.
+         *
+         *     ``check_in`` (a person the operator knows is there, but who is not checked in): the person
+         *     is checked in with the assignment, in one transaction.
          */
         post: operations["assign_resource_api_incidents__incident_id__assign_post"];
         delete?: never;
@@ -3301,6 +3305,9 @@ export interface paths {
          *
          *     With `guest_event_id` the person is a guest of that Ereignis: listed there only, never in
          *     the roster (the walk-in «Person hinzufügen»). 404 when that Ereignis does not exist.
+         *     `check_in` checks the guest in at that Ereignis in the same transaction, at the clock, and
+         *     the answer carries the attendance: one step, so no guest is left added but absent. 409 when
+         *     that Ereignis is archived – nobody is created then.
          */
         post: operations["create_personnel_api_personnel__post"];
         delete?: never;
@@ -3451,6 +3458,9 @@ export interface paths {
          *     Either a valid check-in token or an editor session with `event_id`.
          *     `resume` (editor session only) takes back exactly that check-out instead of starting a
          *     new stint, or answers 409 when the person was checked in or out again meanwhile.
+         *     `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
+         *     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
+         *     record – stints and plan – is not that one any more.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_in_api_personnel_check_in__personnel_id__in_post"];
@@ -3479,6 +3489,8 @@ export interface paths {
          *     assignment standing.
          *     `only_if_free` is the board's check-out without a question: 409 when the person is
          *     bound after all (its view was stale), so it can ask first.
+         *     A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
+         *     record – stints and plan – is not that one any more.
          *     Broadcasts real-time update via WebSocket.
          */
         post: operations["check_out_api_personnel_check_in__personnel_id__out_post"];
@@ -3523,10 +3535,12 @@ export interface paths {
         get?: never;
         /**
          * Correct Times
-         * @description Correct when a person came and went – the Appell's pencil.
+         * @description Write when a person came and went – the Appell's sheet, its undo and its redo.
          *
-         *     Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
-         *     Broadcasts the same `personnel_update` as a tick.
+         *     Takes every stint, oldest first: a corrected time, a «Bis» on the stint that still runs (the
+         *     person is «gegangen» at it), an end opened again, a stint added or taken away, or none at
+         *     all. Lands only while the record is still `expected`. Broadcasts the same `personnel_update`
+         *     as a tick.
          */
         put: operations["correct_times_api_personnel_check_in__personnel_id__times_put"];
         post?: never;
@@ -3536,7 +3550,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/personnel/check-in/{personnel_id}": {
+    "/api/personnel/check-in/event/{event_id}/times": {
         parameters: {
             query?: never;
             header?: never;
@@ -3544,18 +3558,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post?: never;
         /**
-         * Clear Attendance
-         * @description Back to "nicht anwesend" — the third step of the board's roll-call cycle.
+         * Correct Times Of Many
+         * @description The stints of several people in one step – the Appell takes «Alle auschecken» back with it.
          *
-         *     Deliberately editor-only and board-only. A crew member's phone can say they
-         *     arrived and that they left; "I was never here" is a correction of the record,
-         *     which belongs to whoever keeps it. Idempotent: clearing a person who has no
-         *     attendance row simply reports them absent.
+         *     Each person's write lands only while their record is still their `expected`; the others are
+         *     left alone and come back in `skipped`. One broadcast for the whole step.
          */
-        delete: operations["clear_attendance_api_personnel_check_in__personnel_id__delete"];
+        put: operations["correct_times_of_many_api_personnel_check_in_event__event_id__times_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3581,6 +3593,10 @@ export interface paths {
          *
          *     Already-departed rows keep their own departure time, nobody gains a row they never
          *     had, and no assignment is released.
+         *
+         *     Answers exactly the people it checked out, as they are now. Before the sweep each had the
+         *     same stints with the last one still open – the Appell builds its undo from this answer,
+         *     not from the list it shows.
          */
         post: operations["check_out_all_api_personnel_check_in_event__event_id__out_all_post"];
         delete?: never;
@@ -4572,6 +4588,9 @@ export interface paths {
          *     A new assignment, so ``ensure_assignable`` applies (409 on an archived Ereignis or
          *     a closed Einsatz); a missing Einsatz or person is a 404, a person who is on the Einsatz
          *     already a 400.
+         *
+         *     `mark_as_reko` and `check_in` (a pick of somebody who is not Reko yet, or not checked in)
+         *     happen in the same transaction: a refusal leaves no function and no check-in behind.
          */
         post: operations["assign_reko_personnel_api_reko_incidents__incident_id__assign_reko_post"];
         delete?: never;
@@ -4622,6 +4641,10 @@ export interface paths {
          *     archived Ereignis refuses the whole handover (409), an unknown person is a 404.
          *     Lock order (``crud/locking.py``): the Einsätze with their Aufträge, then the person with the
          *     Einsätze's crew, sorted.
+         *
+         *     `mark_as_reko` and `check_in` happen in the same transaction as the handover. With
+         *     `check_in` the Einsätze are held FOR NO KEY UPDATE and the Ereignis is opened before the
+         *     person is locked.
          */
         post: operations["transfer_reko_assignments_api_reko_transfer_rekos_post"];
         delete?: never;
@@ -6952,6 +6975,18 @@ export interface components {
              * Format: uuid
              */
             personnel_id: string;
+            /**
+             * Mark As Reko
+             * @description Give the person the Reko function of the Ereignis in the same step.
+             * @default false
+             */
+            mark_as_reko?: boolean;
+            /**
+             * Check In
+             * @description Check the person in at the Ereignis in the same step (a pick from «Nicht eingecheckt»).
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * AssignedVehicle
@@ -6998,6 +7033,12 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
+            /**
+             * Check In
+             * @description A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * AssignmentResponse
@@ -7086,6 +7127,13 @@ export interface components {
             merge_into_incident_id?: string | null;
         };
         /**
+         * AttendanceGuard
+         * @description The record the Appell showed when the operator ticked a person in or out.
+         */
+        AttendanceGuard: {
+            expected: components["schemas"]["AttendanceRecord"];
+        };
+        /**
          * AttendancePlanUpdate
          * @description «kommt um» / «geht um» for one person at one Ereignis (`crud.set_attendance_plan`).
          *     With both sent, `planned_until` is after `planned_from`.
@@ -7099,6 +7147,20 @@ export interface components {
             planned_from?: string | null;
             /** Planned Until */
             planned_until?: string | null;
+        };
+        /**
+         * AttendanceRecord
+         * @description A person's whole attendance at one Ereignis as the Appell shows it: every stint, oldest
+         *     first (none for «war nie da»), and the plan. ONE guard for every Appell write: the write
+         *     lands only while the stints AND the plan are still these (409 `attendance_changed`).
+         */
+        AttendanceRecord: {
+            /** Stints */
+            stints: components["schemas"]["AttendanceTimes"][];
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
         };
         /**
          * AttendanceStint
@@ -7130,15 +7192,56 @@ export interface components {
             checked_out_at?: string | null;
         };
         /**
-         * AttendanceTimesUpdate
-         * @description Corrected times of one person at one Ereignis (`crud.correct_attendance_times`): every stint,
-         *     oldest first. `expected` is what the editor showed, so a stale one writes nothing.
+         * AttendanceTimesBulk
+         * @description The records of several people in one step, each guarded by its own `expected`
+         *     (`crud.correct_attendance_times_of_many`): the Appell takes «Alle auschecken» back with it.
          */
-        AttendanceTimesUpdate: {
-            /** Expected */
-            expected: components["schemas"]["AttendanceTimes"][];
+        AttendanceTimesBulk: {
+            /** People */
+            people: components["schemas"]["AttendanceTimesOfPerson"][];
+        };
+        /**
+         * AttendanceTimesBulkResult
+         * @description `written`: the people whose record was written, as it is now. `skipped`: the people left
+         *     alone, because their record was not the expected one any more or the write is not allowed.
+         */
+        AttendanceTimesBulkResult: {
+            /** Written */
+            written: components["schemas"]["PersonnelCheckInResponse"][];
+            /** Skipped */
+            skipped: string[];
+        };
+        /**
+         * AttendanceTimesOfPerson
+         * @description One person's part of a write for several people (`AttendanceTimesBulk`).
+         */
+        AttendanceTimesOfPerson: {
             /** Stints */
             stints: components["schemas"]["AttendanceTimes"][];
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
+            expected: components["schemas"]["AttendanceRecord"];
+            /**
+             * Personnel Id
+             * Format: uuid
+             */
+            personnel_id: string;
+        };
+        /**
+         * AttendanceTimesUpdate
+         * @description The record the Appell writes (`crud.correct_attendance_times`) – a corrected time, a
+         *     plan, an undo – and `expected`, the record it showed when the edit was opened.
+         */
+        AttendanceTimesUpdate: {
+            /** Stints */
+            stints: components["schemas"]["AttendanceTimes"][];
+            /** Planned From */
+            planned_from: string | null;
+            /** Planned Until */
+            planned_until: string | null;
+            expected: components["schemas"]["AttendanceRecord"];
         };
         /** AuditCleanupHealth */
         AuditCleanupHealth: {
@@ -8545,7 +8648,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "kp_front_link_changed" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
+        ErrorCode: "feld_token_invalid" | "feld_device_signed_out" | "feld_code_reenter" | "feld_reopen_qr" | "feld_code_first" | "feld_device_not_signed_in" | "feld_form_token_invalid" | "feld_event_ended" | "feld_event_not_found" | "feld_person_not_found" | "feld_person_no_access" | "feld_not_magazin" | "feld_incident_not_assigned" | "feld_report_not_yours" | "feld_report_taken_over" | "feld_token_other_person" | "feld_plan_invalid" | "feld_merge_target_closed" | "feld_merge_refused" | "incident_not_found" | "incident_status_changed" | "text_conflict" | "assignment_race" | "resource_busy" | "plan_refused" | "incident_already_restored" | "incident_restore_merged" | "incident_restore_conflict" | "incident_restore_resource_conflict" | "incident_not_merged" | "checkin_guest_ask_kp" | "checkin_poster_none_open" | "checkin_poster_choose" | "checkin_poster_ask_kp" | "reko_link_invalid" | "reko_report_not_found" | "reko_report_no_access" | "reko_report_merged" | "photo_not_found" | "photo_demo_too_large" | "photo_demo_limit" | "photo_invalid_extension" | "photo_invalid" | "photo_too_large" | "photo_too_many_pixels" | "photo_limit" | "standby_read_only" | "resource_archived" | "resource_out_of_service" | "event_archived" | "event_archived_editors_only" | "account_pending" | "station_device_admin" | "station_device_no_account" | "event_archived_no_new" | "event_archive_check_changed" | "person_guest_elsewhere" | "incident_closed" | "auftrag_closed" | "assignment_released" | "leader_not_personnel" | "driver_stay_not_vehicle" | "resource_not_found" | "resource_type_mismatch" | "transfer_changed" | "transfer_source_closed" | "transfer_already_stop" | "transfer_auftrag_closed" | "transfer_nothing" | "reko_handover_nothing" | "transfer_conflict" | "incident_other_event" | "driver_needs_vehicle" | "vehicle_only_for_driver" | "function_unknown" | "vehicle_has_driver" | "driver_moved" | "person_unavailable" | "person_still_assigned" | "attendance_changed" | "guest_check_in_needs_event" | "incident_not_on_board" | "event_not_archived" | "notification_changed" | "event_not_found" | "demo_incident_limit" | "demo_event_limit" | "demo_full" | "demo_station_data" | "auftrag_not_found" | "auftrag_other_event" | "coordinates_incomplete" | "field_message_empty" | "field_request_not_found" | "field_request_changed" | "pickup_done" | "unmerge_conflict" | "alarm_exists" | "alarm_webhook_failed" | "alarm_webhook_secret_invalid" | "alarm_not_found" | "alarm_already_attached" | "alarm_training_only" | "training_no_vehicle_to_break" | "training_vehicle_down" | "alarm_detach_changed" | "new_address_changed" | "divera_not_configured" | "personnel_sync_demo" | "personnel_sync_delete_admin" | "divera_members_unavailable" | "divera_groups_unavailable" | "divera_group_unknown" | "alerting_no_provider" | "alerting_disabled" | "alerting_demo" | "alerting_send_failed" | "alerting_no_answer" | "kp_front_not_configured" | "kp_front_off" | "kp_front_not_leading" | "kp_front_changed" | "kp_front_unreachable" | "kp_front_refused" | "kp_front_rejected" | "kp_front_link_changed" | "print_agent_disabled" | "print_agent_token_invalid" | "incident_export_refused" | "printing_off" | "printer_address_missing" | "print_job_not_found" | "print_job_not_pending" | "print_job_not_completable";
         /**
          * EventCreate
          * @description Schema for creating a new event.
@@ -8748,6 +8851,12 @@ export interface components {
             replaces_personnel_id?: string | null;
             /** From Vehicle Id */
             from_vehicle_id?: string | null;
+            /**
+             * Check In
+             * @description Check the person in at the Ereignis with the function, in one step (now, by this operator).
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * EventSpecialFunctionDelete
@@ -8997,6 +9106,11 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
+            /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
             /**
              * Crew
              * @default []
@@ -10195,6 +10309,12 @@ export interface components {
              * Format: uuid
              */
             resource_id: string;
+            /**
+             * Check In
+             * @description A person only: check them in at the Ereignis with the assignment, in one step (now, by this operator). A refusal of either leaves neither.
+             * @default false
+             */
+            check_in?: boolean;
         };
         /**
          * GroupAssignmentResponse
@@ -10345,8 +10465,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10488,6 +10606,34 @@ export interface components {
             notes?: string | null;
         };
         /**
+         * IncidentNote
+         * @description One Notiz of an Einsatz: a manual line of the Verlauf that is linked to it, in its
+         *     newest wording (`services/incident_notes.py`).
+         */
+        IncidentNote: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Text */
+            text: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author?: string | null;
+            /**
+             * Corrected
+             * @default false
+             */
+            corrected?: boolean;
+            /** Origin */
+            origin?: ("taken_over" | "alarm" | "field" | "merge") | null;
+        };
+        /**
          * IncidentParticipant
          * @description One resource that was on an incident at some point — the "Beteiligt" roll-up.
          *
@@ -10584,8 +10730,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -10736,6 +10880,11 @@ export interface components {
             /** New Address Display */
             new_address_display?: string | null;
             /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
              * New Address Pin
              * @default false
              */
@@ -10767,7 +10916,7 @@ export interface components {
          *                       operator typing what came over the radio)
          *     - kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,
          *                       going the OTHER way — sweep 27 §P3.2)
-         *     - journal       → journal_kind ('field' | 'reko'), journal_data (the journal row's
+         *     - journal       → journal_kind ('field' | 'reko' | 'manual' for a Notiz), journal_data (the journal row's
          *                       `data`: `type` + `source` for a field fact, `relevant` for a
          *                       Reko report), message (its text), actor_name (who reported it).
          *                       A fact a notification announced (`services/journal`).
@@ -10841,9 +10990,7 @@ export interface components {
          * @description Schema for updating incident: the create rules (`IncidentFields`), every field optional.
          *
          *     The free-text fields, the coordinates, `group_id` and the two move fields may be sent
-         *     as null; the other columns cannot be emptied. `internal_notes` carries no length cap:
-         *     merges and `/feld` append to it on the server, so a note may already be past any
-         *     limit a form would set.
+         *     as null; the other columns cannot be emptied.
          */
         IncidentUpdate: {
             /** Title */
@@ -10865,8 +11012,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /** Nachbarhilfe */
             nachbarhilfe?: boolean;
             /** Nachbarhilfe Note */
@@ -10917,8 +11062,6 @@ export interface components {
             contact?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
-            /** Internal Notes */
-            internal_notes?: string | null;
             /**
              * Nachbarhilfe
              * @default false
@@ -11069,6 +11212,11 @@ export interface components {
             /** New Address Display */
             new_address_display?: string | null;
             /**
+             * Notes
+             * @default []
+             */
+            notes?: components["schemas"]["IncidentNote"][];
+            /**
              * New Address Pin
              * @default false
              */
@@ -11124,9 +11272,9 @@ export interface components {
          *     untouched.
          *
          *     ``internal_notes`` is the one exception to "the field is the value": it is
-         *     *appended* to «Notizen» rather than assigned (see ``append_reporter_note``),
-         *     because that column is shared with the operator and the read half does not
-         *     hand it back.
+         *     written as a new Notiz of the Einsatz (``services/incident_notes.add_note``),
+         *     because the Notizen are the operator's too and the read half does not hand
+         *     them back.
          *
          *     The validators are ``PublicIncidentCreate``'s, not ``FeldIncidentUpdate``'s:
          *     this is the same login-less door the create path is, so the same 2000-char
@@ -13058,7 +13206,8 @@ export interface components {
          *     The two free-text columns are NOT interchangeable, and the form's two text
          *     fields land in them the way the board reads them: ``description`` is what the
          *     board labels «Meldung» — what the caller said the thing IS — and
-         *     ``internal_notes`` is «Notizen», the extra hints that came with the call.
+         *     ``internal_notes`` is «Weitere Hinweise», the extra hints that came with the call: it
+         *     becomes the first Notiz of the Einsatz (``services/incident_notes.py``).
          *     Before this, the form's Meldung went into ``title``, which the board only ever
          *     shows as a fallback for a missing address, so the one sentence the caller
          *     actually gave was invisible on a card that had an address.
@@ -15598,7 +15747,7 @@ export interface components {
          *     The situation — where, what, how urgent, how far along — and nothing about
          *     the person who reported it. See the module docstring for the full omission
          *     list; the two that the audit found rendered are `contact`/`contact_phone`
-         *     (the Melder block) and `internal_notes` (the detail dialog).
+         *     (the Melder block) and the Notizen (the detail dialog).
          */
         ViewerIncident: {
             /**
@@ -19932,7 +20081,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Ereignis is archived, or the client id belongs to another entry. */
+            /** @description The Ereignis is archived, the Einsatz is deleted, or the client id belongs to another entry. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24282,7 +24431,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24721,7 +24870,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is busy (`resource_busy`). The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26072,7 +26221,10 @@ export interface operations {
     };
     create_personnel_api_personnel__post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The Appell's guest: also check the person in at `guest_event_id`, now. */
+                check_in?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -26670,6 +26822,8 @@ export interface operations {
                 event_id?: string | null;
                 /** @description Board only: undo the check-out that answered this `checked_out_at` – the same stint continues (check-in time and plan kept). 409 when that departure is no longer there. */
                 resume?: string | null;
+                /** @description Board only, the Appell's tick: a first arrival starts at the Ereignisbeginn, not at the clock. A return starts at the clock. */
+                from_start?: boolean;
             };
             header?: never;
             path: {
@@ -26677,7 +26831,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AttendanceGuard"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -26686,6 +26844,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description The link is not valid any more, or nobody is signed in. */
@@ -26724,6 +26891,15 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
+            /** @description The body is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
             /** @description Send `token` or `event_id`, not both. A value is not valid: the list of faults, or one sentence for a value that cannot be stored. */
             422: {
                 headers: {
@@ -26751,7 +26927,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AttendanceGuard"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -26760,6 +26940,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description The link is not valid any more, or nobody is signed in. */
@@ -26789,8 +26978,17 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person is still assigned. */
+            /** @description The person is still assigned, or the attendance changed meanwhile. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
+                };
+            };
+            /** @description The body is too large. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -26930,7 +27128,7 @@ export interface operations {
                     "application/json": components["schemas"]["PersonnelCheckInResponse"];
                 };
             };
-            /** @description The times overlap, run backwards or lie in the future. The body cannot be read. */
+            /** @description The times overlap, run backwards, lie in the future or after the Ereignisende. The body cannot be read. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -26957,7 +27155,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person does not exist. */
+            /** @description The Ereignis or the person does not exist. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -26966,7 +27164,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The attendance changed meanwhile. */
+            /** @description The attendance changed meanwhile, the person is not available, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26995,21 +27193,20 @@ export interface operations {
             };
         };
     };
-    clear_attendance_api_personnel_check_in__personnel_id__delete: {
+    correct_times_of_many_api_personnel_check_in_event__event_id__times_put: {
         parameters: {
-            query: {
-                /** @description Event whose attendance row is removed */
-                event_id: string;
-                /** @description The departure of the stint the bin shows. 409 when the current stint has another one (taken already, or the person checked in again). */
-                departure?: string | null;
-            };
+            query?: never;
             header?: never;
             path: {
-                personnel_id: string;
+                event_id: string;
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceTimesBulk"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -27017,7 +27214,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PersonnelCheckInResponse"];
+                    "application/json": components["schemas"]["AttendanceTimesBulkResult"];
+                };
+            };
+            /** @description The body cannot be read. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Refusal"];
                 };
             };
             /** @description Not signed in, or the session has ended. */
@@ -27038,8 +27244,8 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The person does not exist. */
-            404: {
+            /** @description The Ereignis is archived and a stint would be opened. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27047,8 +27253,8 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The attendance changed meanwhile. */
-            409: {
+            /** @description The body is too large. */
+            413: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -30286,7 +30492,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The Einsatz is not on the board any more. The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30384,6 +30590,10 @@ export interface operations {
                 to_personnel_id: string;
                 /** @description Event ID */
                 event_id: string;
+                /** @description Give the new person the Reko function in the same step */
+                mark_as_reko?: boolean;
+                /** @description Check the new person in at the Ereignis in the same step */
+                check_in?: boolean;
             };
             header?: never;
             path?: never;
@@ -30427,7 +30637,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. */
+            /** @description The resource is archived, out of service or a guest elsewhere, or the Ereignis or Einsatz is closed. The source person has no open Reko left to hand over. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33470,7 +33680,7 @@ export interface operations {
                     "application/json": components["schemas"]["Refusal"];
                 };
             };
-            /** @description The vehicle has a driver, or the person no longer drives the vehicle they should leave. */
+            /** @description The vehicle has a driver, or the person no longer drives the vehicle they should leave. With `check_in`: the person is marked unavailable, or the Ereignis is archived. */
             409: {
                 headers: {
                     [name: string]: unknown;

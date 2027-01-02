@@ -72,6 +72,12 @@ async def test_guest_names_clash_only_within_the_lists_they_share(
     assert (await editor_client.post("/api/personnel/", json=guest("Techniker", other.id))).status_code == 201
     # The roster's name would stand twice in this Ereignis's lists.
     assert (await editor_client.post("/api/personnel/", json=guest("Muster Hans", test_event.id))).status_code == 409
+    # ... also when the roster's person has a Kennung and the guest has none. A Kennung of the
+    # guest's own says it is somebody else.
+    await editor_client.post("/api/personnel/", json={"name": "Meier Alex", "kennung": "1985", "status": "available"})
+    assert (await editor_client.post("/api/personnel/", json=guest("meier alex", test_event.id))).status_code == 409
+    namesake = {**guest("Meier Alex", test_event.id), "kennung": "Gast"}
+    assert (await editor_client.post("/api/personnel/", json=namesake)).status_code == 201
     # An Ereignis that does not exist.
     assert (await editor_client.post("/api/personnel/", json=guest("Neu", uuid4()))).status_code == 404
 
@@ -111,7 +117,15 @@ async def test_another_ereignis_cannot_assign_or_check_out_a_guest(
     reko = {"personnel_id": guest_id, "function_type": "reko"}
     assert (await editor_client.post(f"/api/events/{other_id}/special-functions/", json=reko)).status_code == 404
     assert (await editor_client.post(f"/api/personnel/check-in/{guest_id}/out?event_id={other_id}")).status_code == 404
-    clear = await editor_client.delete(f"/api/personnel/check-in/{guest_id}?event_id={other_id}")
-    assert clear.status_code == 404
+    times = await editor_client.put(
+        f"/api/personnel/check-in/{guest_id}/times?event_id={other_id}",
+        json={
+            "expected": {"stints": [], "planned_from": None, "planned_until": None},
+            "stints": [],
+            "planned_from": None,
+            "planned_until": None,
+        },
+    )
+    assert times.status_code == 404
     # Its own Ereignis may.
     assert (await editor_client.post(f"/api/events/{test_event.id}/special-functions/", json=reko)).status_code == 201

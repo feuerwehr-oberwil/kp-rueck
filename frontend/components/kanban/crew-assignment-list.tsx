@@ -6,14 +6,15 @@ import { type PersonTileFacts } from "@/components/kanban/person-tile-facts"
 import { ListSection, PersonPickTile, TILE_GRID } from "@/components/kanban/assignment-list-section"
 
 /**
- * The crew half of `ResourceAssignmentDialog`: the free block, then the spoken-for block, each
- * a grid of person tiles. The dialog keeps the state and the sorting (the 1–9 keys need the
+ * The crew half of `ResourceAssignmentDialog`: the free block, the spoken-for block, then the
+ * people who are not checked in (their tile says «wird eingecheckt»), each a grid of person tiles. The dialog keeps the state and the sorting (the 1–9 keys need the
  * same order) and passes each tile's facts, its tick and the toggle. `allBusyText` is the line
  * where the free block would be when nobody in the list is free.
  */
 export function CrewAssignmentList({
   free,
   busy,
+  notCheckedIn,
   allBusyText,
   isPersonSelected,
   justAssigned,
@@ -22,6 +23,7 @@ export function CrewAssignmentList({
 }: {
   free: Person[]
   busy: Person[]
+  notCheckedIn: Person[]
   allBusyText: string | null
   isPersonSelected: (personId: string) => boolean
   justAssigned: string | null
@@ -29,6 +31,7 @@ export function CrewAssignmentList({
   onTogglePerson: (person: Person) => void
 }) {
   const t = useTranslations('kanban')
+  const tPick = useTranslations('common.personPick')
 
   /** One crew tile. Lifted out of the grid so the free and the spoken-for
    *  block can draw the same thing without a second copy of it. */
@@ -78,6 +81,13 @@ export function CrewAssignmentList({
         <ListSection tone="busy" label={t('assignmentDialog.sectionBusy', { count: busy.length })}>
           <div className={TILE_GRID}>
             {busy.map(renderPersonTile)}
+          </div>
+        </ListSection>
+      )}
+      {notCheckedIn.length > 0 && (
+        <ListSection tone="busy" label={tPick('notCheckedInSection', { count: notCheckedIn.length })}>
+          <div className={TILE_GRID}>
+            {notCheckedIn.map(renderPersonTile)}
           </div>
         </ListSection>
       )}

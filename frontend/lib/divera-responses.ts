@@ -26,16 +26,20 @@ export interface IncomingGroups {
 /**
  * @param attendedIds personnel the surface knows to have an attendance record right now —
  *   on top of the backend's `attended`, which is only as fresh as the last read.
+ * @param listedIds everybody the surface lists. For them `attendedIds` alone decides: the Appell
+ *   knows when a check-in was taken back, and that person is «anrückend» again.
  */
 export function groupIncoming(
   summary: ApiDiveraResponsesSummary | null,
   attendedIds: ReadonlySet<string>,
+  listedIds?: ReadonlySet<string>,
 ): IncomingGroups {
   const groups: IncomingGroups = { coming: [], unmapped: 0 }
   if (!summary?.available) return groups
   groups.unmapped = summary.unmapped
   for (const person of summary.people) {
-    if (person.attended || attendedIds.has(person.personnel_id)) continue
+    const listed = listedIds?.has(person.personnel_id) ?? false
+    if (attendedIds.has(person.personnel_id) || (person.attended && !listed)) continue
     if (person.kind === 'coming') groups.coming.push(person)
   }
   groups.coming.sort((a, b) => a.name.localeCompare(b.name))

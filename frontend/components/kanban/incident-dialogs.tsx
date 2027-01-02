@@ -223,12 +223,12 @@ export function IncidentDialogs({
         assignedMaterials={routeResources ? routeResources.materials.map((m) => m.resourceId) : assignmentOperation?.materials ?? []}
         rekoPersonnelIds={routeGroupId ? [] : rekoPersonnelIds}
         onAssignPerson={routeGroupId
-          ? (personId) => void assignGroupResource(routeGroupId, "personnel", personId)
-          : ((personId: string, personName: string, operationId: string) =>
+          ? (personId, _name, _operationId, checkIn) => void assignGroupResource(routeGroupId, "personnel", personId, checkIn)
+          : ((personId, personName, operationId, checkIn) =>
               // force: the dialog has its own «Doppelbelegung? Trotzdem zuweisen»
               // confirm with the label of where the person already is. Asking
               // again through the shared prompt would be the same question twice.
-              void assignPersonToOperation(personId, personName, operationId, true))}
+              void assignPersonToOperation(personId, personName, operationId, true, checkIn))}
         onAssignVehicle={routeGroupId
           ? (vehicleId) => void assignVehicleToGroupWithConflict(routeGroupId, vehicleId)
           : assignVehicleToIncidentWithConflict}

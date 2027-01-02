@@ -11,6 +11,7 @@ from ..models import Event, EventSpecialFunction, Personnel, SpecialFunctionType
 from ..services.audit import log_action
 from ..utils.error_codes import DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
+from .assignments import check_in_assignee, open_event_for_check_in
 from .locking import lock_resources
 
 
@@ -77,6 +78,9 @@ async def create_special_function(
     the same transaction. It names what the board showed: a vehicle that somebody else drives
     by now refuses, and so does a person who no longer drives the vehicle they should leave.
 
+    ``assignment.check_in``: a person who is not checked in is checked in with the function
+    (``assignments.check_in_assignee``), also when they hold the function already.
+
     Raises:
         PersonnelNotInEventError: unknown person, or a guest of another Ereignis
             (``Personnel.in_scope``) – nobody this Ereignis lists.
@@ -86,6 +90,8 @@ async def create_special_function(
             vehicle that is gone (404).
     """
     replaced_id = assignment.replaces_personnel_id if assignment.function_type == "driver" else None
+    if assignment.check_in:
+        await open_event_for_check_in(db, event_id)
     people = await lock_resources(
         db, [("personnel", person_id) for person_id in (assignment.personnel_id, replaced_id) if person_id]
     )
@@ -112,6 +118,9 @@ async def create_special_function(
     # (`unique_event_vehicle_driver`), and that row is its driver's.
     if assignment.function_type != "driver" and assignment.vehicle_id:
         raise DomainError(ErrorCode.VEHICLE_ONLY_FOR_DRIVER, "Nur ein Fahrer hat ein Fahrzeug.", status_code=422)
+
+    if assignment.check_in:
+        await check_in_assignee(db, event_id, assignment.personnel_id, current_user, request)
 
     left_vehicle = True
     if assignment.function_type == "driver":

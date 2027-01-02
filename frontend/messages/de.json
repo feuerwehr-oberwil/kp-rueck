@@ -214,7 +214,14 @@
       "planUntil": "bis {time}",
       "planFrom": "ab {time}",
       "leavesSoon": "Geht um {time} – in {duration}. Zuweisen geht trotzdem.",
-      "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem."
+      "leftAlready": "Wollte um {time} gehen. Zuweisen geht trotzdem.",
+      "notCheckedInSection": "Nicht eingecheckt · {count}",
+      "checksIn": "wird eingecheckt",
+      "notCheckedIn": "nicht eingecheckt",
+      "checksInFull": "Nicht eingecheckt – wird beim Zuweisen eingecheckt.",
+      "checkedInAndAssigned": "{name} eingecheckt und zugewiesen",
+      "alreadyKnown": "{name} ist schon erfasst und jetzt gewählt. «Übernehmen» weist zu.",
+      "severalKnown": "Mehrere Personen heissen {name}. Bitte die richtige wählen."
     },
     "surfaceStep": {
       "back": "Zurück",
@@ -269,6 +276,16 @@
       "unreachableTitle": "Keine Verbindung",
       "unreachableHint": "Der Link konnte nicht geprüft werden. Netz prüfen, dann erneut versuchen.",
       "retry": "Erneut versuchen"
+    },
+    "wheel": {
+      "day": "Tag",
+      "hour": "Stunde",
+      "minute": "Minute",
+      "time": "Uhrzeit",
+      "now": "Jetzt",
+      "ok": "OK",
+      "invalidTime": "Bitte eine Uhrzeit wie 23:39 eingeben.",
+      "skippedTime": "Diese Uhrzeit gibt es an diesem Tag nicht (Zeitumstellung)."
     }
   },
   "nav": {
@@ -1228,7 +1245,6 @@
       "removeFromAuftrag": "Aus Auftrag entfernen"
     },
     "attendance": {
-      "title": "Anwesenheit · {event}",
       "summary": "{present} anwesend · {left} gegangen · {total} Personal",
       "rowLabel": "Anwesenheit",
       "rowCount": "{present} von {total} anwesend",
@@ -1240,7 +1256,6 @@
       "leftAt": "gegangen {time}",
       "againClick": "Klick: erneut einchecken",
       "againTap": "Tippen: erneut einchecken",
-      "removeEntry": "Eintrag {from} – {to} löschen",
       "assignedChip": "zugewiesen",
       "assignedTo": "zugewiesen: {where}",
       "assignedTitle": "{name} ist noch zugewiesen",
@@ -1253,17 +1268,64 @@
       "quickAddHint": "Ist danach gleich anwesend",
       "writeFailed": "Anwesenheit konnte nicht gespeichert werden",
       "openButton": "Appell",
+      "pageTitle": "Appell",
+      "timesOf": "Zeiten von {name}",
+      "unsyncedRow": "nicht gespeichert",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "onlyPresent": "Nur Anwesende",
+      "nobodyPresent": "Niemand anwesend",
+      "sheet": {
+        "total": "Anwesend total {duration}",
+        "never": "Noch nicht da gewesen",
+        "stint": "{number}. Aufenthalt",
+        "fromStart": "ab Beginn",
+        "stillHere": "noch da",
+        "eventEnd": "Ereignisende",
+        "remove": "Aufenthalt {from} – {to} löschen",
+        "addStint": "Wieder da",
+        "firstStint": "Anwesend ab Beginn {time}",
+        "plan": "Geplant",
+        "noPlan": "keine Zeit",
+        "planPast": "Die Zeit ist schon vorbei."
+      },
       "times": {
-        "edit": "Zeiten korrigieren",
-        "title": "Anwesend · {name}",
-        "hint": "Korrigiert, wann die Person kam und ging.",
-        "hintHere": "Korrigiert, wann die Person kam. Das «Bis» kommt beim Auschecken.",
         "from": "Von",
         "to": "Bis",
-        "missing": "Bitte Datum und Uhrzeit angeben.",
         "order": "Die Zeiten überschneiden sich oder laufen rückwärts.",
         "future": "Die Zeit liegt in der Zukunft.",
-        "conflict": "Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
+        "afterEnd": "Die Zeit liegt nach dem Ereignisende."
+      },
+      "changed": "Inzwischen von jemand anderem geändert – nichts gespeichert: {names}",
+      "changedStep": "Inzwischen von jemand anderem geändert – nichts gespeichert",
+      "notSaved": "Nicht gespeichert: {names}",
+      "notSavedStep": "Nicht gespeichert",
+      "notSavedStepHint": "Bitte nochmals versuchen.",
+      "savingRow": "speichert …",
+      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert: {names} – bitte Stand und Zeit prüfen.",
+      "several": {
+        "toggle": "Mehrere",
+        "count": "{count} von {total} ausgewählt",
+        "allPresent": "Alle Anwesenden",
+        "none": "Keine",
+        "sinceStart": "Seit Beginn {time}",
+        "barCount": "{count} ausgewählt",
+        "setFrom": "Von setzen",
+        "setTo": "Bis setzen",
+        "heading": "{end} für {count, plural, one {# Person} other {# Personen}}",
+        "gets": "{count, plural, one {# Person erhält} other {# Personen erhalten}} {end} {time}.",
+        "nobody": "Keine der ausgewählten Personen kann diese Zeit erhalten.",
+        "leftOut": "Ausgelassen:",
+        "assigned": "Noch zugewiesen – die Zuweisung bleibt bestehen:",
+        "why": {
+          "never": "nicht eingecheckt",
+          "unavailable": "nicht verfügbar",
+          "earlier": "war {from}–{to} schon da",
+          "left": "ist {time} gegangen",
+          "came": "ist erst seit {time} da",
+          "future": "die Zeit liegt in der Zukunft",
+          "afterEnd": "die Zeit liegt nach dem Ereignisende"
+        }
       }
     },
     "diveraIncoming": {
@@ -1693,7 +1755,7 @@
       "removeConfirmDescription": "<strong>{name}</strong> ist danach nicht mehr Fahrer von <strong>{vehicle}</strong> und gilt wieder als normale Einsatzkraft.",
       "removeConfirmAction": "Fahrer entfernen",
       "addPersonButton": "Person hinzufügen",
-      "addPersonHint": "Nicht anwesende Aushilfe (z. B. früherer Fahrer) direkt als Fahrer erfassen",
+      "addPersonHint": "Aushilfe, die nicht im Personal erfasst ist (z. B. früherer Fahrer), direkt als Fahrer erfassen",
       "addNamePlaceholder": "Name der Person",
       "addAndAssign": "Hinzufügen & als Fahrer",
       "adding": "Wird hinzugefügt …",
@@ -3794,7 +3856,7 @@
       "feldReported": "Vom Feld gemeldet",
       "since": "seit {time}",
       "meldung": "Meldung",
-      "interneNotizen": "Interne Notizen",
+      "interneNotizen": "Notizen",
       "personalHeading": "PERSONAL ({count} anwesend)",
       "statusCol": "Status",
       "nameCol": "Name",
@@ -4388,6 +4450,7 @@
       "transfer_already_stop": "Der Einsatz ist bereits Stopp eines Auftrags.",
       "transfer_auftrag_closed": "Alle Stopps des Auftrags sind abgeschlossen – Übertragen nicht möglich.",
       "transfer_nothing": "Der Einsatz hat keine aktiven Ressourcen zum Übertragen.",
+      "reko_handover_nothing": "Die Person hat keine offenen Rekos mehr zum Übergeben.",
       "transfer_conflict": "Übertragen nicht möglich – im Ziel-Einsatz bereits zugewiesen: {names}",
       "incident_other_event": "Einsatz gehört zu einem anderen Ereignis",
       "driver_needs_vehicle": "Ein Fahrer braucht ein Fahrzeug.",
@@ -4397,6 +4460,8 @@
       "driver_moved": "Die Person fährt das andere Fahrzeug nicht mehr. Bitte neu wählen.",
       "person_unavailable": "Diese Person ist als nicht verfügbar gemeldet.",
       "person_still_assigned": "Die Person ist noch zugewiesen.",
+      "guest_check_in_needs_event": "Einchecken beim Erfassen geht nur für einen Gast eines Ereignisses.",
+      "attendance_changed": "Jemand hat diese Anwesenheit inzwischen geändert – nichts gespeichert.",
       "incident_not_on_board": "Dieser Einsatz ist nicht mehr auf dem Board (gelöscht oder zusammengeführt).",
       "event_not_archived": "Das Ereignis muss vor dem Löschen archiviert werden.",
       "notification_changed": "Die Meldung hat sich inzwischen geändert. Bitte neu lesen.",
@@ -5884,5 +5949,27 @@
     "hintDesktop": "← → blättern · Esc schliessen",
     "hintPhone": "Wischen: blättern · nach unten ziehen: schliessen",
     "open": "Foto {number} öffnen"
+  },
+  "notes": {
+    "title": "Notizen",
+    "one": "Notiz",
+    "placeholder": "Notiz …",
+    "write": "Notiz schreiben",
+    "takenOver": "übernommen",
+    "corrected": "korrigiert",
+    "none": "Keine Notizen",
+    "earlier": "{count, plural, =1 {1 frühere} other {# frühere}}",
+    "fewer": "Weniger",
+    "textKey": "Taste {key}: {text}",
+    "offerSave": "speichert",
+    "offerExtend": "ergänzen",
+    "closeOffer": "Einsatz abschliessen",
+    "closeHint": "Esc lässt ihn offen",
+    "notSaved": "Notiz nicht gespeichert",
+    "retry": "Erneut senden",
+    "saving": "Wird gespeichert …",
+    "discard": "Verwerfen",
+    "fromKp": "Notizen vom KP",
+    "settingLabel": "Notiz-Texte, einer pro Zeile (« *» am Ende: «Einsatz abschliessen» anbieten)"
   }
 }

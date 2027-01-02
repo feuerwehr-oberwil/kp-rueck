@@ -15,13 +15,13 @@ vi.mock("@/lib/contexts/groups-context", () => ({
   }),
 }))
 
-import { usePersonHeldLabel } from "./use-person-held-label"
+import { usePersonHeldLabels } from "./use-person-held-labels"
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <NextIntlClientProvider locale="de" messages={de}>{children}</NextIntlClientProvider>
 )
 
-describe("usePersonHeldLabel", () => {
+describe("usePersonHeldLabels", () => {
   it("names everything that binds a person – the Appell only knew the crew", () => {
     board.operations = [
       makeOperation({
@@ -36,8 +36,8 @@ describe("usePersonHeldLabel", () => {
       { id: "p-magazin", name: "Bürgin Anton", isMagazin: true },
       { id: "p-free", name: "Frei Lea" },
     ]
-    const { result } = renderHook(() => usePersonHeldLabel(), { wrapper })
-    const label = (id: string) => result.current({ id })
+    const { result } = renderHook(() => usePersonHeldLabels(), { wrapper })
+    const label = (id: string) => result.current.get(id)
 
     expect(label("p-crew")).toBe("14 · Poststrasse 6")
     expect(label("p-reko")).toContain("14 · Poststrasse 6")
@@ -45,6 +45,6 @@ describe("usePersonHeldLabel", () => {
     expect(label("p-driver")).toBe("Fahrer Mowa")
     expect(label("p-magazin")).toBe("Magazin")
     // Closed work binds nobody.
-    expect(label("p-free")).toBeNull()
+    expect(label("p-free")).toBeUndefined()
   })
 })
