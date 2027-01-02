@@ -28,46 +28,33 @@ LABELS: dict[str, str] = {
     "report_title": "Einsatztagebuch Gesamtereignis",
     "training_badge": "ÜBUNG",
     "event": "Ereignis",
-    # Begin and end as two rows, not one folded «Zeitraum» (field test 07.09.):
-    # the cover keeps event time and export time apart, and a running event says
-    # so explicitly instead of leaving the end implicit in a «seit».
+    # The framed box of page 1. Begin and end are two fields, and a running Ereignis says so.
+    "box_kind": "Kategorie",
+    "box_incidents_out": "{total}, davon {out} mit Ausrücken",
+    "box_elz": "Rückmeldung ELZ",
+    # Under the box: what was typed on the Ereignis, or two lines for the pen.
+    "event_summary_title": "Kurzbericht / durchgeführte Arbeiten",
     "event_begin": "Ereignisbeginn",
-    "event_end": "Ereignisende",
-    "event_end_ongoing": "laufend",
+    "event_end": "Einsatzende",
     "period_range": "{start} bis {end}",
     # «PDF erstellt», not «Erstellt am» — names WHAT was created at that clock,
     # so it cannot be misread as the event's own timestamp.
     "generated_at": "PDF erstellt",
-    # Placeholder for the defensive paths only – a checklist row that carries no name
-    # at all. Fields the event simply has no answer for are not printed (see
-    # `_maybe_field`): a line reading "Kontakt: –" tells a reader nothing that the
-    # absent line would not, and twenty of them per page bury the lines that do.
+    # A table cell or a form field that has no value. A line of an Einsatz block with no
+    # value is not printed at all (`_maybe_field`).
     "none": "–",
-    # Summary
-    "summary_title": "Zusammenfassung",
-    "summary_hint": "Kennzahlen über alle Einsätze dieses Ereignisses.",
     "incidents_total": "Einsätze",
-    # «Personal: 15» next to an Anwesenheit of 19 read as a contradiction
-    # (field test 07.09.) — the pair below says what each number counts.
-    "personnel_involved": "Eingesetztes Personal",
-    "personnel_present": "Anwesendes Personal",
     "vehicles_used": "Fahrzeuge",
     "materials_used": "Material",
-    "reko_reports_count": "Reko-Berichte",
     "no_incidents": "Keine Einsätze erfasst",
     # Anwesenheit (roll-call with An-/Abmeldezeit)
     "attendance_title": "Anwesenheit",
-    "attendance_hint": "Personen mit Anmeldung zu diesem Ereignis, in der Reihenfolge der Mannschaftsliste. Dauer in hh:mm.",
     #: Totals over the roster, same words as the KP-Front rapport. The rounded
     #: figure only exists once the event is closed — see `_attendance_totals_line`.
     "attendance_totals": "{present} Anwesende · Einsatzstunden {raw} · gerundet {rounded}",
     "attendance_present_only": "{present} Anwesende",
-    #: The end of an open attendance: somebody who arrived and never checked out. The
-    #: report says so instead of leaving the cell blank – blank reads as "no data",
-    #: and the whole point of the column is that the difference is visible.
-    "attendance_open": "noch anwesend",
-    "col_person": "Name",
-    "col_function": "Funktion",
+    # After the name of a person who is not on the Mannschaftsliste.
+    "attendance_guest": "Gast",
     "col_from": "Von",
     "col_to": "Bis",
     "col_duration": "Dauer",
@@ -89,8 +76,6 @@ LABELS: dict[str, str] = {
     "col_to_abschluss": "→ Abschluss",
     # Einsatztagebuch (chronological journal)
     "journal_title": "Einsatztagebuch",
-    "journal_hint": "Das Einsatztagebuch des Ereignisses – automatische und manuelle Einträge, chronologisch.",
-    "journal_empty": "Keine Einträge vorhanden.",
     "col_time": "Zeit",
     "col_incident": "Einsatz",
     "col_entry": "Eintrag",
@@ -112,6 +97,8 @@ LABELS: dict[str, str] = {
     "journal_incident_kp_front_handoff_kept_earlier": "An KP Front gesendet, nicht bestätigt – KP Front hatte den Einsatz schon",
     "journal_incident_kp_front_radio": "Per Funk mit KP Front abgeglichen",
     "journal_incident_kp_front_radio_undone": "«Per Funk abgeglichen» zurückgenommen",
+    "journal_incident_kp_front_linked": "Mit KP Front verbunden",
+    "journal_incident_kp_front_link_released": "Verbindung zu KP Front gelöst",
     "journal_incident_new_address_taken": "Neue Adresse übernommen: {old} → {new}",
     "journal_incident_new_address_refused": "Neue Adresse abgelehnt: {new} (bleibt {old})",
     "journal_message_from_field": "Meldung vom Feld ({name}): {text}",
@@ -134,55 +121,45 @@ LABELS: dict[str, str] = {
     # A Pendenz (block 27): its due time after the line; ticked off by a row of its own.
     "journal_due": "{text} (fällig {time})",
     "journal_done": "Erledigt: {text}",
-    # Resource overviews (field test 07.09.): who/what was where, first to
-    # last, without opening every incident block. One row per assignment.
-    "vehicle_overview_title": "Fahrzeug-Übersicht",
-    "vehicle_overview_hint": "Jede Zuweisung eines Fahrzeugs zu einem Einsatz, in zeitlicher Reihenfolge.",
-    "material_overview_title": "Material-Übersicht",
-    "material_overview_hint": (
-        "Jede Zuweisung von Material zu einem Einsatz. "
-        "«Noch am Schadenplatz» = beim Abschluss nicht zurückgemeldet (siehe Abholung)."
-    ),
+    # The tables «Fahrzeuge» and «Material»: one row per assignment.
     "overview_col_vehicle": "Fahrzeug",
     "overview_col_material": "Material",
     #: An open assignment on a live incident vs. one the incident's completion
     #: left standing at the address.
     "overview_still_active": "im Einsatz",
     "overview_left_on_site": "noch am Schadenplatz",
-    # Incident overview table
+    # Einsatzübersicht
     "incident_list_title": "Einsatzübersicht",
-    "incident_list_hint": "Alle Einsätze des Ereignisses, in der Reihenfolge des Eingangs.",
+    # Under the street of an Einsatz that was deleted: its row stays, in grey.
+    "overview_deleted": "gelöscht",
     "col_nr": "Nr",
-    "col_title": "Titel",
-    "col_type": "Typ",
-    "col_priority": "Priorität",
-    "col_status": "Status",
     "col_address": "Adresse",
     # Short enough to fit its column head at 8 pt – "Eingegangen" and "Abgeschlossen"
     # broke mid-word ("Eingegang / en") and no width the table can spare fixes that.
     "col_created": "Eingang",
     "col_completed": "Ende",
-    #: The incident's sub-title: category and the clock it came in on. Both are one-line
-    #: facts about the incident as a whole, so they belong to its heading rather than to
-    #: two more rows of the label column below it.
-    "incident_subtitle": "{type} · {at}",
-    # Per-incident detail
+    # The block of one Einsatz
     "details_title": "Einsatzdetails",
-    "details_hint": "Ein Block pro Einsatz, in derselben Reihenfolge wie die Übersicht.",
+    "block_title": "Titel",
+    "priority": "Priorität",
+    "block_times": "Zeiten",
+    # Ausgerückt = the first time the Einsatz went to «Disponiert». An Einsatz with no
+    # vehicle and no squad on foot says «kein Ausrücken».
+    "dispatched": "Ausgerückt",
+    "on_scene": "Vor Ort",
+    "no_dispatch": "kein Ausrücken",
+    # After a vehicle's times: its GPS arrival.
+    "gps_arrival": "am Ort",
     # «Meldung», not «Beschreibung»: the board calls the field Meldung, and the
     # archived record must use the operator's own word (field test 07.09.).
     "description": "Meldung",
-    "contact": "Kontakt",
+    "contact": "Kontaktperson",
     "flags": "Merkmale",
     "nachbarhilfe": "Nachbarhilfe",
     "am_warten": "Am Warten",
     "zu_fuss": "Zu Fuss",
     "crew": "Personal",
-    # The detail block's vehicle list: vehicles plus «Zu Fuss», matching the
-    # Lageblatt's word for the same row (field test 07.09.).
-    "mittel": "Mittel",
     "materials": "Material",
-    "status_timeline": "Statusverlauf",
     "reko": "Reko",
     "reko_relevant": "Relevant",
     "reko_power": "Stromversorgung",
@@ -238,8 +215,8 @@ LABELS: dict[str, str] = {
     "material_untracked": "nicht erfasst",
     "yes": "Ja",
     "no": "Nein",
-    "footer_page": "Seite {current} von {total}",
-    "assigned_since": "seit",
+    # One line for the pen, or what was typed on the Ereignis.
+    "partners_title": "Partnerorganisationen",
     # Sign-off. Same two roles and the same order as the KP-Front Einsatzrapport, so a
     # station files both documents the same way.
     "signatures_title": "Unterschriften",

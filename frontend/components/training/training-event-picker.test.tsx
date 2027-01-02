@@ -33,6 +33,11 @@ const apiEvent = (overrides: Partial<ApiEvent>): ApiEvent => ({
   opened_by_alarm: false,
   start_panel_closed: false,
   auto_attach_divera: false,
+  einsatzleiter: null,
+  rueckmeldung_elz: null,
+  partner: null,
+  kurzbericht: null,
+  einsatzende: null,
   ...overrides,
 })
 const toEvent = ({ auto_attach_divera: _, ...e }: ApiEvent): Event => ({

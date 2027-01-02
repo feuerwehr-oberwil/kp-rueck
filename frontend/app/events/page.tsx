@@ -58,6 +58,7 @@ import { useUnsavedChangesWarning } from '@/lib/hooks/use-unsaved-changes-warnin
 import { fieldMessageProps, focusFirstBlockingField } from '@/components/ui/form-message'
 import { RetryNotice } from '@/components/ui/retry-notice'
 import { slugifyEventName } from '@/components/print/event-export'
+import { useReportExport } from '@/components/print/use-report-export'
 import { OPEN_JOURNAL_PARAM, OPEN_RAPPORTE_PARAM } from '@/components/board/use-board-sheets'
 
 /**
@@ -196,7 +197,8 @@ export default function EventsPage() {
   // The archive is auskunft, not workspace: collapsed by default, and only
   // forced open while a search actually matches something in it.
   const [archiveOpen, setArchiveOpen] = useState(false)
-  const [reportLoadingId, setReportLoadingId] = useState<string | null>(null)
+  // «Einsatztagebuch (PDF)»: the form for its four values, then the PDF.
+  const { requestReport, reportForm, pendingId: reportLoadingId } = useReportExport()
   const [auditLoadingId, setAuditLoadingId] = useState<string | null>(null)
   const [einsaetzeLoadingId, setEinsaetzeLoadingId] = useState<string | null>(null)
   // One fetch for the whole page: every event card's Restliste asks the same
@@ -440,24 +442,6 @@ export default function EventsPage() {
     }
   }
 
-  const handleReportExport = async (event: Event) => {
-    setReportLoadingId(event.id)
-    try {
-      const blob = await apiClient.exportEventReport(event.id)
-      downloadBlob(blob, `einsatztagebuch-${slugifyEventName(event.name)}-${localDay()}.pdf`)
-    } catch (err) {
-      // German first, technical detail second. `apiClient` ALWAYS throws an Error, so the
-      // old `err instanceof Error ? err.message : t(…)` never reached the translation — the
-      // operator got the raw backend text ("Report export failed: Internal Server Error")
-      // in an otherwise German interface, and the message below was dead copy.
-      toast.error(t('page.reportExportFailed'), {
-        description: err instanceof Error ? err.message : undefined,
-      })
-    } finally {
-      setReportLoadingId(null)
-    }
-  }
-
   const handleAuditExport = async (event: Event) => {
     setAuditLoadingId(event.id)
     try {
@@ -520,7 +504,7 @@ export default function EventsPage() {
           </DropdownMenuItem>
           {!isViewer && (
             <>
-              <DropdownMenuItem onClick={() => void handleReportExport(event)} className="cursor-pointer">
+              <DropdownMenuItem onClick={() => requestReport(event)} className="cursor-pointer">
                 <FileText className="mr-2 h-4 w-4" />
                 {t('page.exportReport')}
               </DropdownMenuItem>
@@ -960,6 +944,7 @@ export default function EventsPage() {
           </DialogContent>
         </Dialog>
         <UnsavedChangesDialog {...createGuard.dialogProps} />
+        {reportForm}
 
       {/* Archive confirmation with the open-items check (field test 07.09.):
           what would closing this Ereignis cut off — Einsätze short of

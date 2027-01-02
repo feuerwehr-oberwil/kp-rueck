@@ -3395,7 +3395,6 @@
       "exportReport": "Einsatztagebuch (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Einsätze (XLSX)",
-      "reportExportFailed": "Einsatztagebuch-Export fehlgeschlagen",
       "auditExportFailed": "Audit-Export fehlgeschlagen",
       "einsaetzeExportFailed": "Einsätze-Export fehlgeschlagen",
       "createFailed": "Ereignis erstellen fehlgeschlagen",
@@ -3806,6 +3805,29 @@
       "exportAudit": "Audit (XLSX)",
       "exporting": "Wird erstellt …",
       "exportFailed": "Export fehlgeschlagen"
+    },
+    "reportForm": {
+      "title": "Einsatztagebuch (PDF)",
+      "description": "{name} – was du hier einträgst, steht gedruckt im Einsatztagebuch. Ein leeres Feld bleibt eine Linie zum Ausfüllen von Hand; ohne Einsatzende steht bei einem archivierten Ereignis die Zeit des Archivierens, bei einem laufenden eine Linie.",
+      "fields": {
+        "einsatzende": "Einsatzende",
+        "einsatzleiter": "Einsatzleiter",
+        "rueckmeldungElz": "Rückmeldung ELZ",
+        "partner": "Partner",
+        "kurzbericht": "Kurzbericht"
+      },
+      "loading": "Angaben werden geladen …",
+      "notLoaded": "Angaben nicht geladen",
+      "notLoadedDetail": "Das PDF enthält, was gespeichert ist.",
+      "endBeforeBegin": "Das Einsatzende liegt vor dem Beginn des Ereignisses ({begin}).",
+      "endAsArchived": "wie archiviert",
+      "endByHand": "von Hand",
+      "notSaved": "Angaben nicht gespeichert – kein PDF erstellt",
+      "pdfFailed": "Einsatztagebuch-Export fehlgeschlagen",
+      "cancel": "Abbrechen",
+      "create": "PDF erstellen",
+      "saveAndCreate": "Speichern und PDF erstellen",
+      "working": "Wird erstellt …"
     },
     "view": {
       "title": "KP RÜCK STATUSÜBERSICHT",
@@ -4431,6 +4453,7 @@
       "event_archived_editors_only": "Archivierte Ereignisse sehen nur Bearbeiter und Administratoren. Frag dort nach, oder lass das Ereignis wieder öffnen.",
       "account_pending": "Dein Konto ist noch nicht freigegeben. Frag einen Administrator.",
       "event_archive_check_changed": "Seit der Prüfung hat sich etwas geändert – bitte erneut prüfen.",
+      "einsatzende_before_begin": "Das Einsatzende liegt vor dem Beginn des Ereignisses.",
       "person_guest_elsewhere": "«{name}» ist Gast eines anderen Ereignisses.",
       "incident_closed": "Der Einsatz ist abgeschlossen – es kann nichts mehr zugewiesen werden.",
       "auftrag_closed": "Alle Stopps des Auftrags sind abgeschlossen – es kann nichts mehr zugewiesen werden.",

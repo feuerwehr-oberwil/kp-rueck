@@ -771,6 +771,7 @@
       "event_archived_editors_only": "Seuls les éditeurs et les administrateurs voient les événements archivés. Demande-leur, ou fais rouvrir l’événement.",
       "account_pending": "Ton compte n’est pas encore autorisé. Demande à un administrateur.",
       "event_archive_check_changed": "Quelque chose a changé depuis la vérification – merci de vérifier à nouveau.",
+      "einsatzende_before_begin": "La fin de l’intervention est avant le début de l’événement.",
       "person_guest_elsewhere": "« {name} » est invité dans un autre événement.",
       "incident_closed": "L’intervention est clôturée – plus rien ne peut être attribué.",
       "auftrag_closed": "Toutes les étapes de la mission sont clôturées – plus rien ne peut être attribué.",
@@ -882,7 +883,6 @@
       "exportReport": "Journal d’intervention (PDF)",
       "exportAudit": "Audit (XLSX)",
       "exportEinsaetze": "Interventions (XLSX)",
-      "reportExportFailed": "Échec de l’export du journal d’intervention",
       "auditExportFailed": "Échec de l’export de l’audit",
       "einsaetzeExportFailed": "Échec de l’export des interventions",
       "createFailed": "Échec de la création de l’événement",
@@ -4036,6 +4036,29 @@
       "exportAudit": "Audit (XLSX)",
       "exporting": "Création en cours …",
       "exportFailed": "Échec de l’export"
+    },
+    "reportForm": {
+      "title": "Journal d’intervention (PDF)",
+      "description": "{name} – ce que tu saisis ici est imprimé dans le journal d’intervention. Un champ vide reste une ligne à remplir à la main ; sans fin de l’intervention, un événement archivé imprime l’heure de l’archivage, un événement en cours une ligne.",
+      "fields": {
+        "einsatzende": "Fin de l’intervention",
+        "einsatzleiter": "Chef d’intervention",
+        "rueckmeldungElz": "Retour à la centrale d’alarme",
+        "partner": "Partenaires",
+        "kurzbericht": "Rapport succinct"
+      },
+      "loading": "Chargement des données …",
+      "notLoaded": "Données non chargées",
+      "notLoadedDetail": "Le PDF contient ce qui est enregistré.",
+      "endBeforeBegin": "La fin de l’intervention est avant le début de l’événement ({begin}).",
+      "endAsArchived": "comme à l’archivage",
+      "endByHand": "à la main",
+      "notSaved": "Données non enregistrées – aucun PDF créé",
+      "pdfFailed": "Échec de l’export du journal d’intervention",
+      "cancel": "Annuler",
+      "create": "Créer le PDF",
+      "saveAndCreate": "Enregistrer et créer le PDF",
+      "working": "Création en cours …"
     },
     "view": {
       "title": "KP RÜCK VUE D’ENSEMBLE",

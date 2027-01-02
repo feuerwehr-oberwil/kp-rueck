@@ -24,6 +24,7 @@ from ..services import alarm_event, kp_front_link, share_links
 from ..services.audit import log_action
 from ..services.tokens import LinkKind
 from ..utils.answers import NO_EVENT, refusals
+from ..utils.error_codes import CodedHTTPException, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_event_update, broadcast_personnel_update
 
@@ -57,12 +58,6 @@ async def list_events(
     return schemas.EventListResponse(events=await _event_responses(db, events, current_user), total=total)
 
 
-def _archived_by_for(event: Event, user: User) -> str | None:
-    """Who archived the Ereignis, for an editor or admin; a viewer (the signed-in wall) reads only
-    that it is archived – the share links get the same (`api/viewer.py`)."""
-    return event.archived_by if user.role in ("editor", "admin") else None
-
-
 async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User) -> list[schemas.EventResponse]:
     """The Ereignisse as this login reads them, with the counts of their boards and their last activity (three queries in all)."""
     ids = [event.id for event in events]
@@ -70,14 +65,16 @@ async def _event_responses(db: AsyncSession, events: Sequence[Event], user: User
     alarm_counts = await crud.get_event_alarm_counts_batch(db, ids)
     active_at = await crud.get_event_active_at_batch(db, ids)
     return [
-        schemas.EventResponse.model_validate(event).model_copy(
+        schemas.EventResponse.model_validate(event)
+        .model_copy(
             update={
-                "archived_by": _archived_by_for(event, user),
                 "incident_count": incident_counts.get(event.id, 0),
                 "alarm_count": alarm_counts.get(event.id, 0),
                 "last_activity_at": active_at.get(event.id, event.last_activity_at),
             }
         )
+        # A viewer (the signed-in wall) reads only that it is archived, as a share link does.
+        .for_reader(staff=user.role in ("editor", "admin"))
         for event in events
     ]
 
@@ -156,7 +153,11 @@ async def create_event(
     return (await _event_responses(db, [event], current_user))[0]
 
 
-@router.put("/{event_id}", response_model=schemas.EventResponse, responses=refusals({404: NO_EVENT}))
+@router.put(
+    "/{event_id}",
+    response_model=schemas.EventResponse,
+    responses=refusals({404: NO_EVENT, 422: "The Einsatzende is earlier than the Ereignis began."}),
+)
 async def update_event(
     event_id: uuid.UUID,
     event_data: schemas.EventUpdate,
@@ -164,7 +165,16 @@ async def update_event(
     db: Annotated[AsyncSession, Depends(get_db)],
     current_user: CurrentEditor,
 ) -> schemas.EventResponse:
-    """Update an event (editor only)."""
+    """Update an event (editor only). An Einsatzende before the Ereignis began is refused (422)."""
+    current = await crud.get_event_by_id(db, event_id)
+    if not current:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=ErrorMessages.EVENT_NOT_FOUND)
+    if event_data.einsatzende is not None and event_data.einsatzende < current.created_at:
+        raise CodedHTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            ErrorCode.EINSATZENDE_BEFORE_BEGIN,
+            "Das Einsatzende liegt vor dem Beginn des Ereignisses",
+        )
     if event_data.training_flag:
         await kp_front_link.becomes_exercise(db, event_id)
     event = await crud.update_event(db, event_id, event_data)

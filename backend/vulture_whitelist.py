@@ -569,3 +569,5 @@ socket  # unused variable (app/schemas/system.py:213)
 signed_in_until  # unused variable (app/schemas/user.py:150) – the Stations-PCs list reads it
 is_this_device  # unused variable (app/schemas/user.py:152) – the Stations-PCs list reads it
 attempts_left  # unused variable (app/utils/answers.py:37)
+archived_by  # unused variable (app/schemas/events.py:83) – a response field; `for_reader` names it as a string
+keepWithNext  # unused attribute (app/services/report_paper.py:168) – reportlab reads it when it breaks pages

@@ -164,12 +164,12 @@ class TestGoldenContent:
         text = _extract_text(pdf_bytes)
         assert "Einsatztagebuch Gesamtereignis" in text  # the title, not only the chapter
         assert "Hochwasser" in text  # event name
-        assert "Wohnungsbrand Hauptstrasse" in text  # incident title
-        assert "Rückfahrt" in text  # status label
-        assert "Seite 1 von" in text  # footer
+        assert "1 · Hauptstrasse 123, Basel" in text  # number and street name the Einsatz
+        assert "Wohnungsbrand Hauptstrasse" in text  # its title says more than the street
+        assert "Ausgerückt 11:25" in text  # first «Disponiert», local time, no date on a one-day Ereignis
+        assert "1 / 2" in text  # footer
         assert "Max Mustermann" in text  # assigned crew
-        # «Erstellt von» left the cover (field test 07.09.) — the exporting user
-        # lives in the PDF author metadata and the audit log, not on the page.
+        # The exporting user is in the PDF's author metadata and the audit log, not on the page.
         assert "fixture_editor" not in text
 
     def test_returns_bytes_starting_with_pdf_magic(self, simple_event: Event):
@@ -202,7 +202,11 @@ class TestEmptyEvent:
         pdf_bytes = build_event_report_pdf(data, generated_by="u")
         text = _extract_text(pdf_bytes)
         assert "Keine Einsätze erfasst" in text
-        assert _page_count(pdf_bytes) >= 1
+        # One sheet: box, lines for the pen, signatures. No table without an Einsatz.
+        assert _page_count(pdf_bytes) == 1
+        assert "Unterschriften" in text
+        for heading in ("Reaktionszeiten", "Einsatzdetails"):
+            assert heading not in text
 
 
 # ============================================
@@ -265,12 +269,11 @@ class TestNullTolerance:
         pdf_bytes = build_event_report_pdf(data, generated_by="u")
         assert pdf_bytes.startswith(b"%PDF")
         text = _extract_text(pdf_bytes)
-        # The incident is on the page — with nothing but a heading, its two known
-        # facts and the sub-title, because a field with no answer is not printed at
-        # all. The label of every field this incident has no value for must be absent.
-        assert "Minimal" in text
+        # The Einsatz is on the page under its title (it has no street), and the label of
+        # every field it has no value for is absent.
+        assert "1 · Minimal" in text
         assert "Diverse Einsätze" in text
-        for absent in ("Kontakt:", "Beschreibung:", "Merkmale:", "Personal:", "Statusverlauf:"):
+        for absent in ("Kontaktperson", "Merkmale", "Personal", "Material", "Titel"):
             assert absent not in text, f"{absent} printed for an incident that has no value for it"
 
 
@@ -443,6 +446,26 @@ class TestCollectAndBuild:
         assert "Divera-Alarm ausgelöst (2 Empfänger)" in text
 
     @pytest.mark.asyncio
+    async def test_collect_lists_a_deleted_einsatz_but_not_a_merged_card(
+        self, db_session: AsyncSession, test_event: Event
+    ):
+        """A merged card is soft-deleted too, and it is no deleted Einsatz: its report lives on
+        in the card it went into."""
+        base = {"event_id": test_event.id, "type": "elementarereignis", "priority": "low", "status": "incoming"}
+        kept = Incident(id=uuid4(), title="Bleibt", **base)
+        db_session.add(kept)
+        await db_session.flush()
+        now = datetime.now(UTC)
+        gone = Incident(id=uuid4(), title="Gelöscht", deleted_at=now, **base)
+        merged = Incident(id=uuid4(), title="Zusammengeführt", deleted_at=now, merged_into_id=kept.id, **base)
+        db_session.add_all([gone, merged])
+        await db_session.commit()
+
+        data = await collect_event_report_data(db_session, test_event.id)
+        assert [inc.title for inc in data.incidents] == ["Bleibt"]
+        assert [inc.title for inc in data.deleted_incidents] == ["Gelöscht"]
+
+    @pytest.mark.asyncio
     async def test_collect_raises_for_unknown_event(self, db_session: AsyncSession):
         with pytest.raises(ValueError, match="not found"):
             await collect_event_report_data(db_session, uuid4())
@@ -462,8 +485,7 @@ class TestCollectAndBuild:
         pdf_bytes = build_event_report_pdf(data, generated_by="u")
         text = _extract_text(pdf_bytes)
         assert "Ereignisbeginn" in text
-        assert "Ereignisende" in text
-        assert "laufend" not in text  # archived -> concrete end date, not "laufend"
+        assert "Einsatzende" in text
 
 
 # ============================================
@@ -522,12 +544,13 @@ class TestAnwesenheit:
 
         text = _extract_text(build_event_report_pdf(data, generated_by="u"))
         assert "Anwesenheit" in text
-        # Closed attendance: both clocks (local time) and the duration as h:mm.
-        assert arrived.astimezone(LOCAL_TZ).strftime("%d.%m.%Y %H:%M") in text
-        assert "2:35" in text
-        # Open attendance: named, never closed against the print time.
+        # Closed attendance: both clocks, local time.
+        local = lambda at: at.astimezone(LOCAL_TZ).strftime("%H:%M")
+        assert local(arrived) in text
+        assert local(arrived + timedelta(hours=2, minutes=35)) in text
+        # Open attendance on a running Ereignis: named, the end is left for the pen.
         assert "Anwesend Anna" in text
-        assert "noch anwesend" in text
+        assert text.count("–") >= 2
         # Nobody who did not arrive.
         assert "Niemals Nils" not in text
         assert "Geist Gustav" not in text
@@ -559,13 +582,14 @@ class TestAnwesenheit:
             build_event_report_pdf(await collect_event_report_data(db_session, test_event.id), generated_by="u")
         )
         assert "1 Anwesende · Einsatzstunden 01:20 · gerundet 01:30" in text
-        # One row per stint.
-        assert "01:10" in text and "00:10" in text
-        assert text.count("Zurück Zora") == 2
+        # One printing of the name, one line per stint (local time).
+        assert text.count("Zurück Zora") == 1
+        for clock in ("03:00", "04:10", "06:00", "06:10"):
+            assert clock in text
 
     async def test_an_ended_ereignis_counts_nobody_past_its_end(self, db_session: AsyncSession, test_event: Event):
         """Ended at 06:00. Offen was never checked out, Spät has a departure at 08:00: both rows
-        end at 06:00 with their duration, and the totals count the same – 5:00 and 2:00."""
+        end at 06:00, and the totals count the same – 5:00 and 2:00."""
         at = lambda hour, minute=0: datetime(2026, 6, 1, hour, minute, tzinfo=UTC)
         still_open = Personnel(id=uuid4(), name="Offen Olga", role="Mannschaft", status="available")
         late = Personnel(id=uuid4(), name="Spät Sven", role="Mannschaft", status="available")
@@ -598,10 +622,10 @@ class TestAnwesenheit:
         )
         assert "2 Anwesende · Einsatzstunden 07:00 · gerundet 07:00" in text
         assert "noch anwesend" not in text
-        end = at(6).astimezone(LOCAL_TZ).strftime("%d.%m.%Y %H:%M")
-        assert text.count(end) >= 2
-        assert "05:00" in text and "02:00" in text
-        assert at(8).astimezone(LOCAL_TZ).strftime("%d.%m.%Y %H:%M") not in text
+        # The roster: both rows end at the end of the Ereignis.
+        end = at(6).astimezone(LOCAL_TZ).strftime("%d.%m. %H:%M")
+        assert f"Offen Olga {at(1).astimezone(LOCAL_TZ):%d.%m. %H:%M} – {end}" in text
+        assert f"Spät Sven {at(4).astimezone(LOCAL_TZ):%d.%m. %H:%M} – {end}" in text
 
     async def test_stint_seconds_add_up_before_the_minutes_are_cut(self, db_session: AsyncSession, test_event: Event):
         """Sol review of kp-rueck-7: two stints of 3:30 and 2:30 are six minutes, not five."""
@@ -891,6 +915,14 @@ class TestEinsatztagebuch:
         row = _row(kind, datetime(2026, 6, 1, 9, 0, tzinfo=UTC), data=data | {"other_title": "Keller"}, text=text)
         assert journal_row_text(row) == line
 
+    @pytest.mark.parametrize(
+        ("action", "line"),
+        [("kp_front_linked", "Mit KP Front verbunden"), ("kp_front_link_released", "Verbindung zu KP Front gelöst")],
+    )
+    def test_the_link_to_kp_front_is_not_printed_as_a_new_einsatz(self, action: str, line: str):
+        row = _row("incident", datetime(2026, 6, 1, 9, 0, tzinfo=UTC), data={"action": action}, title="Keller")
+        assert journal_row_text(row) == line
+
     def test_pdf_renders_journal_chapter_with_full_mix(self, simple_event: Event, simple_incident: Incident):
         data = _journal_fixture_data(simple_event, simple_incident)
         pdf_bytes = build_event_report_pdf(data, generated_by="tester")
@@ -898,7 +930,6 @@ class TestEinsatztagebuch:
         assert _page_count(pdf_bytes) >= 1
         text = _extract_text(pdf_bytes)
         assert "Einsatztagebuch" in text
-        assert "automatische und manuelle Einträge" in text
         assert "Divera-Alarm ausgelöst (3 Empfänger)" in text
         assert "Gemeindepräsident informiert" in text
         assert "zugewiesen" in text
@@ -1319,10 +1350,9 @@ class TestFooterDate:
         )
         pdf_bytes = build_event_report_pdf(data, "tester")
         # simple_event.created_at = 2026-06-01 08:00 UTC → 10:00 Swiss local
-        assert "Hochwasser Übung 2026  ·  01.06.2026 10:00" in _extract_text(pdf_bytes)
+        assert "Hochwasser Übung 2026 · 01.06.2026 10:00" in _extract_text(pdf_bytes)
 
-        # …and the print time appears exactly once, on the cover under «Erstellt am» —
-        # not once per page in the footer, which is what it used to do.
+        # The print time appears once, under the title, not on every page.
         today = datetime.now(UTC).astimezone(LOCAL_TZ).strftime("%d.%m.%Y")
         pages = [page.extract_text() for page in PdfReader(io.BytesIO(pdf_bytes)).pages]
         assert sum(page.count(today) for page in pages) == 1
@@ -1384,11 +1414,11 @@ class TestPagination:
             incident_map={inc.id: inc for inc in incidents},
         )
         reader = PdfReader(io.BytesIO(build_event_report_pdf(data, "tester")))
-        headings = {"Zusammenfassung", "Einsatzübersicht", "Reaktionszeiten", "Einsatztagebuch", "Einsatzdetails"}
+        headings = {"Einsatzübersicht", "Reaktionszeiten", "Einsatztagebuch", "Einsatzdetails", "Unterschriften"}
         for page in reader.pages:
             lines = [line.strip() for line in page.extract_text().splitlines() if line.strip()]
-            # Last line before the footer (event name · date, then "Seite x von y").
-            body = [line for line in lines if not line.startswith("Seite ") and simple_event.name not in line]
+            # Last line before the footer («n / total», then event name · date).
+            body = [line for line in lines if simple_event.name not in line]
             assert not (body and body[-1] in headings), f"stranded heading: {body[-1]}"
 
 
