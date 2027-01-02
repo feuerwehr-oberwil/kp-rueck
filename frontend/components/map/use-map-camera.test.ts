@@ -3,7 +3,7 @@ import { renderHook } from "@testing-library/react"
 import { useRef } from "react"
 import type { Map as MlMap } from "maplibre-gl"
 import type { MapIncident } from "@/lib/map-incident"
-import type { ClientBox } from "@/lib/map-view"
+import { inView, type ClientBox } from "@/lib/map-view"
 import { useRememberCamera } from "@/lib/hooks/use-map-memory"
 import { readMapCamera } from "@/lib/map-memory"
 import { pad, useFitBoundsOnce, usePanToSelected } from "./use-map-camera"
@@ -144,4 +144,15 @@ describe("usePanToSelected", () => {
     rerender({ selected: "a", trigger: 0, quiet: null, on: incidents })
     expect(spies.flyTo).toHaveBeenCalledTimes(2)
   })
+})
+
+it("a pin near the edge, or under the map's chrome, is not in view", () => {
+  // The view's centre [47.5, 7.5] stands at 500, 400; 0.01° is 100 px.
+  const { map } = fakeMap()
+  const legend: ClientBox = { left: 700, right: 1000, top: 200, bottom: 800, width: 300, height: 600 }
+  expect(inView(map, [47.5, 7.53], [])).toBe(true)
+  expect(inView(map, [47.5, 7.53], [legend])).toBe(false)
+  expect(inView(map, [47.53, 7.53], [legend])).toBe(true)
+  expect(inView(map, [47.5, 7.56], [])).toBe(false)
+  expect(inView(map, [47.5, 7.5495], [])).toBe(false)
 })
