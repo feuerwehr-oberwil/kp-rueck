@@ -2,7 +2,7 @@
 
 import { Fragment, memo, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { CheckCircle2, Circle, Clock, CloudOff, LogIn, LogOut } from 'lucide-react'
+import { Check, CheckCircle2, Circle, Clock, CloudOff, LogIn, LogOut } from 'lucide-react'
 
 import { ShellLoader } from '@/components/ui/shell-loader'
 
@@ -27,6 +27,10 @@ import { cn } from '@/lib/utils'
  * other (`appell-view.test.tsx` pins it). So `onCycle` and `onTimes` must keep their identity; `onCycle` gets
  * the person as this row shows them, the record the tap is made on.
  *
+ * `ticked` is the select mode (null: off): the row has a box, and its click ticks the person
+ * for «Von setzen» / «Bis setzen» – it checks nobody in or out. The page hands in another
+ * `onCycle` for it.
+ *
  * `busy`: the person's write is on its way. The row says so and takes no tap until it settled –
  * one write per person at a time.
  */
@@ -36,6 +40,7 @@ export const AppellRow = memo(function AppellRow({
   twoLines,
   busy,
   unsynced,
+  ticked = null,
   onCycle,
   onTimes,
 }: {
@@ -46,6 +51,8 @@ export const AppellRow = memo(function AppellRow({
   busy: boolean
   /** The last change to this person got no answer from the server: it is not saved. */
   unsynced: boolean
+  /** Select mode: whether the person is ticked. Null: the mode is off. */
+  ticked?: boolean | null
   onCycle: (person: ApiPersonnelListItem) => void
   onTimes: (personId: string) => void
 }) {
@@ -111,7 +118,19 @@ export const AppellRow = memo(function AppellRow({
   const earlier = facts.find((fact): fact is Extract<AttendanceFact, { kind: 'earlier' }> => fact.kind === 'earlier')
   const time = facts.find((fact) => fact.kind !== 'assigned' && fact.kind !== 'earlier')
   // A «gegangen» row's click is a return: the row says so.
-  const again = state === 'left' && !unavailable
+  const selecting = ticked !== null
+  const again = state === 'left' && !unavailable && !selecting
+  const box = selecting && (
+    <span
+      data-ticked={ticked || undefined}
+      className={cn(
+        'flex size-4 shrink-0 items-center justify-center rounded-[4px] border',
+        ticked ? 'border-sel-edge bg-sel-wash text-sel-foreground' : 'border-input bg-background',
+      )}
+    >
+      {ticked && <Check className="size-3" strokeWidth={3} aria-hidden />}
+    </span>
+  )
   const notSaved = busy ? (
     <span data-saving className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
       <ShellLoader />
@@ -145,7 +164,7 @@ export const AppellRow = memo(function AppellRow({
         type="button"
         onClick={() => onCycle(person)}
         disabled={unavailable || busy}
-        aria-pressed={state === 'present'}
+        aria-pressed={selecting ? ticked : state === 'present'}
         className={cn(
           'flex min-w-0 flex-1 gap-2.5 self-stretch rounded-md px-3 text-left',
           twoLines ? 'min-h-11 items-start py-2' : 'items-center py-2',
@@ -157,7 +176,10 @@ export const AppellRow = memo(function AppellRow({
         {twoLines ? (
           <>
             {/* As high as the name's first line (text-base): the glyph sits on its middle. */}
-            <span className="flex h-6 shrink-0 items-center">{glyph}</span>
+            <span className="flex h-6 shrink-0 items-center gap-2.5">
+              {box}
+              {glyph}
+            </span>
             <span className="min-w-0 flex-1">
               <span className="block text-base break-words">
                 <PersonName name={person.name} personnelId={person.id} kennung={person.kennung} display={name} />
@@ -187,6 +209,7 @@ export const AppellRow = memo(function AppellRow({
           </>
         ) : (
           <>
+            {box}
             {glyph}
             <span className="min-w-24 flex-1 truncate" title={name}>
               <PersonName name={person.name} personnelId={person.id} kennung={person.kennung} display={name} />

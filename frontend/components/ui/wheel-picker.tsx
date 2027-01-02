@@ -8,17 +8,20 @@
  *
  * - A finger gets the wheels; a tap on the time under the band swaps them for a typed field
  *   («23:39», the colon comes by itself). A mouse gets the typed field first.
- * - «Jetzt» stamps the clock, «OK» takes what the wheels show; both close. There is no save
+ * - «Jetzt» stamps the clock, «OK» takes what the wheels show; both close. With a `preview`,
+ *   «Jetzt» only puts the clock into the field: «OK» takes what the preview said. There is no save
  *   button beside the field: the commit is the change.
  * - `shortcut` and `clear` are answers that are no clock reading («ab Beginn 17:26», «noch da»):
  *   tabs above the wheels, pressed while they are the value.
  * - `note` says what is wrong with a time and keeps «OK» and «Jetzt» from taking it.
+ * - `preview` says, above «OK», what the time on show will do («12 Personen erhalten Von 16:00.»).
+ * - `trigger` is another button than the field's own, for a time that has no field to stand in.
  *
  * Always 24 h, on every device and in every language: a native picker shows AM/PM on an
  * English device.
  */
 
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -132,9 +135,11 @@ interface WheelPanelProps {
   clear?: WheelTab
   /** What is wrong with `at`, or null. While it says something, nothing is taken. */
   note?: (at: Date) => string | null
+  /** What the time on show will do, above «OK». `at` is null while no time stands there. */
+  preview?: (at: Date | null) => ReactNode
 }
 
-function WheelPanel({ initial, days, onCommit, shortcut, clear, note }: WheelPanelProps) {
+function WheelPanel({ initial, days, onCommit, shortcut, clear, note, preview }: WheelPanelProps) {
   const t = useTranslations('common.wheel')
   const locale = useIntlLocale()
   const errorId = useId()
@@ -159,12 +164,13 @@ function WheelPanel({ initial, days, onCommit, shortcut, clear, note }: WheelPan
     setProblem(null)
   }
 
+  /** The time on show: what is typed, or what rests under the band. */
+  const clock = typing ? parseTypedTime(typed) : ([value.h, value.mi] as const)
+  const shown = clock ? wallInstant({ ...value, h: clock[0], mi: clock[1] }, initial) : null
   const commit = () => {
-    const clock = typing ? parseTypedTime(typed) : ([value.h, value.mi] as const)
     if (!clock) return setProblem(t('invalidTime'))
-    const at = wallInstant({ ...value, h: clock[0], mi: clock[1] }, initial)
-    if (!at) return setProblem(t('skippedTime'))
-    take(at)
+    if (!shown) return setProblem(t('skippedTime'))
+    take(shown)
   }
   /** «OK» and «Jetzt»: `note` refuses, in words, or the time is taken. */
   const take = (at: Date) => {
@@ -247,13 +253,14 @@ function WheelPanel({ initial, days, onCommit, shortcut, clear, note }: WheelPan
           <Wheel loop label={t('minute')} items={MINUTES} index={value.mi} onIndex={(mi) => setClock({ mi })} onTapSelected={() => startTyping()} />
         </div>
       )}
+      {preview?.(shown)}
       {problem && (
         <p id={errorId} role="alert" className="text-sm text-destructive">
           {problem}
         </p>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" className="h-11 px-4" onClick={() => take(new Date())}>
+        <Button type="button" variant="outline" className="h-11 px-4" onClick={() => (preview ? showNow() : take(new Date()))}>
           {t('now')}
         </Button>
         <Button type="button" data-testid="wheel-ok" className="h-11 px-5" onClick={commit}>
@@ -262,6 +269,13 @@ function WheelPanel({ initial, days, onCommit, shortcut, clear, note }: WheelPan
       </div>
     </div>
   )
+
+  function showNow() {
+    const now = new Date()
+    setValue(wheelValueOf(now))
+    setTyped(`${two(now.getHours())}:${two(now.getMinutes())}`)
+    setProblem(null)
+  }
 
   function startTyping() {
     setTyped(`${two(value.h)}:${two(value.mi)}`)
@@ -294,6 +308,9 @@ export function DateTimeField({
   shortcut,
   clear,
   note,
+  preview,
+  trigger,
+  heading,
   onOpen,
   disabled = false,
   className,
@@ -314,6 +331,11 @@ export function DateTimeField({
   shortcut?: WheelTab
   clear?: WheelTab
   note?: (at: Date) => string | null
+  preview?: (at: Date | null) => ReactNode
+  /** Opens the picker instead of the field. `label` and `subject` still name the picker. */
+  trigger?: ReactElement
+  /** A line above the wheels: what the time is for, where no field says it. */
+  heading?: string
   disabled?: boolean
   className?: string
 }) {
@@ -360,6 +382,7 @@ export function DateTimeField({
       modal
     >
       <PopoverTrigger asChild>
+        {trigger ?? (
         <button
           type="button"
           disabled={disabled}
@@ -374,6 +397,7 @@ export function DateTimeField({
           <span className="text-2xs font-medium uppercase tracking-wide text-muted-foreground">{label}</span>
           <span className="flex min-w-0 max-w-full items-baseline gap-1.5">{face}</span>
         </button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         align="start"
@@ -388,12 +412,14 @@ export function DateTimeField({
           typed.focus()
         }}
       >
+        {heading && <p className="mb-2 text-2xs font-medium uppercase tracking-wide text-muted-foreground">{heading}</p>}
         <WheelPanel
           initial={initial}
           days={days}
           shortcut={closing(shortcut)}
           clear={closing(clear)}
           note={note}
+          preview={preview}
           onCommit={(picked) => {
             const iso = pickedIso(picked, value)
             if (iso === value || onCommit(iso) !== false) setOpen(false)

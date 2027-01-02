@@ -14,6 +14,10 @@
  * - A change the server did not answer is NOT saved: the row shows the server's record again
  *   and «nicht gespeichert», and the operator makes the change again. One the server refused is
  *   put back and said in a toast – also when somebody else changed the person meanwhile.
+ * - «Mehrere» is the select mode: a tap on a row ticks the person and checks nobody in or out.
+ *   The bar at the foot sets one «Von» or one «Bis» for everybody who is ticked (`SeveralBar`),
+ *   as one write and one step for ↶. The ticks outlive the search and «Nur Anwesende»; leaving
+ *   the mode clears them.
  * - After a tap on a search hit the search clears and takes the keys again: name, tap, next name.
  *
  * ONE column, alphabetical, on every width: a roll-call is read from top to bottom, and a list
@@ -27,6 +31,7 @@ import { toast } from 'sonner'
 
 import { AppellRow } from '@/components/attendance/appell-row'
 import { CheckOutAssignedDialog } from '@/components/attendance/check-out-assigned-dialog'
+import { SeveralBar } from '@/components/attendance/several-bar'
 import { StintsSheet } from '@/components/attendance/stints-sheet'
 import { DiveraIncomingBlock } from '@/components/kanban/divera-incoming-block'
 import { QuickAddPersonnel } from '@/components/quick-add-personnel'
@@ -42,12 +47,17 @@ import { ApiError } from '@/lib/api/types'
 import { neverHere } from '@/lib/appell-store'
 import { attendanceState, summarizeAttendance } from '@/lib/attendance'
 import { useOperations } from '@/lib/contexts/operations-context'
+import { formatTime } from '@/lib/format-time'
+import { unmutedToast } from '@/lib/toast-lifetime'
 import { useAppell, type AppellSays } from '@/lib/hooks/use-appell'
 import { usePersonHeldLabels } from '@/lib/hooks/use-person-held-labels'
 import { usePersonMatcher } from '@/lib/hooks/use-person-matcher'
 
 /** A second tap on a row within this time is the same tap: it must not check in and out again. */
 const DOUBLE_TAP_MS = 300
+
+/** The links over the list in the select mode. */
+const SELECT_LINK = 'rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11'
 
 /** The check-out the Appell asks about first: the person is still bound. `stints` when it came
  *  from a «Bis» in the sheet, else the row's own check-out. `person` is the row as shown when
@@ -76,14 +86,17 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
         else toast.error(t('writeFailed'), { description: ApiError.archivedReason(why) ?? why.message })
       },
       onUnsaved: (people) => (few(people) ? toast.error(t('notSaved', { names: names(people) })) : toast.error(t('notSavedStep'), { description: t('notSavedStepHint') })),
-      onPartial: (done, skipped) => toast.warning(t('partial', { count: done.length, names: names(skipped) })),
+      // Who was left alone must be named on the phone too, where a warning is muted.
+      onPartial: (done, skipped) => (isMobile ? unmutedToast : toast.warning)(t('partial', { count: done.length, names: names(skipped) })),
     }
-  }, [t])
+  }, [t, isMobile])
   const { store, rows, busy, unsaved, canUndo, canRedo, loading, failed, reload } = useAppell(eventId, eventStart, says)
   const held = usePersonHeldLabels()
   const [search, setSearch] = useState('')
   const [onlyPresent, setOnlyPresent] = useState(false)
   const [timesOf, setTimesOf] = useState<string | null>(null)
+  // The select mode: who is ticked, or null while it is off.
+  const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null)
   const [confirmOutAll, setConfirmOutAll] = useState(false)
   const searchField = useRef<HTMLInputElement>(null)
   const lastTap = useRef(new Map<string, number>())
@@ -129,6 +142,13 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
     },
     [store, held],
   )
+  const tick = useCallback((person: ApiPersonnelListItem) => {
+    setTicked((before) => {
+      const next = new Set(before)
+      if (!next.delete(person.id)) next.add(person.id)
+      return next
+    })
+  }, [])
   const openTimes = useCallback((personId: string) => setTimesOf(personId), [])
 
   /** A change from the sheet to `seen`, the person as the sheet showed them when the wheel
@@ -148,6 +168,14 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
     store.act(store.row(personId) ?? neverHere(personId), { kind: 'in', at: new Date().toISOString(), fromStart: true })
   }
 
+  // Everybody who is ticked, also behind the search and «Nur Anwesende».
+  const tickedRows = useMemo(() => (ticked ? rows.filter((row) => ticked.has(row.id)) : []), [rows, ticked])
+  const canTick = (row: ApiPersonnelListItem) => row.status !== 'unavailable'
+  const present = rows.filter((row) => row.checked_in && canTick(row))
+  // The people a tap in the Appell put at the Ereignisbeginn: the ones a late «Von» is about.
+  const sinceStart = present.filter((row) => !!eventStart && !!row.checked_in_at && new Date(row.checked_in_at).getTime() === new Date(eventStart).getTime())
+  const tickAlso = (people: ApiPersonnelListItem[]) => setTicked((before) => new Set([...(before ?? []), ...people.map((person) => person.id)]))
+
   const isNameTaken = (name: string) => rows.some((person) => person.name.trim().toLowerCase() === name.trim().toLowerCase())
   const sheetPerson = timesOf ? (store.row(timesOf) ?? null) : null
 
@@ -165,7 +193,7 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-2xl flex-col px-4 pb-nav-reserve md:pb-6">
+      <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col px-4 pb-nav-reserve md:pb-6">
         {/* Stays in view while the list scrolls: the numbers, the way back and the search. */}
         <div className="sticky top-0 z-10 flex flex-col gap-2 bg-background pb-3 pt-4">
           <div className="flex items-center gap-1">
@@ -206,17 +234,45 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
               {t('checkOutAll')}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
-            <SearchInput ref={searchField} value={search} onValueChange={setSearch} placeholder={tCommon('search')} containerClassName="min-w-0 flex-1" />
+          {/* The phone gives the search a line of its own: two buttons beside it leave it no room. */}
+          <div className="flex items-center gap-2 max-md:flex-wrap">
+            <SearchInput ref={searchField} value={search} onValueChange={setSearch} placeholder={tCommon('search')} containerClassName="min-w-0 flex-1 max-md:basis-full" />
             <Button
               variant={onlyPresent ? 'selected' : 'outline'}
               aria-pressed={onlyPresent}
-              className="h-9 shrink-0 max-md:h-11"
+              className="h-9 shrink-0 max-md:h-11 max-md:flex-1"
               onClick={() => setOnlyPresent((on) => !on)}
             >
               {t('onlyPresent')}
             </Button>
+            <Button
+              variant={ticked ? 'selected' : 'outline'}
+              aria-pressed={!!ticked}
+              className="h-9 shrink-0 max-md:h-11 max-md:flex-1"
+              onClick={() => setTicked((on) => (on ? null : new Set()))}
+            >
+              {t('several.toggle')}
+            </Button>
           </div>
+          {ticked && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              {/* The phone reads the count in the bar: the three links need the line. */}
+              <span aria-live="polite" className="max-md:hidden">
+                {t('several.count', { count: tickedRows.length, total: stats.total })}
+              </span>
+              <button type="button" className={SELECT_LINK} onClick={() => tickAlso(present)}>
+                {t('several.allPresent')}
+              </button>
+              {sinceStart.length > 0 && (
+                <button type="button" className={SELECT_LINK} onClick={() => tickAlso(sinceStart)}>
+                  {t('several.sinceStart', { time: formatTime(eventStart) })}
+                </button>
+              )}
+              <button type="button" className={SELECT_LINK} onClick={() => setTicked(new Set())}>
+                {t('several.none')}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Who Divera says is coming, above the roll-call. Out of the way while a search narrows
@@ -254,13 +310,33 @@ export function AppellView({ eventId, eventStart, eventEnd }: { eventId: string;
                 twoLines={isMobile}
                 busy={busy.has(person.id)}
                 unsynced={unsaved.has(person.id)}
-                onCycle={cycle}
+                ticked={ticked ? ticked.has(person.id) : null}
+                onCycle={ticked ? tick : cycle}
                 onTimes={openTimes}
               />
             ))}
           </div>
         )}
         {!loading && !failed && !(visible.length === 0 && search.trim()) && <div className="mt-4 border-t pt-3">{quickAdd}</div>}
+        {/* At the foot of the page, above the phone's tab bar and the keyboard. */}
+        {ticked && (
+          <div className="sticky z-10 mt-auto pt-3" style={{ bottom: 'calc(max(var(--nav-reserve, 0px), var(--kb-inset, 0px)) + 0.5rem)' }}>
+            <SeveralBar
+              people={tickedRows}
+              held={held}
+              busy={store.inFlight > 0}
+              eventStart={eventStart}
+              eventEnd={eventEnd}
+              // One request and one step; the job is done, so the mode ends.
+              onSet={(changes) => {
+                const taken = store.setMany(changes)
+                if (taken) setTicked(null)
+                return taken
+              }}
+              onCancel={() => setTicked(null)}
+            />
+          </div>
+        )}
       </div>
 
       <StintsSheet
