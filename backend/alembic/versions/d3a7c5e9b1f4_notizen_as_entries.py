@@ -45,6 +45,8 @@ _BLANK = r" E' \n\r\t'"
 
 def upgrade() -> None:
     """One line per Einsatz with a text, then drop the column."""
+    # A boot that cannot get the table gives up and says so; it does not queue every write behind it.
+    op.execute("SET LOCAL lock_timeout = '30s'")
     op.execute("LOCK TABLE incidents IN ACCESS EXCLUSIVE MODE")
     op.execute(
         f"""

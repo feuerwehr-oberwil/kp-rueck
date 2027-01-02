@@ -885,11 +885,7 @@ function DraggableOperationBase({
                 </button>
               ) : null}
               {canDrag && (
-                <CardNote
-                  target={{ id: operation.id, number: operation.number, place: operation.locationDisplay ?? operation.location }}
-                  onRequestComplete={operation.status === 'complete' ? undefined : onRequestComplete}
-                  className={CARD_ACTION}
-                />
+                <CardNote incidentId={operation.id} className={CARD_ACTION} />
               )}
               <Link
                 href={`/map?highlight=${operation.id}`}

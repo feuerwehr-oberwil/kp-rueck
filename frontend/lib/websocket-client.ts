@@ -70,8 +70,9 @@ export interface WsEvents {
   notification_update: WsUpdate<'create' | 'dismiss' | 'refresh'>
   print_job_update: WsUpdate<'update', PrintJobEvent>
   kp_message_update: WsUpdate<'created' | 'merged' | 'unmerged'>
-  /** A manual line (a Pendenz, its correction or «Erledigt»): api/journal.py. */
-  journal_update: WsUpdate<'created', { event_id: string; seq: number }>
+  /** A manual line (a Pendenz, a Notiz, its correction or «Erledigt»): api/journal.py. It names
+   *  the Einsatz of a Notiz and never carries a text. */
+  journal_update: WsUpdate<'created', { event_id: string; seq: number; incident_id?: string | null }>
   divera_responses_update: { event_ids: string[]; incident_ids: string[] }
   vehicle_positions_update: { data: ApiVehiclePosition[] }
   vehicle_trails_update: { data: ApiVehicleTrail[] }

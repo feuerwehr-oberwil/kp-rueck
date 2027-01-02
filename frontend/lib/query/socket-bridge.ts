@@ -41,6 +41,10 @@ const ROUTES: readonly Route[] = [
   refetch("journal_update", [queryKeys.eventPendenzen.all], (message) => [
     queryKeys.eventPendenzen.byId(message.data.event_id),
   ]),
+  // A Notiz, or its correction, on another desk: it stands in that Einsatz's open Chronik.
+  refetch("journal_update", [queryKeys.incidentTimeline.all], ({ data }) =>
+    data.incident_id ? [queryKeys.incidentTimeline.byId(data.incident_id)] : [],
+  ),
   // `event_id: null`: the standby sync wrote Sperrungen of any Ereignis – every list re-reads.
   refetch("closure_update", [queryKeys.eventClosures.all], (message) =>
     message.event_id ? [queryKeys.eventClosures.byId(message.event_id)] : [queryKeys.eventClosures.all],

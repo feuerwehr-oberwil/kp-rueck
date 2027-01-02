@@ -13,6 +13,7 @@
  */
 
 import { lazySurface, severalDialogs, type AskedDialog } from '@/lib/lazy-surface'
+import { closeNoteCompose } from '@/lib/note-compose'
 
 /** ⌘K (app-shell.tsx). Opened from elsewhere by `openCommandPalette()` (lib/app-events.ts). */
 export const CommandPalette = lazySurface(
@@ -112,6 +113,9 @@ export const prefetchMapView = () => {
   loadMapView().catch(() => { /* the page asks again */ })
 }
 
-/** The small list that writes a Notiz (board card, detail «+»). Mounted only while it is open;
- *  `CardNote` asks for the chunk once the first screen stands, so key `E` finds it there. */
-export const NoteComposer = lazySurface(() => import('@/components/notes/note-composer').then((m) => m.NoteComposer))
+/** The one small list that writes a Notiz, mounted by `NoteHost`. Its chunk comes once the first
+ *  screen stands; a key `E` before that gets the loading window, which holds the keyboard. */
+export const NoteComposer = lazySurface(
+  () => import('@/components/notes/note-composer').then((m) => m.NoteComposer),
+  { closed: ({ request }) => !request, close: closeNoteCompose },
+)

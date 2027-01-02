@@ -252,15 +252,7 @@ export function OverviewFields({
       label={operation.noteEntries.length > 0 ? `${t('common.notes')} · ${operation.noteEntries.length}` : t('common.notes')}
       alignStart
     >
-      <DetailNotes
-        operation={operation}
-        canEdit={canEdit}
-        onRequestComplete={
-          onChangeStatus && operation.status !== 'complete'
-            ? () => onChangeStatus(operation.id, 'complete')
-            : undefined
-        }
-      />
+      <DetailNotes operation={operation} canEdit={canEdit} />
     </DetailField>
 
     {/* The flags stand together, last and out of the way, as ONE row of
