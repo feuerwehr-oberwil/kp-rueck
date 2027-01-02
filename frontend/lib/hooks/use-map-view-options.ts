@@ -29,7 +29,7 @@ export interface MapViewOptions {
 /** «Aufträge» colours by Auftrag while it is on, the Reko-Editor by Reko-Person. */
 type AutomaticColor = 'auftrag' | 'reko'
 
-/** The quiet map: the base map, our vehicles and the Einsätze with their labels. */
+/** The quiet map: the base map, our vehicles, the Sperrungen and the Einsätze with their labels. */
 export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
   statusFilters: { open: true, active: true, completed: false },
   showLabels: true,
@@ -37,7 +37,7 @@ export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
   showDistances: false,
   showVehicleTrails: false,
   showVehicles: true,
-  showClosures: false,
+  showClosures: true,
   showGroupRoutes: false,
   showWeather: false,
   colorBy: 'priority',
@@ -49,7 +49,7 @@ export type MapToggle = 'showLabels' | 'showAssignmentLines' | 'showDistances' |
 
 export type MapViewChange =
   | { type: 'toggle'; option: MapToggle }
-  /** Somebody entered a Sperrung here: what they drew stays on the map. */
+  /** Somebody entered a Sperrung here: what they drew shows, also where Sperrungen were off. */
   | { type: 'closureEntered' }
   /** «Alle Ebenen aus»: everything the quiet map does not have. */
   | { type: 'allOff' }
@@ -179,7 +179,6 @@ export function changeMapView(options: MapViewOptions, change: MapViewChange): M
         {
           ...options,
           showGroupRoutes: false,
-          showClosures: false,
           showAssignmentLines: false,
           showDistances: false,
           showVehicleTrails: false,

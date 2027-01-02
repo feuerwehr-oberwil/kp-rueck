@@ -57,8 +57,8 @@ The demo never reads KP Front.
 - A layer loads when somebody switches it on. This server fetches a file from KP Front once per
   version and keeps it; while KP Front is away the last copy serves, and «Ebenen» says so.
 - No layer switches itself on, also not while an Elementarereignis is open. «Alle Ebenen aus» switches
-  every layer off, and with them the other marks that the map starts without: Sperrungen, Linien, Distanz,
-  Fahrspuren, Aufträge, Wetter. Vehicles, labels and the aerial photo stay.
+  every layer off, and with them the other marks that the map starts without: Linien, Distanz, Fahrspuren,
+  Aufträge, Wetter. Vehicles, Sperrungen, labels and the aerial photo stay.
 - The choice is kept per browser tab and Ereignis. The A4 print takes the same layers along.
 - A layer that is on and did not load, or is not in KP Front's list, is named on the map and on paper: an
   empty map does not mean «keine Gefahr».

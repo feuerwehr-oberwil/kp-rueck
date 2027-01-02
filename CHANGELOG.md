@@ -127,9 +127,9 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
   of view.
 - **One menu on the Lagekarte: «Ebenen».** It holds what «Ansicht» held as well: vehicles, Linien, Sperrungen,
   Aufträge, Wetter, labels and «Färben nach».
-- **The Lagekarte starts quiet**: base map, vehicles and the Einsätze with their labels. Everything else is off until
-  somebody switches it on, and every device starts once with these defaults. Entering a Sperrung shows the Sperrungen
-  on that device; while they are hidden, «Ebenen» shows how many there are.
+- **The Lagekarte starts quiet**: base map, vehicles, Sperrungen and the Einsätze with their labels. Everything else is off
+  until somebody switches it on, and every device starts once with these defaults. Where somebody hid the Sperrungen,
+  entering one shows them again, and «Ebenen» says how many there are.
 
 ### Fixed
 

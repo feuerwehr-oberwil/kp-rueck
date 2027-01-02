@@ -102,14 +102,13 @@ export function LayerPanel({
     gpsAvailable && options.showAssignmentLines,
     gpsAvailable && options.showDistances,
     gpsAvailable && options.showVehicleTrails,
-    closureCount > 0 && options.showClosures,
     options.showGroupRoutes,
     weatherAvailable && options.showWeather,
   ].filter(Boolean).length
   const onCount = layers.on.size + (layers.surfaceWater ? 1 : 0) + marksOn
   const statusFiltered = statusGroupCounts !== null && (!options.statusFilters.open || !options.statusFilters.active || options.statusFilters.completed)
   const changed =
-    onCount > 0 || layers.photo || !options.showLabels || (gpsAvailable && !options.showVehicles) || options.colorBy !== "priority" || statusFiltered
+    onCount > 0 || layers.photo || !options.showLabels || (gpsAvailable && !options.showVehicles) || (closureCount > 0 && !options.showClosures) || options.colorBy !== "priority" || statusFiltered
   const groups = groupLayers(layers.layers)
   // The federal surface-water map stands with the Kanton's flood areas – also where there are none.
   if (layers.surfaceWaterOffered && !groups.some(({ group }) => group === HAZARD_GROUP)) groups.push({ group: HAZARD_GROUP, layers: [] })

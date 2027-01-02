@@ -54,7 +54,6 @@ describe("changeMapView", () => {
       { type: 'toggle', option: 'showVehicleTrails' },
       { type: 'toggle', option: 'showGroupRoutes' },
       { type: 'toggle', option: 'showWeather' },
-      { type: 'closureEntered' },
     )
     expect(changeMapView(busy, { type: 'allOff' })).toMatchObject({
       ...DEFAULT_MAP_VIEW_OPTIONS, showLabels: false, colorBy: 'vehicle', pickedColor: 'vehicle',
@@ -74,17 +73,18 @@ describe("useMapViewOptions", () => {
   beforeEach(() => localStorage.clear())
 
   it("starts on the quiet map, whatever this device stored against the defaults before it", () => {
-    localStorage.setItem(OUTDATED_SWITCHES_STORAGE_KEY, JSON.stringify({ showClosures: true, showVehicleTrails: true, showVehicles: false }))
+    localStorage.setItem(OUTDATED_SWITCHES_STORAGE_KEY, JSON.stringify({ showClosures: false, showVehicleTrails: true, showVehicles: false }))
     const { result } = renderHook(() => useMapViewOptions())
     expect(result.current[0]).toMatchObject({
-      showVehicles: true, showLabels: true, showClosures: false, showAssignmentLines: false, showDistances: false,
+      showVehicles: true, showLabels: true, showClosures: true, showAssignmentLines: false, showDistances: false,
       showVehicleTrails: false, showGroupRoutes: false, showWeather: false,
     })
     expect(localStorage.getItem(OUTDATED_SWITCHES_STORAGE_KEY)).toBeNull()
   })
 
-  it("keeps the Sperrungen on, also on the next visit, once one was entered here", () => {
+  it("switches hidden Sperrungen on, also on the next visit, once one was entered here", () => {
     const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showClosures' }))
     act(() => first.result.current[1]({ type: 'closureEntered' }))
     first.unmount()
     expect(renderHook(() => useMapViewOptions()).result.current[0].showClosures).toBe(true)
@@ -92,7 +92,6 @@ describe("useMapViewOptions", () => {
 
   it("stores an entered Sperrung also when another window switched them off meanwhile", () => {
     const first = renderHook(() => useMapViewOptions())
-    act(() => first.result.current[1]({ type: 'toggle', option: 'showClosures' }))
     localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showClosures: false }))
     act(() => first.result.current[1]({ type: 'closureEntered' }))
     first.unmount()

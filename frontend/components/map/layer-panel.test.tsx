@@ -69,13 +69,13 @@ describe("«Ebenen»", () => {
     expect(screen.getByText("Leitungsdaten vom 12.11.2026")).toBeVisible()
   })
 
-  it("has only the vehicles and the labels on until somebody chooses, and counts the hidden Sperrungen", async () => {
+  it("has only the vehicles, the Sperrungen and the labels on until somebody chooses, and counts the Sperrungen", async () => {
     offer([SEWER, FLOOD])
     renderWithIntl(<Harness eventId="quiet" />)
     await open()
     await screen.findByRole("switch", { name: /Hochwasser/ })
     const on = screen.getAllByRole("switch").filter((one) => one.getAttribute("aria-checked") === "true")
-    expect(on).toEqual([screen.getByRole("switch", { name: "Fahrzeuge" }), screen.getByRole("switch", { name: "Labels" })])
+    expect(on).toEqual(["Fahrzeuge", "Sperrungen", "Labels"].map((name) => screen.getByRole("switch", { name })))
     expect(screen.getByRole("switch", { name: "Sperrungen" })).toHaveAccessibleDescription("2")
     expect(screen.getByRole("button", { name: "Alle Ebenen aus" })).toBeDisabled()
   })
@@ -84,12 +84,13 @@ describe("«Ebenen»", () => {
     offer([FLOOD])
     renderWithIntl(<Harness eventId="busy" />)
     await open()
-    for (const name of [/Hochwasser/, /Sperrungen/, /Wetter/, /Aufträge/]) await toggle(name)
+    for (const name of [/Hochwasser/, /Linien/, /Wetter/, /Aufträge/]) await toggle(name)
     expect(screen.getByTestId("map-layers-button")).toHaveAccessibleName("Ebenen – 4 an")
     expect(screen.getByRole("button", { name: /Auftrag/ })).toHaveAttribute("aria-pressed", "true")
     await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
     expect(screen.getByTestId("map-layers-button")).toHaveAccessibleName("Ebenen")
     expect(screen.getByRole("switch", { name: "Fahrzeuge" })).toBeChecked()
+    expect(screen.getByRole("switch", { name: "Sperrungen" })).toBeChecked()
   })
 
   it("has the status groups on the phone, and no letters there", async () => {
