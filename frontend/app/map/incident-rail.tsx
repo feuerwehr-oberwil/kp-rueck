@@ -1,6 +1,5 @@
 "use client"
 
-import type { ReactNode } from "react"
 import { useTranslations } from "next-intl"
 import { Binoculars, FileText, Milestone } from "lucide-react"
 import { PickupBadge } from "@/components/kanban/pickup-badge"
@@ -19,12 +18,10 @@ import type { Operation } from "@/lib/contexts/operations/types"
 import { incidentTimeSource } from "@/lib/incident-time"
 import type { MapIncident } from "@/lib/map-incident"
 import type { StatusGroup } from "@/lib/types/incidents"
-import { cn } from "@/lib/utils"
-import { RAIL_TOOL } from "./view-menu"
 
 /**
  * The desk rail's Einsätze list – what the rail shows while no editor mode has it: a fixed
- * header (title, «Ansicht», the three editor modes, the search) outside the scroller, so it never
+ * header (title, the three editor modes, the search) outside the scroller, so it never
  * moves – no sticky, no overscroll spring – and the one-line rows in status sections below.
  * A section heading toggles its status group, for the list AND the map markers.
  * The sections mount with their rows: drawn before the Einsätze are in, they would say «0» and
@@ -32,7 +29,6 @@ import { RAIL_TOOL } from "./view-menu"
  */
 export function MapIncidentRail({
   loaded,
-  viewMenu,
   isEditor,
   onEnterPlanning,
   onEnterReko,
@@ -52,7 +48,6 @@ export function MapIncidentRail({
 }: {
   /** The first read of the Einsätze has answered. */
   loaded: boolean
-  viewMenu: ReactNode
   isEditor: boolean
   onEnterPlanning: () => void
   onEnterReko: () => void
@@ -84,21 +79,15 @@ export function MapIncidentRail({
       {/* Fixed header: title through search live outside the scroll
           container below, so they simply never move. */}
       <div className="flex-shrink-0 p-4 pb-3 border-b border-border/50">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        {/* No count: the header's «18 Einsätze» says it, and the heading
-            repeating it read twice (hill climb r20). */}
-        <h2 className="min-w-0 text-lg font-bold">{t('page.incidentsHeadingPlain')}</h2>
-        {viewMenu}
-      </div>
+      {/* No count: the header's «18 Einsätze» says it. */}
+      <h2 className="mb-3 text-lg font-bold">{t('page.incidentsHeadingPlain')}</h2>
 
       {/* No pill row any more: the list's section headings ARE the
           status filter (they toggle the same `statusFilters`, list and
-          map together). View options and modes keep their own buttons
-          below so the control families read apart. The two editor modes
-          are desktop-only (owner, 24.11.2026). */}
+          map together). The editor modes are desktop-only. */}
       {isEditor && (
-      // The three editor modes as direct buttons, each swapping the rail for its panel; the same
-      // squared tool shape as «Ansicht», so tools read apart from the list's filters. Three
+      // The three editor modes as direct buttons, each swapping the rail for its panel; squared,
+      // so tools read apart from the list's filters. Three
       // equal tools fill the 287-px row only with the short words («Aufträge», «Reko»,
       // «Sperrungen»); a shortened one says the mode's full name in its tooltip. A rail dragged narrower wraps the
       // row instead of pushing a tool past the gutter.
@@ -108,7 +97,7 @@ export function MapIncidentRail({
             <button
               key={key}
               type="button"
-              className={cn(RAIL_TOOL, "flex-1 justify-center px-2 border-border bg-muted/50 text-muted-foreground hover:bg-muted")}
+              className="flex h-7 flex-1 items-center justify-center gap-1.5 rounded-sm border border-border bg-muted/50 px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted"
               onClick={onEnter}
             >
               <Icon className="h-3 w-3 shrink-0" />

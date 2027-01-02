@@ -67,7 +67,7 @@ import { usePinClusters } from "./use-pin-clusters"
 import { useVehicleMarks } from "./use-vehicle-marks"
 import { mapChromeBoxes, useVehiclePlacement } from "./use-vehicle-placement"
 import { VehicleSpotMarker } from "./vehicle-marker"
-import { LayerPanel, useDataDate, type SituationRow } from "./layer-panel"
+import { LayerPanel, useDataDate, type MapMenu } from "./layer-panel"
 import { LayerAnchor, MapLayers } from "./map-layers"
 import { MeasureButton, MeasureLine } from "./map-measure"
 import { LayersFailedChip, LayersLoadingChip, OutsideChip } from "./map-notices"
@@ -114,8 +114,8 @@ const FLOATING_FAMILY =
 
 export interface MapTools {
   layers: MapLayersState
-  /** The page's own marks that «Ebenen» switches: Sperrungen, vehicles. */
-  situation: readonly SituationRow[]
+  /** What the page switches in «Ebenen» beside the layers. */
+  menu: MapMenu
   /** The picked address. The desk's search field is the map's own; the phone's is in `floating`. */
   place: MapPlace | null
   onPlaceChange: (place: MapPlace | null) => void
@@ -128,12 +128,12 @@ interface MapViewProps {
   /** Once, when the map has drawn its first complete frame (MapLibre `idle`): style, the
    *  visible tiles and the overlays. The Lagekarte's launch cover waits for it. */
   onFirstIdle?: () => void
-  /** A page's own map controls (the wall display's status pills + «Ansicht»). They share ONE
+  /** A page's own map controls (the wall display's status pills + «Ebenen»). They share ONE
    *  top-right row with the map's «ohne Koordinaten» chip, which wraps instead of overlapping —
    *  laid over the map separately, the two piled onto each other (owner, 03.10.). */
   topRightControls?: ReactNode
   /** The phone Lagekarte (owner pick 3A, 24.11.2026). The map fills its box edge to edge and
-   *  `top` (search + «Ansicht») floats over its top edge. The map's own controls are ONE floating
+   *  `top` (the search) floats over its top edge. The map's own controls are ONE floating
    *  family (consistency 9): 44px tall, one corner (`rounded-md`), one surface – zoom and fit-all
    *  on the right under `top`, the Legende above the ⓘ bottom-right. The chip row
    *  (`topRightControls`, Unwetter, «ohne Koordinaten») moves to the left under `top`. `foot`
@@ -646,8 +646,8 @@ export default function MapView({
   const layerPanel = tools && (
     <LayerPanel
       layers={tools.layers}
-      situation={tools.situation}
-      iconOnly={!!floating}
+      menu={tools.menu}
+      phone={!!floating}
       zoomedIn={zoomedIn}
       open={layersOpen}
       onOpenChange={setLayersOpen}

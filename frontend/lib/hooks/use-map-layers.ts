@@ -4,51 +4,31 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
 import type { ApiMapLayer, ApiMapLayerData } from '@/lib/api/types'
-import { allLayersOff, isLayerOn, pickLayer, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
+import { allLayersOff, pickLayer, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
 import { SURFACE_WATER_ID, type LayerStatus } from '@/lib/map-layers/layers'
 import type { TilesState } from '@/lib/hooks/use-tiles-state'
 import { useHosted } from '@/lib/hooks/use-deployment'
 import { queryKeys } from '@/lib/query/keys'
 import { useReader } from '@/lib/query/reader'
-import { STATUS_TO_GROUP } from '@/lib/types/incidents'
-import type { MapIncident } from '@/lib/map-incident'
 
 const NO_LAYERS: ApiMapLayer[] = []
 /** How soon something that is missing or outdated is asked for again. */
 const RETRY_MS = 60_000
-
-/** A hazard map of a storm that this board cannot show at all. */
-export type MissingHazard = 'flood' | 'surfaceWater'
 
 const isLayerData = (value: unknown): value is ApiMapLayerData => typeof value === 'object' && value !== null && 'version' in value
 /** The map reads the same object as long as it is the same version. */
 const keepSameVersion = (before: unknown, next: unknown) =>
   isLayerData(before) && isLayerData(next) && before.version === next.version ? before : next
 
-/** What of an Einsatz says «storm». */
-interface StormSign {
-  type: string
-  status: MapIncident['status']
-}
-
-/** An open Elementarereignis: then sewers, manholes and flood areas show by themselves. */
-export function isStorm(incidents: readonly StormSign[]): boolean {
-  return incidents.some((one) => one.type === 'elementarereignis' && STATUS_TO_GROUP[one.status] !== 'completed')
-}
-
 export interface MapLayers {
   /** KP Front's layers this board may show; empty without KP Front. Dated by the data on the map, once it is loaded. */
   layers: ApiMapLayer[]
-  /** The list is not there yet, so nobody knows what a storm would show. */
+  /** A layer is switched on and the list is not there yet, so its name is not known. */
   pending: boolean
-  /** An open Elementarereignis whose layers show by themselves: nobody has chosen «Alle Ebenen aus». */
-  storm: boolean
   /** The base map of the first view is there, or was waited for long enough: only then the layers
    *  load and draw. Until `start`, a layer that is on counts as loading. */
   started: boolean
   start: () => void
-  /** In a storm: the hazard maps that belong on the map and cannot be had. None after «Alle Ebenen aus». */
-  unavailable: readonly MissingHazard[]
   /** KP Front did not answer: the layers are the last copy. */
   fromCopy: boolean
   on: ReadonlySet<string>
@@ -82,21 +62,20 @@ export function useLayerList() {
  * The layers of a signed-in map, with what is on (`selection.ts`) and their data, fetched when a
  * layer first goes on. Used by the Lagekarte and the print sheet.
  */
-export function useMapLayers(eventId: string | null, incidents: readonly StormSign[]): MapLayers {
+export function useMapLayers(eventId: string | null): MapLayers {
   const reader = useReader()
   // KP Rück Offline runs without internet: the flood maps of Bund and Kanton come from there only.
   const hosted = useHosted()
   const selection = useLayerSelection(eventId)
-  const storm = isStorm(incidents)
-  const { data: answer, isPending, isError } = useLayerList()
+  const { data: answer, isPending } = useLayerList()
 
   const listed = useMemo(
     () => answer?.layers.filter((layer) => hosted || layer.kind !== 'raster') ?? NO_LAYERS,
     [answer, hosted],
   )
   const on = useMemo(
-    () => new Set(listed.filter((layer) => isLayerOn(selection, layer, storm)).map((layer) => layer.id)),
-    [listed, selection, storm],
+    () => new Set(listed.filter((layer) => selection.picked[layer.id]).map((layer) => layer.id)),
+    [listed, selection],
   )
   const surfaceWater = hosted === true && selection.picked[SURFACE_WATER_ID] === true
 
@@ -147,23 +126,11 @@ export function useMapLayers(eventId: string | null, incidents: readonly StormSi
     [listed, data],
   )
 
-  // A station whose KP Front has no flood map, or that has no KP Front, misses none.
-  const floodMissing = answer
-    ? answer.configured && (!answer.known || (hosted === false && answer.layers.some((layer) => layer.kind === 'raster')))
-    : isError
-  const stormShows = storm && !selection.quiet
-  const unavailable = useMemo<MissingHazard[]>(
-    () => (stormShows ? [...(floodMissing ? ['flood' as const] : []), ...(hosted === false ? ['surfaceWater' as const] : [])] : []),
-    [stormShows, floodMissing, hosted],
-  )
-
   return {
     layers,
-    pending: isPending || hosted === undefined,
-    storm: stormShows,
+    pending: (isPending || hosted === undefined) && Object.values(selection.picked).includes(true),
     started,
     start,
-    unavailable,
     fromCopy: answer?.configured === true && !answer.reachable,
     on,
     data,

@@ -6,6 +6,7 @@ import { screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { MapLayers } from "@/lib/hooks/use-map-layers"
+import { DEFAULT_MAP_VIEW_OPTIONS } from "@/lib/hooks/use-map-view-options"
 import type { MapIncident } from "@/lib/map-incident"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
 
@@ -37,8 +38,9 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/map" }))
 import MapView from "./map-view"
 
 const incident = { id: "one", title: "Keller", location_lat: 47.5, location_lng: 7.5, status: "incoming", priority: "low", type: "brandbekaempfung", assigned_vehicles: [] } as unknown as MapIncident
-const layers = { layers: [], on: new Set(), status: new Map(), data: new Map(), unavailable: [], surfaceWater: false, photo: false, started: true } as unknown as MapLayers
-const tools = { layers, situation: [], place: null, onPlaceChange: () => {} }
+const layers = { layers: [], on: new Set(), status: new Map(), data: new Map(), surfaceWater: false, photo: false, started: true } as unknown as MapLayers
+const menu = { options: DEFAULT_MAP_VIEW_OPTIONS, changeView: () => {}, gpsAvailable: false, weatherAvailable: false, closureCount: 0, statusGroupCounts: null, colorLegend: [] }
+const tools = { layers, menu, place: null, onPlaceChange: () => {} }
 const show = (floating?: { top: string }) =>
   renderWithIntl(<MapView incidentsOverride={[incident]} vehiclesOverride={[]} positionsOverride={[]} tools={tools} floating={floating} />)
 

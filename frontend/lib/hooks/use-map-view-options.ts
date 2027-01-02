@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { COLOR_BY_STORAGE_KEY, type ColorByDimension } from "@/lib/kanban-utils"
 import type { StatusGroup } from "@/lib/types/incidents"
-import { isRecord, readJson, writeJson } from "@/lib/utils/safe-storage"
-import { readWeatherLayerPref, writeWeatherLayerPref } from "@/lib/weather"
+import { isRecord, readJson, removeItem, writeJson } from "@/lib/utils/safe-storage"
 
-/** Everything «Ansicht» on the Lagekarte decides: which Einsätze, which layers, which colours. */
+/** What «Ebenen» on the Lagekarte switches of the page's own: which Einsätze, which marks, which colours.
+ *  The layers under them are in `lib/map-layers/selection.ts`. */
 export interface MapViewOptions {
   statusFilters: Record<StatusGroup, boolean>
   showLabels: boolean
@@ -24,33 +24,51 @@ export interface MapViewOptions {
   colorByBefore: Record<'routes' | 'reko', ColorByDimension>
 }
 
+/** The quiet map: the base map, our vehicles and the Einsätze with their labels. */
 export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
   statusFilters: { open: true, active: true, completed: false },
   showLabels: true,
-  showAssignmentLines: true,
+  showAssignmentLines: false,
   showDistances: false,
-  showVehicleTrails: true,
+  showVehicleTrails: false,
   showVehicles: true,
-  showClosures: true,
+  showClosures: false,
   showGroupRoutes: false,
   showWeather: false,
   colorBy: 'priority',
   colorByBefore: { routes: 'priority', reko: 'priority' },
 }
 
+export type MapToggle = 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showClosures' | 'showGroupRoutes' | 'showWeather'
+
 export type MapViewChange =
-  | { type: 'toggle'; option: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showClosures' | 'showGroupRoutes' }
+  | { type: 'toggle'; option: MapToggle }
+  /** Somebody entered a Sperrung here: what they drew stays on the map. */
+  | { type: 'closureEntered' }
+  /** «Alle Ebenen aus»: everything the quiet map does not have. */
+  | { type: 'allOff' }
   | { type: 'statusGroup'; group: StatusGroup }
   /** The operator's own pick: the menu, P/K/F/T/A, the command palette. */
   | { type: 'colorBy'; colorBy: ColorByDimension }
   /** The Reko-Editor opens (colours by Reko-Person) or closes (back to the colouring before). */
   | { type: 'rekoColors'; on: boolean }
-  | { type: 'weather'; on: boolean }
   /** What this device remembered, read once after mount. */
-  | { type: 'restore'; colorBy: ColorByDimension | null; showWeather: boolean; switches: StoredSwitches }
+  | { type: 'restore'; colorBy: ColorByDimension | null; switches: StoredSwitches }
 
-/** The «Ansicht» switches this device remembers as one value, beside «Färben nach» and «Wetter»
- *  (their own keys). What is on in «Ebenen» is kept per tab and Ereignis (`lib/map-layers/selection.ts`). */
+/**
+ * Plain-letter shortcuts for «Färben nach», German mnemonics: P­riorität,
+ * Re**k**o-Person, F­ahrzeug, Einsatzart (= T­yp), A­uftrag. Ordered — «Ebenen» maps over this
+ * list, so the menu and the keys can't drift. The letters s/z/e/r/l/i/g are other map shortcuts.
+ */
+export const COLOR_BY_SHORTCUTS: ReadonlyArray<readonly [key: string, dim: ColorByDimension]> = [
+  ['p', 'priority'],
+  ['k', 'reko'],
+  ['f', 'vehicle'],
+  ['t', 'type'],
+  ['a', 'auftrag'],
+]
+
+/** The switches this device remembers as one value, beside «Färben nach» (its own key). */
 const SAVED_TOGGLES = [
   'showLabels',
   'showAssignmentLines',
@@ -59,14 +77,17 @@ const SAVED_TOGGLES = [
   'showVehicles',
   'showClosures',
   'showGroupRoutes',
-] as const satisfies readonly (keyof MapViewOptions)[]
+  'showWeather',
+] as const satisfies readonly MapToggle[]
 const STATUS_GROUPS = ['open', 'active', 'completed'] as const satisfies readonly StatusGroup[]
 type SavedSwitches = Pick<MapViewOptions, (typeof SAVED_TOGGLES)[number] | 'statusFilters'>
 /** What is stored: the switches, and whether «Färben nach» was picked while the routes showed –
  *  that pick then stands over the routes' own colouring on the next visit, as it did on this one. */
 type StoredSwitches = Partial<SavedSwitches> & { colorPickedOverRoutes?: boolean }
 
-export const MAP_SWITCHES_STORAGE_KEY = 'kp-map-viewSwitches'
+export const MAP_SWITCHES_STORAGE_KEY = 'kp-map-switches'
+/** Holds switches that were stored against other defaults: removed unread, so each device starts on the quiet map. */
+export const OUTDATED_SWITCHES_STORAGE_KEY = 'kp-map-viewSwitches'
 
 /** The stored switches, each taken only when it is a boolean: a value from another build costs
  *  that one switch its memory, not the rest. */
@@ -138,6 +159,12 @@ export function changeMapView(options: MapViewOptions, change: MapViewChange): M
       }
       return { ...options, [change.option]: on }
     }
+    case 'closureEntered':
+      return { ...options, showClosures: true }
+    case 'allOff': {
+      const routesOff = options.showGroupRoutes ? changeMapView(options, { type: 'toggle', option: 'showGroupRoutes' }) : options
+      return { ...routesOff, showClosures: false, showAssignmentLines: false, showDistances: false, showVehicleTrails: false, showWeather: false }
+    }
     case 'statusGroup':
       return {
         ...options,
@@ -150,13 +177,11 @@ export function changeMapView(options: MapViewOptions, change: MapViewChange): M
         return { ...options, colorBy: 'reko', colorByBefore: { ...options.colorByBefore, reko: options.colorBy } }
       }
       return { ...options, colorBy: options.colorBy === 'reko' ? options.colorByBefore.reko : options.colorBy }
-    case 'weather':
-      return { ...options, showWeather: change.on }
     case 'restore': {
       const { colorPickedOverRoutes, ...switches } = change.switches
       // The operator's own pick: under the routes' colouring when a restore ran before this one.
       const picked = change.colorBy ?? (options.colorBy === 'auftrag' && options.showGroupRoutes ? options.colorByBefore.routes : options.colorBy)
-      const restored = { ...options, ...switches, colorBy: picked, showWeather: change.showWeather }
+      const restored = { ...options, ...switches, colorBy: picked }
       // Remembered routes come back as a switch-on shows them, coloured by Auftrag – unless the
       // operator picked a colouring while they showed.
       return restored.showGroupRoutes && !colorPickedOverRoutes
@@ -175,8 +200,8 @@ function isColorByDimension(value: string | null): value is ColorByDimension {
 /**
  * The Lagekarte's view options as one state with one change function (`changeMapView`).
  * This device remembers them, so the map comes back as the operator left it: the switches
- * (`MAP_SWITCHES_STORAGE_KEY`), the «Färben nach» pick (shared with the board,
- * `COLOR_BY_STORAGE_KEY`) and «Wetter». Not remembered: the automatic colourings, so a reload with the routes hidden is not stuck on Auftrag.
+ * (`MAP_SWITCHES_STORAGE_KEY`) and the «Färben nach» pick (shared with the board,
+ * `COLOR_BY_STORAGE_KEY`). Not remembered: the automatic colourings, so a reload with the routes hidden is not stuck on Auftrag.
  * The third value says that the remembered options are in (`useLegendOpen`).
  */
 export function useMapViewOptions() {
@@ -187,11 +212,11 @@ export function useMapViewOptions() {
   useEffect(() => {
     if (read.current) return
     read.current = true
+    removeItem(OUTDATED_SWITCHES_STORAGE_KEY)
     const saved = localStorage.getItem(COLOR_BY_STORAGE_KEY)
     const restore: MapViewChange = {
       type: 'restore',
       colorBy: isColorByDimension(saved) ? saved : null,
-      showWeather: readWeatherLayerPref(),
       switches: readSavedSwitches(),
     }
     setOptions((current) => changeMapView(current, restore))
@@ -207,7 +232,6 @@ export function useMapViewOptions() {
       return next
     })
     if (change.type === 'colorBy') localStorage.setItem(COLOR_BY_STORAGE_KEY, change.colorBy)
-    if (change.type === 'weather') writeWeatherLayerPref(change.on)
   }, [])
   return [options, changeView, restored] as const
 }

@@ -1,8 +1,8 @@
 /**
  * What the Lagekarte (`/map`) remembers, so that board → map returns to the view the operator left:
  *
- * - per device (localStorage): the «Ansicht» switches (`app/map/map-view-options.ts`), the legend
- *   open or closed (`components/map-legend.tsx`) and, per Ereignis, zoom and position (here);
+ * - per device (localStorage): the switches of «Ebenen» (`lib/hooks/use-map-view-options.ts`), the
+ *   legend open or closed (`components/map-legend.tsx`) and, per Ereignis, zoom and position (here);
  * - for the browser session (sessionStorage), per Ereignis: the open rail editor and the search text.
  *
  * The wall screen `/display/map` remembers nothing: it passes no `cameraKey` to MapView.

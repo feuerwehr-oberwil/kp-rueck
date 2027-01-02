@@ -168,8 +168,8 @@ export function formatWeatherTime(iso: string, intlLocale: string, now: number):
   return `${day} ${time}`
 }
 
-/** The «Wetter» layer switch, remembered per device – shared by /map and /display/map, like
- *  «Färben nach». Off by default: the radar is something you look at on purpose. */
+/** The «Wetter» switch of the wall map (`/display/map`), remembered per device. Off by default: the
+ *  radar is something you look at on purpose. The Lagekarte keeps its own (`useMapViewOptions`). */
 export const WEATHER_LAYER_STORAGE_KEY = 'kp-map-weather'
 
 export function readWeatherLayerPref(): boolean {

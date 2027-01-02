@@ -353,7 +353,6 @@ export const PrintView = forwardRef<HTMLDivElement, PrintViewProps>(
               {t("mapOverview")}
             </h2>
             <PrintableMapInner
-              board={operations}
               operations={filteredOperations}
               numbering={numbering}
               onReady={onMapReady}

@@ -7,10 +7,9 @@ import { useGPrefixNavigation } from "@/lib/hooks/use-g-prefix-navigation"
 // The board's shortcut hook owns the canonical "should this keystroke reach the
 // page?" rules; the map answers the same questions and reuses them.
 import { isActivationTarget, isOverlayOpen } from "@/lib/hooks/use-kanban-shortcuts"
+import { COLOR_BY_SHORTCUTS, type MapViewChange } from "@/lib/hooks/use-map-view-options"
 import type { MapIncident } from "@/lib/map-incident"
 import { isTypingTarget } from "@/lib/typing-target"
-import type { MapViewChange } from "./map-view-options"
-import { COLOR_BY_SHORTCUTS } from "./view-menu"
 
 /**
  * The Lagekarte's keyboard: the page's single-letter shortcuts, the G-prefix navigation and the
@@ -80,9 +79,8 @@ export function useMapShortcuts({
 
       // Ignore if typing in a field, and stand down while an overlay is up.
       // Every overlay on this page is modal (detail modal, Ressourcen- and
-      // Auftrag-Dialoge, the Ansicht/Modus menus), so an open one owns the
-      // keyboard outright — without this, `l` both walked the open menu's
-      // typeahead and toggled the marker labels behind it.
+      // Auftrag-Dialoge, «Ebenen»), so an open one owns the
+      // keyboard outright — without this, `l` would toggle the marker labels behind it.
       if (isTypingTarget(e.target)) return
       if (isOverlayOpen()) return
       // Ctrl, Cmd and Alt combos are the browser's (Ctrl+F, Cmd+R, Cmd+1).
@@ -150,7 +148,7 @@ export function useMapShortcuts({
       }
       // 'p'/'k'/'f'/'t'/'a' pick the "Färben nach" dimension — exactly a menu
       // click, so the Reko-Editor and route-overlay colour overrides behave the
-      // same as if the Ansicht menu item had been chosen.
+      // same as if it had been chosen in «Ebenen».
       else {
         const colorDim = COLOR_BY_SHORTCUTS.find(([key]) => key === e.key.toLowerCase())?.[1]
         if (colorDim) {

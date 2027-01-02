@@ -3201,13 +3201,10 @@
       "colorByRoutesOverride": "Défini par « Missions » – la coloration précédente est rétablie à la désactivation.",
       "routePlanning": "Éditeur de mission",
       "routePlanningShort": "Missions",
-      "view": "Vue",
-      "viewMenuLabel": "Vue de la carte",
       "modes": "Mode",
       "searchPlaceholderPhone": "Rechercher une intervention …",
       "searchHits": "Résultats",
       "noSearchHits": "Aucun résultat",
-      "showGroups": "Afficher",
       "pickupCount": "{count, plural, one {# récupération} other {# récupérations}}",
       "nextPickup": "afficher la suivante : {incident}",
       "allDetails": "Tous les détails"
@@ -3515,8 +3512,6 @@
       },
       "failed": "Non chargé : {names}",
       "failedHazard": "Une carte vide ne veut pas dire «aucun danger».",
-      "flood": "Crues",
-      "unavailable": "Non disponible : {names}",
       "loading": "Chargement : {names}"
     },
     "measure": {
@@ -4057,7 +4052,6 @@
       "legendLow": "Basse",
       "dataDate": "Données des conduites du {date}",
       "failed": "Non chargé : {names}.",
-      "unavailable": "Non disponible : {names}.",
       "emptyMeansNothing": "Une carte vide ne veut pas dire «aucun danger».",
       "listMissing": "Les couches de KP Front n'étaient pas encore là à l'impression.",
       "tooSmall": "Non dessiné à cette échelle : {names}"

@@ -185,7 +185,7 @@ const CONTROL_LOOK =
  * Those z-indices (markers up to 1000, controls `z-maplibre-ctrl`) only mean something against
  * each other. Without a stacking context of its own the wrapper let them compete with the page:
  * on the phone the zoom buttons, the address labels and the ⓘ drew over the «Mehr» sheet, the
- * «Ansicht» menu and every other overlay (`z-overlay`) that opened above the Lagekarte (owner,
+ * «Ebenen» menu and every other overlay (`z-overlay`) that opened above the Lagekarte (owner,
  * iPhone, 02.10.2026). `isolation: isolate` makes the whole map ONE layer in the page's order – nothing
  * inside it can rise above an overlay, whatever its z-index – while popups, hover cards and
  * controls keep their order relative to the tiles. Every map surface goes through this wrapper.

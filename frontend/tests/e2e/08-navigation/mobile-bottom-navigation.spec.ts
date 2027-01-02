@@ -113,19 +113,18 @@ test.describe('Mobile bottom navigation', () => {
     });
   }
 
-  // Routenplanung and Reko-Modus are KP-desk tools (owner, 24.11.2026): the phone's Ansicht
-  // menu offers neither, and the Setup-Checkliste's `?mode=reko` link opens the plain list.
+  // Routenplanung and Reko-Modus are KP-desk tools (owner, 24.11.2026): the phone's «Ebenen»
+  // offers neither, and the Setup-Checkliste's `?mode=reko` link opens the plain list.
   test('the Lagekarte offers no Routenplanung and no Reko-Modus', async ({ authenticatedPage: page }) => {
     await setupBoard(page, 'Mobile Modes', { count: 0 });
     await page.goto('/map?mode=reko');
     await expect(page.getByPlaceholder('Einsatz suchen …')).toBeVisible({ timeout: ROUTE_COMPILE_MS });
     await expect(page.getByRole('heading', { name: 'Reko-Modus' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Ansicht' }).click();
-    const menu = page.getByRole('menu');
-    await expect(menu).toBeVisible();
-    await expect(menu.getByRole('menuitem', { name: 'Routenplanung' })).toHaveCount(0);
-    await expect(menu.getByRole('menuitem', { name: 'Reko-Modus' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Ebenen' }).click();
+    const menu = page.getByRole('dialog', { name: 'Ebenen' });
+    await expect(menu.getByRole('switch', { name: 'Labels' })).toBeVisible();
+    await expect(menu.getByText(/Routenplanung|Auftrags-Editor|Reko-Modus/)).toHaveCount(0);
   });
 
   // The full-screen Lagekarte (owner pick 3A, 24.11.2026): a marker tap opens the Einsatz's peek,

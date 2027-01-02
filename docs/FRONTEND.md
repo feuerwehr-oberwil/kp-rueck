@@ -125,11 +125,11 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   the head if it is about the open Ereignis.
 - **The phone Lagekarte is the map, full screen (owner pick 3A, 24.11.2026)**: from under the
   pill to the bottom nav, edge to edge – no second Einsätze list (that is the Einsätze tab).
-  MapView's `floating` prop carries it: the search row (field + «Ansicht») floats on top, with
+  MapView's `floating` prop carries it: the search field floats on top, with
   the hits under it (Einsätze, then addresses); the count chip («18 Einsätze · 1 Abholung», a tap goes to the next
   Abholung) under it on the left. The map's own controls are ONE floating family – 44px, one
   corner (`rounded-md`), the card surface: zoom, fit-all, «Messen» and «Ebenen» on the right under the search row,
-  Legende above the ⓘ bottom-right. «Ansicht» also holds the status groups there (the desk's
+  Legende above the ⓘ bottom-right. «Ebenen» also holds the status groups there (the desk's
   are the rail's headings). A marker tap selects and opens the peek
   (`components/mobile/map-incident-peek.tsx`, MapView's `floating.foot`): number, address,
   status, age, EL, vehicles, the Abholung as a label; «Alle Details» opens the phone detail
@@ -464,8 +464,11 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   first and falls back on a network error: to our backend's copy of the swisstopo map
   (`use-own-map.ts`), else to the offline tiles.
 - **Map tools** ([`MAP-LAYERS.md`](MAP-LAYERS.md)): MapView's `tools` prop brings «Ebenen», the
-  address search, «Messen» and the notices, each a component of its own. What lies ON the map is
-  switched in «Ebenen»; «Ansicht» decides how the Einsätze look. KP Front's layers mount before
+  address search, «Messen» and the notices, each a component of its own. «Ebenen»
+  (`components/map/layer-panel.tsx`) is the one menu of the map: the page's own marks, labels and
+  «Färben nach» (`useMapViewOptions`) and the layers (`useMapLayers`). The map starts quiet – base map,
+  vehicles, Einsätze with labels – and switches nothing on by itself, except the Sperrungen for the
+  device that enters one. The wall map keeps defaults of its own (`app/display/map/page.tsx`). KP Front's layers mount before
   `LayerAnchor`, whenever they arrive, so lines and routes stay above them.
 - **The map moves only when it must**: a selected pin that is in view stays where it is
   (`usePanToSelected`, `inView`); «n Einsätze ausserhalb» counts the ones that are not.
@@ -474,11 +477,11 @@ a dialog, a sheet, the ⌘K palette, a Settings section, MapLibre – is a chunk
   that collide with no other label or dot show. Desktop keeps every label.
 - **The Lagekarte remembers its view** (`lib/map-memory.ts`, hooks in
   `lib/hooks/use-map-memory.ts`), so board → map returns to what the operator left. Per device:
-  the «Ansicht» switches (`app/map/map-view-options.ts`) and the legend open or closed. Per device
+  the switches of the page's own marks (`lib/hooks/use-map-view-options.ts`) and the legend open or closed. Per device
   and Ereignis: zoom and position – the first visit fits all Einsätze, later ones open on the
   remembered view and do not fit again (`useRememberCamera`). Per browser session and Ereignis:
   which rail editor is open (without its Auftrag or Reko person) and the search text. Not
-  remembered: the automatic colourings. «Ebenen» is kept per browser tab and Ereignis. The legend opens by itself
+  remembered: the automatic colourings. The layers and the aerial photo are kept per browser tab and Ereignis. The legend opens by itself
   only for a colouring the operator changes live: while the page restores (`viewRestored` false
   – the options, then the session of the painted Ereignis) no colouring opens it. A new thing
   the page restores belongs into that one value. The address of each

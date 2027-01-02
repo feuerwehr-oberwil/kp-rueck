@@ -1884,13 +1884,10 @@
       "colorByRoutesOverride": "Von «Aufträge» gesetzt – beim Ausschalten wird die vorherige Färbung wiederhergestellt.",
       "routePlanning": "Auftrags-Editor",
       "routePlanningShort": "Aufträge",
-      "view": "Ansicht",
-      "viewMenuLabel": "Kartenansicht",
       "modes": "Modus",
       "searchPlaceholderPhone": "Einsatz suchen …",
       "searchHits": "Suchtreffer",
       "noSearchHits": "Keine Treffer",
-      "showGroups": "Zeigen",
       "pickupCount": "{count, plural, one {# Abholung} other {# Abholungen}}",
       "nextPickup": "nächste zeigen: {incident}",
       "allDetails": "Alle Details"
@@ -2198,8 +2195,6 @@
       },
       "failed": "Nicht geladen: {names}",
       "failedHazard": "Eine leere Karte heisst nicht «keine Gefahr».",
-      "flood": "Hochwasser",
-      "unavailable": "Nicht verfügbar: {names}",
       "loading": "Wird geladen: {names}"
     },
     "measure": {
@@ -3830,7 +3825,6 @@
       "legendLow": "Niedrig",
       "dataDate": "Leitungsdaten vom {date}",
       "failed": "Nicht geladen: {names}.",
-      "unavailable": "Nicht verfügbar: {names}.",
       "emptyMeansNothing": "Eine leere Karte heisst nicht «keine Gefahr».",
       "listMissing": "Die Ebenen von KP Front waren beim Drucken noch nicht da.",
       "tooSmall": "In diesem Massstab nicht gezeichnet: {names}"

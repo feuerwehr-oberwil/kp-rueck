@@ -22,6 +22,7 @@ import { IncidentDetailModal } from "@/components/lazy-surfaces"
 import { LoadingStatus } from "@/components/ui/shell-loader"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { useHostedConfirmed } from "@/lib/hooks/use-deployment"
+import { HAZARD_GROUP } from "@/lib/map-layers/layers"
 import { readWeatherLayerPref, writeWeatherLayerPref } from "@/lib/weather"
 import { PersonNamingProvider } from "@/components/person-name"
 
@@ -195,7 +196,7 @@ interface DisplayMapVariantProps {
 }
 
 /** Compact overlay with the same view filters as the normal map: status pills
- *  plus an "Ansicht" popover (labels, lines, distances, routes, Färben nach). */
+ *  plus «Ebenen» (marks, labels, Färben nach, surface water). */
 function DisplayMapControls({
   options,
   statusCounts,
@@ -221,7 +222,7 @@ function DisplayMapControls({
   weatherAvailable: boolean
 }) {
   const t = useTranslations('map')
-  // As on /map (view-menu.tsx): KP Rück Offline has no internet to read it from.
+  // As on /map (useMapLayers): KP Rück Offline has no internet to read it from.
   const surfaceWaterOffered = useHostedConfirmed()
   const optionsChanged =
     !options.showLabels || (gpsAvailable && (!options.showAssignmentLines || options.showDistances || !options.showVehicles))
@@ -230,7 +231,7 @@ function DisplayMapControls({
     || options.showSurfaceWater
 
   return (
-    // No box of its own: the pills and «Ansicht» are items of MapView's top-right control row
+    // No box of its own: the pills and «Ebenen» are items of MapView's top-right control row
     // (`topRightControls`), next to its «ohne Koordinaten» chip. Positioned over the map on their
     // own, they lay on top of that chip (owner, 03.10.).
     <>
@@ -254,7 +255,8 @@ function DisplayMapControls({
         ))}
       </div>
 
-      {/* Ansicht — labels/lines/distances/routes + Färben nach + legend */}
+      {/* «Ebenen», named and ordered as on the Lagekarte (`components/map/layer-panel.tsx`), with what
+          a wall has of it. */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
@@ -263,25 +265,24 @@ function DisplayMapControls({
                 ? 'border-sel-edge bg-secondary/80 text-foreground'
                 : 'bg-background/80 text-muted-foreground border-border hover:bg-muted'
             }`}
-            title={t('page.viewMenuLabel')}
           >
             <Layers className="h-3 w-3" />
-            {t('page.view')}
+            {t('layers.open')}
             <ChevronDown className="h-3 w-3 opacity-60" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-60">
-          <DropdownMenuLabel>{t('page.viewMenuLabel')}</DropdownMenuLabel>
+          <DropdownMenuLabel>{t('layers.situation')}</DropdownMenuLabel>
           {/* e.preventDefault keeps the menu open so several options can be
               flipped in one visit (and the legend updates live). */}
-          <DropdownMenuCheckboxItem
-            checked={options.showLabels}
-            onSelect={(e) => { e.preventDefault(); onToggleOption('showLabels') }}
-          >
-            {t('page.labels')}
-          </DropdownMenuCheckboxItem>
           {gpsAvailable && (
             <>
+              <DropdownMenuCheckboxItem
+                checked={options.showVehicles}
+                onSelect={(e) => { e.preventDefault(); onToggleOption('showVehicles') }}
+              >
+                {t('page.vehicles')}
+              </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={options.showAssignmentLines}
                 onSelect={(e) => { e.preventDefault(); onToggleOption('showAssignmentLines') }}
@@ -302,12 +303,6 @@ function DisplayMapControls({
                   {t('page.trails')}
                 </DropdownMenuCheckboxItem>
               )}
-              <DropdownMenuCheckboxItem
-                checked={options.showVehicles}
-                onSelect={(e) => { e.preventDefault(); onToggleOption('showVehicles') }}
-              >
-                {t('page.vehicles')}
-              </DropdownMenuCheckboxItem>
             </>
           )}
           <DropdownMenuCheckboxItem
@@ -324,14 +319,14 @@ function DisplayMapControls({
               {t('weather.layer')}
             </DropdownMenuCheckboxItem>
           )}
-          {surfaceWaterOffered && (
-            <DropdownMenuCheckboxItem
-              checked={options.showSurfaceWater}
-              onSelect={(e) => { e.preventDefault(); onToggleOption('showSurfaceWater') }}
-            >
-              {t('surfaceWater.layer')}
-            </DropdownMenuCheckboxItem>
-          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>{t('page.incidentsHeadingPlain')}</DropdownMenuLabel>
+          <DropdownMenuCheckboxItem
+            checked={options.showLabels}
+            onSelect={(e) => { e.preventDefault(); onToggleOption('showLabels') }}
+          >
+            {t('page.labels')}
+          </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
           <DropdownMenuLabel>{t('common.colorByMenuLabel')}</DropdownMenuLabel>
           {(['priority', 'reko', 'vehicle', 'type', 'auftrag'] as ColorByDimension[]).map((dim) => (
@@ -355,6 +350,18 @@ function DisplayMapControls({
                   </div>
                 ))}
               </div>
+            </>
+          )}
+          {surfaceWaterOffered && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{HAZARD_GROUP}</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={options.showSurfaceWater}
+                onSelect={(e) => { e.preventDefault(); onToggleOption('showSurfaceWater') }}
+              >
+                {t('surfaceWater.layer')}
+              </DropdownMenuCheckboxItem>
             </>
           )}
         </DropdownMenuContent>

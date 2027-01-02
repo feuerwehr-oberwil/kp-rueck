@@ -56,14 +56,12 @@ The demo never reads KP Front.
   cantons use. It does so for a picture layer with «Hochwasser» or «gefahrengebiet» in its name or id.
 - A layer loads when somebody switches it on. This server fetches a file from KP Front once per
   version and keeps it; while KP Front is away the last copy serves, and «Ebenen» says so.
-- While an Elementarereignis is open, sewers, manholes and flood areas are on by themselves. A
-  switch the operator touched stays as they left it. «Alle Ebenen aus» switches every layer off, and the
-  storm switches none on again in that Ereignis. Sperrungen and vehicles are not layers and stay.
+- No layer switches itself on, also not while an Elementarereignis is open. «Alle Ebenen aus» switches
+  every layer off, and with them the other marks that the map starts without: Sperrungen, Linien, Distanz,
+  Fahrspuren, Aufträge, Wetter. Vehicles, labels and the aerial photo stay.
 - The choice is kept per browser tab and Ereignis. The A4 print takes the same layers along.
 - A layer that is on and did not load is named on the map and on paper: an empty map does not mean
-  «keine Gefahr». The same while a storm is on and a hazard map cannot be had at all: on KP Rück
-  Offline, or when KP Front is set up here but has never given its list. Without KP Front set up,
-  the flood areas are never named.
+  «keine Gefahr».
 - The date of the pipe data (the oldest file shown) stands beside the map's source. It is the date of
   the data on the map: where an older copy stands in, its own. The newer one is asked for every minute.
 - The A4 print waits up to 20 seconds for its map and the layers. After that it prints with the base
@@ -80,7 +78,7 @@ tiles of the tile server take over where they cover it ([`OFFLINE_MAPS.md`](OFFL
 neither does, the map says that its ground is missing.
 
 The copied aerial photo ends at zoom 17 (about one metre per pixel), for a wide area sooner. Flood areas and
-«Oberflächenabfluss» have no copy; KP Rück Offline does not offer them, and says so in a storm.
+«Oberflächenabfluss» have no copy; KP Rück Offline does not offer them.
 
 ## In the code
 

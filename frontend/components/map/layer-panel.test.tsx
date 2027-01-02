@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event"
 import { apiClient } from "@/lib/api-client"
 import type { ApiMapLayer } from "@/lib/api/types"
 import { useMapLayers } from "@/lib/hooks/use-map-layers"
+import { useMapViewOptions } from "@/lib/hooks/use-map-view-options"
 import { renderWithIntl } from "@/test-utils/render-with-intl"
-import { LayerPanel } from "./layer-panel"
+import { LayerPanel, type MapMenu } from "./layer-panel"
 import { LayersFailedChip, LayersLoadingChip } from "./map-notices"
 
 const layer = (over: Partial<ApiMapLayer> & Pick<ApiMapLayer, "id" | "group" | "label">): ApiMapLayer => ({
@@ -21,17 +22,19 @@ const line = { version: 1, updated_at: "2026-11-12T08:00:00Z", type: "FeatureCol
 
 const MANHOLES = layer({ id: "manholes", group: "Abwasser", label: "Schächte", kind: "point", storm: true })
 
-/** `ground`: the base map is there, so the layers may start. */
-function Harness({ eventId, storm = false, ground = true }: { eventId: string; storm?: boolean; ground?: boolean }) {
-  const layers = useMapLayers(eventId, storm ? [{ type: "elementarereignis", status: "incoming" }] : [])
+/** The page with every switch on offer. `ground`: the base map is there, so the layers may start. */
+function Harness({ eventId, ground = true, phone = false, ...offered }: { eventId: string; ground?: boolean; phone?: boolean } & Partial<MapMenu>) {
+  const layers = useMapLayers(eventId)
+  const [options, changeView] = useMapViewOptions()
   const [panelOpen, setPanelOpen] = useState(false)
   const { start } = layers
   useEffect(() => {
     if (ground) start()
   }, [ground, start])
+  const menu: MapMenu = { options, changeView, gpsAvailable: true, weatherAvailable: true, closureCount: 2, statusGroupCounts: null, colorLegend: [], ...offered }
   return (
     <>
-      <LayerPanel layers={layers} situation={[]} iconOnly={false} zoomedIn={false} open={panelOpen} onOpenChange={setPanelOpen} />
+      <LayerPanel layers={layers} menu={menu} phone={phone} zoomedIn={false} open={panelOpen} onOpenChange={setPanelOpen} />
       <LayersFailedChip layers={layers} />
       <LayersLoadingChip layers={layers} />
       <button onClick={() => layers.reportTiles("flood", "ready")}>tiles there</button>
@@ -42,10 +45,12 @@ function Harness({ eventId, storm = false, ground = true }: { eventId: string; s
 
 const offer = (layers: ApiMapLayer[], reachable = true, known = layers.length > 0, configured = known) =>
   vi.spyOn(apiClient, "getMapLayers").mockResolvedValue({ configured, reachable, known, layers })
+const toggle = async (name: RegExp) => userEvent.click(await screen.findByRole("switch", { name }))
 const open = () => userEvent.click(screen.getByTestId("map-layers-button"))
 
 beforeEach(() => {
   sessionStorage.clear()
+  localStorage.clear()
   vi.spyOn(apiClient, "getDeployment").mockResolvedValue({ role: "production", label: null, blocked_domains: [] })
 })
 afterEach(() => vi.restoreAllMocks())
@@ -64,51 +69,66 @@ describe("«Ebenen»", () => {
     expect(screen.getByText("Leitungsdaten vom 12.11.2026")).toBeVisible()
   })
 
-  it("switches sewers and flood areas on in a storm, and one click switches everything off for good", async () => {
-    offer([PIPES, SEWER, FLOOD])
-    vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
-    const view = renderWithIntl(<Harness eventId="storm" storm />)
+  it("has only the vehicles and the labels on until somebody chooses, and counts the hidden Sperrungen", async () => {
+    offer([SEWER, FLOOD])
+    renderWithIntl(<Harness eventId="quiet" />)
     await open()
-    await waitFor(() => expect(screen.getByRole("switch", { name: /Schmutzwasser/ })).toBeChecked())
-    expect(screen.getByRole("switch", { name: /Hochwasser/ })).toBeChecked()
-    expect(screen.getByRole("switch", { name: /Wasserleitungen/ })).not.toBeChecked()
-    expect(screen.getByRole("switch", { name: /Oberflächenabfluss/ })).not.toBeChecked()
-    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
-    view.rerender(<Harness eventId="storm" storm />)
-    for (const one of screen.getAllByRole("switch")) expect(one).not.toBeChecked()
+    await screen.findByRole("switch", { name: /Hochwasser/ })
+    const on = screen.getAllByRole("switch").filter((one) => one.getAttribute("aria-checked") === "true")
+    expect(on).toEqual([screen.getByRole("switch", { name: "Fahrzeuge" }), screen.getByRole("switch", { name: "Labels" })])
+    expect(screen.getByRole("switch", { name: "Sperrungen" }).parentElement).toHaveTextContent("Sperrungen2")
     expect(screen.getByRole("button", { name: "Alle Ebenen aus" })).toBeDisabled()
   })
 
-  it("keeps «Alle Ebenen aus» while another Ereignis is open, whatever is picked there", async () => {
+  it("counts what was added to the map, and one click takes all of it off", async () => {
     offer([FLOOD])
-    const first = renderWithIntl(<Harness eventId="first" storm />)
+    renderWithIntl(<Harness eventId="busy" />)
     await open()
-    await waitFor(() => expect(screen.getByRole("switch", { name: /Hochwasser/ })).toBeChecked())
+    for (const name of [/Hochwasser/, /Sperrungen/, /Wetter/, /Aufträge/]) await toggle(name)
+    expect(screen.getByTestId("map-layers-button")).toHaveAccessibleName("Ebenen – 4 an")
+    expect(screen.getByRole("button", { name: /Auftrag/ })).toHaveAttribute("aria-pressed", "true")
     await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
-    first.unmount()
-    const other = renderWithIntl(<Harness eventId="other" storm />)
-    await open()
-    expect(await screen.findByRole("switch", { name: /Hochwasser/ })).toBeChecked()
-    await userEvent.click(screen.getByRole("button", { name: "Luftbild" }))
-    other.unmount()
-    renderWithIntl(<Harness eventId="first" storm />)
-    await open()
-    expect(await screen.findByRole("switch", { name: /Hochwasser/ })).not.toBeChecked()
-    expect(screen.getByRole("button", { name: "Luftbild" })).toHaveAttribute("aria-pressed", "false")
+    expect(screen.getByTestId("map-layers-button")).toHaveAccessibleName("Ebenen")
+    expect(screen.getByRole("switch", { name: "Fahrzeuge" })).toBeChecked()
   })
 
-  it("keeps a storm layer off that arrives after «Alle Ebenen aus»", async () => {
+  it("has the status groups on the phone, and no letters there", async () => {
+    offer([])
+    const desk = renderWithIntl(<Harness eventId="phone" />)
+    await open()
+    expect(screen.queryByRole("switch", { name: "Offen" })).toBeNull()
+    expect(screen.getByText("L")).toBeVisible()
+    desk.unmount()
+    renderWithIntl(<Harness eventId="phone" phone statusGroupCounts={{ open: 3, active: 1, completed: 0 }} />)
+    await open()
+    await userEvent.click(screen.getByRole("switch", { name: "Offen" }))
+    expect(screen.getByRole("switch", { name: "Offen" })).not.toBeChecked()
+    expect(screen.queryByText("L")).toBeNull()
+  })
+
+  it("offers no switch that can show nothing", async () => {
+    offer([])
+    renderWithIntl(<Harness eventId="bare" gpsAvailable={false} weatherAvailable={false} closureCount={0} />)
+    await open()
+    await screen.findByRole("switch", { name: /Oberflächenabfluss/ })
+    expect(screen.queryByRole("switch", { name: /Fahrzeuge|Linien|Distanz|Fahrspuren|Sperrungen|Wetter/ })).toBeNull()
+  })
+
+  it("keeps the choice of an Ereignis while another one is open", async () => {
     offer([FLOOD])
-    vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
-    const first = renderWithIntl(<Harness eventId="later" storm />)
+    const first = renderWithIntl(<Harness eventId="first" />)
     await open()
-    await waitFor(() => expect(screen.getByRole("switch", { name: /Hochwasser/ })).toBeChecked())
-    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
+    await toggle(/Hochwasser/)
     first.unmount()
-    offer([SEWER, FLOOD])
-    renderWithIntl(<Harness eventId="later" storm />)
+    const other = renderWithIntl(<Harness eventId="other" />)
     await open()
-    expect(await screen.findByRole("switch", { name: /Schmutzwasser/ })).not.toBeChecked()
+    expect(await screen.findByRole("switch", { name: /Hochwasser/ })).not.toBeChecked()
+    await userEvent.click(screen.getByRole("button", { name: "Luftbild" }))
+    other.unmount()
+    renderWithIntl(<Harness eventId="first" />)
+    await open()
+    expect(await screen.findByRole("switch", { name: /Hochwasser/ })).toBeChecked()
+    expect(screen.getByRole("button", { name: "Luftbild" })).toHaveAttribute("aria-pressed", "false")
   })
 
   it("shows the date of the data on the map, not the one in the list", async () => {
@@ -124,11 +144,17 @@ describe("«Ebenen»", () => {
   it("loads nothing before the base map is there, and names what the map still waits for", async () => {
     offer([SEWER, FLOOD])
     const load = vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
-    const view = renderWithIntl(<Harness eventId="ground" storm ground={false} />)
-    expect(screen.getByTestId("layers-loading")).toHaveTextContent("Wird geladen: Ebenen")
-    await waitFor(() => expect(screen.getByTestId("layers-loading")).toHaveTextContent("Wird geladen: Schmutzwasser, Hochwasser"))
+    const view = renderWithIntl(<Harness eventId="ground" ground={false} />)
+    expect(screen.queryByTestId("layers-loading")).toBeNull()
+    await open()
+    await toggle(/Schmutzwasser/)
+    await toggle(/Hochwasser/)
+    expect(screen.getByTestId("layers-loading")).toHaveTextContent("Wird geladen: Schmutzwasser, Hochwasser")
     expect(load).not.toHaveBeenCalled()
-    view.rerender(<Harness eventId="ground" storm />)
+    view.unmount()
+    // The next visit: something is on, and the list that names it is on its way.
+    renderWithIntl(<Harness eventId="ground" />)
+    expect(screen.getByTestId("layers-loading")).toHaveTextContent("Wird geladen: Ebenen")
     await waitFor(() => expect(screen.getByTestId("layers-loading")).toHaveTextContent(/^Wird geladen: Hochwasser$/))
     await userEvent.click(screen.getByText("tiles there"))
     expect(screen.queryByTestId("layers-loading")).toBeNull()
@@ -137,8 +163,10 @@ describe("«Ebenen»", () => {
   it("says in the panel that manholes show only closer in", async () => {
     offer([SEWER, MANHOLES])
     vi.spyOn(apiClient, "getMapLayerData").mockResolvedValue(line)
-    renderWithIntl(<Harness eventId="far" storm />)
+    renderWithIntl(<Harness eventId="far" />)
     await open()
+    await toggle(/Schächte/)
+    await toggle(/Schmutzwasser/)
     expect(await screen.findByRole("switch", { name: /^Schächte ?erst beim Hineinzoomen sichtbar$/ })).toBeChecked()
     expect(screen.getByRole("switch", { name: "Schmutzwasser" })).toBeChecked()
   })
@@ -146,7 +174,10 @@ describe("«Ebenen»", () => {
   it("says it when a layer is missing, so that an empty map does not read as «no danger»", async () => {
     offer([SEWER, FLOOD])
     vi.spyOn(apiClient, "getMapLayerData").mockRejectedValue(new Error("502"))
-    renderWithIntl(<Harness eventId="failed" storm />)
+    renderWithIntl(<Harness eventId="failed" />)
+    await open()
+    await toggle(/Schmutzwasser/)
+    await toggle(/Hochwasser/)
     await userEvent.click(screen.getByText("tile missing"))
     await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent("Schmutzwasser, Hochwasser"), { timeout: 4000 })
     expect(screen.getByTestId("layers-failed")).toHaveTextContent("Eine leere Karte heisst nicht «keine Gefahr».")
@@ -157,7 +188,7 @@ describe("«Ebenen»", () => {
     renderWithIntl(<Harness eventId="alone" />)
     await open()
     expect(await screen.findByRole("switch", { name: /Oberflächenabfluss/ })).not.toBeChecked()
-    expect(screen.getAllByRole("switch")).toHaveLength(1)
+    expect(screen.queryByRole("heading", { name: /Wasser|Abwasser|Gas/ })).toBeNull()
     await userEvent.click(screen.getByRole("button", { name: "Luftbild" }))
     expect(screen.getByRole("button", { name: "Luftbild" })).toHaveAttribute("aria-pressed", "true")
   })
@@ -168,30 +199,7 @@ describe("«Ebenen»", () => {
     renderWithIntl(<Harness eventId="standby" />)
     await open()
     expect(await screen.findByRole("switch", { name: "Wasserleitungen" })).toBeVisible()
-    expect(screen.getAllByRole("switch")).toHaveLength(1)
+    expect(screen.queryByRole("heading", { name: "Gefahren" })).toBeNull()
     expect(screen.getByText(/letzte Kopie/)).toBeVisible()
-  })
-
-  it("says in a storm which hazard maps KP Rück Offline lacks, until «Alle Ebenen aus»", async () => {
-    vi.spyOn(apiClient, "getDeployment").mockResolvedValue({ role: "standby", label: "Offline", blocked_domains: [] })
-    offer([FLOOD], false)
-    renderWithIntl(<Harness eventId="standby-storm" storm />)
-    await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent("Nicht verfügbar: Hochwasser, Oberflächenabfluss"))
-    expect(screen.getByTestId("layers-failed")).toHaveTextContent("Eine leere Karte heisst nicht «keine Gefahr».")
-    await open()
-    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
-    expect(screen.queryByTestId("layers-failed")).toBeNull()
-  })
-
-  it("says in a storm that the flood areas are missing while KP Front gives no list – not where there is no KP Front", async () => {
-    offer([], false, false, true)
-    const view = renderWithIntl(<Harness eventId="no-list" storm />)
-    await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent(/^Nicht verfügbar: Hochwasser\s*Eine/))
-    view.unmount()
-    offer([])
-    renderWithIntl(<Harness eventId="no-front" storm />)
-    await open()
-    expect(await screen.findByRole("switch", { name: /Oberflächenabfluss/ })).toBeVisible()
-    expect(screen.queryByTestId("layers-failed")).toBeNull()
   })
 })
