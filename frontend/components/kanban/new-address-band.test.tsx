@@ -30,7 +30,7 @@ describe('«Neue Adresse» on a card', () => {
     )
     expect(screen.getByTestId('new-address')).toHaveTextContent('Neue AdresseTeststrasse 82')
     await userEvent.click(screen.getByRole('button', { name }))
-    expect(answerNewAddress).toHaveBeenCalledWith('i1', NEW.address, take)
+    expect(answerNewAddress).toHaveBeenCalledWith('i1', NEW, take)
     expect(refreshOperations).toHaveBeenCalled()
     expect(openCard).not.toHaveBeenCalled()
   })
@@ -41,6 +41,12 @@ describe('«Neue Adresse» on a card', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Ändern' }))
     expect(error).toHaveBeenCalledWith('Nicht gespeichert', { description: 'inzwischen anders beantwortet' })
     expect(refreshOperations).toHaveBeenCalled()
+  })
+
+  it('says that only the point on the map moved', () => {
+    renderWithIntl(<NewAddressQuestion operationId="i1" newAddress={{ ...NEW, pin: true }} />)
+    expect(screen.getByTestId('new-address')).toHaveTextContent('Kartenpunkt verschobenTeststrasse 82')
+    expect(screen.getByRole('button', { name: 'Punkt hier behalten' })).toBeInTheDocument()
   })
 
   it('has no button to read only', () => {

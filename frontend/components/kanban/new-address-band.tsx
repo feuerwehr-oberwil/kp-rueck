@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * «Neue Adresse» under the title of a card: the alarm came again and names another place.
+ * «Neue Adresse» under the title of a card: the alarm came again, or KP Front, and names another
+ * place. `pin`: the address is the same, and only its point on the map moved.
  *
  * Nothing on the card changes until somebody answers: «Ändern» takes the address and moves the
  * map point, × keeps the old one. Every board sees the answer; a second, different one is refused
@@ -44,7 +45,7 @@ export function NewAddressBand({ newAddress, children, addressClassName, classNa
       )}
     >
       <p className="min-w-0 flex-1 leading-snug">
-        <span className="block text-warning">{t('title')}</span>
+        <span className="block text-warning">{t(newAddress.pin ? 'pinTitle' : 'title')}</span>
         <span className={cn('block font-semibold text-foreground', WALL_TEXT_WRAP, addressClassName)}>
           <AddressText text={newAddress.label} />
         </span>
@@ -63,7 +64,7 @@ export function NewAddressQuestion({ operationId, newAddress }: { operationId: s
   const answer = async (take: boolean) => {
     setBusy(true)
     try {
-      await apiClient.answerNewAddress(operationId, newAddress.address, take)
+      await apiClient.answerNewAddress(operationId, newAddress, take)
     } catch (error) {
       toast.error(t('failed'), { description: error instanceof Error ? error.message : undefined })
     }
@@ -81,7 +82,7 @@ export function NewAddressQuestion({ operationId, newAddress }: { operationId: s
           size="xs"
           className="bg-warning font-semibold text-on-warning hover:bg-warning/90"
           disabled={busy}
-          title={t('takeHint')}
+          title={t(newAddress.pin ? 'pinTakeHint' : 'takeHint')}
           onClick={() => void answer(true)}
         >
           {busy && <ShellLoader className="size-3.5" />}
@@ -93,8 +94,8 @@ export function NewAddressQuestion({ operationId, newAddress }: { operationId: s
           variant="ghost"
           className="-mr-1.5"
           disabled={busy}
-          aria-label={t('keep')}
-          title={t('keep')}
+          aria-label={t(newAddress.pin ? 'pinKeep' : 'keep')}
+          title={t(newAddress.pin ? 'pinKeep' : 'keep')}
           onClick={() => void answer(false)}
         >
           <X className="size-3.5" />

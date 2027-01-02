@@ -17,9 +17,11 @@ See docs/ALARM-INTEGRATIONS.md for the integration guide.
 
 import logging
 import time
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Security, status
+from fastapi.responses import FileResponse
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,14 +32,15 @@ from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import DiveraEmergency
 from ..schemas.alarms import RESERVED_ALARM_SOURCES
-from ..services import kp_front_link
+from ..services import kp_front_link, kp_front_link_fields
 from ..services.alarm_attach import try_auto_attach
 from ..services.alarm_pin import look_up_after_commit
 from ..services.divera_intake import broadcast_emergency_received, check_link_secret, check_webhook_secret
 from ..services.kp_front_link_view import enabled
 from ..services.new_address import take_version
+from ..services.photo_storage import photo_storage
 from ..storable_body import StorableRoute
-from ..utils.answers import refusals
+from ..utils.answers import photo_file, refusals
 from ..utils.errors import ErrorMessages
 from ..value_refusal import refusal_for
 
@@ -200,3 +203,30 @@ async def follow_kp_front(
 
 
 router.include_router(link_router)
+
+
+@router.get(
+    "/link/{incident_id}/photos/{photo_id}",
+    response_class=FileResponse,
+    dependencies=[Security(webhook_header)],
+    responses=photo_file(
+        {
+            400: "An id is not valid.",
+            403: "The link's secret is missing or wrong.",
+            404: "The link is off, or the card does not name this photo.",
+        }
+    ),
+)
+@limiter.limit(RateLimits.LINK)
+async def read_link_photo(
+    incident_id: uuid.UUID, photo_id: uuid.UUID, db: Annotated[AsyncSession, Depends(get_db)], request: Request
+) -> FileResponse:
+    """One photo a connected card names in its state, for KP Front. Any other one is a 404."""
+    if not enabled():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
+    await check_link_secret(db, request)
+    where = await kp_front_link_fields.photo_for_front(db, incident_id, photo_id)
+    path = photo_storage.get_photo_path(*where) if where else None
+    if path is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nicht verbunden")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})

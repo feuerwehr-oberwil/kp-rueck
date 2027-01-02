@@ -497,12 +497,20 @@ serverTime  # unused variable (app/traccar.py:48)
 fixTime  # unused variable (app/traccar.py:49)
 attributes  # unused variable (app/traccar.py:51)
 kp_front_question  # unused variable (app/models.py, app/schemas/incidents.py) – the live link's question on the card
+contact_from_front  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
+address_rev  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
+front  # unused variable (app/models.py) – AddressOffer
+contact_from_front_at  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
+contact_question  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
+address_differs  # unused variable (app/schemas/kp_front_link.py): a field of the API answer
 as_of  # unused variable (app/schemas/kp_front_link.py)
 rapport_open  # unused variable (app/schemas/kp_front_link.py)
 rapport_done  # unused variable (app/schemas/kp_front_link.py)
 offer_own_rapport  # unused variable (app/schemas/kp_front_link.py)
 ask_end  # unused variable (app/schemas/kp_front_link.py)
 open_there  # unused variable (app/schemas/kp_front_link.py)
+contact_none  # unused variable (app/schemas/kp_front_link.py)
+pin_differs_m  # unused variable (app/schemas/kp_front_link.py)
 
 # Station settings only the frontend reads: declared so DEFAULT_SETTINGS (collected from the
 # module in app/services/settings.py) seeds and admits them.

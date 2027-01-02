@@ -34,10 +34,12 @@ it does not run on a standby box either: an Ereignis the box leads is «paused»
 | | Direction |
 |---|---|
 | Einsatzleiter, «Vor Ort» (the first vehicle there), Kurzbericht, state of the Rapport, the end | KP Front → KP Rück |
-| Number of the card, its end | KP Rück → KP Front |
+| Number of the card, its end, its vehicles | KP Rück → KP Front |
+| People, contact (who called, or the Kontaktperson, with the number), address, photos | both |
 
 Notes, Verlauf, Atemschutz and Trupps, material and priority never travel. Of an
-Einsatz that nobody used there, KP Front says only when the first vehicle arrived, so that KP Rück works as without it.
+Einsatz that nobody used there, KP Front says only its address and when the first vehicle arrived, so that KP Rück works
+as without it.
 
 - **KP Front writes the Rapport** of a connected Einsatz it is used for. KP Rück asks for no second
   one and keeps the card in its list «Rapporte», marked «in KP Front offen», until it is complete. After 15 minutes
@@ -46,6 +48,53 @@ Einsatz that nobody used there, KP Front says only when the first vehicle arrive
   card shows the name only. «Verbindung lösen» brings back the one from before.
 - **The end is a question.** KP Front never moves a card: KP Rück shows «Hier auch abschliessen» and «Noch offen
   lassen». Both count for the end that was asked about only. While the Einsatz runs in KP Front, a closed card says so and stays closed.
+
+## What both apps may write
+
+Contact and address have one value in each app, and both may change it. Each change gets an id, and a value travels with the ids of
+all changes its author knew (`Mark`). Both apps compare the two sets with the same rule (`judge`), and come to the matching answer:
+
+| What happened | What counts |
+|---|---|
+| Both values are the same | nothing to do: each app then knows the changes of both |
+| One knows every change of the other | the later one: it was set with knowledge of the one it replaces |
+| Each knows a change that the other does not | a question in both apps, with both values. Nothing changes before a tap |
+| Somebody kept the own value | each app keeps its own, and both show the other one with «Übernehmen». It holds against exactly that value: after the next change here or there the rule above counts again |
+| One app never had a value | the other one's |
+| An app was restored from a backup | the later value, which the other app still has. Typed since, in the restored app: a question |
+
+So a repeated or late message is never taken for a decision, and typing over an open question does not answer it. Two answers at the
+same moment that take each other's value are a question again, never a silent difference.
+
+- **Empty is a value.** A contact that was cleared, or set to «Entfällt», is cleared in the other app too. Cleared here and changed
+  there is a question. An Einsatz without an address has none to compare: the other app's is offered.
+- **The first answer counts.** It names what was on the screen, with the position of an address. A second person who answers the same
+  question, or an older one, gets the current state instead. In KP Front the answer and
+  the change of the Rapport are one request.
+- **An address is its text and its position, and always a question,** also when only one app changed it. A pin that moved more than
+  15 m with the same text is one too. An open question shows the newest position. A postcode with its place more is not another address; any
+  other word more is one («Eingang West»). A
+  position that was only looked up from the text is never a difference (`rough`).
+- **A contact enters the Rapport in KP Front only with a tap.** Before that only a session that writes the record can
+  read it: a viewer and a link never get the number. KP Rück writes it to the card by itself when it counts.
+- **Each value shows the time it was set,** not the time of the last contact, and no time when nobody knows it: typed before the
+  two were connected, or on a tablet without a connection. After 100 seconds of silence a question is pale too.
+
+**People** are matched by an id both apps have (from Divera), never by name: a name alone assigns and removes nobody, a guest stays a
+guest, and two people with one name stay two. Assigned in KP Rück is not present in KP Front: the names stand above the Anwesenheit
+until somebody taps «da». A guest recorded there keeps the id of the person in KP Rück, so a second one of the same name stays on the
+list. Present in KP Front and free in the same Ereignis of KP Rück, a person joins the crew of the card once per
+stay. A new stay begins with an arrival after a gap: a corrected time or a «Weiterer Block» is the same one. Somebody taken off the card stays off until a person puts them back, or they arrive again. The link
+ends only a crew row that it wrote and nobody touched: picked as leader, moved or edited, it belongs to the desk. Somebody who stands on
+another card there is a question on this card, and nobody is moved without the tap. «Bei … lassen» holds for this stay, and an answer names the stay it was shown for: an older one changes nothing. Somebody recorded in KP Front stays recorded.
+
+**Vehicles** are named above the Anwesenheit. They do not fill the Rapport.
+
+**Photos** stand in the other app once each, with the time they were taken or added, also after it was corrected. KP Rück does not write that down, so its photos show no time. An app names only its own, so none comes back. The server of
+KP Front names the photos of the Verlauf and the Beilagen itself, so no device with an old list can take one away; KP Rück names those of sent
+Rekos and of its Rapport. The receiver reads each one at `GET …/api/alarms/link/{incident}/photos/{photo}`, with the same secret, in
+a job of its own: a slow photo holds up no state. One that is deleted at its source disappears, unless somebody put it into the
+Verlauf of KP Front.
 
 ## Which Einsatz belongs to which card
 
@@ -63,7 +112,7 @@ Only KP Front asks: every real Einsatz that runs there, or that ended within 24 
 - **Two Einsätze of KP Front on one card** (after «Zusammenführen»): the card's own connection goes on and the
   card asks which one counts.
 - **«Verbindung lösen»** is in both apps, and «Wieder verbinden» too. It takes away what came from the other
-  app and keeps what somebody typed or confirmed. The Einsatzleiter of the card is the one from before again.
+  app and keeps what somebody typed, accepted or answered. What was kept is still decided after «Wieder verbinden». The Einsatzleiter of the card is the one from before again.
 - **Deleted on one side, or an Übung after all,** ends the link on the other side in the same way. A real Einsatz again, it asks again.
 
 ## How it stays correct

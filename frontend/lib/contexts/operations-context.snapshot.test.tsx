@@ -156,6 +156,8 @@ const FULL: ApiIncident = {
   possible_duplicate_of_id: null,
   new_address: "Oberwil (BL), Teststrasse 82",
   new_address_display: "Teststrasse 82",
+  new_address_pin: false,
+  new_address_rev: null,
 }
 
 /** The shape an older backend (or a bare row) sends: every optional absent. */
@@ -405,7 +407,7 @@ describe("OperationsProvider — the board snapshot (golden)", () => {
       kpFrontLink: null,
       kpFrontQuestion: null,
       possibleDuplicateOf: null,
-      newAddress: { address: "Oberwil (BL), Teststrasse 82", label: "Teststrasse 82" },
+      newAddress: { address: "Oberwil (BL), Teststrasse 82", label: "Teststrasse 82", pin: false, rev: null },
       fieldRequests: [],
       hasSchadenplatzRapport: true,
       hasSchadenplatzRapportDraft: false,

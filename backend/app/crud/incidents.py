@@ -962,6 +962,7 @@ async def update_incident(
     if (
         offer
         and offer["answer"] is None
+        and not offer.get("pin")
         and "location_address" in update_data
         and same_place(incident.location_address, offer["address"], await read(db, HOME_CITY))
     ):

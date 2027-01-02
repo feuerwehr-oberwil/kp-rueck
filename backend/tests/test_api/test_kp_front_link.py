@@ -1,5 +1,5 @@
 """The live link to KP Front (services/kp_front_link.py): POST /api/alarms/link, the taps on the
-card, and the sender. KP Front is a stub at the module's `_client` seam.
+card, and the sender. KP Front is a stub at the module's `client` seam.
 """
 
 import asyncio
@@ -30,6 +30,7 @@ from app.models import (
     IncidentAssignment,
     KpFrontLink,
     Personnel,
+    PersonnelExternalIdentity,
     StatusTransition,
     User,
 )
@@ -80,7 +81,7 @@ def front(monkeypatch: pytest.MonkeyPatch) -> StubFront:
     monkeypatch.setattr(settings, "kp_front_alarm_secret", "f" * 40)
     monkeypatch.setattr(settings, "alarm_webhook_secret", ALARM_SECRET)
     monkeypatch.setattr(settings, "demo_mode", False)
-    monkeypatch.setattr(kp_front_link, "_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(stub)))
+    monkeypatch.setattr(kp_front_link, "client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(stub)))
     return stub
 
 
@@ -110,6 +111,21 @@ def taken_back(steps: list[str]) -> list[str]:
 
 def state(**parts: Any) -> dict[str, Any]:
     return {"report": {"summary": "Löschangriff über die Fassade.", "open": 2}, **parts}
+
+
+def someone(name: str, **more: Any) -> dict[str, Any]:
+    """A person as KP Front names them, by the id both apps have (`roster`)."""
+    return {"name": name, "ids": [f"divera:{name}"], **more}
+
+
+async def roster(db: AsyncSession, *names: str) -> list[Personnel]:
+    """People of the roster here that `someone` means."""
+    people = [Personnel(id=uuid4(), name=name, status="available") for name in names]
+    db.add_all(people)
+    await db.flush()
+    db.add_all(PersonnelExternalIdentity(personnel_id=p.id, provider="divera", external_id=p.name) for p in people)
+    await db.commit()
+    return people
 
 
 async def say(client: AsyncClient, body: dict[str, Any], *, secret: str = SECRET) -> Answer:
@@ -273,12 +289,7 @@ async def test_two_einsaetze_of_kp_front_on_one_card_ask_which_one_counts(
 async def test_the_einsatzleiter_of_the_scene_leads_here_until_the_link_is_released(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront
 ):
-    here, there = (
-        Personnel(id=uuid4(), name="Muster Anna", status="available"),
-        Personnel(id=uuid4(), name="Beispiel Beat", status="available"),
-    )
-    db_session.add_all([here, there])
-    await db_session.flush()
+    here, _there = await roster(db_session, "Muster Anna", "Beispiel Beat")
     db_session.add(
         IncidentAssignment(
             incident_id=card.id,
@@ -291,13 +302,13 @@ async def test_the_einsatzleiter_of_the_scene_leads_here_until_the_link_is_relea
     card.leader_personnel_id = here.id
     await db_session.commit()
 
-    await say(editor_client, envelope(state=state(leader={"name": "Beat Beispiel"})))
+    await say(editor_client, envelope(state=state(leader=someone("Beispiel Beat"))))
     assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
     await say(editor_client, envelope(version=2, state=state(leader={"name": "Nachbar Nina"})))
     seen = await shown(editor_client, card)
     # Nobody of the roster: the name shows in the block only.
     assert (seen["leader_name"], seen["kp_front_link"]["leader_name"]) == ("Muster Anna", "Nachbar Nina")
-    await say(editor_client, envelope(version=3, state=state(leader={"name": "Beispiel Beat"})))
+    await say(editor_client, envelope(version=3, state=state(leader=someone("Beispiel Beat"))))
     await tap(editor_client, card, "release")
     seen = await shown(editor_client, card)
     assert (seen["leader_name"], seen["kp_front_link"]["status"]) == ("Muster Anna", "released")
@@ -429,21 +440,14 @@ async def test_no_second_rapport_is_owed_while_kp_front_writes_it(
     assert await missing() == []
 
 
-async def _people(db: AsyncSession, *names: str) -> list[Personnel]:
-    people = [Personnel(id=uuid4(), name=name, status="available") for name in names]
-    db.add_all(people)
-    await db.commit()
-    return people
-
-
 async def test_a_leader_picked_here_between_two_from_kp_front_comes_back(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
-    _anna, beat, _carla = await _people(db_session, "Muster Anna", "Beispiel Beat", "Probe Carla")
-    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    _anna, beat, _carla = await roster(db_session, "Muster Anna", "Beispiel Beat", "Probe Carla")
+    await say(editor_client, envelope(state=state(leader=someone("Muster Anna"))))
     card.leader_personnel_id, card.leader_manual = beat.id, True
     await db_session.commit()
-    await say(editor_client, envelope(version=2, state=state(leader={"name": "Probe Carla"})))
+    await say(editor_client, envelope(version=2, state=state(leader=someone("Probe Carla"))))
     assert (await shown(editor_client, card))["leader_name"] == "Probe Carla"
     await tap(editor_client, card, "release")
     assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
@@ -453,15 +457,15 @@ async def test_a_leader_picked_here_between_two_from_kp_front_comes_back(
 async def test_the_einsatz_left_on_the_card_brings_its_leader_when_it_is_heard_again(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, version: int
 ):
-    await _people(db_session, "Muster Anna", "Beispiel Beat")
+    await roster(db_session, "Muster Anna", "Beispiel Beat")
     other, alarms = uuid4(), [{"source": "kp-rueck", "id": str(card.id)}]
-    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
-    second = envelope(other, version=1, alarms=alarms, state=state(leader={"name": "Beispiel Beat"}))
+    await say(editor_client, envelope(state=state(leader=someone("Muster Anna"))))
+    second = envelope(other, version=1, alarms=alarms, state=state(leader=someone("Beispiel Beat")))
     await say(editor_client, second)
     question = await shown(editor_client, card)
     assert question["kp_front_link"]["address"] == question["kp_front_question"]["address"] == "Hauptstrasse 123, Basel"
     await tap(editor_client, card, "release")
-    await say(editor_client, envelope(other, version=version, state=state(leader={"name": "Beispiel Beat"})))
+    await say(editor_client, envelope(other, version=version, state=state(leader=someone("Beispiel Beat"))))
     assert (await shown(editor_client, card))["leader_name"] == "Beispiel Beat"
 
 
@@ -592,13 +596,13 @@ async def test_separated_again_each_card_has_the_leader_of_its_own_einsatz(
     front: StubFront,
     choose: bool,
 ):
-    *_, carla = await _people(db_session, "Muster Anna", "Beispiel Beat", "Probe Carla")
+    *_, carla = await roster(db_session, "Muster Anna", "Beispiel Beat", "Probe Carla")
     other = uuid4()
     target = await _card(db_session, card, test_user, source=live_link.FRONT, source_ref=str(other))
     target.leader_personnel_id, target.leader_manual = carla.id, True
     await db_session.commit()
-    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
-    await say(editor_client, envelope(other, state=state(leader={"name": "Beispiel Beat"})))
+    await say(editor_client, envelope(state=state(leader=someone("Muster Anna"))))
+    await say(editor_client, envelope(other, state=state(leader=someone("Beispiel Beat"))))
 
     async def leaders(of: Incident) -> tuple[str | None, str | None]:
         seen = await shown(editor_client, of)
@@ -636,8 +640,8 @@ async def test_one_question_per_card_and_an_answer_to_an_old_one_connects_nothin
 async def test_a_deleted_card_ends_the_link_and_wins_no_match(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront
 ):
-    await _people(db_session, "Muster Anna")
-    linked = await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    await roster(db_session, "Muster Anna")
+    linked = await say(editor_client, envelope(state=state(leader=someone("Muster Anna"))))
     assert (await editor_client.delete(f"/api/incidents/{card.id}")).status_code == 204
     peer = str(linked.incident)
     assert (await say(editor_client, envelope(version=2, peer=peer, state=state()))).status == "unknown"
@@ -666,8 +670,8 @@ async def test_an_archived_ereignis_keeps_its_link_and_gets_no_new_one(
 async def test_a_withdrawn_einsatz_leaves_the_card_and_comes_back_only_by_a_later_word(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
-    await _people(db_session, "Muster Anna")
-    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    await roster(db_session, "Muster Anna")
+    await say(editor_client, envelope(state=state(leader=someone("Muster Anna"))))
     gone = await say(editor_client, envelope(steps=["w1"]))
     assert (gone.status, gone.steps) == ("apart", ["w1"])
     seen = await shown(editor_client, card)
@@ -755,7 +759,7 @@ async def test_a_card_from_an_exercise_alarm_stays_one_in_a_real_ereignis(
 async def test_a_merge_with_an_exercise_card_ends_the_link_before_it_writes_anything(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront, into: str
 ):
-    await _people(db_session, "Muster Anna")
+    await roster(db_session, "Muster Anna")
     played = await _card(db_session, card, test_user)
     db_session.add(DiveraEmergency(source="training", title="Brand", is_training=True, created_incident_id=played.id))
     await db_session.commit()
@@ -782,7 +786,7 @@ async def test_a_merge_with_an_exercise_card_takes_the_open_question_off_it(
 async def test_an_ereignis_that_becomes_an_exercise_ends_its_links_and_questions(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront
 ):
-    await _people(db_session, "Muster Anna")
+    await roster(db_session, "Muster Anna")
     asked = await _card(db_session, card, test_user, location_address="Hauptstrasse 9, Basel")
     await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
     place = {**envelope()["place"], "address": asked.location_address}

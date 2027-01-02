@@ -809,6 +809,145 @@
         ]
       }
     },
+    "/api/alarms/link/{incident_id}/photos/{photo_id}": {
+      "get": {
+        "tags": [
+          "alarms"
+        ],
+        "summary": "Read Link Photo",
+        "description": "One photo a connected card names in its state, for KP Front. Any other one is a 404.",
+        "operationId": "read_link_photo_api_alarms_link__incident_id__photos__photo_id__get",
+        "security": [
+          {
+            "AlarmSecretHeader": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Incident Id"
+            }
+          },
+          {
+            "name": "photo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Photo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "The part or parts of the photo that `Range` asked for.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "multipart/byteranges": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "An id is not valid. Or `Range` cannot be read.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The link's secret is missing or wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The link is off, or the card does not name this photo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "416": {
+            "description": "The photo has no such part.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A value is not valid: the list of faults, or one sentence for a value that cannot be stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HTTPValidationError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this address.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RateLimited"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -31167,6 +31306,51 @@
         "title": "AddStopsRequest",
         "description": "Attach existing incidents to an Auftrag as stops (appended to the end).\n\n``via_vehicle_id``: the vehicle that drives this Auftrag and was put on these lone\nEinsätze («In Auftrag aufnehmen», #23). Makes the add conditional – 409 unless every\nEinsatz is still live, open and in no Auftrag and the vehicle still on this one.\n\n``only_unassigned``: the undo of a released stop – 409 when a stop is gone or another\nAuftrag took it meanwhile, instead of pulling it out of that Auftrag."
       },
+      "Address": {
+        "properties": {
+          "address": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Address"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lng": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lng"
+          },
+          "rough": {
+            "type": "boolean",
+            "title": "Rough",
+            "default": false
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
+          }
+        },
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "Address",
+        "description": "The text and the position. \"\" without a position: there is none."
+      },
       "AddressSuggestion": {
         "properties": {
           "id": {
@@ -33190,6 +33374,33 @@
           "consent"
         ],
         "title": "ConsentUpdate"
+      },
+      "Contact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Name",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Phone",
+            "default": ""
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "default": false
+          },
+          "mark": {
+            "$ref": "#/components/schemas/Mark"
+          }
+        },
+        "type": "object",
+        "title": "Contact",
+        "description": "Who called or is the Kontaktperson, and the number: one value, never two."
       },
       "CostSnapshotEntry": {
         "properties": {
@@ -38288,6 +38499,150 @@
         "title": "FireHubWebhook",
         "description": "A FireHub Einsatzstart/Einsatzende webhook payload (``POST /api/firehub/webhook``)."
       },
+      "FrontContact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone",
+            "default": ""
+          },
+          "none": {
+            "type": "boolean",
+            "title": "None",
+            "default": false
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "ask": {
+            "type": "boolean",
+            "title": "Ask",
+            "default": true
+          },
+          "rev": {
+            "type": "string",
+            "title": "Rev"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rev"
+        ],
+        "title": "FrontContact",
+        "description": "KP Front's contact, while the card has another one. Empty: it was deleted there."
+      },
+      "FrontElsewhere": {
+        "properties": {
+          "personnel_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Personnel Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "holder_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Holder Id"
+          },
+          "holder": {
+            "type": "string",
+            "title": "Holder"
+          },
+          "stay": {
+            "type": "integer",
+            "title": "Stay"
+          }
+        },
+        "type": "object",
+        "required": [
+          "personnel_id",
+          "name",
+          "holder_id",
+          "holder",
+          "stay"
+        ],
+        "title": "FrontElsewhere",
+        "description": "Somebody who is present in KP Front and assigned somewhere else here."
+      },
+      "FrontPerson": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "leads": {
+            "type": "boolean",
+            "title": "Leads",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "FrontPerson"
+      },
+      "FrontPhoto": {
+        "properties": {
+          "incident_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Incident Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "incident_id",
+          "filename"
+        ],
+        "title": "FrontPhoto",
+        "description": "A photo from KP Front, read like any other at `/api/photos/{incident_id}/{filename}`."
+      },
       "GaugeOut": {
         "properties": {
           "station_id": {
@@ -39966,6 +40321,22 @@
             ],
             "title": "New Address Display"
           },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
+          },
+          "new_address_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Address Rev"
+          },
           "from_real_alarm": {
             "type": "boolean",
             "title": "From Real Alarm",
@@ -41050,6 +41421,22 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
+          },
+          "new_address_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Address Rev"
           },
           "kept_elsewhere": {
             "items": {
@@ -42174,6 +42561,92 @@
             "type": "boolean",
             "title": "Open There",
             "default": false
+          },
+          "present": {
+            "items": {
+              "$ref": "#/components/schemas/FrontPerson"
+            },
+            "type": "array",
+            "title": "Present"
+          },
+          "elsewhere": {
+            "items": {
+              "$ref": "#/components/schemas/FrontElsewhere"
+            },
+            "type": "array",
+            "title": "Elsewhere"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/FrontPhoto"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "contact_from_front": {
+            "type": "boolean",
+            "title": "Contact From Front",
+            "default": false
+          },
+          "contact_from_front_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact From Front At"
+          },
+          "contact_none": {
+            "type": "boolean",
+            "title": "Contact None",
+            "default": false
+          },
+          "contact_question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FrontContact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "address_differs": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Differs"
+          },
+          "address_rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address Rev"
+          },
+          "pin_differs_m": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin Differs M"
           }
         },
         "type": "object",
@@ -42307,7 +42780,10 @@
               "reconnect",
               "keep_open",
               "close",
-              "own_rapport"
+              "own_rapport",
+              "contact",
+              "address",
+              "person"
             ],
             "title": "Action"
           },
@@ -42322,6 +42798,57 @@
               }
             ],
             "title": "Closed At"
+          },
+          "take": {
+            "type": "boolean",
+            "title": "Take",
+            "default": false
+          },
+          "rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rev"
+          },
+          "personnel_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personnel Id"
+          },
+          "holder_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Id"
+          },
+          "stay": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stay"
           }
         },
         "type": "object",
@@ -42570,6 +43097,46 @@
           "layers"
         ],
         "title": "MapLayersOut"
+      },
+      "Mark": {
+        "properties": {
+          "edits": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Edits"
+          },
+          "kept": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept"
+          },
+          "when": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "When"
+          }
+        },
+        "type": "object",
+        "title": "Mark",
+        "description": "Which edits of something both may write a value knows, in either app. Ids and no counters: an app\nthat was restored from a backup, and typed in since, does not seem to know what it lost."
       },
       "Material": {
         "properties": {
@@ -43314,6 +43881,17 @@
             "type": "string",
             "title": "Address"
           },
+          "rev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rev"
+          },
           "take": {
             "type": "boolean",
             "title": "Take"
@@ -43325,7 +43903,7 @@
           "take"
         ],
         "title": "NewAddressAnswer",
-        "description": "«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board\nshowed: an answer to another one is refused (409 `new_address_changed`)."
+        "description": "«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board\nshowed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`)."
       },
       "NotPresent": {
         "properties": {
@@ -44053,6 +44631,30 @@
             "type": "array",
             "maxItems": 20,
             "title": "Ids"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "stay": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Stay",
+            "default": 1
+          },
+          "ref": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Ref",
+            "default": ""
           }
         },
         "type": "object",
@@ -44060,7 +44662,7 @@
           "name"
         ],
         "title": "Person",
-        "description": "A person, by the ids external systems gave them («divera:123») and by name."
+        "description": "A person, by the ids external systems gave them («divera:123»), and the name to show."
       },
       "Personnel": {
         "properties": {
@@ -44698,6 +45300,33 @@
         "type": "object",
         "title": "PersonnelUpdate",
         "description": "Schema for updating personnel: same field rules as create, every field optional.\n\n`kennung`, `role` and `tags` may be cleared with null; the other columns cannot be empty."
+      },
+      "Photo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Photo",
+        "description": "A photo taken in the sender's app, by the sender's id. Never one it got from the receiver."
       },
       "Place": {
         "properties": {
@@ -49361,6 +49990,70 @@
                 "type": "null"
               }
             ]
+          },
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Address"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contact": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Contact"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Person"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "vehicles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicles"
+          },
+          "photos": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Photo"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photos"
           }
         },
         "type": "object",
@@ -51206,6 +51899,11 @@
               }
             ],
             "title": "New Address Display"
+          },
+          "new_address_pin": {
+            "type": "boolean",
+            "title": "New Address Pin",
+            "default": false
           },
           "location_lat": {
             "anyOf": [

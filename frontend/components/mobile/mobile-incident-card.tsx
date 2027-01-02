@@ -379,6 +379,7 @@ export const MobileIncidentCard = memo(MobileIncidentCardBase, (prevProps, nextP
     prev.pickupRequestedAt?.getTime() === next.pickupRequestedAt?.getTime() &&
     prev.possibleDuplicateOf === next.possibleDuplicateOf &&
     prev.newAddress?.address === next.newAddress?.address &&
+    prev.newAddress?.pin === next.newAddress?.pin &&
     linkMark(prev) === linkMark(next)
   )
 })

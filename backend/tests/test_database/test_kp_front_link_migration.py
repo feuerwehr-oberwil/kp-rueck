@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import Incident, IncidentAssignment, KpFrontLink, Personnel, User
 from app.services.kp_front_link_view import Answers, SetLeader
 
-MIGRATION = runpy.run_path(str(Path(__file__).resolve().parents[2] / "alembic/versions/d8b3f6a1c9e2_kp_front_links.py"))
+VERSIONS = Path(__file__).resolve().parents[2] / "alembic/versions"
+MIGRATION = runpy.run_path(str(VERSIONS / "d8b3f6a1c9e2_kp_front_links.py"))
+PHOTOS = runpy.run_path(str(VERSIONS / "e5a9c3d7b1f4_kp_front_photos.py"))
 
 
 async def test_the_downgrade_gives_back_the_leader_unless_somebody_picked_another_one(
@@ -41,6 +43,7 @@ async def test_the_downgrade_gives_back_the_leader_unless_somebody_picked_anothe
 
     def downgrade(connection):
         with Operations.context(MigrationContext.configure(connection)):
+            PHOTOS["downgrade"]()  # its table names this one
             MIGRATION["downgrade"]()
 
     await (await db_session.connection()).run_sync(downgrade)

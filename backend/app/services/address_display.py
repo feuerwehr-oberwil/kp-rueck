@@ -75,7 +75,7 @@ _NUMBER_LETTER_RE = re.compile(r"(\d)\s+([a-z])$")
 # as two only when what stands before the postcode is a street with its house number – or a
 # street the provider marked as having none («Hauptstrasse # 4104 Oberwil BL») – so free
 # text that merely contains a four-digit number («Halle 4000 Stück») stays one component.
-_UNSEPARATED_RE = re.compile(r"^(.+?)(\s+#)?\s+(\d{4}\s+[^\d,]+)$")
+_UNSEPARATED_RE = re.compile(r"^(.+?)( #)? (\d{4} [^\d,]+)$")
 
 
 class _CityPart(NamedTuple):
@@ -159,9 +159,10 @@ def is_home_city(locality: str, home_city: str) -> bool:
 
 def _components(full_address: str) -> list[str]:
     """The address split at its commas, an unseparated swisstopo hit (`_UNSEPARATED_RE`)
-    at its postcode as well."""
+    at its postcode as well. Runs of spaces become one: the patterns take single spaces, so a long
+    run cannot make them slow."""
     parts: list[str] = []
-    for part in (p.strip() for p in full_address.split(",")):
+    for part in (" ".join(p.split()) for p in full_address.split(",")):
         unseparated = _UNSEPARATED_RE.match(part)
         if unseparated and (unseparated.group(2) or _STREET_WITH_NUMBER_RE.match(unseparated.group(1))):
             parts.extend((unseparated.group(1), unseparated.group(3).strip()))
