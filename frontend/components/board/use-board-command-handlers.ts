@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
+import { mapHrefKeepingView } from "@/lib/map-memory"
 import { useRouter } from "next/navigation"
 import { useOperations } from "@/lib/contexts/operations-context"
 import { usePersonnel } from "@/lib/contexts/personnel-context"
@@ -72,9 +73,14 @@ export function useBoardCommandHandlers({
   const { toggleSidebar: toggleNotificationSidebar } = useNotifications()
   const { registerHandlers, clearHandlers } = useCommandPalette()
   const router = useRouter()
-  const gPrefix = useGPrefixNavigation(router, '/')
-  const vehicleTypes = useVehicleShortcuts()
   const { selectedOperationId, hoveredOperationId, detailModalOpen, openIncidentDetail, scrollToCard, moveSelection } = selection
+  // `G M` is the header link «Karte»: the selected Einsatz goes along, the map keeps its view.
+  const chordRouter = useMemo(
+    () => ({ push: (href: string) => router.push(href === '/map' ? mapHrefKeepingView(selectedOperationId) : href) }),
+    [router, selectedOperationId],
+  )
+  const gPrefix = useGPrefixNavigation(chordRouter, '/')
+  const vehicleTypes = useVehicleShortcuts()
   const { setShowLeftSidebar, setShowRightSidebar, setSidePanelMode } = layout
   const { activeFooterSheet, setActiveFooterSheet, setAuftraegeFocusGroupId, writeJournal } = sheets
   const { moveOperationRight, moveOperationLeft, toggleVehicleAssignment, setOperationPriority, toggleZuFuss, handleRequestDelete } = cardActions
