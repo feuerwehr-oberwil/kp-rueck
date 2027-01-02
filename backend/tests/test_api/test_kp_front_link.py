@@ -689,9 +689,13 @@ async def test_a_message_for_another_card_decides_nothing_and_an_old_state_chang
     editor_client: AsyncClient, card: Incident, front: StubFront
 ):
     await say(editor_client, envelope(version=2, state=state()))
-    assert (await say(editor_client, envelope(turn=5, released=True, peer=str(uuid4())))).status == "unknown"
+    tap_there = await tap(editor_client, card, "release")
+    assert tap_there.status_code == 200 and (await tap(editor_client, card, "reconnect")).status_code == 200
+    await say(editor_client, envelope(version=2, turn=2, state=state()))
+    refused = await say(editor_client, envelope(turn=5, released=True, peer=str(uuid4())))
+    assert refused == Answer(status="unknown"), "a refused identity says nothing of this card's decision"
     old = {**envelope()["place"], "title": "Alter Titel"}
-    await say(editor_client, envelope(version=1, state=state(), place=old))
+    await say(editor_client, envelope(version=1, turn=2, state=state(), place=old))
     link = (await shown(editor_client, card))["kp_front_link"]
     assert (link["status"], link["title"]) == ("linked", "Brand")
 
@@ -720,7 +724,62 @@ async def test_a_card_from_an_exercise_alarm_stays_one_in_a_real_ereignis(
     assert (await say(editor_client, envelope(uuid4()))).status == "unknown"
 
 
-@pytest.mark.parametrize("change", ["archived", "exercise"])
+@pytest.mark.parametrize("into", ["exercise", "real"])
+async def test_a_merge_with_an_exercise_card_ends_the_link_before_it_writes_anything(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront, into: str
+):
+    await _people(db_session, "Muster Anna")
+    played = await _card(db_session, card, test_user)
+    db_session.add(DiveraEmergency(source="training", title="Brand", is_training=True, created_incident_id=played.id))
+    await db_session.commit()
+    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    report, target = (card, played) if into == "exercise" else (played, card)
+    merged = await editor_client.post(f"/api/incidents/{report.id}/merge", json={"target_id": str(target.id)})
+    assert merged.status_code == 200, merged.text
+    seen = await shown(editor_client, target)
+    assert (seen["leader_name"], seen["kp_front_link"]) == (None, None)
+    assert (await say(editor_client, envelope(version=2, state=state()))).status == "unknown"
+
+
+async def test_a_merge_with_an_exercise_card_takes_the_open_question_off_it(
+    editor_client: AsyncClient, db_session: AsyncSession, test_incident: Incident, test_user: User, front: StubFront
+):
+    played = await _card(db_session, test_incident, test_user)
+    db_session.add(DiveraEmergency(source="training", title="Brand", is_training=True, created_incident_id=played.id))
+    await db_session.commit()
+    assert (await say(editor_client, envelope())).status == "waiting"
+    await editor_client.post(f"/api/incidents/{played.id}/merge", json={"target_id": str(test_incident.id)})
+    assert (await shown(editor_client, test_incident))["kp_front_question"] is None
+
+
+async def test_an_ereignis_that_becomes_an_exercise_ends_its_links_and_questions(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, test_user: User, front: StubFront
+):
+    await _people(db_session, "Muster Anna")
+    asked = await _card(db_session, card, test_user, location_address="Hauptstrasse 9, Basel")
+    await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
+    place = {**envelope()["place"], "address": asked.location_address}
+    assert (await say(editor_client, envelope(uuid4(), place=place))).status == "waiting"
+    changed = await editor_client.put(f"/api/events/{card.event_id}", json={"training_flag": True})
+    assert changed.status_code == 200, changed.text
+    seen = await shown(editor_client, card)
+    assert (seen["leader_name"], seen["kp_front_link"]) == (None, None)
+    assert (await shown(editor_client, asked))["kp_front_question"] is None
+
+
+async def test_an_answer_of_another_einsatz_decides_nothing(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    front.answer = {"status": "apart", "incident": str(uuid4()), "turn": 5, "released": True}
+    await tick(db_session)
+    assert (await shown(editor_client, card))["kp_front_link"]["status"] == "linked"
+    front.answer["incident"] = str(FRONT)
+    await tick(db_session, datetime.now(UTC) + timedelta(minutes=2))
+    assert (await shown(editor_client, card))["kp_front_link"]["status"] == "released"
+
+
+@pytest.mark.parametrize("change", ["archived", "exercise", "complete", "moved"])
 async def test_connecting_checks_the_card_again(
     editor_client: AsyncClient,
     db_session: AsyncSession,
@@ -732,8 +791,12 @@ async def test_connecting_checks_the_card_again(
     assert (await say(editor_client, envelope())).status == "waiting"
     if change == "archived":
         test_event.archived_at = NOW
-    else:
+    elif change == "exercise":
         test_event.training_flag = True
+    elif change == "complete":
+        test_incident.status = "complete"
+    else:
+        test_incident.location_address = "Hauptstrasse 9, Basel"
     await db_session.commit()
     late = await tap(editor_client, test_incident, "connect")
     assert (late.status_code, late.json()["code"]) == (409, "kp_front_link_changed")
