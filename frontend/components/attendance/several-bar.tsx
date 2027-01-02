@@ -56,9 +56,9 @@ export function SeveralBar({
   const days = daysBetween(eventStart ? new Date(eventStart) : today, today)
   // The people as shown when the field that is open now was opened.
   const [opened, setOpened] = useState(people)
-  // The plan of the time on show: «OK» takes exactly what the line above it said, also when the
-  // clock moved on since.
-  const onShow = useRef<ReturnType<typeof timeForSeveral<Person>> | null>(null)
+  // The plan of the time on show, per field: «OK» takes exactly what the line above it said,
+  // also when the clock moved on since.
+  const onShow = useRef<Record<End, ReturnType<typeof timeForSeveral<Person>> | null>>({ checked_in_at: null, checked_out_at: null })
   const names = (list: readonly Person[]) => list.map((person) => person.name.trim() || tCommon('unknownResource')).join(', ')
 
   const why = (out: LeftOut<Person>): string => {
@@ -70,9 +70,10 @@ export function SeveralBar({
   const field = (end: End, label: string, action: string) => {
     // «Von» opens on the Ereignisbeginn; its minute, confirmed, is that instant with its seconds.
     const preview = (at: Date | null): ReactNode => {
-      onShow.current = at && timeForSeveral(opened, end, pickedIso(at, end === 'checked_in_at' ? eventStart : null), Date.now(), eventEnd)
-      if (!at || !onShow.current) return null
-      const { take, leftOut } = onShow.current
+      onShow.current[end] = at && timeForSeveral(opened, end, pickedIso(at, end === 'checked_in_at' ? eventStart : null), Date.now(), eventEnd)
+      const plan = onShow.current[end]
+      if (!at || !plan) return null
+      const { take, leftOut } = plan
       // One line per reason, the people it holds side by side.
       const reasons = new Map<string, Person[]>()
       for (const out of leftOut) reasons.set(why(out), [...(reasons.get(why(out)) ?? []), out.person])
@@ -104,9 +105,9 @@ export function SeveralBar({
         opensOn={end === 'checked_in_at' ? eventStart : null}
         days={days}
         onOpen={() => setOpened(people)}
-        note={() => (onShow.current?.take.length ? null : t('several.nobody'))}
+        note={() => (onShow.current[end]?.take.length ? null : t('several.nobody'))}
         preview={preview}
-        onCommit={() => onSet(onShow.current?.take ?? [])}
+        onCommit={() => onSet(onShow.current[end]?.take ?? [])}
         trigger={
           <Button type="button" variant="secondary" className="h-9 shrink-0 max-md:h-11" disabled={busy || people.length === 0}>
             {action}
