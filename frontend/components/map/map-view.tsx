@@ -546,13 +546,17 @@ export default function MapView({
     const root = rootRef.current
     return root ? chromeFitPadding(base, boxInside(root, root), chrome(root)) : pad(base)
   }, [chrome])
-  // What really hides a pin: the single boxes of the chip row, not the strip they stand in.
+  const [layersOpen, setLayersOpen] = useState(false)
+  // What really hides a pin: the single boxes of the chip row, not the strip they stand in, and the
+  // open «Ebenen» list, which hangs outside `root`. Another function when it opens or closes: the
+  // count starts again.
   const covers = useCallback(() => {
     const root = rootRef.current
     if (!root) return []
     const boxes = [...(topRowRef.current?.children ?? []), ...root.querySelectorAll("[data-map-legend-panel], [data-map-chrome]")]
+    if (layersOpen) boxes.push(...document.querySelectorAll("[data-map-layers-panel]"))
     return boxes.map((element) => boxInside(root, element))
-  }, [])
+  }, [layersOpen])
   // The listener first: it has to hear the fit's own `moveend`.
   const openingViewSettled = useRef(!!rememberedCamera)
   useRememberCamera(map, cameraKey, openingViewSettled)
@@ -639,7 +643,6 @@ export default function MapView({
   const missingListOpen = missingOpen && incidentsWithoutLocation.length > 0
 
   const zoomedIn = useZoomedIn(tools ? map : null, STREET_ZOOM)
-  const [layersOpen, setLayersOpen] = useState(false)
   const layerPanel = tools && (
     <LayerPanel
       layers={tools.layers}

@@ -74,7 +74,7 @@ The demo never reads KP Front.
 The backend copies KP Front's own slices of the swisstopo map (KP Front: `/admin` → Karten,
 about 20 MB per municipality) at the start and every 6 hours. When the browser cannot reach
 swisstopo, or the map mode is «Nur Offline», the Lagekarte reads that copy from this server – also
-on Railway, as long as the backend itself is reachable. The copy covers the
+on Railway, as long as the backend itself is reachable, and whatever the «Kartenstil» is. The copy covers the
 municipality and 350 m around it. For a view that reaches further, and without a copy, the offline
 tiles of the tile server take over where they cover it ([`OFFLINE_MAPS.md`](OFFLINE_MAPS.md)). Where
 neither does, the map says that its ground is missing.

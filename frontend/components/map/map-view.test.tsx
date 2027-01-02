@@ -2,7 +2,8 @@
 
 import { useEffect } from "react"
 import type { Map as MlMap } from "maplibre-gl"
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import type { MapLayers } from "@/lib/hooks/use-map-layers"
 import type { MapIncident } from "@/lib/map-incident"
@@ -45,7 +46,7 @@ const show = (floating?: { top: string }) =>
 let over: string
 beforeEach(() => {
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-    const holds = this.matches("[class~=z-map-control]") && this.querySelector(over) !== null
+    const holds = this.matches(over) || (this.matches("[class~=z-map-control]") && this.querySelector(over) !== null)
     return holds ? new DOMRect(PIN.x - 20, PIN.y - 20, 40, 40) : new DOMRect(0, 0, 0, 0)
   })
 })
@@ -59,6 +60,16 @@ it.each([
   over = button
   show(floating)
   expect(await screen.findByTestId("outside-chip")).toHaveTextContent("1 Einsatz ausserhalb")
+})
+
+it("counts a pin under the open «Ebenen» list, and no more once it is closed", async () => {
+  over = "[role=dialog]"
+  show()
+  expect(screen.queryByTestId("outside-chip")).toBeNull()
+  await userEvent.click(screen.getByTestId("map-layers-button"))
+  expect(await screen.findByTestId("outside-chip")).toHaveTextContent("1 Einsatz ausserhalb")
+  await userEvent.keyboard("{Escape}")
+  await waitFor(() => expect(screen.queryByTestId("outside-chip")).toBeNull())
 })
 
 it("shows the count outside the chip row, whose boxes are measured for it", async () => {

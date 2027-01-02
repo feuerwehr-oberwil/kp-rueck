@@ -115,6 +115,7 @@ import {
 import { useAfterFirstScreen } from '@/lib/first-screen';
 import { prefetchOn } from '@/lib/lazy-surface';
 import { useTileAvailability } from '@/lib/hooks/use-tile-availability';
+import { offlineSources } from '@/lib/hooks/use-map-mode';
 import { useOwnMap } from '@/lib/hooks/use-own-map';
 import { ConnectionNotice } from '@/components/connection-notice';
 import { BrandingSettings } from '@/components/settings/branding-settings';
@@ -367,10 +368,10 @@ export default function SettingsPage() {
   // A tile server that merely fails to answer right now must not lock an operator out
   // of a setting – and the option that is already stored stays selectable either way,
   // otherwise the select would show a disabled item as its own value.
-  // The own copy of the map (KP Front) is a base map without internet too; null = not answered yet.
-  const ownMap = useOwnMap(true);
+  const ownMap = useOwnMap(true); // null = not answered yet
+  const offline = offlineSources(ownMap, tiles);
   const offlineTilesUnavailable =
-    (tiles.status === 'bootstrap' || tiles.status === 'missing') && ownMap !== null && !ownMap.base;
+    (tiles.status === 'bootstrap' || tiles.status === 'missing') && ownMap !== null && !offline.own && !offline.tileserver;
 
   // Import/Export state and handlers — see use-excel-import. The «Ersetzen»
   // confirmation stays on the page (it renders outside the section).
@@ -453,7 +454,7 @@ export default function SettingsPage() {
         {!installed && (
           <SettingRowNote>
             {t(
-              ownMap?.base
+              offline.own
                 ? 'page.general.tiles.ownMapHint'
                 : tiles.status === 'unreachable'
                   ? 'page.general.tiles.unreachableHint'

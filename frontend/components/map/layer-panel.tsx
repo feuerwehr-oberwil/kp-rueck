@@ -123,7 +123,7 @@ export function LayerPanel({
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" side={iconOnly ? "left" : "bottom"} collisionPadding={8} aria-label={t("open")} className="w-72 space-y-3 p-3">
+      <PopoverContent data-map-layers-panel align="end" side={iconOnly ? "left" : "bottom"} collisionPadding={8} aria-label={t("open")} className="w-72 space-y-3 p-3">
         <Section heading={t("base")}>
           <div role="group" aria-label={t("base")} className="grid grid-cols-2 gap-1">
             {([false, true] as const).map((photo) => (

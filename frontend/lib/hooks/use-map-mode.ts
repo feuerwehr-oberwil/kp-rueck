@@ -7,9 +7,9 @@
  * Modes:
  * - auto: Try online tiles first, fall back to offline on error
  * - online: Always use online tiles
- * - offline: Always use offline tiles (the bundled tileserver)
+ * - offline: Always use what this server holds (`offlineSources`)
  *
- * Styles (online only, except swisstopo, which this server can hold a copy of):
+ * Styles (online only):
  * - swisstopo: the official map of Switzerland, drawn by us (lib/swisstopo-style.ts) – the default
  * - osm: OpenStreetMap standard
  * - topo: Esri World Topo Map
@@ -18,7 +18,7 @@
  *
  * The hook answers in MapLibre's shape: `getOnlineRasterBasemap()` hands out an explicit list of
  * tile URLs (a GL source lists its hosts rather than templating them), and
- * `getOfflineStyleUrl()`/`offlineBasemapFor()` hand out the tileserver's vector style document.
+ * `offlineSources()` hands out the own copy and the tileserver's vector style document.
  *
  * `<BaseMap>` is the only consumer, and the surface is kept to what it actually asks for: which
  * source to draw, and what to do when its tiles fail. Anything else that was once returned here
@@ -27,6 +27,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { getApiUrl, getCartoApiKey, getTileBaseUrl } from '@/lib/env';
+import type { ApiOwnMap } from '@/lib/api/types';
 import type { TileAvailability } from '@/lib/hooks/use-tile-availability';
 
 export type MapMode = 'auto' | 'online' | 'offline';
@@ -146,7 +147,7 @@ export type MapLibreBasemap =
  * to (`/data/{id}/…png` 404s as well). Rendering "offline" against it produces a blank
  * rectangle with no error – exactly the failure the availability check exists to prevent.
  */
-export function offlineBasemapFor(availability: TileAvailability): MapLibreBasemap | null {
+function offlineBasemapFor(availability: TileAvailability): MapLibreBasemap | null {
   if (availability.status !== 'installed') return null
 
   if (availability.format === 'vector') {
@@ -175,6 +176,15 @@ export function offlineBasemapFor(availability: TileAvailability): MapLibreBasem
     },
   }
 }
+
+/**
+ * What can draw the map without internet, whatever the online style is: this server's own copy of
+ * swisstopo's map and the tileserver. The map and the settings («Nur Offline») both ask here.
+ */
+export const offlineSources = (own: ApiOwnMap | null, availability: TileAvailability) => ({
+  own: own?.base ?? null,
+  tileserver: offlineBasemapFor(availability),
+})
 
 /** A hung settings request must not hold a map on its defaults for longer than a glance. */
 const SETTINGS_TIMEOUT_MS = 5000;

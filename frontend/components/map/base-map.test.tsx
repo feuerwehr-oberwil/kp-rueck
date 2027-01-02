@@ -7,14 +7,33 @@
  * cap that keeps a viewport full of failing tiles from filling the station's server log.
  */
 
+import type { ReactNode } from "react"
 import { describe, expect, it, vi, beforeEach } from "vitest"
+import { screen } from "@testing-library/react"
 
 import { LAYER_ANCHOR_ID } from "@/lib/map-layers/layers"
 import { swisstopoStyle } from "@/lib/swisstopo-style"
-import { aerialPhoto, baseLayerMoves, reportMapError, tileZoomAt, type OrderedLayer } from "./base-map"
+import { renderWithIntl } from "@/test-utils/render-with-intl"
+import { aerialPhoto, BaseMap, baseLayerMoves, reportMapError, tileZoomAt, type OrderedLayer } from "./base-map"
 
 const reportClientError = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/report-error", () => ({ reportClientError }))
+
+const mode = vi.hoisted(() => ({ mapStyle: "osm" }))
+const COPY = { version: "v1", bounds: [7.4, 47.4, 7.6, 47.6] as [number, number, number, number], min_zoom: 9, max_zoom: 16 }
+vi.mock("@/lib/hooks/use-map-mode", async (original) => ({
+  ...(await original<object>()),
+  useMapMode: () => ({ isOnline: false, mapStyle: mode.mapStyle, handleTileError: () => {}, getOnlineRasterBasemap: () => ({ tiles: ["online"], tileSize: 256, maxzoom: 19 }) }),
+}))
+vi.mock("@/lib/hooks/use-own-map", () => ({ useOwnMap: () => ({ base: COPY, photo: null }) }))
+vi.mock("@/lib/hooks/use-tile-availability", () => ({ useTileAvailability: () => ({ availability: { status: "missing" } }) }))
+vi.mock("react-map-gl/maplibre", () => ({
+  default: ({ mapStyle, children }: { mapStyle: { sources: object }; children: ReactNode }) => <div><output>{JSON.stringify(mapStyle.sources)}</output>{children}</div>,
+  Source: ({ tiles }: { tiles?: string[] }) => <output>{tiles}</output>,
+  Layer: () => null,
+  AttributionControl: () => null,
+  useControl: () => null,
+}))
 
 const base = (id: string): OrderedLayer => ({ id, isBase: true })
 const name = (id: string): OrderedLayer => ({ id, isBase: true, isName: true })
@@ -82,7 +101,14 @@ describe("baseLayerMoves", () => {
 })
 
 describe("the own copy of the map", () => {
-  const copy = { version: "v1", bounds: [7.4, 47.4, 7.6, 47.6] as [number, number, number, number], min_zoom: 9, max_zoom: 16 }
+  const copy = COPY
+
+  it.each(["swisstopo", "osm", "carto-dark"])("draws the map without internet whatever the style is (%s)", (style) => {
+    mode.mapStyle = style
+    renderWithIntl(<BaseMap initialViewState={{ longitude: 7.5, latitude: 47.5, zoom: 14 }} />)
+    expect(screen.getByText(/own-map\/base/)).toBeInTheDocument()
+    expect(screen.queryByText("online")).toBeNull()
+  })
 
   it("is asked only for the zooms it holds", () => {
     expect(aerialPhoto(copy)).toMatchObject({ minzoom: 9, maxzoom: 16, bounds: copy.bounds })

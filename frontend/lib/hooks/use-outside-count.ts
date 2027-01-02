@@ -5,7 +5,8 @@ import { inView, type ClientBox, type LatLngPoint } from "@/lib/map-view"
 /**
  * How many of `points` lie outside the visible map, where `covers` measures the boxes that lie
  * over it. Counted again whenever the map rests, and when something inside `root` (the map with
- * its chrome) comes, goes or ends its movement. Keep `points` and `covers` stable.
+ * its chrome) comes, goes or ends its movement – a list that hangs outside `root` too. Keep `points`
+ * and `covers` stable; a new `covers` counts again.
  */
 export function useOutsideCount(
   map: MlMap | null,
@@ -29,16 +30,17 @@ export function useOutsideCount(
     }
     const chrome = new MutationObserver(soon)
     chrome.observe(element, { childList: true, subtree: true })
-    element.addEventListener("transitionend", soon)
-    element.addEventListener("animationend", soon)
+    document.addEventListener("transitionend", soon)
+    document.addEventListener("animationend", soon)
     recount()
+    soon() // a list that has just opened gets its place after this effect
     map.on("moveend", recount)
     map.on("resize", recount)
     return () => {
       cancelAnimationFrame(frame)
       chrome.disconnect()
-      element.removeEventListener("transitionend", soon)
-      element.removeEventListener("animationend", soon)
+      document.removeEventListener("transitionend", soon)
+      document.removeEventListener("animationend", soon)
       map.off("moveend", recount)
       map.off("resize", recount)
     }

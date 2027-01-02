@@ -28,7 +28,7 @@ import { DARK_BASE_PAINT, DAY_BASE_PAINT, EMPTY_STYLE, MAPLIBRE_WORKER_URL, NIGH
 import { LAYER_ANCHOR_ID } from '@/lib/map-layers/layers'
 import { getApiUrl } from '@/lib/env'
 import { isOverlaySource, offlineGround, tileExtent } from '@/lib/map-layers/ground'
-import { offlineBasemapFor, useMapMode, type RasterBasemap } from '@/lib/hooks/use-map-mode'
+import { offlineSources, useMapMode, type RasterBasemap } from '@/lib/hooks/use-map-mode'
 import { useOwnMap } from '@/lib/hooks/use-own-map'
 import { useTilesState, type TilesState } from '@/lib/hooks/use-tiles-state'
 import { useViewBounds } from '@/lib/hooks/use-view-bounds'
@@ -95,6 +95,8 @@ const transformRequest: RequestTransformFunction = (url) => {
   const absolute = url.startsWith('/') ? window.location.origin + url : url
   return absolute.includes('/api/map-layers/') ? { url: absolute, credentials: 'include' } : { url: absolute }
 }
+
+const NO_SOURCES: ReturnType<typeof offlineSources> = { own: null, tileserver: null }
 
 /** The aerial photo as a raster basemap: swisstopo's, or this server's own copy. */
 export const aerialPhoto = (own: ApiOwnMapCopy | null): RasterBasemap => ({
@@ -409,12 +411,12 @@ export function BaseMap({
     }, []),
   )
 
-  // What the offline mode can actually render on THIS station: the vector style (the normal case
-  // after `just tiles-download`), a plain raster tileset, or – on an empty bootstrap volume, an
-  // unreachable tileserver, or before the check has answered – nothing at all.
-  const offline = useMemo(
-    () => (isOnline ? null : offlineBasemapFor(availability)),
-    [isOnline, availability],
+  // What the offline mode can actually render on THIS station: the own copy, the tileserver's
+  // vector style (the normal case after `just tiles-download`) or plain raster tileset, or – on an
+  // empty bootstrap volume, an unreachable tileserver, or before the check has answered – nothing.
+  const { own: ownBase, tileserver: offline } = useMemo(
+    () => (isOnline ? NO_SOURCES : offlineSources(ownMap, availability)),
+    [isOnline, ownMap, availability],
   )
 
   // Offline with nothing installed keeps the ONLINE source up rather than pointing at endpoints
@@ -427,7 +429,6 @@ export function BaseMap({
   // which copies it holds, the map in view stays.
   const view = useViewBounds(isOnline ? null : liveMap)
   const ownPhoto = (photo && swiss && ownMap?.photo) || null
-  const ownBase = (station === 'swisstopo' && swiss && ownMap?.base) || null
   const ownCopy = ownPhoto ?? ownBase
   const ground = offlineGround(
     ownCopy && (view ? tileExtent(ownCopy.bounds, tileZoomAt(view.zoom, ownCopy, ownPhoto !== null)) : ownCopy.bounds),
@@ -441,8 +442,8 @@ export function BaseMap({
     [photo, swiss, live, ownPhoto, fromOwn],
   )
   const swissStyle = useMemo(() => {
-    if (photoRaster || station !== 'swisstopo' || !swiss) return null
-    if (live) return swisstopoStyle(SWISS_SOURCE_ID, night)
+    if (photoRaster) return null
+    if (live) return station === 'swisstopo' && swiss ? swisstopoStyle(SWISS_SOURCE_ID, night) : null
     if (!ownBase || !fromOwn) return null
     return swisstopoStyle(SWISS_SOURCE_ID, night, { tiles: `${getApiUrl()}/api/map-layers/own-map/base/{z}/{x}/{y}`, bounds: ownBase.bounds, maxzoom: ownBase.max_zoom })
   }, [photoRaster, station, swiss, live, night, ownBase, fromOwn])
