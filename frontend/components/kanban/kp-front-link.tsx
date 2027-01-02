@@ -98,8 +98,23 @@ export function KpFrontLinkBlock({
   const linked = link?.status === 'linked'
   const endedAt = link?.closed_at
   const apart = link?.contact_question?.ask === false ? link.contact_question : null
-  // Nothing was heard yet: the connection stands, and there is nothing to show of it.
+  // Nothing was heard yet: the connection stands, and there is nothing to show of it. `came`: anything at
+  // all is here, also an offer on the card.
   const heard = linked && link.as_of
+  const came =
+    heard &&
+    (link.present.length > 0 ||
+      link.elsewhere.length > 0 ||
+      link.photos.length > 0 ||
+      link.rapport_in_front ||
+      link.contact_from_front ||
+      link.contact_question ||
+      link.address_differs ||
+      operation.newAddress ||
+      link.summary ||
+      link.leader_name ||
+      link.on_site_since ||
+      link.closed_at)
   const bound = [
     ...(operation.crew.length > 0 ? [t('crew')] : []),
     ...operation.vehicles.map((vehicle) => vehicle.name),
@@ -162,12 +177,9 @@ export function KpFrontLinkBlock({
             </Row>
           )}
           {link.photos.length > 0 && <FrontPhotos photos={link.photos} />}
-          {heard && !link.rapport_in_front && link.present.length === 0 && !link.summary && !link.leader_name && (
-            <p className="text-sm text-muted-foreground">{t('nothingYet')}</p>
-          )}
         </dl>
       )}
-      {linked && !heard && <p className="text-sm text-muted-foreground">{t('nothingYet')}</p>}
+      {linked && !came && <p className="text-sm text-muted-foreground">{t('nothingYet')}</p>}
       {linked && link.silent && <p className="text-xs text-muted-foreground">{t('silentHint')}</p>}
       {linked && link.offer_own_rapport && canEdit && (
         <Button

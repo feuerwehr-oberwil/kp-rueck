@@ -121,6 +121,18 @@ describe("KpFrontLinkBlock", () => {
     expect(screen.getByText("Muster Anna (EL), Gast Gerda")).toBeInTheDocument()
   })
 
+  it.each([
+    ["nothing", {}, {}, true],
+    ["a photo", { photos: [{ incident_id: "c1", filename: "a.jpg", at: null }] }, {}, false],
+    ["a contact it offers", { contact_question: { name: "Probe", phone: "", none: false, ask: true, at: null, rev: "r" } }, {}, false],
+    ["a contact the card has", { contact_from_front: true }, {}, false],
+    ["an address it offers", {}, { newAddress: { address: "Teststrasse 2", label: "Teststrasse 2" } }, false],
+  ] as const)("says that nothing was entered only when nothing came: %s", (_what, link, rest, said) => {
+    const quiet = { ...LINK, rapport_in_front: false, leader_name: null, summary: null, on_site_since: null }
+    show(card({ ...rest, kpFrontLink: { ...quiet, ...link } as Link }))
+    expect(screen.queryAllByText(/noch nichts eingetragen/)).toHaveLength(said ? 1 : 0)
+  })
+
   it("asks about somebody at two places, and moves nobody without the tap", async () => {
     const person = { personnel_id: "p1", name: "Probe Carla", since: "2026-12-01T18:59:00", holder_id: "c2", holder: "Poststrasse 6", stay: 2 }
     show(card({ kpFrontLink: { ...LINK, elsewhere: [person] } }))
