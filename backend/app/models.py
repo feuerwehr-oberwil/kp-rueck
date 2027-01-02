@@ -1069,10 +1069,12 @@ class KpFrontLink(Base):
     )
     #: Two Einsätze of KP Front on one merged card: the card this one was chosen for.
     chosen_card: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    #: The decision about the connection (live_link.Decision).
+    #: The decision about the connection (live_link.Decision): its steps, and what follows from them.
     released: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
     withdrawn: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
-    turn: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    steps: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False, server_default="[]")
+    #: KP Front holds exactly this decision (live_link.heard).
+    told: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default="true")
     #: What KP Front said about itself before the two were connected (live_link.Place).
     place: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     #: What people answered here, so no question comes twice (services/kp_front_link.Answers).
@@ -1086,9 +1088,8 @@ class KpFrontLink(Base):
     told_silent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
 
     out_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
-    #: The state and the decision KP Front confirmed last (live_link.digest).
+    #: The state KP Front confirmed last (live_link.digest).
     sent_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    sent_turn: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

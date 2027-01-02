@@ -62,7 +62,7 @@ def enabled() -> bool:
 
 
 def decision_of(link: KpFrontLink) -> Decision:
-    return Decision(link.turn, link.released, link.withdrawn)
+    return Decision(frozenset(link.steps))
 
 
 def answers_of(link: KpFrontLink) -> Answers:

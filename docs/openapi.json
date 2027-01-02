@@ -31025,6 +31025,14 @@
       },
       "Answer": {
         "properties": {
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Steps"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -31068,21 +31076,6 @@
             "type": "string",
             "title": "Digest",
             "default": ""
-          },
-          "turn": {
-            "type": "integer",
-            "title": "Turn",
-            "default": 0
-          },
-          "released": {
-            "type": "boolean",
-            "title": "Released",
-            "default": false
-          },
-          "withdrawn": {
-            "type": "boolean",
-            "title": "Withdrawn",
-            "default": false
           }
         },
         "type": "object",
@@ -34452,6 +34445,14 @@
       },
       "Envelope": {
         "properties": {
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "title": "Steps"
+          },
           "sender": {
             "type": "string",
             "enum": [
@@ -34461,8 +34462,15 @@
             "title": "Sender"
           },
           "incident": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Incident"
           },
           "peer": {
@@ -34476,22 +34484,6 @@
               }
             ],
             "title": "Peer"
-          },
-          "turn": {
-            "type": "integer",
-            "minimum": 0.0,
-            "title": "Turn",
-            "default": 0
-          },
-          "released": {
-            "type": "boolean",
-            "title": "Released",
-            "default": false
-          },
-          "withdrawn": {
-            "type": "boolean",
-            "title": "Withdrawn",
-            "default": false
           },
           "version": {
             "type": "integer",

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app import live_link
 from app.config import settings
+from app.crud import events as events_crud
 from app.database import AppSession
 from app.live_link import Answer, Envelope
 from app.models import (
@@ -32,6 +33,7 @@ from app.models import (
     StatusTransition,
     User,
 )
+from app.schemas import EventUpdate
 from app.schemas.kp_front_link import LinkAnswer
 from app.services import alarm_attach, kp_front_link
 from app.utils.error_codes import DomainError
@@ -60,7 +62,14 @@ class StubFront:
         envelope = Envelope.model_validate_json(request.content)
         self.got.append(envelope)
         have, digest = self.holds or (envelope.version, envelope.digest)
-        return httpx.Response(200, json={"status": "linked", "have": have, "digest": digest, **self.answer})
+        here = envelope.decision
+        said = {
+            "status": "apart" if here.apart else "linked",
+            "steps": sorted(here.steps),
+            "have": have,
+            "digest": digest,
+        }
+        return httpx.Response(200, json=said | self.answer)
 
 
 @pytest.fixture
@@ -92,6 +101,11 @@ def envelope(front_id: UUID = FRONT, version: int = 1, **more: Any) -> dict[str,
     said = {"sender": "kp-front", "incident": str(front_id), "version": version, "place": place, **more}
     # The fingerprint KP Front computed; here any text that changes with the state.
     return {"digest": hashlib.sha256(repr(said.get("state")).encode()).hexdigest(), **said}
+
+
+def taken_back(steps: list[str]) -> list[str]:
+    """«Wieder verbinden» in KP Front, which knows these."""
+    return [*steps, *(f"-{step}" for step in steps)]
 
 
 def state(**parts: Any) -> dict[str, Any]:
@@ -203,7 +217,7 @@ async def test_another_street_another_evening_or_an_exercise_is_never_asked(
     late = envelope(place={**place, "started_at": (NOW - timedelta(hours=5)).isoformat()})
     assert (await say(editor_client, far)).status == "unknown"
     assert (await say(editor_client, late)).status == "unknown"
-    assert (await say(editor_client, envelope(withdrawn=True))).status == "apart"
+    assert (await say(editor_client, envelope(steps=["w1"]))).status == "apart"
     test_event.training_flag = True
     await db_session.commit()
     assert (await say(editor_client, envelope(uuid4()))).status == "unknown"
@@ -295,15 +309,16 @@ async def test_release_and_reconnect_travel_and_the_later_decision_wins(
 ):
     await say(editor_client, envelope(state=state()))
     await tap(editor_client, card, "release")
-    front.answer = {"status": "apart", "released": True, "turn": 1}
     await tick(db_session)
-    assert (front.got[-1].released, front.got[-1].turn) == (True, 1)
+    assert (front.got[-1].decision.released, len(front.got[-1].steps)) == (True, 1)
     told = len(front.got)
     await tick(db_session, NOW + timedelta(hours=1))
     assert len(front.got) == told
     # An older envelope of KP Front does not bring the link back, its «Wieder verbinden» does.
     assert (await say(editor_client, envelope(version=5, state=state()))).status == "apart"
-    assert (await say(editor_client, envelope(version=5, turn=2, state=state()))).status == "linked"
+    assert (
+        await say(editor_client, envelope(version=5, steps=taken_back(front.got[-1].steps), state=state()))
+    ).status == "linked"
     assert (await shown(editor_client, card))["kp_front_link"]["status"] == "linked"
 
 
@@ -453,7 +468,7 @@ async def test_a_question_goes_when_kp_front_releases_and_text_no_database_store
     editor_client: AsyncClient, test_incident: Incident, front: StubFront
 ):
     assert (await say(editor_client, envelope())).status == "waiting"
-    await say(editor_client, envelope(released=True, turn=1))
+    await say(editor_client, envelope(steps=["r1"]))
     assert (await shown(editor_client, test_incident))["kp_front_question"] is None
     other = uuid4()
     assert (await say(editor_client, envelope(other))).status == "waiting"
@@ -491,7 +506,7 @@ async def test_the_boards_hear_of_each_step_of_the_link(
     await tick(db_session)
     assert [entry.link.offer_own_rapport for entry in told] == [False, True]
     # An Übung after all: the last word to the boards is a card without a link.
-    await say(editor_client, envelope(withdrawn=True, turn=1))
+    await say(editor_client, envelope(steps=["w1"]))
     assert told[-1] is None
 
 
@@ -538,10 +553,10 @@ async def test_an_envelope_from_before_a_release_changes_nothing_after_the_recon
     await tap(editor_client, card, "release")
     await tap(editor_client, card, "reconnect")
     late = await say(editor_client, envelope(version=9, state=state(report={"summary": "alt"})))
-    assert (late.status, late.turn, late.released) == ("apart", 2, False)
+    assert (late.status, len(late.steps), late.decision.released) == ("apart", 2, False)
     assert (await shown(editor_client, card))["kp_front_link"]["summary"] is None
     # An Einsatz that names another card than the connected one is refused too, and asks afresh.
-    wrong = await say(editor_client, envelope(version=9, turn=2, peer=str(uuid4()), state=state()))
+    wrong = await say(editor_client, envelope(version=9, steps=late.steps, peer=str(uuid4()), state=state()))
     assert wrong.status == "unknown"
     assert (await shown(editor_client, card))["kp_front_link"]["summary"] is None
 
@@ -641,27 +656,30 @@ async def test_a_withdrawn_einsatz_leaves_the_card_and_comes_back_only_by_a_late
 ):
     await _people(db_session, "Muster Anna")
     await say(editor_client, envelope(state=state(leader={"name": "Muster Anna"})))
-    gone = await say(editor_client, envelope(withdrawn=True, turn=1))
-    assert (gone.status, gone.withdrawn, gone.turn) == ("apart", True, 1)
+    gone = await say(editor_client, envelope(steps=["w1"]))
+    assert (gone.status, gone.steps) == ("apart", ["w1"])
     seen = await shown(editor_client, card)
     assert (seen["kp_front_link"], seen["leader_name"]) == (None, None)
     assert (await say(editor_client, envelope(version=7, state=state()))).status == "apart"
-    assert (await say(editor_client, envelope(version=7, turn=2, state=state()))).status == "linked"
+    assert (await say(editor_client, envelope(version=7, steps=["w1", "-w1"], state=state()))).status == "linked"
     # Withdrawn before this board heard of it at all: a late envelope still connects nothing.
     other = uuid4()
-    await say(editor_client, envelope(other, withdrawn=True, turn=1))
+    await say(editor_client, envelope(other, steps=["w1"]))
     handed = envelope(other, alarms=[{"source": "kp-rueck", "id": str(card.id)}])
     assert (await say(editor_client, handed)).status == "apart"
 
 
+@pytest.mark.parametrize("released", [False, True])
 async def test_an_einsatz_kp_front_does_not_have_any_more_leaves_the_card(
-    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, released: bool
 ):
     await say(editor_client, envelope(state=state()))
-    front.answer = {"status": "unknown"}
+    if released:
+        await tap(editor_client, card, "release")
+    front.answer = {"status": "unknown", "steps": []}
     await tick(db_session)
     assert (await shown(editor_client, card))["kp_front_link"] is None
-    await tick(db_session, NOW + timedelta(hours=1))
+    await tick(db_session, NOW + timedelta(minutes=5))
     assert len(front.got) == 1
 
 
@@ -691,11 +709,12 @@ async def test_a_message_for_another_card_decides_nothing_and_an_old_state_chang
     await say(editor_client, envelope(version=2, state=state()))
     tap_there = await tap(editor_client, card, "release")
     assert tap_there.status_code == 200 and (await tap(editor_client, card, "reconnect")).status_code == 200
-    await say(editor_client, envelope(version=2, turn=2, state=state()))
-    refused = await say(editor_client, envelope(turn=5, released=True, peer=str(uuid4())))
+    both = (await say(editor_client, envelope(version=2, state=state()))).steps
+    await say(editor_client, envelope(version=2, steps=both, state=state()))
+    refused = await say(editor_client, envelope(steps=[*both, "r1"], peer=str(uuid4())))
     assert refused == Answer(status="unknown"), "a refused identity says nothing of this card's decision"
     old = {**envelope()["place"], "title": "Alter Titel"}
-    await say(editor_client, envelope(version=1, turn=2, state=state(), place=old))
+    await say(editor_client, envelope(version=1, steps=both, state=state(), place=old))
     link = (await shown(editor_client, card))["kp_front_link"]
     assert (link["status"], link["title"]) == ("linked", "Brand")
 
@@ -709,14 +728,10 @@ async def test_a_card_from_an_exercise_alarm_stays_one_in_a_real_ereignis(
     front: StubFront,
     merged: bool,
 ):
-    # Connected first, and played by the exercise after it: nothing more goes out or comes in.
-    await say(editor_client, envelope(state=state()))
     made = await _card(db_session, card, test_user, merged_into_id=card.id) if merged else card
     db_session.add(DiveraEmergency(source="training", title="Brand", is_training=True, created_incident_id=made.id))
     await db_session.commit()
-    await tick(db_session)
-    assert front.got == []
-    assert (await say(editor_client, envelope(version=2, state=state()))).status == "unknown"
+    assert (await say(editor_client, envelope(state=state()))).status == "unknown"
     assert (await shown(editor_client, card))["kp_front_link"] is None
     # Nor is it asked about.
     card.source, card.source_ref = "operator", None
@@ -767,11 +782,51 @@ async def test_an_ereignis_that_becomes_an_exercise_ends_its_links_and_questions
     assert (await shown(editor_client, asked))["kp_front_question"] is None
 
 
+@pytest.mark.parametrize("here", [True, False])
+async def test_a_released_card_that_becomes_an_exercise_has_no_link_to_reconnect(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, here: bool
+):
+    """`here`: «Wieder verbinden» was tapped on the card, and KP Front has not heard of it yet."""
+    await say(editor_client, envelope(state=state()))
+    await tap(editor_client, card, "release")
+    await tick(db_session)
+    released = front.got[-1].steps
+    if here:
+        await tap(editor_client, card, "reconnect")
+    event = f"/api/events/{card.event_id}"
+    assert (await editor_client.put(event, json={"training_flag": True})).status_code == 200
+    seen = await shown(editor_client, card)
+    assert (seen["kp_front_link"], seen["kp_front_question"]) == (None, None)
+    back = envelope(version=2, peer=str(card.id), steps=taken_back(released), state=state())
+    if here:
+        await tick(db_session)
+        assert (front.got[-1].incident, front.got[-1].decision.released) == (None, False), "the tap is not forgotten"
+        back["steps"] = front.got[-1].steps
+    assert (await say(editor_client, back)).status == "unknown"
+    assert (await shown(editor_client, card))["kp_front_link"] is None
+    assert (await editor_client.put(event, json={"training_flag": False})).status_code == 200
+    assert (await say(editor_client, back)).status == "linked"
+
+
+async def test_a_refused_release_goes_again_until_kp_front_holds_it(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    await say(editor_client, envelope(state=state()))
+    await tap(editor_client, card, "release")
+    front.answer = {"status": "apart", "steps": []}  # it is on another card there
+    await tick(db_session)
+    front.answer = {}
+    later = datetime.now(UTC) + live_link.UNSUPPORTED_WAIT
+    await tick(db_session, later)
+    await tick(db_session, later + timedelta(hours=1))
+    assert [e.decision.released for e in front.got] == [True, True]
+
+
 async def test_an_answer_of_another_einsatz_decides_nothing(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
     await say(editor_client, envelope(state=state()))
-    front.answer = {"status": "apart", "incident": str(uuid4()), "turn": 5, "released": True}
+    front.answer = {"status": "apart", "incident": str(uuid4()), "steps": ["r1"]}
     await tick(db_session)
     assert (await shown(editor_client, card))["kp_front_link"]["status"] == "linked"
     front.answer["incident"] = str(FRONT)
@@ -935,3 +990,37 @@ async def test_two_einsaetze_ask_about_one_card_at_once_and_two_desks_answer(des
     async with sessions() as db:
         linked = (await db.scalars(select(KpFrontLink).where(KpFrontLink.incident_id == card.id))).all()
         assert len(linked) == 1
+
+
+@pytest.mark.parametrize("first", ["connect", "exercise"])
+async def test_an_ereignis_turns_into_an_exercise_while_its_card_is_connected(desks, first: str):
+    """Its first envelope, a certain match: nobody else can see the new row before the commit."""
+    sessions, card, _user = desks
+    front_id = uuid4()
+    started = asyncio.Event()
+
+    async def connect() -> None:
+        async with sessions() as db:
+            said = envelope(front_id, alarms=[{"source": "kp-rueck", "id": str(card.id)}])
+            await kp_front_link.receive(db, Envelope.model_validate(said))
+            started.set()
+            await asyncio.sleep(0.2)
+            await db.commit()
+
+    async def exercise() -> None:
+        async with sessions() as db:
+            await kp_front_link.becomes_exercise(db, card.event_id)
+            await events_crud.update_event(db, card.event_id, EventUpdate(training_flag=True))
+            started.set()
+            await asyncio.sleep(0.2)
+            await db.commit()
+
+    async def second(task) -> None:
+        await started.wait()
+        await task()
+
+    one, two = (connect, exercise) if first == "connect" else (exercise, connect)
+    await asyncio.wait_for(asyncio.gather(one(), second(two)), 10)
+    async with sessions() as db:
+        links = (await db.execute(select(KpFrontLink.incident_id, KpFrontLink.candidate_id))).all()
+        assert {*links} <= {(None, None)}
