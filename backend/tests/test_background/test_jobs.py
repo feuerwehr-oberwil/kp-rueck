@@ -24,7 +24,7 @@ DEMO_SAFE = {
     "traccar_poller",
     "login_throttle_cleanup",
 }
-EVERYWHERE = DEMO_SAFE | {"heartbeat", "token_blocklist_cleanup"}
+EVERYWHERE = DEMO_SAFE | {"heartbeat", "token_blocklist_cleanup", "map_layers"}
 
 
 def _running(*, standby: bool, demo: bool) -> set[str]:

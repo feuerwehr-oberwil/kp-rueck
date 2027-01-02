@@ -25,7 +25,7 @@ just dev
 That's it! The system will:
 1. Auto-create minimal valid MBTiles on first startup
 2. Start TileServer GL on port 8080
-3. Use online OpenStreetMap tiles by default
+3. Use the online map by default
 4. Automatically fall back to offline tiles if online fails
 
 **No pre-setup required** -- the tile server is ready out of the box.
@@ -53,15 +53,16 @@ This provides full offline map capability without any online dependency.
 The application provides three map modes (configurable in Settings):
 
 ### Auto Mode (Recommended)
-- Uses online OpenStreetMap tiles by default
-- **Automatically falls back** to offline tiles if online fails
+- Uses the online map (swisstopo by default, «Kartenstil»)
+- **Automatically falls back** if online fails: to this server's own copy of the swisstopo map when
+  there is one ([`MAP-LAYERS.md`](MAP-LAYERS.md)), else to the offline tiles of this page
 - Best for normal operations with internet connectivity
 - Seamlessly handles connectivity issues
 - **Note**: The fallback only has somewhere to go when a tile server is running – both Docker
   stacks ship one, Railway does not
 
 ### Online Mode
-- Always uses OpenStreetMap tiles
+- Always uses the online map
 - Requires internet connectivity
 - No fallback to offline tiles
 - **The only option on Railway** (no tile server there)

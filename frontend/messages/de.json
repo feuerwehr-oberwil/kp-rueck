@@ -1869,7 +1869,8 @@
       "spotAria": "{count} Einsätze: {numbers} – {address}",
       "spotAriaNoNumbers": "{count} Einsätze – {address}",
       "spotHint": "Klick: Einsatz wählen · Doppelklick: öffnen",
-      "spotClose": "Liste schliessen"
+      "spotClose": "Liste schliessen",
+      "groundMissing": "Die Grundkarte fehlt in diesem Ausschnitt ganz oder teilweise."
     },
     "legend": {
       "show": "Legende anzeigen",
@@ -2113,6 +2114,52 @@
       "zoomOut": "Verkleinern",
       "closePopup": "Schliessen",
       "attribution": "Quellen der Karte"
+    },
+    "layers": {
+      "open": "Ebenen",
+      "openWithCount": "Ebenen – {count} an",
+      "base": "Grundkarte",
+      "map": "Karte",
+      "photo": "Luftbild",
+      "situation": "Lage",
+      "allOff": "Alle Ebenen aus",
+      "dataDate": "Leitungsdaten vom {date}",
+      "fromCopy": "KP Front antwortet nicht – die Ebenen sind die letzte Kopie.",
+      "status": {
+        "loading": "wird geladen …",
+        "empty": "keine Daten",
+        "failed": "nicht geladen",
+        "tooFar": "erst beim Hineinzoomen sichtbar"
+      },
+      "failed": "Nicht geladen: {names}",
+      "failedHazard": "Eine leere Karte heisst nicht «keine Gefahr».",
+      "flood": "Hochwasser",
+      "unavailable": "Nicht verfügbar: {names}",
+      "loading": "Wird geladen: {names}"
+    },
+    "measure": {
+      "start": "Messen",
+      "end": "Messen beenden",
+      "undo": "Letzten Punkt entfernen",
+      "first": "Ersten Punkt setzen",
+      "next": "Nächsten Punkt setzen",
+      "total": "Gemessen: {distance}"
+    },
+    "place": {
+      "placeholder": "Adresse oder Ort suchen …",
+      "hits": "Adressen",
+      "showOnMap": "Auf der Karte zeigen",
+      "clear": "Adresse von der Karte nehmen"
+    },
+    "outside": {
+      "count": "{count, plural, one {# Einsatz} other {# Einsätze}} ausserhalb",
+      "show": "Alle Einsätze zeigen"
+    },
+    "flood": {
+      "high": "erhebliche Gefährdung",
+      "medium": "mittlere Gefährdung",
+      "low": "geringe Gefährdung",
+      "residual": "Restgefährdung"
     }
   },
   "settings": {
@@ -2283,7 +2330,8 @@
             "label": "Kartenstil",
             "description": "Visueller Stil der Karte (nur im Online-Modus)",
             "options": {
-              "osm": "OpenStreetMap (Standard)",
+              "swisstopo": "swisstopo (Standard)",
+              "osm": "OpenStreetMap",
               "topo": "Topografisch (Esri)",
               "carto-light": "Voyager / Hell (CARTO)",
               "carto-dark": "Dunkel (CARTO)"
@@ -2317,6 +2365,12 @@
           "weather_gauge_station": {
             "label": "Pegel (BAFU-Station)",
             "description": "Nummer der BAFU-Messstation, deren Pegel das Wetter-Panel der Lagekarte zeigt, z. B. 2106 (Birs, Münchenstein). Die Nummern stehen auf hydrodaten.admin.ch. Leer = kein Pegel."
+          },
+          "map": {
+            "utility_layers": {
+              "label": "Leitungen und Hydranten",
+              "description": "Wasser, Abwasser und Gas aus KP Front auf der Lagekarte, nur nach der Anmeldung. Erst einschalten, wenn die Vereinbarung mit den Werken KP Rück abdeckt."
+            }
           }
         },
         "logo": {
@@ -2344,7 +2398,8 @@
           "recheck": "Neu prüfen",
           "optionUnavailable": "– keine Kacheln installiert",
           "hint": "Ohne Kacheln bleibt «Auto» online und fällt bei einem Ausfall auf nichts zurück. Die Kacheln lädt die Person herunter, die den Server betreut – einmalig, für das eigene Gebiet. Anleitung: Hilfe → Offline-Maps.",
-          "unreachableHint": "Der Kachel-Server antwortet gerade nicht – ob Offline-Kacheln installiert sind, lässt sich von hier aus nicht sagen. «Nur Offline» bleibt wählbar, könnte aber eine leere Karte ergeben."
+          "unreachableHint": "Der Kachel-Server antwortet gerade nicht – ob Offline-Kacheln installiert sind, lässt sich von hier aus nicht sagen. «Nur Offline» bleibt wählbar, könnte aber eine leere Karte ergeben.",
+          "ownMapHint": "Die Kartenkopie auf diesem Server ist da. «Auto» und «Nur Offline» zeigen sie ohne Internet, für das eigene Gebiet."
         }
       },
       "checklist": {
@@ -3705,7 +3760,13 @@
       "loading": "Karte wird geladen …",
       "legendHigh": "Hoch",
       "legendMedium": "Mittel",
-      "legendLow": "Niedrig"
+      "legendLow": "Niedrig",
+      "dataDate": "Leitungsdaten vom {date}",
+      "failed": "Nicht geladen: {names}.",
+      "unavailable": "Nicht verfügbar: {names}.",
+      "emptyMeansNothing": "Eine leere Karte heisst nicht «keine Gefahr».",
+      "listMissing": "Die Ebenen von KP Front waren beim Drucken noch nicht da.",
+      "tooSmall": "In diesem Massstab nicht gezeichnet: {names}"
     }
   },
   "divera": {

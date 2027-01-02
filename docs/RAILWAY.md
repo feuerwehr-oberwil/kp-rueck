@@ -242,7 +242,7 @@ almost always one of these refusing a weak or missing value, and the message nam
 Optional, per integration: `DIVERA_ACCESS_KEY`, `TRACCAR_*`, `PRINT_AGENT_TOKEN`,
 `INCIDENT_EXPORT_TOKEN` (a secret; `GET /api/stats/incidents`, the closed Einsätze for another system),
 `KP_FRONT_ALARM_URL` + `KP_FRONT_ALARM_SECRET` (a secret; «An KP Front übergeben», never on
-staging), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
+staging), `KP_FRONT_LAYERS_URL` + `KP_FRONT_LAYERS_KEY` (a secret; [`MAP-LAYERS.md`](MAP-LAYERS.md)), `OFFSITE_BACKUP_*` (six, one a secret; §9, never active on staging). See
 [`ALARM-INTEGRATIONS.md`](ALARM-INTEGRATIONS.md), [`PRINT_AGENT.md`](PRINT_AGENT.md) and [`DEPLOYMENT.md`](DEPLOYMENT.md#kp-front-hand-over).
 
 `HEALTHCHECK_PING_URL` is worth setting on any deployment somebody depends on: a 60 s job GETs
@@ -353,8 +353,9 @@ Worth knowing before you commit, not after.
 
 **Offline tiles do not work on Railway.** There is no reverse proxy to route `/tiles` to a
 tileserver, which is where the browser looks on any deployed origin. The map falls back to
-online OpenStreetMap, which is fine until the connection you are already relying on for the
-whole deployment goes away. If offline maps matter to you – and for a fire station they usually
+the online map, which is fine until the connection you are already relying on for the
+whole deployment goes away. (With [`MAP-LAYERS.md`](MAP-LAYERS.md) set up, the backend holds a copy of the swisstopo
+map; it helps when swisstopo is away, not when Railway is.) If offline maps matter to you – and for a fire station they usually
 do – that is an argument for the compose path.
 
 **Passwordless local login does not work on Railway, and the backend refuses to start if you

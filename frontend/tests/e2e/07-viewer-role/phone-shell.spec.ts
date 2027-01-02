@@ -65,10 +65,14 @@ const FLAT_TILE = Buffer.from(
  * `POST /api/diag/client-error`, which `watchApi` counts as a write: without this the spec
  * passed or failed with the tile server's answer.
  */
-const stubBasemap = (page: Page) =>
-  page.route(/^https:\/\/([^/]+\.)?(tile\.openstreetmap\.org|basemaps\.cartocdn\.com|server\.arcgisonline\.com)\//, (route) =>
+const stubBasemap = async (page: Page) => {
+  await page.route('https://vectortiles.geo.admin.ch/**', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-protobuf', body: '' }),
+  );
+  await page.route(/^https:\/\/([^/]+\.)?(tile\.openstreetmap\.org|basemaps\.cartocdn\.com|server\.arcgisonline\.com)\//, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: FLAT_TILE }),
   );
+};
 
 /** Open the «Mehr» sheet and return the names of its entries. */
 async function moreEntries(page: Page) {

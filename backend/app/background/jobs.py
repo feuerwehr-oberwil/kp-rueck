@@ -47,6 +47,7 @@ from . import (
     demo_reset,
     divera_retention,
     heartbeat,
+    map_layers,
     notification_watch,
     offsite_backup,
     roster_snapshot,
@@ -135,6 +136,8 @@ def lifespan_jobs(scheduler: AsyncIOScheduler) -> tuple[Job, ...]:
         # Radar and official warnings for the map; nothing with WEATHER_ENABLED=false. Idle on
         # an unused demo.
         Job(name="weather", start=on(weather.schedule), standby="also", demo="also"),
+        # KP Front's map layers and offline map; nothing without KP_FRONT_LAYERS_*. The demo has none.
+        Job(name="map_layers", start=on(map_layers.schedule), standby="also", demo="skip"),
         # The station's published roster file; nothing without a source. The demo's roster is its seed.
         Job(name="roster_snapshot", start=on(roster_snapshot.schedule), standby="skip", demo="skip"),
         # Nothing without OFFSITE_BACKUP_*. The mirror has the hosted board's data, the demo none.

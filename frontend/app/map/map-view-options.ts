@@ -18,8 +18,6 @@ export interface MapViewOptions {
   showGroupRoutes: boolean
   /** «Wetter»: the radar layer – offered only when the backend serves weather. */
   showWeather: boolean
-  /** The federal surface-water map. Not remembered: it starts off on every load. */
-  showSurfaceWater: boolean
   colorBy: ColorByDimension
   /** Where «Färben nach» goes back to when an automatic colouring ends: «Aufträge anzeigen»
    *  colours by Auftrag, the Reko-Editor by Reko-Person. */
@@ -36,13 +34,12 @@ export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
   showClosures: true,
   showGroupRoutes: false,
   showWeather: false,
-  showSurfaceWater: false,
   colorBy: 'priority',
   colorByBefore: { routes: 'priority', reko: 'priority' },
 }
 
 export type MapViewChange =
-  | { type: 'toggle'; option: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showClosures' | 'showGroupRoutes' | 'showSurfaceWater' }
+  | { type: 'toggle'; option: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showClosures' | 'showGroupRoutes' }
   | { type: 'statusGroup'; group: StatusGroup }
   /** The operator's own pick: the menu, P/K/F/T/A, the command palette. */
   | { type: 'colorBy'; colorBy: ColorByDimension }
@@ -53,7 +50,7 @@ export type MapViewChange =
   | { type: 'restore'; colorBy: ColorByDimension | null; showWeather: boolean; switches: StoredSwitches }
 
 /** The «Ansicht» switches this device remembers as one value, beside «Färben nach» and «Wetter»
- *  (their own keys). The surface-water layer is left out on purpose: it starts off on every load. */
+ *  (their own keys). What is on in «Ebenen» is kept per tab and Ereignis (`lib/map-layers/selection.ts`). */
 const SAVED_TOGGLES = [
   'showLabels',
   'showAssignmentLines',
@@ -179,8 +176,7 @@ function isColorByDimension(value: string | null): value is ColorByDimension {
  * The Lagekarte's view options as one state with one change function (`changeMapView`).
  * This device remembers them, so the map comes back as the operator left it: the switches
  * (`MAP_SWITCHES_STORAGE_KEY`), the «Färben nach» pick (shared with the board,
- * `COLOR_BY_STORAGE_KEY`) and «Wetter». Not remembered: the surface-water layer, and the automatic
- * colourings, so a reload with the routes hidden is not stuck on Auftrag.
+ * `COLOR_BY_STORAGE_KEY`) and «Wetter». Not remembered: the automatic colourings, so a reload with the routes hidden is not stuck on Auftrag.
  * The third value says that the remembered options are in (`useLegendOpen`).
  */
 export function useMapViewOptions() {
