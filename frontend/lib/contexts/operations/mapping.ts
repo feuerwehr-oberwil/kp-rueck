@@ -12,6 +12,7 @@ import type { ApiDangersAssessment, ApiEventRestliste, ApiGroupAssignment, ApiIn
 import { apiCoordinatesToTuple } from "@/lib/coordinate-parser"
 import { translateOutsideReact } from "@/lib/i18n-messages"
 import { darkenForWhiteText } from "@/lib/map-colors"
+import { noteFromApi } from "@/lib/notes"
 import type { GroupAssignment, IncidentGroup } from "@/lib/types/groups"
 import type { Operation } from "../operations-context"
 import type { MaterialOnSiteLocation, RekoSummary } from "./types"
@@ -94,7 +95,7 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     notes: incident.description || "",
     contact: incident.contact || "",
     contactPhone: incident.contact_phone || "",
-    internalNotes: incident.internal_notes || "",
+    noteEntries: (incident.notes ?? []).map(noteFromApi),
     nachbarhilfe: incident.nachbarhilfe || false,
     nachbarhilfeNote: incident.nachbarhilfe_note || "",
     amWarten: incident.am_warten || false,
@@ -108,7 +109,7 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     fromRealAlarm: incident.from_real_alarm ?? false,
     possibleDuplicateOf: incident.possible_duplicate_of_id ?? null,
     newAddress: incident.new_address
-      ? { address: incident.new_address, label: incident.new_address_display || incident.new_address }
+      ? { address: incident.new_address, label: incident.new_address_display || incident.new_address, pin: incident.new_address_pin ?? false, rev: incident.new_address_rev ?? null }
       : null,
     statusChangedAt: incident.status_changed_at ? new Date(incident.status_changed_at) : null,
     hasCompletedReko: incident.has_completed_reko || false,
@@ -126,6 +127,8 @@ export function apiIncidentToOperation(incident: ApiIncident): Operation {
     kpFrontHandoffAt: incident.kp_front_handoff_at ? new Date(incident.kp_front_handoff_at) : null,
     kpFrontStatus: incident.kp_front_status ?? null,
     kpFrontRadioAt: incident.kp_front_radio_at ? new Date(incident.kp_front_radio_at) : null,
+    kpFrontLink: incident.kp_front_link ?? null,
+    kpFrontQuestion: incident.kp_front_question ?? null,
     fieldRequests: incident.field_requests ?? [],
     hasSchadenplatzRapport: incident.has_schadenplatz_rapport ?? false,
     hasSchadenplatzRapportDraft: incident.has_schadenplatz_rapport_draft ?? false,

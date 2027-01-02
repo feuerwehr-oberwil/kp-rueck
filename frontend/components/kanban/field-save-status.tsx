@@ -341,7 +341,6 @@ const FIELD_LABEL_KEY: Record<SavedTextField, string> = {
   notes: "common.meldung",
   contact: "common.contact",
   contactPhone: "common.contactPhone",
-  internalNotes: "common.notes",
   nachbarhilfeNote: "common.nachbarhilfe",
   amWartenNote: "common.amWarten",
 }

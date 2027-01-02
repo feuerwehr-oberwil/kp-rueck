@@ -28,6 +28,15 @@ from app.models import (
 )
 from app.utils.error_codes import DomainError
 
+
+def _record_write(
+    expected: list[schemas.AttendanceTimes], stints: list[schemas.AttendanceTimes]
+) -> schemas.AttendanceTimesUpdate:
+    """The Appell's record write without a plan: `stints`, guarded by the `expected` ones."""
+    seen = schemas.AttendanceRecord(stints=expected, planned_from=None, planned_until=None)
+    return schemas.AttendanceTimesUpdate(expected=seen, stints=stints, planned_from=None, planned_until=None)
+
+
 # ============================================
 # Fixtures
 # ============================================
@@ -377,32 +386,6 @@ class TestCheckInPersonnel:
         with pytest.raises(checkin_crud.CheckOutChangedError):
             await checkin_crud.check_in_personnel(**ids, resume=a_out.checked_out_at)
 
-    async def test_resume_after_a_cleared_row_is_refused(
-        self,
-        db_session: AsyncSession,
-        test_event: Event,
-        test_personnel: Personnel,
-    ):
-        """B cleared the attendance: the undo has nothing to take back, and checks nobody in."""
-        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
-        await checkin_crud.check_in_personnel(**ids)
-        out = await checkin_crud.check_out_personnel(**ids)
-        await checkin_crud.clear_personnel_attendance(**ids)
-
-        with pytest.raises(checkin_crud.CheckOutChangedError):
-            await checkin_crud.check_in_personnel(**ids, resume=out.checked_out_at)
-        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
-        assert row is None
-
-
-# ============================================
-# Test: check_out_personnel
-# ============================================
-
-
-class TestCheckOutPersonnel:
-    """Tests for check_out_personnel function."""
-
     async def test_check_out_success(
         self,
         db_session: AsyncSession,
@@ -685,72 +668,6 @@ class TestStatusGatesCheckIn:
 class TestReturningMember:
     """Sol review of kp-rueck-7: a member who left and came back keeps their earlier hours."""
 
-    async def test_clearing_a_return_gives_back_the_earlier_stint(
-        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
-    ):
-        """The Appell's bin undoes the latest stint only – the first one is the current one
-        again («gegangen» at its departure), stays in the report, and the second check-out is
-        no longer there to undo. The next clear takes the row."""
-        from app.services.audit_export_service import collect_event_report_data
-
-        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
-        await checkin_crud.check_in_personnel(**ids)
-        await checkin_crud.check_out_personnel(**ids)
-        await checkin_crud.check_in_personnel(**ids)
-        second_out = await checkin_crud.check_out_personnel(**ids)
-        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
-        assert row is not None
-        first = row.stints()[0]
-
-        cleared = await checkin_crud.clear_personnel_attendance(**ids)
-
-        await db_session.refresh(row)
-        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, *first)
-        assert row.earlier_stints == []
-        assert cleared is not None and (cleared.checked_in_at, cleared.checked_out_at) == first
-        with pytest.raises(checkin_crud.CheckOutChangedError):
-            await checkin_crud.check_in_personnel(**ids, resume=second_out.checked_out_at)
-        data = await collect_event_report_data(db_session, test_event.id)
-        assert [a.personnel_id for a in data.attendance] == [test_personnel.id]
-
-        await checkin_crud.clear_personnel_attendance(**ids)
-        assert await db_session.scalar(select(EventAttendance).where(EventAttendance.id == row.id)) is None
-
-    async def test_a_second_bin_for_the_same_stint_takes_nothing(
-        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
-    ):
-        """Two desks click the bin of the same stint: the first takes it, the second finds
-        another departure under the lock and is refused – the earlier stint stays. So is a stale
-        bin after the person checked in again."""
-        ids = {"db": db_session, "event_id": test_event.id, "personnel_id": test_personnel.id}
-        await checkin_crud.check_in_personnel(**ids)
-        first_out = await checkin_crud.check_out_personnel(**ids)
-        await checkin_crud.check_in_personnel(**ids)
-        second_out = await checkin_crud.check_out_personnel(**ids)
-
-        await checkin_crud.clear_personnel_attendance(**ids, departure=second_out.checked_out_at)
-        with pytest.raises(checkin_crud.CheckOutChangedError):
-            await checkin_crud.clear_personnel_attendance(**ids, departure=second_out.checked_out_at)
-        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
-        assert row is not None and row.checked_out_at == first_out.checked_out_at
-
-        await checkin_crud.check_in_personnel(**ids)
-        with pytest.raises(checkin_crud.CheckOutChangedError):
-            await checkin_crud.clear_personnel_attendance(**ids, departure=first_out.checked_out_at)
-        await db_session.refresh(row)
-        assert row.checked_in
-
-        # The only stint, binned twice: the row is gone, and the second click still hears 409.
-        await checkin_crud.check_out_personnel(**ids)
-        last = await db_session.scalar(select(EventAttendance).where(EventAttendance.id == row.id))
-        assert last is not None
-        while last.earlier_stints:
-            await checkin_crud.clear_personnel_attendance(**ids)
-            await db_session.refresh(last)
-        await checkin_crud.clear_personnel_attendance(**ids, departure=last.checked_out_at)
-        with pytest.raises(checkin_crud.CheckOutChangedError):
-            await checkin_crud.clear_personnel_attendance(**ids, departure=last.checked_out_at)
-
     async def test_the_list_names_the_earlier_stints(
         self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
     ):
@@ -772,7 +689,7 @@ class TestReturningMember:
         assert me.checked_in and me.checked_in_at == row.checked_in_at
 
     async def test_a_cleared_return_still_counts_as_attended_for_divera(
-        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel
+        self, db_session: AsyncSession, test_event: Event, test_personnel: Personnel, test_user: User, mock_request
     ):
         """Divera's «Anrückend» asks whether somebody came: an earlier stint says yes, after the
         latest stint was cleared too (Sol review r2)."""
@@ -782,7 +699,15 @@ class TestReturningMember:
         await checkin_crud.check_in_personnel(**ids)
         await checkin_crud.check_out_personnel(**ids)
         await checkin_crud.check_in_personnel(**ids)
-        await checkin_crud.clear_personnel_attendance(**ids)
+        row = await db_session.scalar(select(EventAttendance).where(EventAttendance.personnel_id == test_personnel.id))
+        assert row is not None
+        stints = [schemas.AttendanceTimes(checked_in_at=a, checked_out_at=b) for a, b in row.stints()]
+        await checkin_crud.correct_attendance_times(
+            **ids,
+            update=_record_write(stints, stints[:-1]),
+            current_user=test_user,
+            request=mock_request,
+        )
 
         assert await _attended_on(db_session, test_event.id) == {test_personnel.id}
 
@@ -803,6 +728,39 @@ class TestReturningMember:
 
         await db_session.refresh(row)
         assert not row.checked_in and row.checked_out_at == arrived
+
+
+@pytest.mark.asyncio
+async def test_alle_auschecken_costs_the_same_for_three_people_as_for_thirty(
+    db_session: AsyncSession, test_event: Event, test_user: User
+):
+    """One read, one update and one audit insert, however many are present – and each person
+    keeps their own audit entry."""
+    from unittest.mock import MagicMock
+
+    from app.models import AuditLog
+    from tests.conftest import statements
+
+    request = MagicMock()
+    request.headers = {}
+    request.client.host = "127.0.0.1"
+
+    async def sweep(count: int) -> int:
+        people = [Personnel(id=uuid4(), name=f"Person {count}-{n}", status="available") for n in range(count)]
+        db_session.add_all(people)
+        await db_session.flush()
+        for person in people:
+            await checkin_crud.check_in_personnel(db_session, test_event.id, person.id)
+        await db_session.flush()
+        with statements(db_session) as seen:
+            out = await checkin_crud.check_out_all_personnel(db_session, test_event.id, test_user, request)
+        assert len(out) == count and not any(person.checked_in for person in out)
+        assert all(person.checked_out_at is not None for person in out)
+        return len(seen)
+
+    assert await sweep(3) == await sweep(30)
+    entries = await db_session.scalars(select(AuditLog).where(AuditLog.action_type == "check_out"))
+    assert len(entries.all()) == 33
 
 
 @pytest.mark.asyncio
@@ -831,7 +789,10 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
         await checkin_crud.check_out_personnel(**ids)
         await checkin_crud.check_in_personnel(**ids)  # back again: one earlier stint
         await db.commit()
-        first = (await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))).stints()[0]
+        first, (second, _) = (
+            await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))
+        ).stints()
+    refused: list[bool] = []
 
     async with sessions() as sweep:
         user = await sweep.get(User, user_id)
@@ -839,9 +800,26 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
         await checkin_crud.check_out_all_personnel(sweep, event_id, user)  # holds the row lock
 
         async def clear() -> None:
+            """The sheet's bin on the stint that runs, as the Appell saw it before the sweep."""
             async with sessions() as db:
-                await checkin_crud.clear_personnel_attendance(db, event_id, person_id)
-                await db.commit()
+                try:
+                    await checkin_crud.correct_attendance_times(
+                        db,
+                        event_id,
+                        person_id,
+                        _record_write(
+                            [
+                                schemas.AttendanceTimes(checked_in_at=first[0], checked_out_at=first[1]),
+                                schemas.AttendanceTimes(checked_in_at=second, checked_out_at=None),
+                            ],
+                            [schemas.AttendanceTimes(checked_in_at=first[0], checked_out_at=first[1])],
+                        ),
+                        user,
+                        MagicMock(),
+                    )
+                    await db.commit()
+                except checkin_crud.CheckOutChangedError:
+                    refused.append(True)
 
         clearing = asyncio.create_task(clear())
         await asyncio.sleep(0.3)
@@ -852,8 +830,9 @@ async def test_a_clear_waits_for_alle_abmelden_and_writes_over_its_departure(tes
     async with sessions() as db:
         row = await db.scalar(select(EventAttendance).where(EventAttendance.personnel_id == person_id))
         assert row is not None
-        assert (row.checked_in, row.checked_in_at, row.checked_out_at) == (False, *first)
-        assert row.stints() == [first]
+        # The sweep closed the stint first: the bin saw another record and took nothing.
+        assert refused == [True]
+        assert not row.checked_in and len(row.stints()) == 2
 
 
 @pytest.mark.asyncio

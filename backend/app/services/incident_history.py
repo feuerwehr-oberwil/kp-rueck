@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from .. import models, schemas
 from ..crud import kp_messages as kp_messages_crud
-from . import duplicates, new_address, reko_history
+from . import duplicates, incident_notes, new_address, reko_history
 from .incident_leader import effective_leader_ids
 
 # `type[Any]`, not `type[Base]`: mypy joins the three model classes to their common base,
@@ -325,19 +325,32 @@ async def timeline(db: AsyncSession, incident: models.Incident) -> list[schemas.
             )
         )
 
-    for entry, user in merge_entries:
+    # A merge line says the Nachtrag as it stands in the Verlauf, corrections included: the
+    # n-th merge of a report has the n-th stored line. Only a merge from before Notizen were
+    # entries has none, and is said from the report again.
+    stored_notes = await incident_notes.merge_note_texts(db, incident_id)
+    merges_seen: dict[str, int] = {}
+    for entry, user in sorted(merge_entries, key=lambda pair: pair[0].timestamp):
         changes = entry.changes_json or {}
         raw_id = changes.get("merged_incident_id")
         merged_id = uuid.UUID(str(raw_id)) if raw_id else None
         merged = merged_reports.get(merged_id) if merged_id else None
         is_merge = entry.action_type == duplicates.MERGE_ACTION
+        stored: str | None = None
+        if is_merge and merged_id is not None:
+            nth = merges_seen.get(str(merged_id), 0)
+            merges_seen[str(merged_id)] = nth + 1
+            lines = stored_notes.get(str(merged_id), [])
+            stored = lines[nth] if nth < len(lines) else None
         events.append(
             schemas.IncidentTimelineEvent(
                 event_type="merge" if is_merge else "unmerge",
                 timestamp=entry.timestamp,
                 actor_name=changes.get("personnel_name") or _actor(user),
                 message=(
-                    duplicates.merge_note(merged, reporter_name=changes.get("personnel_name"))
+                    stored
+                    if stored is not None
+                    else await duplicates.report_note(db, merged, reporter_name=changes.get("personnel_name"))
                     if merged is not None and is_merge
                     else (merged.location_address or merged.title if merged is not None else None)
                 ),
@@ -368,6 +381,22 @@ async def timeline(db: AsyncSession, incident: models.Incident) -> list[schemas.
                 message=fact.text,
                 journal_kind=fact.kind,
                 journal_data=fact.data,
+            )
+        )
+
+    # «Notizen»: the manual Verlauf lines of this card, each in its newest wording. A merge's
+    # Nachtrag is the merge line above.
+    for note in await incident_notes.notes_of(db, incident_id):
+        if note.origin == "merge":
+            continue
+        events.append(
+            schemas.IncidentTimelineEvent(
+                event_type="journal",
+                timestamp=note.at,
+                actor_name=note.author,
+                message=note.text,
+                journal_kind="manual",
+                journal_data={"origin": note.origin, "corrected": note.corrected},
             )
         )
 

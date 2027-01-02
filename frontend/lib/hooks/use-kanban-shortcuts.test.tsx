@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { closeNoteCompose, isNoteComposing, openNoteCompose } from "@/lib/note-compose";
 import { renderHook, cleanup } from "@testing-library/react";
 
 import type { Operation } from "@/lib/contexts/operations-context";
@@ -283,6 +284,52 @@ describe("useKanbanShortcuts", () => {
       expect(actions.onMoveRight).not.toHaveBeenCalled();
       expect(actions.onMoveLeft).not.toHaveBeenCalled();
       expect(actions.onRequestDelete).not.toHaveBeenCalled();
+    });
+
+    // Key E asks for the Notiz list, whose chunk may not be in yet: the 2 that follows is the
+    // second key of a Notiz, never a vehicle on the selected card.
+    it("E then a number key: the board takes no key while a Notiz is being written", () => {
+      const vehicleTypes = [{ key: "2", id: "v2", name: "TLF" }];
+      actions.onWriteJournal = () => openNoteCompose("op-1", "card");
+      renderHook(() =>
+        useKanbanShortcuts(
+          baseState({ selectedOperationId: "op-1", operations: [baseOp({ vehicles: [] })], vehicleTypes }),
+          actions,
+        ),
+      );
+      press("e");
+      expect(isNoteComposing()).toBe(true);
+      press("2");
+      press("ArrowDown");
+      press("Delete");
+      expect(actions.onToggleVehicle).not.toHaveBeenCalled();
+      expect(actions.onMoveSelection).not.toHaveBeenCalled();
+      expect(actions.onRequestDelete).not.toHaveBeenCalled();
+
+      closeNoteCompose();
+      press("2");
+      expect(actions.onToggleVehicle).toHaveBeenCalledTimes(1);
+    });
+
+    it("E outside a field brings the open Notiz list to the front and types nothing; E in its line is a letter", () => {
+      const line = document.createElement("input");
+      line.setAttribute("data-note-line", "");
+      line.value = "Pumpe läuft noch";
+      document.body.append(line);
+      renderHook(() => useKanbanShortcuts(baseState({ selectedOperationId: "op-1" }), actions));
+      openNoteCompose("op-1", "card");
+
+      const outside = press("e");
+      expect(outside.defaultPrevented).toBe(true);
+      expect(line).toHaveFocus();
+      expect(line.value).toBe("Pumpe läuft noch");
+
+      const inside = new KeyboardEvent("keydown", { key: "e", bubbles: true, cancelable: true });
+      line.dispatchEvent(inside);
+      expect(inside.defaultPrevented).toBe(false);
+
+      closeNoteCompose();
+      line.remove();
     });
 
     it("vehicle number key toggles assignment via onToggleVehicle", () => {

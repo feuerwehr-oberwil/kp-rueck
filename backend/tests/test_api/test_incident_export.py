@@ -7,7 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models import DiveraEmergency, Event, Incident
+from app.models import DiveraEmergency, Event, Incident, JournalEntry
 
 TOKEN = "test-export-token"
 URL = "/api/stats/incidents"
@@ -28,7 +28,6 @@ def card(event: Event, address: str, **fields) -> Incident:
         "source": "intake",
         "contact": "Frau Muster",
         "contact_phone": "079 000 00 00",
-        "internal_notes": "Schlüssel beim Nachbarn",
     }
     return Incident(event_id=event.id, location_address=address, **(values | fields))
 
@@ -51,6 +50,8 @@ async def test_only_closed_real_einsaetze_without_people(client: AsyncClient, db
     )
     await db_session.flush()
     db_session.add(DiveraEmergency(title="Baum", divera_number="E-123", created_incident_id=first.id))
+    # A Notiz of the card: it names people too, and stays out like the contact.
+    db_session.add(JournalEntry(event_id=real.id, incident_id=first.id, kind="manual", text="Schlüssel beim Nachbarn"))
     await db_session.commit()
 
     response = await client.get(URL, headers=token)

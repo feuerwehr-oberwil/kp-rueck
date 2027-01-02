@@ -19,6 +19,7 @@ import type { IncidentCoordinates } from "@/lib/coordinate-parser"
 import type { Person } from "../personnel-context"
 import type { RosterRead } from "./use-resource-lists"
 import type { Material, MaterialGroup } from "../materials-context"
+import type { NoteEntry } from "@/lib/notes"
 import type { Priority } from "@/lib/priority"
 
 export type PersonRole = string
@@ -122,7 +123,8 @@ export interface Operation {
   notes: string
   contact: string
   contactPhone: string
-  internalNotes: string
+  /** «Notizen», newest first (`lib/notes.ts`). Empty on a share link: its payload has none. */
+  noteEntries: NoteEntry[]
   nachbarhilfe: boolean
   nachbarhilfeNote: string
   amWarten: boolean
@@ -151,7 +153,7 @@ export interface Operation {
   possibleDuplicateOf?: string | null
   /** The alarm came again with this address and nobody answered yet («Neue Adresse» on the card):
    *  as the sender wrote it – the answer names it – and its short label. */
-  newAddress?: { address: string; label: string } | null
+  newAddress?: { address: string; label: string; pin?: boolean; rev?: string | null } | null
   statusChangedAt: Date | null
   hasCompletedReko: boolean
   rekoArrivedAt: Date | null
@@ -187,6 +189,10 @@ export interface Operation {
   kpFrontStatus?: ApiIncident["kp_front_status"]
   /** When the KP last read the card out to KP Front («per Funk hh:mm», on `radio`). */
   kpFrontRadioAt?: Date | null
+  /** What the connected Einsatz of KP Front says, and the question whether another one is this
+   *  card (`components/kanban/kp-front-link.tsx`). */
+  kpFrontLink?: ApiIncident["kp_front_link"]
+  kpFrontQuestion?: ApiIncident["kp_front_question"]
   /** The field's requests still to be worked (R13): open + «in Arbeit», oldest
    *  first. The card shows them, the sidebar lists them across the board. */
   fieldRequests?: ApiFieldRequest[]

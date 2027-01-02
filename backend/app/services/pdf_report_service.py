@@ -42,13 +42,14 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from ..models import Incident, IncidentGroupAssignment, SchadenplatzReport
+from ..models import EventAttendance, Incident, IncidentGroupAssignment, SchadenplatzReport
 from ..schemas.journal import JournalEntryOut
 from . import paper_palette as paper
 from .address_display import format_location_for_display
 from .audit_export_service import EventReportData
 from .einsatz_resources import ResourceRow, leader_now, rows_ever
 from .incident_leader import effective_leader_ids
+from .incident_notes import TAKEN_OVER_LABEL
 from .journal import merged_into as journal_merged_into
 from .photo_storage import ExportPhoto
 from .rapport_rows import (
@@ -659,6 +660,22 @@ def _rounded_minutes(minutes: int) -> int:
     return _HOURS_STEP_MIN * math.ceil((minutes - _HOURS_GRACE_MIN) / _HOURS_STEP_MIN)
 
 
+def counted_stints(record: EventAttendance, event_end: datetime | None) -> list[tuple[datetime, datetime | None]]:
+    """A person's stints as the report counts them – the one rule for the end of an Ereignis.
+
+    While the Ereignis runs (``event_end`` None) they are the record's own. Once it has ended,
+    no stint runs past the Ereignisende: an open one ends at it, and a later departure is cut
+    to it. The totals line and the table's rows both read this, so they cannot disagree.
+    """
+    if event_end is None:
+        return record.stints()
+    end = _as_utc(event_end)
+    return [
+        (arrived, max(_as_utc(arrived), min(_as_utc(left), end) if left is not None else end))
+        for arrived, left in record.stints()
+    ]
+
+
 def _attendance_totals_line(data: EventReportData) -> str:
     """«19 Anwesende · Einsatzstunden 74:26 · gerundet 72:30» — or, on a RUNNING
     event, the headcount alone: an open attendance has no honest duration until
@@ -674,8 +691,9 @@ def _attendance_totals_line(data: EventReportData) -> str:
         # one person with one total (kp-rueck-7), not two rounded halves. Seconds are summed
         # before the minutes are cut, so two stints of 3½ min make 6, not 5.
         seconds = sum(
-            max(0.0, (_as_utc(left or data.event.archived_at) - _as_utc(arrived)).total_seconds())
-            for arrived, left in record.stints()
+            (_as_utc(left) - _as_utc(arrived)).total_seconds()
+            for arrived, left in counted_stints(record, data.event.archived_at)
+            if left is not None
         )
         minutes = int(seconds // 60)
         raw += minutes
@@ -694,8 +712,10 @@ def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) 
 
     Two honest gaps, neither of them invented:
 
-    * somebody who is still here has no departure – the Bis cell says «noch anwesend»
-      and the Dauer cell stays empty rather than being closed against the print time,
+    * somebody who is still here at a running Ereignis has no departure – the Bis cell says
+      «noch anwesend» and the Dauer cell stays empty rather than being closed against the
+      print time. At an Ereignis that has ended, the row ends at the Ereignisende
+      (``counted_stints``), as the totals line counts it,
     * somebody who never arrived is not in ``data.attendance`` at all (the collector
       drops rows without ``checked_in_at``), so the list never lengthens itself with
       people who were not there.
@@ -710,7 +730,7 @@ def _attendance_table(data: EventReportData, styles: dict[str, ParagraphStyle]) 
     rows = [header]
     for record in data.attendance:
         person = data.personnel_map.get(record.personnel_id)
-        for arrived, left in record.stints():
+        for arrived, left in counted_stints(record, data.event.archived_at):
             duration = _fmt_duration((_as_utc(left) - _as_utc(arrived)).total_seconds()) if left is not None else ""
             rows.append(
                 [
@@ -831,8 +851,8 @@ def _truncate(text: str, limit: int = 80) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def _row_incident_ref(row: JournalEntryOut, merged: dict[uuid.UUID, str]) -> str:
-    """The incident's short title for the journal's second column, or "" – an
+def _row_incident_ref(row: JournalEntryOut, merged: dict[uuid.UUID, str], numbers: dict[uuid.UUID, int]) -> str:
+    """The incident's number and short title for the journal's second column, or "" – an
     event-level entry belongs to no incident and an empty cell says so.
 
     An Einsatz that no longer stands on the board keeps its lines (the record is
@@ -841,6 +861,9 @@ def _row_incident_ref(row: JournalEntryOut, merged: dict[uuid.UUID, str]) -> str
     if not row.incident_title:
         return ""
     ref = _truncate(row.incident_title, 45)
+    number = numbers.get(row.incident_id) if row.incident_id is not None else None
+    if number:
+        ref = f"#{number} {ref}"
     if row.incident_id is not None and row.incident_id in merged:
         return LABELS["journal_ref_merged"].format(ref=ref, target=_truncate(merged[row.incident_id], 45))
     if row.incident_deleted:
@@ -964,6 +987,13 @@ def journal_row_text(row: JournalEntryOut) -> str:
     return row.text or ""
 
 
+def _manual_author(row: JournalEntryOut) -> str:
+    """Who wrote a manual line, for the end of its printed sentence; "" when nobody is named."""
+    if row.kind != "manual":
+        return ""
+    return row.author_name or (TAKEN_OVER_LABEL if (row.data or {}).get("origin") == "taken_over" else "")
+
+
 def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
     """The Einsatztagebuch chapter — the Ereignis' journal log, oldest first.
 
@@ -977,6 +1007,7 @@ def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
             corrections.setdefault(row.corrects_id, []).append(row)
 
     merged = journal_merged_into(data.journal)
+    numbers = {incident.id: incident.number for incident in data.incidents if incident.number}
     entries: list[JournalEntry] = []
     for row in data.journal:
         if row.corrects_id is not None:
@@ -994,7 +1025,10 @@ def build_journal_entries(data: EventReportData) -> list[JournalEntry]:
             text = LABELS["journal_due"].format(
                 text=text, time=_as_utc(row.due_at).astimezone(LOCAL_TZ).strftime("%H:%M")
             )
-        entries.append(JournalEntry(row.occurred_at, _row_incident_ref(row, merged), text))
+        author = _manual_author(row)
+        if author:
+            text = f"{text} ({author})"
+        entries.append(JournalEntry(row.occurred_at, _row_incident_ref(row, merged, numbers), text))
 
     entries.sort(key=lambda e: _as_utc(e.timestamp))
     return entries
@@ -1024,7 +1058,8 @@ def _journal_table(entries: list[JournalEntry], styles: dict[str, ParagraphStyle
         )
 
     col_widths = _widths(20 * mm, 44 * mm)
-    table = LongTable(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT")
+    # `splitInRow`: one long Notiz makes a row taller than a page, and it must run on overleaf.
+    table = LongTable(rows, colWidths=col_widths, repeatRows=1, hAlign="LEFT", splitInRow=1)
     table.setStyle(
         TableStyle(
             [

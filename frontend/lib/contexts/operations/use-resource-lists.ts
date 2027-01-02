@@ -18,7 +18,7 @@ import type { Material, MaterialGroup } from "../materials-context"
  * `useMaterials()` are selectors over `useOperations()`.
  *
  * `refreshX()` without options still writes the raw list into state – the
- * attendance dialog does that after a check-in, until the next board load
+ * sidebar's «Anrückend» check-in does that, until the next board load
  * reconciles it.
  */
 

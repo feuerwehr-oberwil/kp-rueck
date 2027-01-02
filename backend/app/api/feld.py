@@ -69,7 +69,7 @@ from ..demo_activity import visitor_seen
 from ..demo_scope import release_scope
 from ..middleware.rate_limit import RateLimits, get_client_identifier, limiter
 from ..models import Event, Incident, IncidentGroup, Personnel, SchadenplatzReport
-from ..services import duplicates, incident_display, notification_service
+from ..services import duplicates, incident_display, incident_notes, notification_service
 from ..services.audit import log_action
 from ..services.board_cards import board_response
 from ..services.duplicates import MergeRefusedError
@@ -662,6 +662,7 @@ async def get_feld_assignments(
 
     reports = await crud.own_reports(db, event.id, personnel_id)
     planned = await _feld_planned(db, event.id, personnel_id, home_city)
+    notes = await incident_notes.notes_for_incidents(db, {a["incident_id"] for a in assignments})
 
     return schemas.FeldAssignmentsResponse(
         personnel_id=person.id,
@@ -678,6 +679,7 @@ async def get_feld_assignments(
         assignments=[
             schemas.FeldAssignment(
                 **a,
+                notes=notes.get(a["incident_id"], []),
                 location_display=incident_display.location_display(a.get("location_address"), home_city),
             )
             for a in assignments

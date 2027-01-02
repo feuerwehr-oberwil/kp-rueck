@@ -17,6 +17,7 @@ const VECTOR_ENTRIES = [
     description: 'A tileset showcasing all layers in OpenMapTiles.',
     minzoom: 0,
     maxzoom: 14,
+    bounds: [7.3, 47.3, 8, 47.7],
   },
 ]
 
@@ -29,6 +30,7 @@ describe('classify', () => {
       id: 'basel-landschaft',
       name: 'OpenMapTiles',
       maxzoom: 14,
+      bounds: [7.3, 47.3, 8, 47.7],
     })
   })
 
@@ -36,7 +38,7 @@ describe('classify', () => {
     const result = classify([
       { name: 'Luftbild', id: 'luftbild', format: 'png', minzoom: 8, maxzoom: 18 },
     ])
-    expect(result).toMatchObject({ status: 'installed', format: 'raster', id: 'luftbild' })
+    expect(result).toMatchObject({ status: 'installed', format: 'raster', id: 'luftbild', bounds: null })
   })
 
   it('meldet die leere Startdatei als bootstrap – sie liefert nichts aus', () => {

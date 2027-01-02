@@ -53,7 +53,9 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 
 **«Rapporte» in der Fusszeile (`O`).** Zählt die abgeschlossenen Schadenplätze, zu denen der Schadenplatz-Rapport noch nicht abgeschlossen ist, und öffnet die Liste – **Offen** (das Älteste zuoberst, denn daran erinnert sich am Ende niemand mehr) und **Abgeschlossen**. Ein Klick auf eine Zeile springt zum Einsatz.
 
-**«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert; ein gelöschter lässt sich dort [wiederherstellen](#gelöschten-einsatz-wiederherstellen). Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile, und ist eine Karte ausgewählt, ist sie schon verknüpft (in der Befehlspalette: «Eintrag in den Verlauf schreiben»). Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
+**«Verlauf» in der Fusszeile (`J`).** Das Journal des Ereignisses, wie in KP Front «Verlauf» genannt, das Neueste zuoberst. Statuswechsel, Zuweisungen und Abzüge, Meldungen vom Feld und an den Trupp, Reko-Berichte, Divera-Alarme, «vor Ort», «beendet» und Abholungen stehen von selbst darin; ein gelöschter oder zusammengeführter Einsatz bleibt mit seinen Zeilen stehen und ist so markiert; ein gelöschter lässt sich dort [wiederherstellen](#gelöschten-einsatz-wiederherstellen). Unten eine Zeile für alles, was zu keiner Karte gehört («Gemeindepräsident informiert», «Strom Quartier Nord aus») – mit `#` und den ersten Buchstaben der Adresse oder mit dem Kettensymbol vor der Zeile wird ein Einsatz verknüpft; er steht dann vorne in der Zeile, `⌫` in der leeren Zeile nimmt ihn wieder weg. **`E`** («Eintrag», wie in KP Front) öffnet den Verlauf gleich mit dem Cursor in der Zeile (in der Befehlspalette: «Eintrag in den Verlauf schreiben»); ist eine Karte ausgewählt, schreibt `E` eine [Notiz](#notizen-eines-einsatzes) auf diesen Einsatz. Jede Zeile trägt Datum und Uhrzeit. Gelöscht wird nichts: ein falscher Eintrag wird mit dem Stift korrigiert, die Zeile zeigt dann «korrigiert hh:mm» und auf Klick den alten Wortlaut. Filter: Info (von Hand geschrieben), Feld, Status, Ressourcen. Das PDF-Einsatztagebuch druckt genau diese Einträge. Was mit einem einzelnen Einsatz geschah, zeigt sein Detail im Reiter **Chronik**. Auf dem Handy unter «Mehr».
+
+<a id="notizen-eines-einsatzes"></a>**Notizen eines Einsatzes (`E` auf der Karte).** Notizen sind kurze Einträge mit Uhrzeit und Autor. Karte auswählen und `E` drücken, oder das Notiz-Zeichen auf der Karte antippen: an der Karte öffnet sich eine kleine Liste mit einer Zeile für freien Text (`Enter` speichert) und den festen Texten auf den Tasten `1`–`8` – «Kein Einsatz nötig», «Eigentümer erledigt selbst», «Rückruf folgt», «Fehlalarm», «An Werkhof übergeben», «An Förster übergeben», «Melder nicht erreichbar», «Vor Ort nichts festgestellt». Eine Zifferntaste in der leeren Zeile bietet ihren Text an: `Enter` speichert ihn, `Tab` setzt ihn in die Zeile, damit eine Begründung dahinter Platz hat («Eigentümer erledigt selbst – Laden flatterte nur»), Weiterschreiben macht aus der Ziffer den Anfang einer freien Notiz («2 Pumpen laufen»), `⌫` oder `Esc` nimmt das Angebot weg. Ein Klick auf einen Text speichert ihn sofort. Nach einem gewählten Text, der den Anruf erledigt, bietet die Liste **«Einsatz abschliessen»** an: `Enter` nimmt es, `Esc` lässt den Einsatz offen; eine selbst getippte Notiz bietet es nie an. Die Liste bleibt offen, bis die Notiz gespeichert ist. Schlägt das Speichern fehl, bleibt der Text in der Zeile stehen: «Erneut senden» schreibt ihn einmal, «Verwerfen» lässt ihn fallen. Solange die Liste offen ist, gehören alle Tasten ihr, nicht dem Board. Die Karte zeigt die neueste Notiz mit ihrer Zeit, das Detail alle («+» öffnet dieselbe Liste). Jede Notiz steht auch im Verlauf und in der Chronik und druckt im Einsatztagebuch und im Lageblatt; korrigiert wird sie im Verlauf mit dem Stift. «Weitere Hinweise» aus der Alarmannahme, eine «Neue Meldung» vom Feld und der Nachtrag einer zusammengeführten Meldung stehen als eigene Notizen da; Text aus der Zeit vor den Einträgen trägt «übernommen». Handy und Feld-Link lesen die Notizen, schreiben sie aber nicht; Freigabe-Links zeigen keine. Die festen Texte stehen unter **Einstellungen** bei den Schnelltexten, einer pro Zeile; « *» am Ende einer Zeile bietet danach «Einsatz abschliessen» an.
 
 **«Kennzahlen» im Benutzermenü (`Z`).** Oben rechts im Personen-Menü, auch über `Cmd/Ctrl+K` und auf dem Handy unter «Mehr» – nicht mehr in der Fusszeile. Ein Fenster über der Seite mit der Lage in Zahlen – Total, offen (je Priorität), in Arbeit, erledigt – und die Reaktionszeiten ab Eingang bis **Disponiert**, **Vor Ort** und **Abschluss**, als Median und P90 je Priorität, dazu der älteste noch wartende «Hoch»-Einsatz (ein Klick öffnet ihn). Dieselben Werte wie die Tabelle «Reaktionszeiten» im Einsatztagebuch (PDF); wie gerechnet wird, steht hinter dem ⓘ. Bei einer Übung heisst die Ansicht **Übungsauswertung**; für ein vergangenes Ereignis steht sie unter **Ereignisse → ⋯ → Kennzahlen**, und an der Wand im Status-Display (`/display/status`) über den Einsätzen.
 
@@ -61,7 +63,7 @@ Hauptansicht beim Laden der App. Zeigt alle Einsätze in sieben Status-Spalten (
 Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Grau/Gelb/Rot).
 
 **Klick-Verhalten:**
-- **Marker / Listen-Karte (Einfach-Klick)**: Wählt den Einsatz aus und zoomt zum Marker
+- **Marker / Listen-Karte (Einfach-Klick)**: Wählt den Einsatz aus und markiert ihn. Die Karte bewegt sich nur, wenn der Marker nicht im Bild ist
 - **Listen-Karte (Doppelklick)**: Öffnet den vollständigen Detail-Dialog (Modal)
 
 **Kartenlegende:**
@@ -79,7 +81,13 @@ Geografische Übersicht aller Einsatzorte. Die Marker zeigen die Priorität (Gra
 
 **Wetter.** Der Schalter «Wetter» im Menü «Ansicht» (auf `/map` und auf der Wandkarte `/display/map`) legt das Niederschlagsradar von MeteoSchweiz unter alle Marker und Auftragslinien. Das Feld unten links spielt mit ▶ die letzte Stunde in 5-Minuten-Schritten ab; der Regler wählt ein Bild und sagt, wie alt es ist («vor 40'»), dazu Deckkraft und Farbskala. Amtliche Warnungen für den Standort der Feuerwehr – von MeteoSchweiz und von Alertswiss, z. B. ein kantonales Feuerverbot – stehen als Chip oben rechts auf der Karte, auch wenn das Radar aus ist; ein Tipp darauf zeigt den Originaltext mit Gebiet, Gültigkeit und Quelle. Daten, die nicht mehr nachkommen, erscheinen grau mit ihrer Zeit («Veraltet – Stand 17:05»), statt als aktuell durchzugehen. Grundlage sind die Koordinaten unter Einstellungen → Allgemein; der Server braucht dafür Internet.
 
-**Oberflächenabfluss.** Der Schalter «Oberflächenabfluss» im selben Menü legt die Gefährdungskarte des Bundes (BAFU) unter die Marker: Sie zeigt, wo sich bei seltenem Starkregen Wasser sammelt und wie tief – bis 10 cm, 10–25 cm, über 25 cm. Die Farben stehen zuoberst in der Legende. Gerechnet ist ohne Kanalisation, Durchlässe und Unterführungen, und Bäche, die überlaufen, fehlen: Eine Stelle ohne Farbe ist also nicht sicher trocken. Die Karte ist eine grobe Übersicht, nicht für einzelne Häuser. Sie ist nach jedem Laden der Seite aus und braucht Internet; auf KP Rück Offline gibt es den Schalter nicht.
+**Ebenen.** Der Knopf «Ebenen» oben rechts auf der Karte wählt, was auf der Karte liegt: Karte oder Luftbild von swisstopo, Wasser, Abwasser, Gas und Gefahren aus KP Front, dazu Sperrungen und Fahrzeuge. Ist ein Elementarereignis offen, sind Abwasser und Hochwasser von selbst an. «Alle Ebenen aus» schaltet sie mit einem Klick aus, und der Sturm schaltet in diesem Ereignis keine mehr ein; Sperrungen und Fahrzeuge bleiben. Die Marker liegen immer zuoberst, Strassen- und Ortsnamen über den Ebenen. Schächte und Schieber erscheinen erst beim Hineinzoomen, Leitungen sind aus der Ferne blass. Was die Farben beim Hochwasser bedeuten, steht in der Legende. Karte und Marker kommen zuerst, dann die Ebenen: Bis dahin steht «Wird geladen» mit ihren Namen auf der Karte. Unten rechts steht das Datum der Leitungsdaten. Fehlt eine Ebene oder bei Sturm eine Gefahrenkarte (auf KP Rück Offline gibt es sie nicht), nennt die Karte sie: Eine leere Karte heisst dann nicht «keine Gefahr». Was an ist, kommt beim A4-Druck mit. Leitungen und Hydranten erscheinen erst, wenn ein Admin sie unter Einstellungen → Allgemein einschaltet, und nur nach der Anmeldung.
+
+**Adresse suchen und messen.** Das Feld «Adresse oder Ort suchen …» über der Karte setzt eine Nadel auf die Adresse; einen Einsatz macht es nicht. Auf dem Handy stehen die Adressen unter den Einsätzen der Suche. «Messen»: Punkte anklicken, die gelbe Linie zeigt die Luftlinie in Metern; `Esc` beendet.
+
+**Einsätze ausserhalb.** «1 Einsatz ausserhalb» erscheint oben, wenn ein Einsatz nicht im Bild ist. Ein Klick zeigt alle.
+
+**Oberflächenabfluss.** Der Schalter «Oberflächenabfluss» in den «Ebenen» (auf der Wandkarte im Menü «Ansicht») legt die Gefährdungskarte des Bundes (BAFU) unter die Marker: Sie zeigt, wo sich bei seltenem Starkregen Wasser sammelt und wie tief – bis 10 cm, 10–25 cm, über 25 cm. Die Farben stehen zuoberst in der Legende. Gerechnet ist ohne Kanalisation, Durchlässe und Unterführungen, und Bäche, die überlaufen, fehlen: Eine Stelle ohne Farbe ist also nicht sicher trocken. Die Karte ist eine grobe Übersicht, nicht für einzelne Häuser. Sie geht nie von selbst an und braucht Internet; auf KP Rück Offline gibt es den Schalter nicht.
 
 ### Seitenpanel (Kanban)
 Auf [breiten Bildschirmen](#bildschirmbreiten) erscheint rechts ein Seitenpanel mit den **Details** des ausgewählten Einsatzes (Einsatzbearbeitung). Mit `I` bzw. `\` ein- und ausklappen. Eine Mini-Karte im Panel gibt es nicht mehr – die Karte ist eine eigene Seite (`G M`), und `K` öffnet den ausgewählten Einsatz dort.
@@ -156,7 +164,7 @@ In den Anzeige-Ansichten lässt sich jeder Abschnitt zuklappen – Board-Spalten
 Alle Display-Ansichten synchronisieren sich mit dem Editor-Fenster: Wird auf dem Hauptbildschirm ein Einsatz ausgewählt, springt die Display-Karte zum entsprechenden Marker und das Display-Board hebt die Karte hervor – und umgekehrt.
 
 ### Kartenstil
-Unter Einstellungen → Allgemein, Zeile «Kartenstil», kann zwischen verschiedenen Kartenstilen gewechselt werden: OpenStreetMap (Standard), Topografisch (Esri), Voyager/Hell (CARTO) und Dunkel (CARTO).
+Unter Einstellungen → Allgemein, Zeile «Kartenstil», kann zwischen verschiedenen Kartenstilen gewechselt werden: swisstopo (Standard, dieselbe Karte wie KP Front), OpenStreetMap, Topografisch (Esri), Voyager/Hell (CARTO) und Dunkel (CARTO).
 
 ### Offline-Maps
 Die Karte holt ihre Kacheln normalerweise aus dem Internet. Fällt die Verbindung aus, bleibt sie leer – ausgerechnet in der Lage, in der man sie braucht. Dagegen gibt es den mitgelieferten Kachel-Server.
@@ -480,12 +488,12 @@ aktuellen Divera-Alarm erscheint nichts davon.
 ### Geplante Zeiten: «kommt um» und «geht um»
 
 Wer später kommt oder früher gehen muss, sagt es meist im Voraus. Im Appell hältst du es
-fest, mit der kleinen **Uhr** am Ende der Zeile: bei jemandem, der da ist, setzt sie
-**«Geht um»**, bei jemandem, der noch nicht da ist, **«Kommt um»**. Uhrzeit eintippen oder
-«+1 h» / «+2 h» wählen (ab jetzt, auf die halbe Stunde aufgerundet), dann «Übernehmen»;
-«Zeit löschen» nimmt sie wieder weg.
+fest: die **Uhr** am Ende der Zeile öffnet die Zeiten der Person, zuunterst steht
+**«Geplant»**. Bei jemandem, der da ist, heisst das Feld **«Geht um»**, bei jemandem, der
+noch nicht da ist, **«Kommt um»**. Ein Tipp darauf öffnet das Zeitrad; «OK» übernimmt die
+Zeit, «keine Zeit» nimmt sie wieder weg.
 
-Was **«Geht um»** bewirkt, sagt das Fenster selbst: «Die Auswahllisten zeigen «bis …».
+Was **«Geht um»** bewirkt, steht dort selbst: «Die Auswahllisten zeigen «bis …».
 15 Minuten vorher kommt eine Meldung in die Glocke.» **«Kommt um»** steht als «ab 20:00» bei
 der Person und löst keine Meldung aus.
 
@@ -519,23 +527,56 @@ Normalfall: kein Empfang im Keller, leerer Akku, Handschuhe, oder eine Mannschaf
 die um 02:00 keine App öffnet – dann diktiert der Trupp über Funk, und der KP ist
 das einzige Eingabegerät, das das System noch hat.
 
-**Appell (Anwesenheit).** Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** →
-«Appell öffnen». Auch am Fuss der Personen-Leiste, über die Ereignis-Checkliste und auf
-dem Handy oben im Sheet «Personal».
+**Appell (Anwesenheit).** Der Appell ist eine eigene Seite. Du öffnest ihn über
+Fuss­zeile → *Links & QR* → Zeile **Anwesenheit** → «Appell öffnen», am Fuss der
+Personen-Leiste, über die Ereignis-Checkliste und auf dem Handy oben im Sheet «Personal».
+Zurück zum Board geht es über die Navigation.
 
 - Eine Zeile pro Person, alphabetisch und **stabil** – die Reihenfolge bleibt, auch
   wenn du den Status änderst. Jeder Klick auf die Zeile schaltet weiter:
-  *nicht anwesend → anwesend → gegangen* → wieder *nicht anwesend*.
+  *nicht anwesend → anwesend → gegangen* → wieder *anwesend* (ein neuer Aufenthalt).
+- **Jeder Klick gilt sofort.** Die Zeile ändert sich, bevor der Server geantwortet hat;
+  jede Änderung geht sofort als eine Anfrage an den Server. Bis die Antwort da ist, steht
+  in der Zeile «speichert …», und diese Person nimmt solange keine zweite Änderung an. Kam
+  keine Antwort, ist die Änderung **nicht gespeichert**: die Zeile zeigt wieder den Stand
+  des Servers und «nicht gespeichert». Von selbst wird nichts nachgeschickt – mach die
+  Änderung noch einmal. Lehnt der Server eine Änderung ab, springt die Zeile zurück und
+  eine Meldung sagt es.
+- **Zwei am selben Appell.** Hat inzwischen jemand anders dieselbe Person geändert (ein
+  zweites Gerät, der Check-in-Link), wird deine Änderung nicht gespeichert: die Zeile
+  zeigt den Stand des anderen, und eine Meldung nennt die Person. Nichts wird
+  stillschweigend überschrieben.
+- **Ab Ereignisbeginn.** Hakst du im Appell jemanden ab, der an diesem Ereignis noch
+  nie anwesend war, gilt die Person ab dem Beginn des Ereignisses als anwesend – du holst
+  den Appell ja meist nach. Wer schon einmal da war und wiederkommt, zählt ab jetzt. Wer
+  sich selbst eincheckt (Link, QR, Plakat, `/feld`), über eine Zuweisung dazukommt oder
+  als neue Person erfasst wird, behält die echte Uhrzeit.
+- **Rückgängig:** ↶ über der Liste nimmt den letzten Schritt zurück, ↷ stellt ihn direkt
+  danach wieder her, auch mit ⌘Z / Ctrl+Z. Zurückgenommen wird genau, was der Schritt
+  geändert hat, auch eine geplante Zeit. Hat inzwischen jemand anders eine der Personen
+  geändert, bleibt deren Stand; die Meldung sagt, wie viele zurückgesetzt wurden und wer
+  nicht. Die Schritte gelten, solange du im Appell bleibst.
+- Nach einem Klick auf einen Suchtreffer ist die Suche wieder leer und bereit für den
+  nächsten Namen. «Nur Anwesende» blendet alle anderen aus.
 - «Gegangen» heisst: war da und hat sich abgemeldet. Wer um 20:40 heimgegangen
   ist, ist nicht dasselbe wie jemand, der nie da war. Der Ereignisbericht führt
   nur, wer da war – mit Von und Bis.
-- **Zeiten korrigieren:** Der Stift in der Zeile öffnet «Von» und «Bis» mit Datum und
-  Uhrzeit, auch für frühere Aufenthalte am selben Ereignis. Die Stunden im
-  Ereignisbericht folgen. Wer noch da ist, hat nur ein «Von»: zuerst auschecken, dann
-  das «Bis» korrigieren.
+- **Zeiten korrigieren:** Die Uhr am Ende der Zeile öffnet alle Aufenthalte der Person,
+  jeder mit «Von» und «Bis». Ein Tipp auf eine Zeit öffnet das Zeitrad: drehen oder die
+  Uhrzeit eintippen («2339» wird 23:39), dann «OK» – einen Speichern-Knopf gibt es
+  nicht. «Jetzt» setzt die aktuelle Zeit, «ab Beginn» den Ereignisbeginn. Die Stunden
+  im Ereignisbericht folgen.
+- **«Bis» geht auch, solange die Person da ist:** setzt du es, ist sie ab dieser Zeit
+  «gegangen». Ein offenes «Bis» heisst «noch da»; ist das Ereignis beendet, steht dort
+  das Ereignisende. «noch da» im Zeitrad öffnet den letzten Aufenthalt wieder.
+- **Nach dem Ereignisende zählt keine Zeit.** Eine Zeit danach nimmt das Zeitrad nicht
+  an, und wer beim Ereignisende noch da war, steht im Ereignisbericht bis zum
+  Ereignisende – in der Liste und in den Stunden.
+- Der Papierkorb löscht einen Aufenthalt, «Wieder da» beginnt einen neuen.
 - Kopfzeile: `{anwesend} anwesend · {gegangen} gegangen · {total} Personal`.
-- **«Alle auschecken»** setzt am Ende des Ereignisses alle Anwesenden auf
-  «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt.
+- **«Alle auschecken»** (am Computer) setzt am Ende des Ereignisses alle Anwesenden auf
+  «gegangen». Zuweisungen bleiben bestehen, andere Ereignisse werden nicht berührt. Ein
+  ↶ holt alle zurück – ausser wer inzwischen geändert wurde; diese nennt eine Meldung.
 - Ist eine Person noch einem Einsatz zugewiesen, fragt der Appell beim Auschecken
   nach. Du kannst trotzdem auschecken; die Zuweisung bleibt, und du entfernst sie
   danach auf dem Board. Ein hartes Verbot würde zwingen, zum Auschecken die Ansicht
@@ -902,7 +943,8 @@ Handy-Formularen (Feld, Reko, Check-in) gibt es sie bewusst nicht.
 | `R` / `F5` | Aktualisieren |
 | `F` | Fahrzeugstatus |
 | `J` | Verlauf öffnen/schliessen |
-| `E` | Neuer Eintrag im Verlauf (mit der ausgewählten Karte verknüpft) |
+| `E` | Notiz auf die ausgewählte Karte schreiben; ohne Auswahl: neuer Eintrag im Verlauf |
+| `1`–`8`, dann `Enter` / `Tab` | In der Notiz-Liste: festen Text anbieten, dann speichern / in die Zeile setzen und ergänzen |
 | `⌘Z` / `Ctrl Z` | «Rückgängig» der neuesten Meldung, die noch steht (überall, ausser beim Tippen in einem Feld) |
 | `Z` | Kennzahlen (Lage, Reaktionszeiten) öffnen/schliessen |
 

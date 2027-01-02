@@ -21,7 +21,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from ..json_columns import CostSnapshotEntry
 from .field_requests import FieldRequestResponse
 from .fields import Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle
-from .incidents import IncidentFields, IncidentPriority, IncidentType, LocationFields, both_coordinates_or_none
+from .incidents import (
+    IncidentFields,
+    IncidentNote,
+    IncidentPriority,
+    IncidentType,
+    LocationFields,
+    both_coordinates_or_none,
+)
 from .journal import JournalEntryOut
 
 # 'none'      – no schadenplatz_reports row for this incident yet
@@ -269,6 +276,9 @@ class FeldAssignment(BaseModel):
     # exposure (§9) — it just stops being a thing you have to open a form for.
     contact: str | None = None
     contact_phone: str | None = None
+    # The KP's «Notizen» on this Einsatz, newest first – to read, not to write («Melder wartet
+    # vor dem Haus»).
+    notes: list[IncidentNote] = []
     crew: list[str] = []
     vehicles: list[FeldVehicleLine] = []
     materials: list[FeldMaterialLine] = []
@@ -299,6 +309,8 @@ class FeldAssignment(BaseModel):
     # line in anybody's missing count. A crew that is standing at an address the
     # board never dispatched has nothing to file, and an empty form is noise.
     has_been_dispatched: bool = False
+    # KP Front writes the Rapport of this Einsatz (services/kp_front_link_view): none is due here.
+    rapport_in_front: bool = False
     arrived_at: datetime | None = None
     # True when the GPS automation stamped the arrival rather than the crew
     # (§18.24). `/feld` words the line accordingly instead of letting a crew

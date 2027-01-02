@@ -28,7 +28,7 @@ from ..models import User
 from ..services import share_links
 from ..services.tokens import link_claims
 from ..utils.answers import LINK_ENDED, NO_EVENT, refusals
-from ..utils.error_codes import CodedHTTPException, ErrorCode
+from ..utils.error_codes import CodedHTTPException, DomainError, ErrorCode
 from ..utils.errors import ErrorMessages
 from ..websocket_manager import broadcast_personnel_update
 
@@ -40,6 +40,13 @@ router = APIRouter(prefix="/personnel/check-in", tags=["personnel-checkin"])
 _DOOR_SHUT = "The link is not valid any more, or nobody is signed in."
 _READ_ONLY = "The account may only read."
 _ONE_DOOR = "Send `token` or `event_id`, not both."
+# What a guarded write answers when the record is not the one its surface showed (409).
+_CHANGED = "Jemand hat diese Anwesenheit inzwischen geändert – nichts gespeichert."
+
+
+def _changed() -> DomainError:
+    """409 with the code a surface tells from every other refusal: it then shows the record as it is."""
+    return DomainError(ErrorCode.ATTENDANCE_CHANGED, _CHANGED)
 
 
 async def _resolve_event_and_actor(
@@ -155,6 +162,33 @@ async def list_personnel_for_checkin(
     return response
 
 
+def _origin(request: Request) -> str | None:
+    """The tab that sent this write, as it named itself (`X-KP-Origin`): the push carries it, so
+    that tab knows its own echo and reads nothing again. Any other screen reloads as for every
+    push. Not an identity and never trusted: a wrong value only costs its sender a reload."""
+    origin = request.headers.get("x-kp-origin")
+    return origin[:64] if origin else None
+
+
+def _push(
+    background_tasks: BackgroundTasks, request: Request, person: schemas.PersonnelCheckInResponse, event_id: uuid.UUID
+) -> None:
+    """Tell every board, after the commit, that this person's attendance changed."""
+    background_tasks.add_task(
+        broadcast_personnel_update,
+        {
+            "id": str(person.id),
+            "name": person.name,
+            "role": person.role,
+            "status": person.status,
+            "checked_in": person.checked_in,
+            "event_id": str(event_id),
+            "origin": _origin(request),
+        },
+        "update",
+    )
+
+
 def _door_view(person: schemas.PersonnelCheckInResponse, actor: User | None) -> schemas.PersonnelCheckInResponse:
     """The answer as the door may see it: the check-in link (no actor) gets nobody's earlier
     hours – those are the signed-in Appell's (mock pick 16B)."""
@@ -256,6 +290,14 @@ async def check_in(
             " continues (check-in time and plan kept). 409 when that departure is no longer there."
         ),
     ),
+    from_start: bool = Query(
+        default=False,
+        description=(
+            "Board only, the Appell's tick: a first arrival starts at the Ereignisbeginn, not at"
+            " the clock. A return starts at the clock."
+        ),
+    ),
+    guard: schemas.AttendanceGuard | None = None,
     access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
@@ -265,6 +307,9 @@ async def check_in(
     Either a valid check-in token or an editor session with `event_id`.
     `resume` (editor session only) takes back exactly that check-out instead of starting a
     new stint, or answers 409 when the person was checked in or out again meanwhile.
+    `from_start` (editor session only) is the Appell's tick; every other door keeps its clock.
+    A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
+    record – stints and plan – is not that one any more.
     Broadcasts real-time update via WebSocket.
     """
     event_id, current_user = await _resolve_event_and_actor(
@@ -284,29 +329,16 @@ async def check_in(
             request=request,
             # The link has no «Auschecken» to take back; only the board resumes a stint.
             resume=resume if current_user is not None else None,
+            from_event_start=from_start and current_user is not None,
+            expected=guard.expected if guard and current_user is not None else None,
         )
     except crud.CheckOutChangedError as e:
-        raise HTTPException(
-            status_code=409, detail="Die Anwesenheit hat sich inzwischen geändert – nicht mehr rückgängig zu machen."
-        ) from e
+        raise _changed() from e
 
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    # Broadcast WebSocket update for check-in
-    if background_tasks:
-        background_tasks.add_task(
-            broadcast_personnel_update,
-            {
-                "id": str(person.id),
-                "name": person.name,
-                "role": person.role,
-                "status": person.status,
-                "checked_in": person.checked_in,
-                "event_id": str(event_id),
-            },
-            "update",
-        )
+    _push(background_tasks, request, person, event_id)
 
     return _door_view(person, current_user)
 
@@ -320,7 +352,7 @@ async def check_in(
             401: _DOOR_SHUT,
             403: _READ_ONLY,
             404: "The Ereignis or the person does not exist.",
-            409: "The person is still assigned.",
+            409: "The person is still assigned, or the attendance changed meanwhile.",
             422: _ONE_DOOR,
         }
     ),
@@ -335,6 +367,7 @@ async def check_out(
         default=False,
         description="Board: refuse (409) when an assignment or a function still binds the person",
     ),
+    guard: schemas.AttendanceGuard | None = None,
     access_token: SessionToken = None,
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
@@ -347,6 +380,8 @@ async def check_out(
     assignment standing.
     `only_if_free` is the board's check-out without a question: 409 when the person is
     bound after all (its view was stale), so it can ask first.
+    A body with `expected` (editor session only) is the Appell's guard: 409 when the person's
+    record – stints and plan – is not that one any more.
     Broadcasts real-time update via WebSocket.
     """
     event_id, current_user = await _resolve_event_and_actor(
@@ -357,33 +392,24 @@ async def check_out(
         db=db,
     )
 
-    person = await crud.check_out_personnel(
-        db=db,
-        event_id=event_id,
-        personnel_id=personnel_id,
-        current_user=current_user,
-        request=request,
-        allow_assigned=current_user is not None,
-        refuse_bound=only_if_free,
-    )
+    try:
+        person = await crud.check_out_personnel(
+            db=db,
+            event_id=event_id,
+            personnel_id=personnel_id,
+            current_user=current_user,
+            request=request,
+            allow_assigned=current_user is not None,
+            refuse_bound=only_if_free,
+            expected=guard.expected if guard and current_user is not None else None,
+        )
+    except crud.CheckOutChangedError as e:
+        raise _changed() from e
 
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    # Broadcast WebSocket update for check-out
-    if background_tasks:
-        background_tasks.add_task(
-            broadcast_personnel_update,
-            {
-                "id": str(person.id),
-                "name": person.name,
-                "role": person.role,
-                "status": person.status,
-                "checked_in": person.checked_in,
-                "event_id": str(event_id),
-            },
-            "update",
-        )
+    _push(background_tasks, request, person, event_id)
 
     return _door_view(person, current_user)
 
@@ -440,18 +466,7 @@ async def set_plan(
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    background_tasks.add_task(
-        broadcast_personnel_update,
-        {
-            "id": str(person.id),
-            "name": person.name,
-            "role": person.role,
-            "status": person.status,
-            "checked_in": person.checked_in,
-            "event_id": str(event_id),
-        },
-        "update",
-    )
+    _push(background_tasks, request, person, event_id)
 
     return _door_view(person, current_user)
 
@@ -461,25 +476,27 @@ async def set_plan(
     response_model=schemas.PersonnelCheckInResponse,
     responses=refusals(
         {
-            400: "The times overlap, run backwards or lie in the future.",
-            404: "The person does not exist.",
-            409: "The attendance changed meanwhile.",
+            400: "The times overlap, run backwards, lie in the future or after the Ereignisende.",
+            404: "The Ereignis or the person does not exist.",
+            409: "The attendance changed meanwhile, the person is not available, or the Ereignis is archived.",
         }
     ),
 )
 async def correct_times(
     personnel_id: uuid.UUID,
     update: schemas.AttendanceTimesUpdate,
-    current_user: CurrentEditor,  # Board only – a correction of the record, like the bin
+    current_user: CurrentEditor,  # Board only – the record belongs to whoever keeps it
     background_tasks: BackgroundTasks,
     request: Request,
     event_id: uuid.UUID = Query(..., description="Event whose attendance is corrected"),
     db: AsyncSession = Depends(get_db),
 ) -> schemas.PersonnelCheckInResponse:
-    """Correct when a person came and went – the Appell's pencil.
+    """Write when a person came and went – the Appell's sheet, its undo and its redo.
 
-    Takes every stint, oldest first, and changes times only: nobody is checked in or out by it.
-    Broadcasts the same `personnel_update` as a tick.
+    Takes every stint, oldest first: a corrected time, a «Bis» on the stint that still runs (the
+    person is «gegangen» at it), an end opened again, a stint added or taken away, or none at
+    all. Lands only while the record is still `expected`. Broadcasts the same `personnel_update`
+    as a tick.
     """
     try:
         person = await crud.correct_attendance_times(
@@ -491,85 +508,42 @@ async def correct_times(
             request=request,
         )
     except crud.CheckOutChangedError as e:
-        raise HTTPException(
-            status_code=409, detail="Die Anwesenheit hat sich inzwischen geändert – nichts gespeichert."
-        ) from e
+        raise _changed() from e
     if not person:
         raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
 
-    background_tasks.add_task(
-        broadcast_personnel_update,
-        {
-            "id": str(person.id),
-            "name": person.name,
-            "role": person.role,
-            "status": person.status,
-            "checked_in": person.checked_in,
-            "event_id": str(event_id),
-        },
-        "update",
-    )
+    _push(background_tasks, request, person, event_id)
     return person
 
 
-@router.delete(
-    "/{personnel_id}",
-    response_model=schemas.PersonnelCheckInResponse,
-    responses=refusals({404: "The person does not exist.", 409: "The attendance changed meanwhile."}),
+@router.put(
+    "/event/{event_id}/times",
+    response_model=schemas.AttendanceTimesBulkResult,
+    responses=refusals({409: "The Ereignis is archived and a stint would be opened."}),
 )
-async def clear_attendance(
-    personnel_id: uuid.UUID,
-    current_user: CurrentEditor,  # Board only — the phone has no "was never here" to report
+async def correct_times_of_many(
+    event_id: uuid.UUID,
+    update: schemas.AttendanceTimesBulk,
+    current_user: CurrentEditor,
     background_tasks: BackgroundTasks,
     request: Request,
-    event_id: uuid.UUID = Query(..., description="Event whose attendance row is removed"),
-    departure: datetime | None = Query(
-        default=None,
-        description=(
-            "The departure of the stint the bin shows. 409 when the current stint has another one"
-            " (taken already, or the person checked in again)."
-        ),
-    ),
     db: AsyncSession = Depends(get_db),
-) -> schemas.PersonnelCheckInResponse:
-    """Back to "nicht anwesend" — the third step of the board's roll-call cycle.
+) -> schemas.AttendanceTimesBulkResult:
+    """The stints of several people in one step – the Appell takes «Alle auschecken» back with it.
 
-    Deliberately editor-only and board-only. A crew member's phone can say they
-    arrived and that they left; "I was never here" is a correction of the record,
-    which belongs to whoever keeps it. Idempotent: clearing a person who has no
-    attendance row simply reports them absent.
+    Each person's write lands only while their record is still their `expected`; the others are
+    left alone and come back in `skipped`. One broadcast for the whole step.
     """
-    try:
-        person = await crud.clear_personnel_attendance(
-            db=db,
-            event_id=event_id,
-            personnel_id=personnel_id,
-            current_user=current_user,
-            request=request,
-            departure=departure,
-        )
-    except crud.CheckOutChangedError as e:
-        raise HTTPException(
-            status_code=409, detail="Die Anwesenheit hat sich inzwischen geändert – nichts gelöscht."
-        ) from e
-    if not person:
-        raise HTTPException(status_code=404, detail=ErrorMessages.PERSONNEL_NOT_FOUND)
-
-    if background_tasks:
+    result = await crud.correct_attendance_times_of_many(
+        db, event_id=event_id, people=update.people, current_user=current_user, request=request
+    )
+    if result.written:
         background_tasks.add_task(
             broadcast_personnel_update,
-            {
-                "id": str(person.id),
-                "name": person.name,
-                "role": person.role,
-                "status": person.status,
-                "checked_in": person.checked_in,
-                "event_id": str(event_id),
-            },
+            {"event_id": str(event_id), "corrected": len(result.written), "origin": _origin(request)},
             "update",
         )
-
-    return person
+    return result
 
 
 @router.post("/event/{event_id}/out-all", response_model=list[schemas.PersonnelCheckInResponse])
@@ -590,6 +564,10 @@ async def check_out_all(
 
     Already-departed rows keep their own departure time, nobody gains a row they never
     had, and no assignment is released.
+
+    Answers exactly the people it checked out, as they are now. Before the sweep each had the
+    same stints with the last one still open – the Appell builds its undo from this answer,
+    not from the list it shows.
     """
     checked_out = await crud.check_out_all_personnel(
         db=db,
@@ -603,7 +581,7 @@ async def check_out_all(
         # refetching anyway, and a burst would just make them do it 34 times.
         background_tasks.add_task(
             broadcast_personnel_update,
-            {"event_id": str(event_id), "checked_out": len(checked_out)},
+            {"event_id": str(event_id), "checked_out": len(checked_out), "origin": _origin(request)},
             "update",
         )
 

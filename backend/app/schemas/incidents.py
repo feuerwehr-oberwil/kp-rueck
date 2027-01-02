@@ -20,6 +20,7 @@ from pydantic import (
 
 from .field_requests import FieldRequestResponse
 from .fields import STATES_NOT_NULL, Latitude, Longitude, OptionalText50, StatedFreeText, StatedTitle, reject_null
+from .kp_front_link import KpFrontLinkView
 
 # The provenances an editor may claim from the board (plan 26 §6, sweep 27 §P5b.3).
 # "operator" = typed in at the KP, "intake" = the operator took the call and
@@ -200,7 +201,6 @@ class IncidentBase(IncidentFields):
     description: StatedFreeText | None = None
     contact: str | None = None
     contact_phone: OptionalText50 | None = None
-    internal_notes: str | None = None
     nachbarhilfe: bool = False
     nachbarhilfe_note: str | None = None
     am_warten: bool = False
@@ -238,7 +238,8 @@ class PublicIncidentCreate(IncidentFields):
     The two free-text columns are NOT interchangeable, and the form's two text
     fields land in them the way the board reads them: ``description`` is what the
     board labels «Meldung» — what the caller said the thing IS — and
-    ``internal_notes`` is «Notizen», the extra hints that came with the call.
+    ``internal_notes`` is «Weitere Hinweise», the extra hints that came with the call: it
+    becomes the first Notiz of the Einsatz (``services/incident_notes.py``).
     Before this, the form's Meldung went into ``title``, which the board only ever
     shows as a fallback for a missing address, so the one sentence the caller
     actually gave was invisible on a card that had an address.
@@ -253,7 +254,7 @@ class PublicIncidentCreate(IncidentFields):
     description: StatedFreeText | None = None  # «Meldung» — what was reported
     contact: str | None = None  # "Melder / Anrufer"
     contact_phone: OptionalText50 | None = None  # Direct phone number
-    internal_notes: StatedFreeText | None = None  # «Notizen» — further hints from the call
+    internal_notes: StatedFreeText | None = None  # «Weitere Hinweise» — the first Notiz
 
     # Same rule for the notes: free text through a login-less door needs the same
     # 2000-character cap, and the same strip, as the Meldung next to it.
@@ -262,18 +263,14 @@ class PublicIncidentCreate(IncidentFields):
 
 
 # The free-text columns a board edits by typing – the ones `IncidentUpdate.text_base` guards.
-IncidentTextField = Literal[
-    "description", "contact", "contact_phone", "internal_notes", "nachbarhilfe_note", "am_warten_note"
-]
+IncidentTextField = Literal["description", "contact", "contact_phone", "nachbarhilfe_note", "am_warten_note"]
 
 
 class IncidentUpdate(IncidentFields):
     """Schema for updating incident: the create rules (`IncidentFields`), every field optional.
 
     The free-text fields, the coordinates, `group_id` and the two move fields may be sent
-    as null; the other columns cannot be emptied. `internal_notes` carries no length cap:
-    merges and `/feld` append to it on the server, so a note may already be past any
-    limit a form would set.
+    as null; the other columns cannot be emptied.
     """
 
     model_config = STATES_NOT_NULL
@@ -294,7 +291,6 @@ class IncidentUpdate(IncidentFields):
     description: StatedFreeText | None = None
     contact: str | None = None
     contact_phone: OptionalText50 | None = None
-    internal_notes: str | None = None
     nachbarhilfe: bool | None = None
     nachbarhilfe_note: str | None = None
     am_warten: bool | None = None
@@ -318,6 +314,25 @@ class IncidentUpdate(IncidentFields):
     _not_null = field_validator("title", "type", "priority", "status", "nachbarhilfe", "am_warten", "zu_fuss")(
         reject_null
     )
+
+
+NoteOrigin = Literal["taken_over", "alarm", "field", "merge"]
+
+
+class IncidentNote(BaseModel):
+    """One Notiz of an Einsatz: a manual line of the Verlauf that is linked to it, in its
+    newest wording (`services/incident_notes.py`)."""
+
+    #: The Verlauf line (`JournalEntryOut.id`); a correction goes against this id.
+    id: UUID
+    text: str
+    at: datetime
+    #: Who wrote it, as a name: the operator, «Alarmannahme», the person in the field,
+    #: «Nachtrag». None for the text taken over from the old free-text field.
+    author: str | None = None
+    corrected: bool = False
+    #: Where a line that no operator typed came from; None for an operator's own line.
+    origin: NoteOrigin | None = None
 
 
 class IncidentReorder(BaseModel):
@@ -427,6 +442,10 @@ class IncidentResponse(IncidentBase):
     # When the KP last aligned the card with KP Front by radio. It counts only while the status is
     # `radio`: a card changed since, sent again or taken back keeps the time.
     kp_front_radio_at: datetime | None = None
+    # The live link (services/kp_front_link): what KP Front says about this Einsatz, and the question
+    # whether another Einsatz of KP Front is this one. Both None while the link is off.
+    kp_front_link: KpFrontLinkView | None = None
+    kp_front_question: KpFrontLinkView | None = None
     # The field's requests that are still to be worked (R13): open and «in
     # Arbeit», oldest first. Done ones live in the detail's list
     # (`GET /incidents/{id}/field-requests`) — the card shows only what is owed.
@@ -452,6 +471,12 @@ class IncidentResponse(IncidentBase):
     # (`POST /incidents/{id}/new-address`). `new_address_display` is its label, like `location_display`.
     new_address: str | None = None
     new_address_display: str | None = None
+    # «Notizen», newest first (`services/incident_notes.py`). Filled by `incident_display`.
+    notes: list[IncidentNote] = []
+    # `new_address` is the card's own address, and only the map point is another one.
+    new_address_pin: bool = False
+    # Names an address of KP Front with its position, for the answer.
+    new_address_rev: str | None = None
 
     # Only interesting inside a training Ereignis, where it is the one thing
     # about a single incident that deviates from the drill it sits in: its
@@ -515,9 +540,10 @@ class IncidentResponse(IncidentBase):
 
 class NewAddressAnswer(BaseModel):
     """«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board
-    showed: an answer to another one is refused (409 `new_address_changed`)."""
+    showed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`)."""
 
     address: str
+    rev: str | None = None
     take: bool
 
 
@@ -579,7 +605,7 @@ class IncidentTimelineEvent(BaseModel):
                       operator typing what came over the radio)
     - kp_message    → message, actor_name (the KP's own «Meldung an den Trupp»,
                       going the OTHER way — sweep 27 §P3.2)
-    - journal       → journal_kind ('field' | 'reko'), journal_data (the journal row's
+    - journal       → journal_kind ('field' | 'reko' | 'manual' for a Notiz), journal_data (the journal row's
                       `data`: `type` + `source` for a field fact, `relevant` for a
                       Reko report), message (its text), actor_name (who reported it).
                       A fact a notification announced (`services/journal`).

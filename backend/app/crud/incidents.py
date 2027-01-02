@@ -26,6 +26,7 @@ from ..models import (
     User,
     Vehicle,
 )
+from ..services import incident_notes, kp_front_link_view
 from ..services.address_display import same_place
 from ..services.audit import calculate_changes, log_action
 from ..services.incident_dispatch import dispatched_incident_ids, is_dispatched
@@ -79,7 +80,7 @@ class TextConflictError(Exception):
 
 
 # Every column the board writes as typed text: audited so a conflict can say who wrote last.
-_TEXT_FIELDS = ("description", "contact", "contact_phone", "internal_notes", "nachbarhilfe_note", "am_warten_note")
+_TEXT_FIELDS = ("description", "contact", "contact_phone", "nachbarhilfe_note", "am_warten_note")
 
 
 async def _guard_text_base(
@@ -532,6 +533,7 @@ async def get_incidents(
         incident.effective_leader_id = leader_id
         incident.leader_name = leader_names.get(leader_id) if leader_id else None
 
+    await kp_front_link_view.attach(db, incidents)
     return incidents
 
 
@@ -612,6 +614,7 @@ async def get_incident(db: AsyncSession, incident_id: uuid.UUID) -> Incident | N
         incident.leader_name = (
             await db.scalar(select(Personnel.name).where(Personnel.id == leader_id)) if leader_id else None
         )
+        await kp_front_link_view.attach(db, [incident])
 
     return incident
 
@@ -718,7 +721,7 @@ async def create_public_incident(
     """
     await events_crud.ensure_event_open(db, event_id)
     db_incident = Incident(
-        **incident.model_dump(),
+        **incident.model_dump(exclude={"internal_notes"}),
         event_id=event_id,
         status="incoming",
         source="intake",
@@ -727,6 +730,10 @@ async def create_public_incident(
 
     db.add(db_incident)
     await db.flush()
+    # «Weitere Hinweise» is the first Notiz of the card.
+    await incident_notes.add_note(
+        db, db_incident, incident.internal_notes, author=incident_notes.ALARM_AUTHOR, origin="alarm"
+    )
 
     # Log creation (no user — audit service captures IP/user-agent from request)
     await log_action(
@@ -969,6 +976,7 @@ async def update_incident(
     if (
         offer
         and offer["answer"] is None
+        and not offer.get("pin")
         and "location_address" in update_data
         and same_place(incident.location_address, offer["address"], await read(db, HOME_CITY))
     ):
@@ -1096,6 +1104,7 @@ async def update_incident(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 
@@ -1240,6 +1249,7 @@ async def update_incident_status(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 
@@ -1501,6 +1511,7 @@ async def restore_incident(
 
     await db.flush()
     await db.refresh(incident)
+    await kp_front_link_view.attach(db, [incident])  # the status decides what the card asks
 
     return incident
 

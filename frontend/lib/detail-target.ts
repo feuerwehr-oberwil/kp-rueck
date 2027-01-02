@@ -36,6 +36,7 @@ export const HISTORY_TARGET: DetailTarget = { tab: "history" }
 /** Incident-row actions whose fact stands in Chronik: a merge, what moved with one, an answered new address. */
 const CHRONIK_ACTIONS = new Set([
   "merge", "merged_into", "unmerge", "items_moved", "items_returned", "new_address_taken", "new_address_refused",
+  "kp_front_linked", "kp_front_link_released",
 ])
 
 /**

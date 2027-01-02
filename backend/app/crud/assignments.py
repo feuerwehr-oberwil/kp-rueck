@@ -231,8 +231,8 @@ async def assign_resource(
     incident_id: uuid.UUID,
     resource_type: str,  # 'personnel', 'vehicle', 'material'
     resource_id: uuid.UUID,
-    current_user: User,
-    request: Request,
+    current_user: User | None,
+    request: Request | None,
     *,
     exclusive: bool = False,
     check_in: bool = False,
@@ -337,7 +337,7 @@ async def assign_resource(
         incident_id=incident_id,
         resource_type=resource_type,
         resource_id=resource_id,
-        assigned_by=current_user.id,
+        assigned_by=current_user.id if current_user else None,
     )
     db.add(assignment)
     try:
@@ -383,6 +383,7 @@ async def update_assignment(
     assignment_id: uuid.UUID,
     update: schemas.AssignmentUpdate,
     incident_id: uuid.UUID | None = None,
+    user: User | None = None,
 ) -> schemas.AssignmentResponse | None:
     """Update assignment properties (e.g., driver_stay, Einsatzleiter).
 
@@ -456,6 +457,10 @@ async def update_assignment(
 
     for key, value in update_data.items():
         setattr(assignment, key, value)
+    if assignment.assigned_by is None and user is not None:
+        # Nobody had put them here, as with the live link to KP Front. Now it is this person's row, and
+        # the link leaves it alone (services/kp_front_link_fields).
+        assignment.assigned_by = user.id
 
     # Un-pinning has to re-derive before the transaction closes, or the incident
     # sits with no leader until the next crew change.
@@ -1268,7 +1273,7 @@ async def transfer_assignments(
     source_incident_id: uuid.UUID,
     target_incident_id: uuid.UUID,
     current_user: User,
-    request: Request,
+    request: Request | None,
     only_assignment_ids: list[uuid.UUID] | None = None,
     exclusive: bool = False,
 ) -> dict[str, Any]:

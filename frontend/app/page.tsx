@@ -30,7 +30,7 @@ import { toast } from "sonner"
 import { useOperations, type Operation } from "@/lib/contexts/operations-context"
 import { useGroups } from "@/lib/contexts/groups-context"
 import { useReleaseUndo } from "@/lib/hooks/use-release-undo"
-import { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
+import { selectFiledRapports, selectOpenRapports } from "@/lib/open-rapports"
 import { selectMaterialOnSite } from "@/components/kanban/material-on-site-panel"
 import { useMaterials } from "@/lib/contexts/materials-context"
 import { usePersonnel } from "@/lib/contexts/personnel-context"
@@ -114,9 +114,7 @@ export default function FireStationDashboard() {
     boardNeverLoaded,
     paintedEventId,
   } = useOperations()
-  // The board's roster is "everybody checked in", so the Appell writing an
-  // attendance row changes it — see `onAttendanceChange` on the modal below.
-  const { personnel, refreshPersonnel } = usePersonnel()
+  const { personnel } = usePersonnel()
   const { groups, getGroupResources } = useGroups()
   // The operator's own releases (card chips, detail panel) get
   // «… freigegeben · Rückgängig»; internal releases keep the raw context functions.
@@ -555,14 +553,11 @@ export default function FireStationDashboard() {
     checkInUrl,
     retryCheckInUrl,
     copied,
-    attendanceOpen,
-    setAttendanceOpen,
     rekoAssignDialogOpen,
     setRekoAssignDialogOpen,
     rekoAssignOperationId,
     handleOpenRapport,
     openAttendance,
-    assignmentLabelForPerson,
     checkInFromDivera,
     copyCheckInUrlToClipboard,
     handleConfirmAddStops,
@@ -979,7 +974,7 @@ export default function FireStationDashboard() {
           selectedEvent={selectedEvent}
           answered={isEventLoaded && (!selectedEvent || (checklistKnown && paintedEventId === selectedEvent.id))}
           setActiveFooterSheet={setActiveFooterSheet}
-          setAttendanceOpen={setAttendanceOpen}
+          openAttendance={openAttendance}
           setAuftraegeFocusGroupId={setAuftraegeFocusGroupId}
           setChecklistOverridesVersion={setChecklistOverridesVersion}
           setDiveraMessageText={setDiveraMessageText}
@@ -994,8 +989,6 @@ export default function FireStationDashboard() {
 
       <BoardDialogs
         activeFooterSheet={activeFooterSheet}
-        assignmentLabelForPerson={assignmentLabelForPerson}
-        attendanceOpen={attendanceOpen}
         auftraegeFocusGroupId={auftraegeFocusGroupId}
         auftraegeSheetOpen={auftraegeSheetOpen}
         closedStopGuard={closedStopGuard}
@@ -1036,7 +1029,6 @@ export default function FireStationDashboard() {
         printerEnabled={printerEnabled}
         rapportBacklogSheetOpen={rapportBacklogSheetOpen}
         refreshOperations={refreshOperations}
-        refreshPersonnel={refreshPersonnel}
         rekoAssignDialogOpen={rekoAssignDialogOpen}
         rekoAssignOperationId={rekoAssignOperationId}
         rekoPickerOpen={rekoPickerOpen}
@@ -1046,7 +1038,6 @@ export default function FireStationDashboard() {
         selectedEvent={selectedEvent}
         selectedOperation={selectedOperation}
         setActiveFooterSheet={setActiveFooterSheet}
-        setAttendanceOpen={setAttendanceOpen}
         setDetailModalOpen={setDetailModalOpen}
         setDiveraMessageText={setDiveraMessageText}
         setNewEmergencyGroupId={setNewEmergencyGroupId}

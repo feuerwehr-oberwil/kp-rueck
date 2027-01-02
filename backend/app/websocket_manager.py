@@ -396,12 +396,15 @@ async def ping(sid: str) -> None:
 
 # Broadcast functions for CRUD operations
 async def broadcast_incident_update(incident_data: dict[str, Any], action: str = "update") -> None:
-    """Broadcast incident updates to all clients in operations room."""
+    """Broadcast incident updates to all clients in operations room.
+
+    Without the card's Notizen: a socket may be anonymous (`WS_REQUIRE_AUTH`), and a board
+    reads them with the card through its own route."""
     await ws_manager.broadcast_update(
         "incident_update",
         {
             "action": action,  # 'create', 'update', 'delete'
-            "data": incident_data,
+            "data": {key: value for key, value in incident_data.items() if key != "notes"},
         },
         room="operations",
     )

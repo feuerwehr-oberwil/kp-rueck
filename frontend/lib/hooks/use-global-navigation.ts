@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import { useGPrefixNavigation } from "@/lib/hooks/use-g-prefix-navigation"
 import { isMenuOpen, isOverlayOpen } from "@/lib/hooks/use-kanban-shortcuts"
 import { isTypingTarget } from "@/lib/typing-target"
+import { isNoteComposing } from "@/lib/note-compose"
 import { openCommandPalette } from "@/lib/app-events"
 import { undoNewest } from "@/lib/toast-undo"
 
@@ -57,6 +58,7 @@ export function useGlobalNavigation() {
   useEffect(() => {
     if (!enabled) return
     const handleKeyPress = (e: KeyboardEvent) => {
+      if (isNoteComposing()) return
       if (e.key === "Escape") {
         gPrefix.cancel()
         return
@@ -88,7 +90,8 @@ export function useUndoShortcut() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const undoChord = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "z" || e.key === "Z")
-      if (!undoChord || isTypingTarget(e.target) || isMenuOpen()) return
+      // `defaultPrevented`: a page with its own undo (the Appell) took the chord.
+      if (!undoChord || e.defaultPrevented || isTypingTarget(e.target) || isMenuOpen()) return
       if (undoNewest()) e.preventDefault()
     }
     window.addEventListener("keydown", handleKeyDown)

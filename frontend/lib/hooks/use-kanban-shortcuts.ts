@@ -8,6 +8,7 @@ import { translateOutsideReact } from "@/lib/i18n-messages"
 import { openCommandPalette } from "@/lib/app-events"
 import type { Operation } from "@/lib/contexts/operations-context"
 import type { UseGPrefixNavigation } from "./use-g-prefix-navigation"
+import { noteComposeHoldsKey } from "@/lib/note-compose"
 import { isTypingTarget } from "@/lib/typing-target"
 
 interface VehicleType {
@@ -218,6 +219,8 @@ export function useKanbanShortcuts(
 
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
+      // A Notiz is being written: no key is the board's, from the `E` that asked for the list.
+      if (noteComposeHoldsKey(e)) return
       // Esc: cancel g-prefix first, then optionally blur input.
       if (e.key === "Escape") {
         if (gPrefix.cancel()) return

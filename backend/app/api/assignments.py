@@ -227,7 +227,7 @@ async def update_assignment(
 ) -> schemas.AssignmentResponse:
     """Update assignment properties (driver_stay flag, Einsatzleiter)."""
     try:
-        assignment = await crud.update_assignment(db, assignment_id, update, incident_id=incident_id)
+        assignment = await crud.update_assignment(db, assignment_id, update, incident_id=incident_id, user=current_user)
     except IntegrityError as e:
         # Two editors promoting someone on the same incident at the same moment
         # collide on `uq_assignments_single_leader`. That is a conflict, not a

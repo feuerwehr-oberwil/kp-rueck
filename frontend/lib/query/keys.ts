@@ -77,6 +77,9 @@ export const queryKeys = {
 
   /** The Sperrungen of an Ereignis (block 31 C), scoped to its id. */
   eventClosures: scoped("event-closures"),
+  /** The map layers of KP Front (`lib/map-layers`), and the GeoJSON of one, scoped to id and version. */
+  mapLayers: privateKind("map-layers"),
+  mapLayerData: scoped("map-layer-data"),
   incidentParticipants: scoped("incident-participants"),
   incidentTimeline: scoped("incident-timeline"),
   /** What «An KP Front übergeben» would send now (`kp-front-handoff-dialog.tsx`). */
@@ -84,6 +87,8 @@ export const queryKeys = {
   eventFigures: scoped("event-figures"),
   /** The whole roster with who is here: the start panel's «Wer ist da?». */
   eventRoster: scoped("event-roster"),
+  /** The Appell's list, with the write generation it was read at (`lib/hooks/use-appell.ts`). */
+  appellRoster: scoped("appell-roster"),
   /** The address behind the QR of an empty Personal sidebar (a POST that mints or returns it). */
   checkInLink: scoped("check-in-link"),
   checkInPoster: privateKind("check-in-poster"),

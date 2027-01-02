@@ -188,7 +188,7 @@ export function fatEvent(opts: FatOptions = {}): FatEvent {
       for (let m = count(r, PER_INCIDENT.statusAndUpdates); m > 0; m--) {
         // a few of the moves are edits to the card, not to its column
         if (r() < 0.2 || at >= path.length - 2) {
-          plan.push({ t: step(), i, op: 'update', patch: r() < 0.5 ? { description: `Lage: ${street}, Wasser im Keller (${m})` } : { internal_notes: `Rückmeldung ${m}` } })
+          plan.push({ t: step(), i, op: 'update', patch: r() < 0.5 ? { description: `Lage: ${street}, Wasser im Keller (${m})` } : { contact: `Rückmeldung ${m}` } })
           continue
         }
         plan.push({ t: step(), i, op: 'status', from: path[at], to: path[at + 1] })

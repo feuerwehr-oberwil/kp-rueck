@@ -156,6 +156,10 @@ class ErrorCode(StrEnum):
     # Check-in, check-out and the attendance plan (409).
     PERSON_UNAVAILABLE = "person_unavailable"
     PERSON_STILL_ASSIGNED = "person_still_assigned"
+    # A guarded attendance write whose record is not the one its surface showed (409).
+    ATTENDANCE_CHANGED = "attendance_changed"
+    # `check_in` on a new person who is no guest of an Ereignis (422).
+    GUEST_CHECK_IN_NEEDS_EVENT = "guest_check_in_needs_event"
     # An assign onto an Einsatz that was deleted or merged meanwhile (409).
     INCIDENT_NOT_ON_BOARD = "incident_not_on_board"
     # Delete before archive (409).
@@ -229,6 +233,8 @@ class ErrorCode(StrEnum):
     KP_FRONT_REFUSED = "kp_front_refused"
     # KP Front refused the Einsatz itself (another 4xx, or an answer that is no confirmation) – 502.
     KP_FRONT_REJECTED = "kp_front_rejected"
+    # A tap on the live link's block that no longer fits what it asks (services/kp_front_link.py, 409).
+    KP_FRONT_LINK_CHANGED = "kp_front_link_changed"
     # Printing (the print agent's token, the printer settings, the job queue).
     PRINT_AGENT_DISABLED = "print_agent_disabled"
     PRINT_AGENT_TOKEN_INVALID = "print_agent_token_invalid"  # noqa: S105 — an error code, not a secret

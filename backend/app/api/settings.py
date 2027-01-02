@@ -10,7 +10,7 @@ from ..config import settings as app_settings
 from ..database import get_db
 from ..middleware.rate_limit import RateLimits, limiter
 from ..models import Setting
-from ..services import branding
+from ..services import branding, map_layers
 from ..services import settings as settings_service
 from ..services.audit import log_action
 from ..services.settings import DEFAULT_SETTINGS
@@ -221,7 +221,9 @@ async def get_setting(key: str, current_user: CurrentUser, db: AsyncSession = De
 @router.patch(
     "/{key}",
     response_model=schemas.Setting,
-    responses=refusals({403: "The setting has a route of its own.", 404: "The setting does not exist."}),
+    responses=refusals(
+        {403: "The setting has a route of its own, or only an admin changes it.", 404: "The setting does not exist."}
+    ),
 )
 async def update_setting(
     key: str,
@@ -241,6 +243,9 @@ async def update_setting(
     # cannot (the logo, the alarm webhook secret). Those are refused here by name.
     if key in settings_service.GENERIC_WRITE_DENYLIST:
         raise HTTPException(status_code=403, detail=settings_service.GENERIC_WRITE_DENY_REASONS[key])
+
+    if key in settings_service.ADMIN_WRITE_KEYS and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Diese Einstellung ändert nur ein Admin.")
 
     # Get old value for audit logging
     old_value = await settings_service.get_setting(db, key)
@@ -267,5 +272,7 @@ async def update_setting(
         request=request,
     )
     background_tasks.add_task(broadcast_settings_update, key)
+    if key == settings_service.MAP_UTILITY_LAYERS.key:
+        background_tasks.add_task(map_layers.tidy, keep_utility=settings_service.MAP_UTILITY_LAYERS.parse(update.value))
 
     return setting

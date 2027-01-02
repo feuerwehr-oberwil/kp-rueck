@@ -17,7 +17,6 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.crud.feld.melden import append_reporter_note, reporter_note_prefix
 from app.models import (
     Event,
     EventSpecialFunction,
@@ -32,6 +31,7 @@ from app.models import (
     Vehicle,
 )
 from tests.conftest import feld_device_token
+from tests.notes import note_lines, operator_note
 
 MELDUNG = {
     "title": "Ast über Zufahrt",
@@ -761,22 +761,21 @@ class TestKorrektur:
 
 
 class TestNotizenAreSharedWithTheOperator:
-    """A reporter may add to «Notizen». They may never take anything out.
+    """A reporter may add a Notiz. They may never take one out or change one.
 
-    The column is the KP's as well as theirs, and the phone posts its whole
-    cached form back on every correction — so assigning it meant a crew fixing
-    a house number silently deleted whatever the operator had typed since.
+    The Notizen are the KP's as well as theirs, and the phone posts its whole
+    cached form back on every correction: «Weitere Hinweise» is a new entry
+    under the reporter's name, or nothing.
     """
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_a_correction_cannot_overwrite_what_the_kp_typed(
+    async def test_a_correction_adds_an_entry_under_the_reporters_name(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):
         person = await _person(db_session)
         incident = await _report(client, test_event, db_session, person, internal_notes="Zufahrt über den Hinterhof")
-        operator_note = "Werkhof avisiert, kommt um 14:00"
-        incident.internal_notes = f"{incident.internal_notes}\n{operator_note}"
+        await operator_note(db_session, incident, "Werkhof avisiert, kommt um 14:00")
         await db_session.commit()
 
         response = await _correct(
@@ -784,49 +783,27 @@ class TestNotizenAreSharedWithTheOperator:
         )
 
         assert response.status_code == 200, response.text
-        await db_session.refresh(incident)
-        assert incident.internal_notes is not None
-        # The operator keeps every word – including the hint they were reading.
-        assert operator_note in incident.internal_notes
-        assert "Zufahrt über den Hinterhof" in incident.internal_notes
-        # And the correction arrives marked as the Nachtrag it is, by name.
-        assert incident.internal_notes.endswith(f"{reporter_note_prefix(person.name)}Zufahrt doch frei, Hund im Haus")
-        # The phone is not handed the shared column back: it would show the crew
-        # what the KP typed, and the next correction would post the whole blob
-        # straight back in.
+        assert await note_lines(db_session, incident.id) == [
+            ("Zufahrt über den Hinterhof", person.name, "field"),
+            ("Werkhof avisiert, kommt um 14:00", "Keller Max", None),
+            ("Zufahrt doch frei, Hund im Haus", person.name, "field"),
+        ]
+        # The phone is not handed the Notizen back: it would show the reporter what the KP wrote.
         assert response.json()["internal_notes"] is None
-        assert operator_note not in response.text
+        assert "Werkhof avisiert" not in response.text
 
     @pytest.mark.asyncio
     @pytest.mark.api
-    async def test_an_empty_hint_does_not_clear_the_column(
+    async def test_an_empty_or_repeated_hint_adds_nothing(
         self, client: AsyncClient, db_session: AsyncSession, test_event: Event
     ):
-        """`""` clears the reporter's own fields. It cannot clear this one.
-
-        The form prefills «Weitere Hinweise» empty on a correction, so an empty
-        string is what a crew fixing the address sends — not an instruction to
-        delete the KP's notes.
-        """
+        """The form prefills «Weitere Hinweise» empty on a correction, and a double tap sends the
+        same text again: neither writes an entry."""
         person = await _person(db_session)
         incident = await _report(client, test_event, db_session, person, internal_notes="Zufahrt über den Hinterhof")
 
-        response = await _correct(client, test_event, db_session, person, incident, internal_notes="")
+        for hint in ("", "Zufahrt über den Hinterhof"):
+            response = await _correct(client, test_event, db_session, person, incident, internal_notes=hint)
+            assert response.status_code == 200, response.text
 
-        assert response.status_code == 200, response.text
-        await db_session.refresh(incident)
-        assert incident.internal_notes == "Zufahrt über den Hinterhof"
-
-    def test_resending_the_same_nachtrag_adds_nothing_but_a_short_one_still_appends(self):
-        """Dedup is entry-exact, not substring.
-
-        A double tap must not stutter; «12» occurring inside «Hausnummer 12 …»
-        is not the same Nachtrag having been sent before, and dropping it would
-        swallow a genuine correction.
-        """
-        existing = "Zufahrt über Hausnummer 12 gesperrt"
-        prefix = reporter_note_prefix("Brunner Marco")
-
-        appended = append_reporter_note(existing, "12", reporter="Brunner Marco")
-        assert appended == f"{existing}\n{prefix}12"
-        assert append_reporter_note(appended, "12", reporter="Brunner Marco") == appended
+        assert len(await note_lines(db_session, incident.id)) == 1

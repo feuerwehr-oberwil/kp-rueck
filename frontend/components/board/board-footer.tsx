@@ -23,7 +23,7 @@ import { ShortcutTooltip } from "@/components/ui/shortcut-tooltip"
 import { FooterSheet as FooterSheetPanel } from "@/components/ui/footer-sheet"
 import { SheetTitle } from "@/components/ui/sheet"
 import { CardViewMenu } from "@/components/kanban/card-view-menu"
-import type { selectFiledRapports, selectOpenRapports } from "@/components/kanban/rapport-backlog-sheet"
+import type { selectFiledRapports, selectOpenRapports } from "@/lib/open-rapports"
 import { TOOLBAR_ICON, TOOLBAR_MARK, TOOLBAR_STACK, TOOLBAR_WORD, ToolbarOverflow } from "@/components/kanban/toolbar-overflow"
 import { EventSetupChecklist } from "@/components/event-setup-checklist"
 import { useEvent } from "@/lib/contexts/event-context"
@@ -148,7 +148,7 @@ export interface BoardFooterProps {
   /** The checklist and the Rapporte of `selectedEvent` are in (or there is no Ereignis). */
   answered: boolean
   setActiveFooterSheet: Dispatch<SetStateAction<FooterSheet | null>>
-  setAttendanceOpen: Dispatch<SetStateAction<boolean>>
+  openAttendance: () => void
   setAuftraegeFocusGroupId: Dispatch<SetStateAction<string | null>>
   setChecklistOverridesVersion: Dispatch<SetStateAction<number>>
   setDiveraMessageText: Dispatch<SetStateAction<string | null>>
@@ -178,7 +178,7 @@ export function BoardFooter({
   startPanel,
   answered,
   setActiveFooterSheet,
-  setAttendanceOpen,
+  openAttendance,
   setAuftraegeFocusGroupId,
   setChecklistOverridesVersion,
   setDiveraMessageText,
@@ -560,7 +560,7 @@ export function BoardFooter({
             onDismiss={() => handleChecklistOpenChange(false)}
             onAllTasksComplete={() => handleChecklistOpenChange(false)}
             onOpenVehicles={() => setActiveFooterSheet('vehicles')}
-            onOpenAttendance={() => setAttendanceOpen(true)}
+            onOpenAttendance={openAttendance}
             onSendDiveraMessage={(text) => setDiveraMessageText(text)}
             onOpenRekoPicker={() => setRekoPickerOpen(true)}
             onOverridesChange={() => setChecklistOverridesVersion((v) => v + 1)}

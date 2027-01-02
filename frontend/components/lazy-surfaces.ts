@@ -13,6 +13,7 @@
  */
 
 import { lazySurface, severalDialogs, type AskedDialog } from '@/lib/lazy-surface'
+import { closeNoteCompose } from '@/lib/note-compose'
 
 /** ⌘K (app-shell.tsx). Opened from elsewhere by `openCommandPalette()` (lib/app-events.ts). */
 export const CommandPalette = lazySurface(
@@ -36,7 +37,6 @@ export const BoardDialogs = lazySurface(
     [props.routenEditorGroupId, () => { props.setRoutenEditorGroupId(null); props.setRoutenEditorFocusIncidentId(null) }],
     [props.rekoAssignDialogOpen, () => props.setRekoAssignDialogOpen(false)],
     [props.rekoPickerOpen, () => props.setRekoPickerOpen(false)],
-    [props.attendanceOpen, () => props.setAttendanceOpen(false)],
     [props.diveraMessageText !== null, () => props.setDiveraMessageText(null)],
     [props.detailModalOpen, () => props.setDetailModalOpen(false)],
     [props.activeFooterSheet, () => props.setActiveFooterSheet(null)],
@@ -111,3 +111,10 @@ export const loadMapView = () => import('@/components/map/map-view')
 export const prefetchMapView = () => {
   loadMapView().catch(() => { /* the page asks again */ })
 }
+
+/** The one small list that writes a Notiz, mounted by `NoteHost`. Its chunk comes once the first
+ *  screen stands; a key `E` before that gets the loading window, which holds the keyboard. */
+export const NoteComposer = lazySurface(
+  () => import('@/components/notes/note-composer').then((m) => m.NoteComposer),
+  { closed: ({ request }) => !request, close: closeNoteCompose },
+)

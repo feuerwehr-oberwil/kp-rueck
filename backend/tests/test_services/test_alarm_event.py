@@ -345,7 +345,7 @@ async def test_a_move_stands_in_both_verlaeufe(editor_client: AsyncClient, db_se
     [line] = [row for row in await journal_rows(db_session, old.id) if (row.data or {}).get("action") == "moved_to"]
     assert not line.incident_deleted
     assert journal_row_text(line) == f"«{first.address}» ins Ereignis «Neue Lage» verschoben"
-    assert "gelöscht" not in _row_incident_ref(line, {})
+    assert "gelöscht" not in _row_incident_ref(line, {}, {})
 
 
 async def test_undo_of_an_attach_is_refused_once_the_card_has_moved(

@@ -26,6 +26,7 @@ from ...models import (
     Vehicle,
 )
 from ...services.incident_dispatch import dispatched_incident_ids, rapport_applies
+from ...services.kp_front_link_view import front_writes_rapport
 from ..holdings import vehicles_at
 from ..reko_assignment import person_reko_rows
 from .reports import is_automation_user
@@ -443,6 +444,7 @@ async def get_feld_assignments_for_personnel(
     # No rapport before the Schadenplatz was disponiert (§18.27) — one query for
     # the whole list, so a crew with fourteen rows still costs one round trip.
     dispatched = await dispatched_incident_ids(db, [incidents[incident_id] for incident_id in mine_ids])
+    front_writes = await front_writes_rapport(db, [incidents[incident_id] for incident_id in mine_ids])
     leaders = await get_incident_leaders(db, mine_ids)
     # The Auftrag each stop belongs to. A route-assigned crew holds no row on
     # any stop, so without the name their Schadenplätze look like unrelated
@@ -508,6 +510,7 @@ async def get_feld_assignments_for_personnel(
                 "source_vehicle": source.vehicle_name,
                 "rapport_state": _rapport_state(report),
                 "has_been_dispatched": incident_id in dispatched,
+                "rapport_in_front": incident_id in front_writes,
                 "arrived_at": report.arrived_at if report else None,
                 # Who said so: the crew's own tap, or the GPS automation having
                 # watched an assigned vehicle reach the address (§18.24). The
@@ -547,6 +550,7 @@ async def get_feld_assignments_for_personnel(
                     has_report=report is not None,
                     reko_not_relevant=bool((reko := rekos.get(incident_id)) and reko.get("is_relevant") is False),
                     status=incident.status,
+                    front_writes=incident_id in front_writes,
                 ),
                 "_reko_order": reko_order.get(incident_id) if source.kind == "reko" and is_active else None,
                 "_position": incident.position,

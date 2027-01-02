@@ -74,12 +74,12 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
       .filter((name) => name !== 'constructor' && !INTERNAL.has(name))
       .sort()
     expect(names).toEqual([
-    'addStopsToGroup', 'answerNewAddress', 'appendJournal', 'applyRapportMaterialDecisions', 'archiveEvent',
+    'addStopsToGroup', 'answerKpFrontLink', 'answerNewAddress', 'appendJournal', 'applyRapportMaterialDecisions', 'archiveEvent',
     'archiveMaterialResource', 'archiveVehicle', 'assignGroupResource', 'assignRekoPersonnel',
     'assignResource', 'assignSpecialFunction', 'attachEmergencyToEvent', 'bulkAttachEmergencies',
     'checkInByPoster', 'checkInGuest', 'checkInPersonnel', 'checkInPersonnelForEvent', 'checkOutAllPersonnel', 'checkOutPersonnel',
     'checkOutPersonnelForEvent', 'claimFeldPerson', 'claimSetup', 'clearKpFrontRadio',
-    'clearPersonnelAttendance', 'collectMaterial', 'correctAttendanceTimes', 'correctJournal',
+    'collectMaterial', 'correctAttendanceTimes', 'correctAttendanceTimesOfMany', 'correctJournal',
     'createAuftragTemplate', 'createClosure', 'createDemoSandbox', 'createEvent', 'createFeldIncident', 'createIncident',
     'createIncidentGroup', 'createIntakeAlarm', 'createMaterialGroup', 'createMaterialResource',
     'createPersonnel', 'createRekoReportAsEditor', 'createUser', 'createVehicle', 'deleteAuftragTemplate',
@@ -101,7 +101,7 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
     'getFeldRapport', 'getFieldRequests', 'getGpsSimulations',
     'getIncident', 'getIncidentGroups', 'getIncidentParticipants',
     'getIncidentRapport', 'getIncidentRekoReports', 'getIncidentTimeline',
-    'getIntakeContext', 'getIntegrations', 'getJournal', 'getKpFrontPreview',
+    'getIntakeContext', 'getIntegrations', 'getJournal', 'getKpFrontPreview', 'getMapLayerData', 'getMapLayers',
     'getMaterialGroups', 'getNotificationSettings', 'getNotifications', 'getOpenPendenzen',
     'getPlannedAssignments', 'getPrintJob', 'getPrinterStatus', 'getRapportMaterialReturn',
     'getRegie', 'getRekoForm', 'getReportLogoUrl', 'getRosterSnapshot', 'getSetupStatus', 'getStandby',
@@ -142,6 +142,9 @@ describe('apiClient — the method names callers (and their mocks) rely on', () 
 // asserts the pass-through, not the schema.
 type Row = [string, () => Promise<unknown>, string, string, unknown?]
 
+/** An empty attendance record: the Appell's guard for somebody who never came and has no plan. */
+const REC = { stints: [], planned_from: null, planned_until: null }
+
 const rows: Row[] = [
   // Settings / events
   ['getAllSettings', () => apiClient.getAllSettings(), 'GET', '/api/settings/'],
@@ -163,6 +166,8 @@ const rows: Row[] = [
   ['setRekoArrived(now)', () => apiClient.setRekoArrived('i1'), 'POST', '/api/incidents/i1/reko-arrived', {}],
   ['setRekoArrived(clear)', () => apiClient.setRekoArrived('i1', null), 'POST', '/api/incidents/i1/reko-arrived', { arrived_at: null }],
   ['getKpFrontPreview', () => apiClient.getKpFrontPreview('i1'), 'GET', '/api/incidents/i1/kp-front'],
+  ['getMapLayers', () => apiClient.getMapLayers(), 'GET', '/api/map-layers/'],
+  ['getMapLayerData', () => apiClient.getMapLayerData('a b'), 'GET', '/api/map-layers/a%20b/data'],
   ['handOverToKpFront', () => apiClient.handOverToKpFront('i1', 'fp'), 'POST', '/api/incidents/i1/kp-front', { fingerprint: 'fp' }],
   ['markKpFrontRadio', () => apiClient.markKpFrontRadio('i1', 'fp'), 'POST', '/api/incidents/i1/kp-front/radio', { fingerprint: 'fp' }],
   ['clearKpFrontRadio', () => apiClient.clearKpFrontRadio('i1'), 'DELETE', '/api/incidents/i1/kp-front/radio'],
@@ -205,10 +210,13 @@ const rows: Row[] = [
   ['checkOutPersonnelForEvent', () => apiClient.checkOutPersonnelForEvent('p1', 'e1'), 'POST', '/api/personnel/check-in/p1/out?event_id=e1'],
   ['checkOutPersonnelForEvent(onlyIfFree)', () => apiClient.checkOutPersonnelForEvent('p1', 'e1', { onlyIfFree: true }), 'POST', '/api/personnel/check-in/p1/out?event_id=e1&only_if_free=true'],
   ['checkInPersonnelForEvent(resume)', () => apiClient.checkInPersonnelForEvent('p1', 'e1', { resume: '2026-11-24T18:00:00+01:00' }), 'POST', '/api/personnel/check-in/p1/in?event_id=e1&resume=2026-11-24T18%3A00%3A00%2B01%3A00'],
-  ['clearPersonnelAttendance', () => apiClient.clearPersonnelAttendance('p1', 'e1', '2026-12-13T05:28:00+00:00'), 'DELETE', '/api/personnel/check-in/p1?event_id=e1&departure=2026-12-13T05%3A28%3A00%2B00%3A00'],
   ['checkOutAllPersonnel', () => apiClient.checkOutAllPersonnel('e1'), 'POST', '/api/personnel/check-in/event/e1/out-all'],
   ['setAttendancePlan(board)', () => apiClient.setAttendancePlan('p1', { eventId: 'e1' }, { planned_until: null }), 'PUT', '/api/personnel/check-in/p1/plan?event_id=e1', { planned_until: null }],
-  ['correctAttendanceTimes', () => apiClient.correctAttendanceTimes('p1', 'e1', { expected: [], stints: [] }), 'PUT', '/api/personnel/check-in/p1/times?event_id=e1', { expected: [], stints: [] }],
+  ['correctAttendanceTimes', () => apiClient.correctAttendanceTimes('p1', 'e1', { ...REC, expected: REC }), 'PUT', '/api/personnel/check-in/p1/times?event_id=e1', { ...REC, expected: REC }],
+  ['checkInPersonnelForEvent(expected)', () => apiClient.checkInPersonnelForEvent('p1', 'e1', { fromStart: true, expected: REC }), 'POST', '/api/personnel/check-in/p1/in?event_id=e1&from_start=true', { expected: REC }],
+  ['checkOutPersonnelForEvent(expected)', () => apiClient.checkOutPersonnelForEvent('p1', 'e1', { expected: REC }), 'POST', '/api/personnel/check-in/p1/out?event_id=e1', { expected: REC }],
+  ['correctAttendanceTimesOfMany', () => apiClient.correctAttendanceTimesOfMany('e1', [{ personnel_id: 'p1', ...REC, expected: REC }]), 'PUT', '/api/personnel/check-in/event/e1/times', { people: [{ personnel_id: 'p1', ...REC, expected: REC }] }],
+  ['createPersonnel(checkIn)', () => apiClient.createPersonnel({ name: 'Gast', guest_event_id: 'e1' } as never, { checkIn: true }), 'POST', '/api/personnel/?check_in=true', { name: 'Gast', guest_event_id: 'e1' }],
   ['setAttendancePlan(link)', () => apiClient.setAttendancePlan('p1', { token: 't/1' }, { planned_from: '2026-11-19T19:00:00.000Z' }), 'PUT', '/api/personnel/check-in/p1/plan?token=t%2F1', { planned_from: '2026-11-19T19:00:00.000Z' }],
   // Reko
   ['unassignRekoPersonnel(row)', () => apiClient.unassignRekoPersonnel('i1', 'p1', 'a1'), 'DELETE', '/api/reko/incidents/i1/unassign-reko/p1?assignment_id=a1'],
@@ -237,7 +245,8 @@ const rows: Row[] = [
   ['mergeReport', () => apiClient.mergeReport('i1', { title: 'Keller' } as never), 'POST', '/api/incidents/merge-report', { target_id: 'i1', incident: { title: 'Keller' } }],
   ['mergeIncidentInto', () => apiClient.mergeIncidentInto('i2', 'i1'), 'POST', '/api/incidents/i2/merge', { target_id: 'i1' }],
   ['unmergeIncident', () => apiClient.unmergeIncident('i2'), 'POST', '/api/incidents/i2/unmerge'],
-  ['answerNewAddress', () => apiClient.answerNewAddress('i2', 'Teststrasse 82', true), 'POST', '/api/incidents/i2/new-address', { address: 'Teststrasse 82', take: true }],
+  ['answerNewAddress', () => apiClient.answerNewAddress('i2', { address: 'Teststrasse 82', rev: 'r1' }, true), 'POST', '/api/incidents/i2/new-address', { address: 'Teststrasse 82', rev: 'r1', take: true }],
+  ['answerKpFrontLink', () => apiClient.answerKpFrontLink('i2', { front_id: 'f1', action: 'connect' }), 'POST', '/api/incidents/i2/kp-front/link', { front_id: 'f1', action: 'connect' }],
   ['dismissDuplicate', () => apiClient.dismissDuplicate('i2'), 'POST', '/api/incidents/i2/not-duplicate'],
   ['transferAssignments(undo)', () => apiClient.transferAssignments('i2', 'i1', ['a1']), 'POST', '/api/incidents/i2/transfer', { target_incident_id: 'i1', assignment_ids: ['a1'] }],
   ['transferAssignments(exclusive)', () => apiClient.transferAssignments('i1', 'i2', ['a1'], { exclusive: true }), 'POST', '/api/incidents/i1/transfer', { target_incident_id: 'i2', assignment_ids: ['a1'], exclusive: true }],

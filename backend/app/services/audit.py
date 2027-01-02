@@ -104,7 +104,22 @@ async def log_action(
             request=request
         )
     """
-    # Extract request metadata
+    audit_entry = _entry(action_type, resource_type, resource_id, user, changes, request)
+    db.add(audit_entry)
+    await db.flush()  # Don't commit yet (let caller handle transaction)
+
+    return audit_entry
+
+
+def _entry(
+    action_type: str,
+    resource_type: str,
+    resource_id: uuid.UUID | None,
+    user: User | None,
+    changes: dict[str, Any] | None,
+    request: Request | None,
+) -> AuditLog:
+    """One audit row, not yet in the session."""
     ip_address = None
     user_agent = None
 
@@ -115,30 +130,36 @@ async def log_action(
         ip_address = client_ip(request)
         user_agent = request.headers.get("User-Agent")
 
-    # Create log entry
     # Skip user_id if it's the auth bypass mock user (doesn't exist in DB)
     user_id = None
     if user and str(user.id) != "00000000-0000-0000-0000-000000000000":
         user_id = user.id
 
-    # Sanitize changes to remove sensitive data before storing
-    sanitized_changes = _sanitize_changes(changes)
-
-    audit_entry = AuditLog(
+    return AuditLog(
         user_id=user_id,
         action_type=action_type,
         resource_type=resource_type,
         resource_id=resource_id,
-        changes_json=sanitized_changes,
+        # Sensitive data never reaches the trail.
+        changes_json=_sanitize_changes(changes),
         ip_address=ip_address,
         user_agent=user_agent,
         timestamp=datetime.now(UTC),
     )
 
-    db.add(audit_entry)
-    await db.flush()  # Don't commit yet (let caller handle transaction)
 
-    return audit_entry
+async def log_actions(
+    db: AsyncSession,
+    action_type: str,
+    resource_type: str,
+    rows: list[tuple[uuid.UUID, dict[str, Any]]],
+    user: User | None = None,
+    request: Request | None = None,
+) -> None:
+    """One audit entry for each ``(resource_id, changes)``, written in one insert: a sweep over
+    many rows («Alle auschecken») keeps an entry per person without a statement per person."""
+    db.add_all([_entry(action_type, resource_type, rid, user, changes, request) for rid, changes in rows])
+    await db.flush()
 
 
 async def log_login(

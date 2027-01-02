@@ -52,6 +52,7 @@ from ...models import (
 )
 from ...services.incident_dispatch import dispatched_incident_ids, rapport_applies, reko_not_relevant_ids
 from ...services.incident_leader import effective_leader_id
+from ...services.kp_front_link_view import front_writes_rapport
 
 # ============================================
 # Authorization — step 2
@@ -583,6 +584,7 @@ async def get_feld_personnel_for_event(
     # Nor does one the Reko declared irrelevant and the KP closed (§P2.7).
     dispatched = await dispatched_incident_ids(db, list(incidents.values()))
     not_relevant = await reko_not_relevant_ids(db, incident_ids)
+    front_writes = await front_writes_rapport(db, list(incidents.values()))
     owes_rapport = {
         incident_id
         for incident_id in incident_ids
@@ -591,6 +593,7 @@ async def get_feld_personnel_for_event(
             has_report=incident_id in reports,
             reko_not_relevant=incident_id in not_relevant,
             status=incidents[incident_id].status,
+            front_writes=incident_id in front_writes,
         )
         and incident_id not in submitted
     }

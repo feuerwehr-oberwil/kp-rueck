@@ -21,6 +21,14 @@ describe('searching by Einsatz number and by the resources of the Auftrag', () =
     expect(matchesIncidentQuery(makeOperation({ number: null }), '14', NO_MATERIALS)).toBe(false)
   })
 
+  it('finds an Einsatz by the text of a Notiz', () => {
+    const note = { id: 'n', text: 'An Werkhof übergeben', at: new Date(), author: 'Keller Max', corrected: false, origin: null }
+    const card = makeOperation({ location: 'Schulstrasse 9', noteEntries: [note] })
+
+    expect(matchesIncidentQuery(card, 'werkhof', NO_MATERIALS)).toBe(true)
+    expect(matchesIncidentQuery(card, 'polizei', NO_MATERIALS)).toBe(false)
+  })
+
   it('finds a stop by a vehicle, person or device the Auftrag owns', () => {
     const stop = makeOperation({ id: 's', groupId: 'g-1', location: 'Feldweg 3', vehicles: [] })
     const routes = routeSearchIndex([{ id: 'g-1', name: 'Sturmtour Nord' }], () => ({

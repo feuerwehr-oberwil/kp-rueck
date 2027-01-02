@@ -5,7 +5,7 @@ import {
   isOpenRapport,
   selectFiledRapports,
   selectOpenRapports,
-} from '@/components/kanban/rapport-backlog-sheet'
+} from '@/lib/open-rapports'
 import { makeOperation } from '@/test-utils/operation-fixtures'
 
 function operation(overrides: Partial<Operation> = {}): Operation {

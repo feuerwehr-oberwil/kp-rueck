@@ -27,6 +27,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -39,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .. import models
 from ..crud import events as events_crud
 from ..utils.error_codes import CodedHTTPException, ErrorCode
+from . import incident_notes
 from .audit import log_action
 from .kp_front_handoff import carry_mark, mark_from_merged
 from .merge_requests import move_requests_back, move_requests_in
@@ -156,7 +158,7 @@ async def find_duplicate_candidates(
     address: str | None,
     exclude_ids: tuple[uuid.UUID, ...] = (),
     radius_m: int = DUPLICATE_RADIUS_M,
-    limit: int = MAX_CANDIDATES,
+    limit: int | None = MAX_CANDIDATES,
 ) -> list[DuplicateCandidate]:
     """Open incidents of this Ereignis that are probably the same Schadenplatz.
 
@@ -282,10 +284,11 @@ def merge_note(
     report: models.Incident,
     *,
     reporter_name: str | None = None,
+    hints: Sequence[str] = (),
     at: datetime | None = None,
-    with_number: bool = True,
 ) -> str:
     """The Nachtrag the target card's «Notizen» gets — the whole second report, one entry.
+    `hints` are the report's own Notizen («Weitere Hinweise» of its form).
 
     «Weitere Meldung #7 14:32 (Telefon): Wasser im Keller · Hauptstr. 6 · Melder: Meier, 079 …»
     — #7 is the merged card's own number, retired while it is merged.
@@ -305,7 +308,7 @@ def merge_note(
     address = (report.location_address or "").strip()
     if title and not _repeats_address(title, address):
         parts.append(title)
-    for text in (report.description, report.internal_notes):
+    for text in (report.description, *hints):
         if text and text.strip():
             parts.append(text.strip())
     if address:
@@ -313,11 +316,10 @@ def merge_note(
     melder = ", ".join(p.strip() for p in (report.contact, report.contact_phone) if p and p.strip())
     if melder:
         parts.append(f"Melder: {melder}")
-    # ONE line: «Notizen» is a list of entries, one per line, and the undo takes
-    # back exactly one whole line. A Meldung typed over two lines stays readable
-    # with « / » where its line break was.
+    # ONE line per Nachtrag. A Meldung typed over two lines stays readable with « / »
+    # where its line break was.
     body = " · ".join(re.sub(r"\s*\n\s*", " / ", part) for part in parts) or title
-    number = f"#{report.number} " if with_number and report.number else ""
+    number = f"#{report.number} " if report.number else ""
     return f"Weitere Meldung {number}{stamp} ({_source_label(report, reporter_name)}): {body}"
 
 
@@ -329,29 +331,10 @@ def _repeats_address(title: str, address: str) -> bool:
     return folded_title in folded_address or addresses_match(title, address)
 
 
-def _append_entry(existing: str | None, entry: str) -> str:
-    return f"{existing}\n{entry}" if existing and existing.strip() else entry
-
-
-def _remove_entry(existing: str | None, entry: str) -> tuple[str | None, bool]:
-    """Take one appended entry back out — only if it is still there verbatim.
-
-    Never a snapshot restore (FRONTEND.md, «Undo never restores a snapshot
-    blindly»): whatever the operator typed into «Notizen» since the merge stays.
-    If they edited the Nachtrag itself, it is theirs now and stays too.
-    """
-    if not existing:
-        return existing, False
-    # Whole lines only. A substring match would cut an operator's sentence that
-    # happens to continue the entry («… Melder: Meier – zurückgerufen») in half,
-    # or take a sibling Nachtrag that starts with the same words. The last
-    # matching line goes (the newest merge of the same text).
-    lines = existing.split("\n")
-    for index in range(len(lines) - 1, -1, -1):
-        if lines[index] == entry:
-            rest = lines[:index] + lines[index + 1 :]
-            return ("\n".join(rest) or None), True
-    return existing, False
+async def report_note(db: AsyncSession, report: models.Incident, *, reporter_name: str | None = None) -> str:
+    """`merge_note` of a report with its own Notizen, oldest first."""
+    hints = [note.text for note in reversed(await incident_notes.notes_of(db, report.id))]
+    return merge_note(report, reporter_name=reporter_name, hints=hints)
 
 
 @dataclass
@@ -367,6 +350,22 @@ _PRIORITY_RANK = {"low": 0, "medium": 1, "high": 2}
 
 
 async def merge_report(
+    db: AsyncSession,
+    *,
+    report: models.Incident,
+    target: models.Incident,
+    user: models.User | None,
+    request: Request | None = None,
+    reporter_name: str | None = None,
+) -> MergeResult:
+    """`_merge`, with the values of the live link taken off both cards meanwhile."""
+    from .kp_front_link import moving  # lazy: it reads this module
+
+    async with moving(db, report.id, target.id):
+        return await _merge(db, report=report, target=target, user=user, request=request, reporter_name=reporter_name)
+
+
+async def _merge(
     db: AsyncSession,
     *,
     report: models.Incident,
@@ -407,8 +406,10 @@ async def merge_report(
     # `created_at` is a server default: after the flush that created a fresh
     # report it is expired, and reading it lazily from async code fails.
     await db.refresh(report)
-    note = merge_note(report, reporter_name=reporter_name)
-    target.internal_notes = _append_entry(target.internal_notes, note)
+    note = await report_note(db, report, reporter_name=reporter_name)
+    await incident_notes.add_note(
+        db, target, note, author=incident_notes.MERGE_AUTHOR, origin="merge", merged_report_id=report.id
+    )
 
     # An empty Melder/Telefon on the target is filled — the KP will call back
     # whoever it can reach. A filled one is never overwritten; the second Melder
@@ -471,8 +472,8 @@ async def merge_report(
         raise MergeRefusedError(e.reason) from e
 
     # Neither the note nor the Melder values go into the audit row: they are
-    # PII (a phone number), the report row keeps them, and `merge_note` is a
-    # pure function of that row — the undo and the Verlauf rebuild it from there.
+    # PII (a phone number), the report row keeps them, and the Chronik rebuilds the
+    # note from there (`report_note`).
     changes: dict[str, Any] = {
         "merged_incident_id": str(report.id),
         "filled_fields": filled,
@@ -538,6 +539,20 @@ async def unmerge_report(
     user: models.User | None,
     request: Request | None = None,
 ) -> UnmergeResult:
+    """`_unmerge`, with the values of the live link taken off both cards meanwhile."""
+    from .kp_front_link import moving  # lazy: it reads this module
+
+    async with moving(db, report.id, *filter(None, [report.merged_into_id])):
+        return await _unmerge(db, report, user=user, request=request)
+
+
+async def _unmerge(
+    db: AsyncSession,
+    report: models.Incident,
+    *,
+    user: models.User | None,
+    request: Request | None = None,
+) -> UnmergeResult:
     """«Trennen»: the merged report is its own card again. Flushes; caller commits.
 
     Takes the Nachtrag back out of the target's «Notizen» and empties a Melder
@@ -570,13 +585,10 @@ async def unmerge_report(
     if target is not None:
         entry = await _last_merge_entry(db, target.id, report.id)
         changes = (entry.changes_json or {}) if entry else {}
-        # The card's number has been part of the Nachtrag since 10.10.2026; a merge
-        # written before that is taken back by its older wording.
-        for with_number in (True, False):
-            note = merge_note(report, reporter_name=changes.get("personnel_name"), with_number=with_number)
-            target.internal_notes, note_removed = _remove_entry(target.internal_notes, note)
-            if note_removed:
-                break
+        # The Nachtrag leaves the card with the merge (`incident_notes.notes_for_incidents`) and
+        # stays in the Verlauf. One that stands in the text taken over from the old free-text
+        # field is not a line of its own and stays.
+        note_removed = await incident_notes.has_merge_note(db, target.id, report.id)
         for name in changes.get("filled_fields") or []:
             if name in ("contact", "contact_phone") and getattr(target, name) == (getattr(report, name) or "").strip():
                 setattr(target, name, None)

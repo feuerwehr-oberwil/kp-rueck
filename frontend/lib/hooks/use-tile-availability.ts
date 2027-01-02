@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { getTileBaseUrl } from '@/lib/env'
+import type { GeoBounds } from '@/lib/map-layers/ground'
 
 /** Kennzeichen, das `scripts/init-tileserver.sh` der leeren Startdatei mitgibt. */
 const BOOTSTRAP_MARKER = 'bootstrap mbtiles'
@@ -48,6 +49,8 @@ export type TileAvailability =
       name: string
       minzoom: number | null
       maxzoom: number | null
+      /** Das Gebiet der Kacheln (W, S, O, N); null, wenn der Server es nicht sagt. */
+      bounds: GeoBounds | null
       checkedAt: Date
     }
 
@@ -59,10 +62,17 @@ interface TileJsonEntry {
   format?: unknown
   minzoom?: unknown
   maxzoom?: unknown
+  bounds?: unknown
 }
 
 const asString = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 const asNumber = (value: unknown): number | null => (typeof value === 'number' ? value : null)
+
+const asBounds = (value: unknown): GeoBounds | null => {
+  if (!Array.isArray(value)) return null
+  const [west, south, east, north] = value.map(asNumber)
+  return west != null && south != null && east != null && north != null ? [west, south, east, north] : null
+}
 
 const isBootstrap = (entry: TileJsonEntry): boolean =>
   (asString(entry.description) ?? '').toLowerCase().includes(BOOTSTRAP_MARKER)
@@ -74,6 +84,7 @@ const installed = (entry: TileJsonEntry, format: TileFormat): TileAvailability =
   name: asString(entry.name) ?? asString(entry.id) ?? '',
   minzoom: asNumber(entry.minzoom),
   maxzoom: asNumber(entry.maxzoom),
+  bounds: asBounds(entry.bounds),
   checkedAt: new Date(),
 })
 
