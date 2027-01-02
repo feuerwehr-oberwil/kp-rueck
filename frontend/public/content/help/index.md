@@ -558,6 +558,16 @@ Zurück zum Board geht es über die Navigation.
   Uhrzeit eintippen («2339» wird 23:39), dann «OK» – einen Speichern-Knopf gibt es
   nicht. «Jetzt» setzt die aktuelle Zeit, «ab Beginn» den Ereignisbeginn. Die Stunden
   im Ereignisbericht folgen.
+- **Eine Zeit für mehrere:** «Mehrere» neben «Nur Anwesende» gibt jeder Zeile ein
+  Kästchen; ein Klick auf die Zeile wählt die Person aus und checkt niemanden ein oder
+  aus. Über der Liste wählst du mit «Alle Anwesenden» oder «Seit Beginn 18:04» (alle, die
+  seit dem Ereignisbeginn anwesend sind) auf einmal aus, «Keine» leert die Auswahl. Die
+  Auswahl bleibt beim Suchen und mit «Nur Anwesende» bestehen. Unten setzt «Von setzen»
+  oder «Bis setzen» eine Zeit für alle Ausgewählten, jeweils im letzten Aufenthalt; «Bis»
+  checkt Anwesende auf diese Zeit aus, eine Zuweisung bleibt bestehen. Vor «OK» steht,
+  wie viele Personen die Zeit erhalten und wer ausgelassen wird – wer nicht eingecheckt
+  ist oder bei wem sich die Zeit mit einem früheren Aufenthalt überschneidet. Das Ganze
+  ist ein Schritt: ↶ nimmt ihn für alle zurück.
 - **«Bis» geht auch, solange die Person da ist:** setzt du es, ist sie ab dieser Zeit
   «gegangen». Ein offenes «Bis» heisst «noch da»; ist das Ereignis beendet, steht dort
   das Ereignisende. «noch da» im Zeitrad öffnet den letzten Aufenthalt wieder.

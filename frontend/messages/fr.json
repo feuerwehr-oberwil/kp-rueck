@@ -2818,7 +2818,31 @@
       "notSavedStep": "Non enregistré",
       "notSavedStepHint": "Veuillez réessayer.",
       "savingRow": "enregistrement …",
-      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié, car changé entre-temps par quelqu’un d’autre : {names}"
+      "partial": "{count, plural, =0 {Personne n’a été modifié} one {# personne modifiée} other {# personnes modifiées}}. Pas modifié, car changé entre-temps par quelqu’un d’autre : {names}",
+      "several": {
+        "toggle": "Plusieurs",
+        "count": "{count} sur {total} sélectionnés",
+        "allPresent": "Tous les présents",
+        "none": "Aucun",
+        "sinceStart": "Dès le début {time}",
+        "barCount": "{count} sélectionnés",
+        "setFrom": "Définir « De »",
+        "setTo": "Définir « À »",
+        "heading": "{end} pour {count, plural, one {# personne} other {# personnes}}",
+        "gets": "{count, plural, one {# personne reçoit} other {# personnes reçoivent}} {end} {time}.",
+        "nobody": "Aucune des personnes sélectionnées ne peut recevoir cette heure.",
+        "leftOut": "Laissé de côté :",
+        "assigned": "Encore attribué – l’attribution est conservée :",
+        "why": {
+          "never": "pas annoncé présent",
+          "unavailable": "indisponible",
+          "earlier": "était déjà là de {from} à {to}",
+          "left": "est parti à {time}",
+          "came": "n’est là que depuis {time}",
+          "future": "cette heure est dans le futur",
+          "afterEnd": "cette heure est après la fin de l’événement"
+        }
+      }
     },
     "diveraIncoming": {
       "title": "En route ({count})",

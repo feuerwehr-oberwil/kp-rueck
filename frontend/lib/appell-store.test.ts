@@ -491,6 +491,39 @@ describe('the Appell on this device', () => {
     expect(server.waiting()).toEqual(['records Aebi'])
   })
 
+  it('one «Von» for several people is one request and one step; who changed meanwhile is left alone and named', async () => {
+    const { server, store, row, onPartial, reload } = appell([person('Aebi', OPEN), person('Frey', OPEN), person('Keller', OPEN)])
+    const seen = ['Aebi', 'Frey', 'Keller'].map(row)
+    // Somebody sends Frey home after this operator's field opened.
+    const other = operator(server)
+    other.act('Frey', leave('18:40'))
+    await server.answer()
+
+    const early = [{ checked_in_at: at('16:00'), checked_out_at: null }]
+    expect(store.setMany(seen.map((person) => ({ seen: person, stints: early })))).toBe(true)
+    expect(server.waiting()).toEqual(['records Aebi+Frey+Keller'])
+    expect(row('Keller').checked_in_at).toBe(at('16:00'))
+    // One write at a time: a second step is not taken.
+    expect(store.setMany([{ seen: row('Aebi'), stints: OPEN }])).toBe(false)
+    await server.answer()
+    expect(server.stintsOf('Aebi')).toEqual(early)
+    expect(server.rowOf('Frey').checked_in).toBe(false)
+    expect(onPartial).toHaveBeenCalledWith(named('Aebi', 'Keller'), named('Frey'))
+    expect(reload).toHaveBeenCalled()
+    expect(row('Frey').checked_in_at).toBe(START)
+
+    // ↶ takes the two back in one request, ↷ sets them again.
+    store.undo()
+    expect(server.waiting()).toEqual(['records Aebi+Keller'])
+    await server.answer()
+    expect(server.stintsOf('Keller')).toEqual(OPEN)
+    expect(store.getSnapshot().canUndo).toBe(false)
+    store.redo()
+    expect(server.waiting()).toEqual(['records Aebi+Keller'])
+    await server.answer()
+    expect(server.stintsOf('Aebi')).toEqual(early)
+  })
+
   it('«Alle auschecken» takes its step from the server’s rows: somebody this list did not have is in it', async () => {
     const server = fakeServer([person('Aebi', OPEN), person('Neu', OPEN)])
     const page = operator(server)

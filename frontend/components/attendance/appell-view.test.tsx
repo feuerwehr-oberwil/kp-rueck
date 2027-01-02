@@ -333,4 +333,106 @@ describe('the Appell page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Die Zeit liegt in der Zukunft.')
     expect(api.correctAttendanceTimes).not.toHaveBeenCalled()
   })
+
+  describe('«Mehrere»', () => {
+    const earlier = { checked_in_at: '2027-01-01T14:20:00.000Z', checked_out_at: '2027-01-01T15:30:00.000Z' }
+    const crew = () => [
+      person(1, here),
+      person(2, here),
+      person(3, { ...here, earlier_stints: [earlier] }),
+      person(4, { checked_in: true, checked_in_at: '2027-01-01T18:10:00.000Z' }),
+      person(5),
+    ]
+    const ticks = () => [...document.querySelectorAll<HTMLElement>('[data-person]')].filter((row) => row.querySelector('[data-ticked]')).map((row) => row.dataset.person)
+    const clock = (isoTime: string) => new Date(isoTime).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+
+    it('a tap ticks and checks nobody in; the ticks outlive the search and «Nur Anwesende»; leaving clears them', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await openAppell(crew())
+      expect(screen.queryByTestId('several-bar')).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+
+      tick('p-05')
+      tick('p-01')
+      expect(api.checkInPersonnelForEvent).not.toHaveBeenCalled()
+      expect(api.checkOutPersonnelForEvent).not.toHaveBeenCalled()
+      expect(ticks()).toEqual(['p-01', 'p-05'])
+
+      // A search and the filter hide rows, not ticks; the counts are of everybody ticked.
+      const search = screen.getByPlaceholderText('Suchen …')
+      await user.type(search, 'Person 02')
+      tick('p-02')
+      expect(search).toHaveValue('Person 02')
+      await user.clear(search)
+      await user.click(screen.getByRole('button', { name: 'Nur Anwesende' }))
+      expect(ticks()).toEqual(['p-01', 'p-02'])
+      expect(screen.getByText('3 von 5 ausgewählt')).toBeInTheDocument()
+      expect(within(screen.getByTestId('several-bar')).getByText('3 ausgewählt')).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      expect(screen.queryByTestId('several-bar')).toBeNull()
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      expect(ticks()).toEqual([])
+    })
+
+    it('«Seit Beginn» ticks who stands at the Ereignisbeginn, and is not offered when nobody does', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await openAppell(crew())
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      tick('p-05')
+      await user.click(screen.getByRole('button', { name: `Seit Beginn ${clock(START)}` }))
+      expect(ticks()).toEqual(['p-01', 'p-02', 'p-03', 'p-05'])
+      await user.click(screen.getByRole('button', { name: 'Keine' }))
+      await user.click(screen.getByRole('button', { name: 'Alle Anwesenden' }))
+      expect(ticks()).toEqual(['p-01', 'p-02', 'p-03', 'p-04'])
+    })
+
+    it('no «Seit Beginn» when nobody stands at the Ereignisbeginn', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await openAppell([person(4, { checked_in: true, checked_in_at: '2027-01-01T18:10:00.000Z' }), person(5)])
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      expect(screen.queryByRole('button', { name: /Seit Beginn/ })).toBeNull()
+    })
+
+    it('«Von setzen» says who gets the time and who is left out, and is one request on the records it showed', async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      const people = crew()
+      await openAppell(people)
+      await user.click(screen.getByRole('button', { name: 'Mehrere' }))
+      await user.click(screen.getByRole('button', { name: `Seit Beginn ${clock(START)}` }))
+      tick('p-05')
+      await user.click(screen.getByRole('button', { name: 'Von setzen' }))
+
+      // 15:00 on this device: before the Ereignisbeginn, inside the earlier stay of person 3.
+      const from = new Date(2027, 0, 1, 15, 0)
+      const typed = await screen.findByTestId('wheel-typed')
+      await user.clear(typed)
+      await user.type(typed, '1500')
+      const preview = screen.getByTestId('several-preview')
+      expect(preview).toHaveTextContent('2 Personen erhalten Von 15:00.')
+      expect(preview).toHaveTextContent(`Ausgelassen: Person 03 – war ${clock(earlier.checked_in_at)}–${clock(earlier.checked_out_at)} schon da.`)
+      expect(preview).toHaveTextContent('Ausgelassen: Person 05 – nicht eingecheckt.')
+
+      api.correctAttendanceTimesOfMany.mockResolvedValue({
+        written: [answer(people[0], { checked_in_at: from.toISOString() })],
+        skipped: ['p-02'],
+      })
+      await user.click(screen.getByTestId('wheel-ok'))
+      const early = { stints: [{ checked_in_at: from.toISOString(), checked_out_at: null }], planned_from: null, planned_until: null }
+      const open = seen([{ checked_in_at: START, checked_out_at: null }])
+      expect(api.correctAttendanceTimesOfMany).toHaveBeenCalledWith(
+        expect.any(String),
+        [
+          { personnel_id: 'p-01', ...early, expected: open },
+          { personnel_id: 'p-02', ...early, expected: open },
+        ],
+        { origin: expect.any(String) },
+      )
+      // The job is done: the mode is off, and the person somebody else changed is named.
+      await waitFor(() => expect(toast.warning).toHaveBeenCalledWith(expect.stringContaining('Person 02')))
+      expect(screen.queryByTestId('several-bar')).toBeNull()
+      // Somebody was left alone: the list is read again.
+      await waitFor(() => expect(api.getEventCheckInList).toHaveBeenCalledTimes(2))
+    })
+  })
 })

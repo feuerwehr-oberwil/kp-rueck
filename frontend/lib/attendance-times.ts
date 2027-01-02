@@ -92,3 +92,43 @@ export function timesProblem(stints: ApiAttendanceTimes[], now: number, eventEnd
   if (instants.some((at) => at > now)) return 'future'
   return eventEnd !== null && instants.some((at) => at > new Date(eventEnd).getTime()) ? 'afterEnd' : null
 }
+
+/** Why one time for several people leaves a person out. `never`: no stay at this Ereignis.
+ *  `earlier` / `left` / `came`: the time would overlap the stay before, lie after the stay's own
+ *  end, or before its start – `stint` is the stay that stands in the way. */
+export type LeftOut<T> =
+  | { person: T; why: 'never' | 'unavailable' | 'future' | 'afterEnd' }
+  | { person: T; why: 'earlier' | 'left' | 'came'; stint: ApiAttendanceTimes }
+
+/**
+ * One «Von» or «Bis» for several people: the time goes onto the LATEST stay of each. `take` is
+ * who gets it, with their stints after it; `leftOut` who does not, and why. What is possible is
+ * decided by `timesProblem`, the rule of the single editor.
+ */
+export function timeForSeveral<T extends Pick<ApiPersonnelListItem, 'status' | 'checked_in_at' | 'checked_out_at' | 'earlier_stints'>>(
+  people: readonly T[],
+  end: 'checked_in_at' | 'checked_out_at',
+  iso: string,
+  now: number,
+  eventEnd: string | null = null,
+): { take: { seen: T; stints: ApiAttendanceTimes[] }[]; leftOut: LeftOut<T>[] } {
+  const take: { seen: T; stints: ApiAttendanceTimes[] }[] = []
+  const leftOut: LeftOut<T>[] = []
+  for (const person of people) {
+    const before = attendanceTimes(person)
+    const last = before.at(-1)
+    if (person.status === 'unavailable') leftOut.push({ person, why: 'unavailable' })
+    else if (!last) leftOut.push({ person, why: 'never' })
+    else {
+      const stints = alignMinutes([...before.slice(0, -1), { ...last, [end]: iso }])
+      const problem = timesProblem(stints, now, eventEnd)
+      const earlier = before.at(-2)
+      if (!problem) take.push({ seen: person, stints })
+      else if (problem !== 'order') leftOut.push({ person, why: problem })
+      else if (end === 'checked_out_at') leftOut.push({ person, why: 'came', stint: last })
+      else if (earlier && new Date(iso) < new Date(earlier.checked_out_at ?? iso)) leftOut.push({ person, why: 'earlier', stint: earlier })
+      else leftOut.push({ person, why: 'left', stint: last })
+    }
+  }
+  return { take, leftOut }
+}

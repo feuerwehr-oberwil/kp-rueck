@@ -556,6 +556,17 @@ depuis la liste de contrôle de l’événement et, sur le téléphone, en haut 
   heures : tourner ou taper l’heure (« 2339 » devient 23:39), puis « OK » – il n’y a pas
   de bouton d’enregistrement. « Maintenant » met l’heure actuelle, « dès le début » le
   début de l’événement. Les heures du rapport d’événement suivent.
+- **Une heure pour plusieurs :** « Plusieurs », à côté de « Présents seulement », donne
+  une case à chaque ligne ; un clic sur la ligne sélectionne la personne et n’annonce
+  personne présent ou parti. Au-dessus de la liste, « Tous les présents » ou « Dès le
+  début 18:04 » (tous ceux qui sont présents depuis le début de l’événement)
+  sélectionnent d’un coup, « Aucun » vide la sélection. La sélection reste pendant la
+  recherche et avec « Présents seulement ». En bas, « Définir « De » » ou « Définir
+  « À » » met une heure pour toutes les personnes sélectionnées, chaque fois dans la
+  dernière présence ; « À » annonce les présents partis à cette heure, une attribution
+  est conservée. Avant « OK », on lit combien de personnes reçoivent l’heure et qui est
+  laissé de côté – qui n’est pas annoncé présent ou chez qui l’heure chevauche une
+  présence antérieure. Le tout est une seule étape : ↶ l’annule pour tous.
 - **« À » se règle aussi tant que la personne est là :** dès cette heure, elle est
   « partie ». Un « À » ouvert se lit « encore là » ; une fois l’événement terminé, on y
   lit la fin de l’événement. « encore là » dans la roue rouvre la dernière présence.

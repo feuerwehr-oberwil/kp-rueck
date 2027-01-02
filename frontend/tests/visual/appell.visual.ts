@@ -15,3 +15,16 @@ test('appell, phone', async ({ page }) => {
   await expect(list.locator('[data-state="present"]').first()).toBeVisible();
   await expect(page).toHaveScreenshot('appell-phone.png', { mask: variableParts(page) });
 });
+
+// «Mehrere»: a box on every row, the links over the list and the bar above the tab bar.
+test('appell, phone, several', async ({ page }) => {
+  await page.goto('/appell');
+  const list = page.getByTestId('appell-list');
+  await settle(page, list);
+  await page.getByRole('button', { name: 'Mehrere' }).click();
+  const present = list.locator('[data-state="present"]');
+  await present.nth(0).getByRole('button').first().click();
+  await present.nth(1).getByRole('button').first().click();
+  await expect(page.getByTestId('several-bar')).toBeVisible();
+  await expect(page).toHaveScreenshot('appell-several-phone.png', { mask: variableParts(page) });
+});

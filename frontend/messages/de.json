@@ -1291,7 +1291,31 @@
       "notSavedStep": "Nicht gespeichert",
       "notSavedStepHint": "Bitte nochmals versuchen.",
       "savingRow": "speichert …",
-      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}"
+      "partial": "{count, plural, =0 {Keine Person} one {# Person} other {# Personen}} geändert. Nicht geändert, weil inzwischen von jemand anderem bearbeitet: {names}",
+      "several": {
+        "toggle": "Mehrere",
+        "count": "{count} von {total} ausgewählt",
+        "allPresent": "Alle Anwesenden",
+        "none": "Keine",
+        "sinceStart": "Seit Beginn {time}",
+        "barCount": "{count} ausgewählt",
+        "setFrom": "Von setzen",
+        "setTo": "Bis setzen",
+        "heading": "{end} für {count, plural, one {# Person} other {# Personen}}",
+        "gets": "{count, plural, one {# Person erhält} other {# Personen erhalten}} {end} {time}.",
+        "nobody": "Keine der ausgewählten Personen kann diese Zeit erhalten.",
+        "leftOut": "Ausgelassen:",
+        "assigned": "Noch zugewiesen – die Zuweisung bleibt bestehen:",
+        "why": {
+          "never": "nicht eingecheckt",
+          "unavailable": "nicht verfügbar",
+          "earlier": "war {from}–{to} schon da",
+          "left": "ist {time} gegangen",
+          "came": "ist erst seit {time} da",
+          "future": "die Zeit liegt in der Zukunft",
+          "afterEnd": "die Zeit liegt nach dem Ereignisende"
+        }
+      }
     },
     "diveraIncoming": {
       "title": "Anrückend ({count})",

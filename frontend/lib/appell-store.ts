@@ -13,6 +13,8 @@
  * - On doubt, read: an answer is applied – and becomes a step to take back – only when no list
  *   arrived for that person while the write was on its way. Otherwise, and without an answer, the
  *   list is read and no step is kept.
+ * - `setMany` is one change to several people in ONE request and ONE step. Each person's write
+ *   is guarded by their own seen record; who changed since is left alone and named.
  * - `undo` writes back the whole record from before the step, guarded by the whole record the
  *   step made, in one request for all its people. Who changed since is left alone and named.
  *   `redo` exists only directly after an undo. Both wait while any write is on its way.
@@ -21,7 +23,7 @@
  * Framework-free; `useAppell` binds it to React (`lib/hooks/use-appell.ts`).
  */
 
-import type { ApiAttendanceRecord, ApiCheckInResponse, ApiPersonnelListItem, apiClient } from '@/lib/api-client'
+import type { ApiAttendanceRecord, ApiAttendanceTimes, ApiAttendanceWrite, ApiCheckInResponse, ApiPersonnelListItem, apiClient } from '@/lib/api-client'
 import { ApiError } from '@/lib/api/types'
 import { recordOf, sameRecord, withRecord } from '@/lib/attendance-times'
 import { sortByName } from '@/lib/roster-order'
@@ -47,7 +49,7 @@ export interface AppellHooks {
   onRefused(people: AppellRow[], why: 'changed' | ApiError): void
   /** No answer: nothing is known to be saved. */
   onUnsaved(people: AppellRow[]): void
-  /** An undo or redo took `done` and left `skipped` alone: they changed meanwhile. */
+  /** A step for several people took `done` and left `skipped` alone: they changed meanwhile. */
   onPartial(done: AppellRow[], skipped: AppellRow[]): void
   /** Read the list again: a row may show something the server does not have. */
   reload(): void
@@ -229,6 +231,27 @@ export class AppellStore {
     })
   }
 
+  /** New stints for several people, each as the operator saw them, in ONE request and ONE step.
+   *  Who changed since is left alone and named. False when it is not taken: a write is on its
+   *  way, or the page was left. */
+  setMany(changes: { seen: AppellRow; stints: ApiAttendanceTimes[] }[]): boolean {
+    if (this.closed || this.pending.size > 0) return false
+    const parts = changes
+      .map(({ seen, stints }) => ({ seen, shown: applyOp(seen, { kind: 'set', stints }, this.eventStart) }))
+      .filter(({ seen, shown }) => shown !== seen)
+    if (parts.length === 0) return true
+    const people = parts.map(({ seen, shown }) => ({ personnel_id: seen.id, ...recordOf(shown), expected: recordOf(seen) }))
+    void this.sendMany(
+      parts.map((part) => part.seen),
+      parts.map((part) => part.shown),
+      people,
+    ).then((answers) => {
+      const before = new Map(people.map((one) => [one.personnel_id, one.expected]))
+      this.push(answers.map((answer) => ({ personId: answer.id, before: before.get(answer.id) ?? recordOf(answer), after: recordOf(answer) })))
+    })
+    return true
+  }
+
   undo(): void {
     void this.restore(this.undoStack, 'before', this.redoStack)
   }
@@ -257,22 +280,28 @@ export class AppellStore {
     const guard = side === 'before' ? 'after' : 'before'
     const known = step.flatMap((part) => this.confirmed.get(part.personId) ?? [])
     const shown = known.map((row) => withRecord(row, step.find((part) => part.personId === row.id)?.[side] ?? recordOf(row)))
+    const people = step.map((part) => ({ personnel_id: part.personId, ...part[side], expected: part[guard] }))
+    const done = new Set((await this.sendMany(known, shown, people)).map((answer) => answer.id))
+    const parts = step.filter((part) => done.has(part.personId))
+    if (parts.length > 0) onto.push(parts)
+    this.emit()
+  }
+
+  /** ONE request that writes each of `people` while their record is still their `expected`.
+   *  Who changed meanwhile is left alone: said through `onPartial`, and the list is read. */
+  private async sendMany(seen: AppellRow[], shown: AppellRow[], people: (ApiAttendanceWrite & { personnel_id: string })[]): Promise<ApiCheckInResponse[]> {
     let left: string[] = []
-    const answers = await this.send(known, shown, async () => {
-      const people = step.map((part) => ({ personnel_id: part.personId, ...part[side], expected: part[guard] }))
+    const answers = await this.send(seen, shown, async () => {
       const { written, skipped } = await this.api.correctAttendanceTimesOfMany(this.eventId, people, { origin: this.origin })
       left = skipped
       return written
     })
-    const done = new Set(answers.map((answer) => answer.id))
-    const parts = step.filter((part) => done.has(part.personId))
-    if (parts.length > 0) onto.push(parts)
-    this.emit()
     if (left.length > 0) {
       const rows = (ids: Iterable<string>) => [...ids].flatMap((id) => this.confirmed.get(id) ?? [])
-      this.hooks.onPartial(rows(done), rows(left))
+      this.hooks.onPartial(rows(answers.map((answer) => answer.id)), rows(left))
       this.hooks.reload()
     }
+    return answers
   }
 
   /** Sends ONE request about `seen`; their rows show `shown` until it settles. Returns the
