@@ -349,7 +349,19 @@ async def test_kp_front_away_turns_pale_and_after_long_offers_an_own_rapport(
     link.in_at = NOW - timedelta(minutes=20)
     await db_session.commit()
     assert (await shown(editor_client, card))["kp_front_link"]["offer_own_rapport"]
-    await tap(editor_client, card, "own_rapport")
+    # An old board still offers it after KP Front came back, or its Rapport is complete.
+    link.in_at = datetime.now(UTC)
+    await db_session.commit()
+    assert (await tap(editor_client, card, "own_rapport")).status_code == 409
+    link.in_at, whole = NOW - timedelta(minutes=20), link.in_state
+    link.in_state = {**whole, "report": {**whole["report"], "done": True}}
+    await db_session.commit()
+    assert (await tap(editor_client, card, "own_rapport")).status_code == 409
+    assert (await shown(editor_client, card))["kp_front_link"]["rapport_in_front"]
+    link.in_state = whole
+    await db_session.commit()
+    for _desk in range(2):
+        assert (await tap(editor_client, card, "own_rapport")).status_code == 200
     seen = (await shown(editor_client, card))["kp_front_link"]
     assert (seen["offer_own_rapport"], seen["rapport_in_front"]) == (False, False)
 

@@ -127,6 +127,26 @@ async def links_by_card(db: AsyncSession) -> dict[uuid.UUID, list[KpFrontLink]]:
     return found
 
 
+def _silent(link: KpFrontLink, state: State, now: datetime, complete: bool) -> bool:
+    """Whether the card says that KP Front is not reachable. Closed in both with a complete Rapport, nothing
+    more is to come, so nothing is missing."""
+    ended = state.closed_at is not None and complete
+    return not (ended and state.report and state.report.done) and live_link.silent(link.in_at, now, closed=ended)
+
+
+def offers_own_rapport(link: KpFrontLink, now: datetime, complete: bool) -> bool:
+    """«Eigenen Rapport schreiben»: KP Front writes the Rapport, is away for long, and it is not complete."""
+    state = state_of(link)
+    return bool(
+        state
+        and state.report
+        and not state.report.done
+        and not answers_of(link).own_rapport
+        and _silent(link, state, now, complete)
+        and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
+    )
+
+
 def _view(
     link: KpFrontLink, *, status: Literal["linked", "released"], now: datetime, complete: bool
 ) -> KpFrontLinkView:
@@ -134,26 +154,16 @@ def _view(
     if status == "released" or state is None:
         return _named(link, status)
     report = state.report
-    ended = state.closed_at is not None and complete
-    # Closed in both with a complete Rapport: nothing more is to come, so nothing is missing.
-    silent = not (ended and report and report.done) and live_link.silent(link.in_at, now, closed=ended)
-    in_front = report is not None and not answers.own_rapport
     return _named(link, status).model_copy(
         update={
-            "silent": silent,
+            "silent": _silent(link, state, now, complete),
             "leader_name": state.leader.name if state.leader else None,
             "on_site_since": state.on_site_since,
             "summary": (report.summary.strip() or None) if report else None,
-            "rapport_in_front": in_front,
+            "rapport_in_front": report is not None and not answers.own_rapport,
             "rapport_open": report.open if report else None,
             "rapport_done": bool(report and report.done),
-            "offer_own_rapport": bool(
-                in_front
-                and report
-                and not report.done
-                and silent
-                and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
-            ),
+            "offer_own_rapport": offers_own_rapport(link, now, complete),
             "closed_at": state.closed_at,
             "open_there": report is not None and complete and state.closed_at is None,
             "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,

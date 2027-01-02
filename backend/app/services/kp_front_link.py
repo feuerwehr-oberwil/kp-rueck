@@ -74,6 +74,7 @@ from .kp_front_link_view import (
     keep_answers,
     links_by_card,
     live_cards,
+    offers_own_rapport,
     state_of,
 )
 from .merge_links import live_incident_id, merged_into_ids
@@ -690,6 +691,8 @@ async def _answer(
         answers.keep_open = reply.closed_at
         keep_answers(link, answers)
     else:
+        if not answers.own_rapport and not offers_own_rapport(link, datetime.now(UTC), card.status == "complete"):
+            raise _stale()  # KP Front is back, or its Rapport is complete
         answers.own_rapport = True
         keep_answers(link, answers)
     card.updated_at = datetime.now(UTC)
