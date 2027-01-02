@@ -102,8 +102,10 @@ def test_alarm_text_cannot_send_printer_commands():
 class TestTheAlarmTime:
     def test_is_converted_to_station_local_time(self):
         """The slip showed UTC. In Switzerland that is an alarm time 1–2 h in the past."""
-        assert "Alarmiert: 30.07.2026 14:32" in _render(_payload())
-        assert "12:32" not in _render(_payload())
+        # Only this line: the slip also carries the time of the print.
+        (line,) = [line for line in _render(_payload()).splitlines() if "Alarmiert:" in line]
+        assert "30.07.2026 14:32" in line
+        assert "12:32" not in line
 
     def test_says_which_clock_it_means(self):
         """An unlabelled time on paper is a time somebody has to guess about."""
