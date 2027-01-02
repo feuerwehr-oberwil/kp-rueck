@@ -59,6 +59,14 @@ class Elsewhere(BaseModel):
     holder_id: uuid.UUID
     on_auftrag: bool = False
     holder: str
+    stay: int = 1
+
+
+class Stays(BaseModel):
+    """«Bei … lassen»: the Einsatz or Auftrag it was said for, and the stay in KP Front."""
+
+    holder_id: uuid.UUID
+    stay: int
 
 
 class Answers(BaseModel):
@@ -83,9 +91,9 @@ class Answers(BaseModel):
     contact_before: Track | None = None
     #: The address the link asked about on the card.
     offered: str | None = None
-    #: By the person's id: who joined from KP Front, and «Bei … lassen» with the Einsatz it was said for.
+    #: By the person's id: who joined from KP Front, and «Bei … lassen».
     joined: dict[uuid.UUID, Joined] = Field(default_factory=dict)
-    stay: dict[uuid.UUID, uuid.UUID] = Field(default_factory=dict)
+    stay: dict[uuid.UUID, Stays] = Field(default_factory=dict)
     elsewhere: list[Elsewhere] = Field(default_factory=list)
 
 
@@ -101,7 +109,7 @@ def enabled() -> bool:
 
 
 def decision_of(link: KpFrontLink) -> Decision:
-    return Decision(link.turn, link.released, link.withdrawn)
+    return Decision(frozenset(link.steps))
 
 
 def answers_of(link: KpFrontLink) -> Answers:
@@ -173,8 +181,9 @@ def contact_of(card: Incident, track: Track | None) -> Contact:
     return Contact(name=name, phone=phone, none=not (name or phone) and isinstance(was, Contact) and was.none)
 
 
-def judged(link: KpFrontLink, answers: Answers, card: Incident, now: datetime) -> dict[Shared, tuple[Track, Verdict]]:
-    """Both shared values of the card as they are now, each with whose counts. Writes nothing."""
+def judged(link: KpFrontLink, answers: Answers, card: Incident) -> dict[Shared, tuple[Track, Verdict]]:
+    """Both shared values of the card as they are now, each with whose counts. Writes nothing. A change that is
+    found now was made when the card was changed last: the notebook's can be older than its arrival."""
     state = state_of(link)
     tracks = answers.tracks if answers.tracks_of == card.id else {}
     lat, lng = (None if axis is None else float(axis) for axis in (card.location_lat, card.location_lng))
@@ -185,37 +194,59 @@ def judged(link: KpFrontLink, answers: Answers, card: Incident, now: datetime) -
     found: dict[Shared, tuple[Track, Verdict]] = {}
     for field, value in mine.items():
         theirs = (state.address if field == "address" else state.contact) if state else None
-        track = live_link.look(
-            tracks.get(field), value, theirs, version=link.out_version + 1, have=link.in_version, now=now
-        )
-        verdict = live_link.judge(track, theirs)
-        found[field] = live_link.settle(track, verdict, link.in_version), verdict
+        found[field] = live_link.follow(tracks.get(field), value, theirs, card.updated_at)
     return found
 
 
 def rev(track: Track, theirs: Address | Contact) -> str:
-    """Names one question: both values as they were shown."""
+    """Names what was shown: both values, and whether it was still a question. So a late answer to one that was
+    decided meanwhile is refused."""
     both = "".join(value.model_dump_json(exclude={"mark"}) for value in (track.value, theirs))
-    return hashlib.sha256(both.encode()).hexdigest()[:16]
+    return hashlib.sha256(f"{both}{live_link.judge(track.value, theirs) == 'apart'}".encode()).hexdigest()[:16]
 
 
-def _show_shared(view: KpFrontLinkView, link: KpFrontLink, card: Incident, state: State, now: datetime) -> None:
+def _show_shared(view: KpFrontLinkView, link: KpFrontLink, card: Incident, state: State) -> None:
     """What the card says of the values both apps may write."""
-    found = judged(link, answers_of(link), card, now)
+    found = judged(link, answers_of(link), card)
     track, verdict = found["contact"]
     theirs = state.contact
     if track.taken_at is not None:
-        view.contact_from_front_at = track.value.mark.when or track.taken_at
+        view.contact_from_front, view.contact_from_front_at = True, track.value.mark.when
         view.contact_none = isinstance(track.value, Contact) and track.value.none
-    if theirs is not None and verdict == "both":
+    if theirs is not None and verdict in ("both", "apart"):
         view.contact_question = FrontContact(
-            name=theirs.name, phone=theirs.phone, none=theirs.none, at=theirs.mark.when, rev=rev(track, theirs)
+            name=theirs.name,
+            phone=theirs.phone,
+            none=theirs.none,
+            at=theirs.mark.when,
+            ask=verdict == "both",
+            rev=rev(track, theirs),
         )
     track, verdict = found["address"]
     if state.address is not None and verdict == "apart":
-        view.address_differs = state.address.address
+        view.address_differs, view.address_rev = state.address.address, rev(track, state.address)
         if live_link.same_value(track.value.model_copy(update={"lat": None}), state.address):
             view.pin_differs_m = round(live_link.metres(Address.model_validate(track.value), state.address))
+
+
+def _silent(link: KpFrontLink, state: State, now: datetime, complete: bool) -> bool:
+    """Whether the card says that KP Front is not reachable. Closed in both with a complete Rapport, nothing
+    more is to come, so nothing is missing."""
+    ended = state.closed_at is not None and complete
+    return not (ended and state.report and state.report.done) and live_link.silent(link.in_at, now, closed=ended)
+
+
+def offers_own_rapport(link: KpFrontLink, now: datetime, complete: bool) -> bool:
+    """«Eigenen Rapport schreiben»: KP Front writes the Rapport, is away for long, and it is not complete."""
+    state = state_of(link)
+    return bool(
+        state
+        and state.report
+        and not state.report.done
+        and not answers_of(link).own_rapport
+        and _silent(link, state, now, complete)
+        and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
+    )
 
 
 def _view(
@@ -231,28 +262,18 @@ def _view(
     if status == "released" or state is None:
         return _named(link, status)
     report = state.report
-    ended = state.closed_at is not None and complete
-    # Closed in both with a complete Rapport: nothing more is to come, so nothing is missing.
-    silent = not (ended and report and report.done) and live_link.silent(link.in_at, now, closed=ended)
-    in_front = report is not None and not answers.own_rapport
     view = _named(link, status).model_copy(
         update={
-            "silent": silent,
+            "silent": _silent(link, state, now, complete),
             "leader_name": state.leader.name if state.leader else None,
             "on_site_since": state.on_site_since,
             "summary": (report.summary.strip() or None) if report else None,
-            "rapport_in_front": in_front,
+            "rapport_in_front": report is not None and not answers.own_rapport,
             "rapport_open": report.open if report else None,
             "rapport_done": bool(report and report.done),
-            "offer_own_rapport": bool(
-                in_front
-                and report
-                and not report.done
-                and silent
-                and (link.in_at is None or now - link.in_at > OWN_RAPPORT_AFTER)
-            ),
+            "offer_own_rapport": offers_own_rapport(link, now, complete),
             "closed_at": state.closed_at,
-            "open_there": in_front and complete and state.closed_at is None,
+            "open_there": report is not None and complete and state.closed_at is None,
             "ask_end": state.closed_at is not None and not complete and answers.keep_open != state.closed_at,
             "present": [
                 FrontPerson(name=person.name, leads=bool(state.leader and live_link.same_person(person, state.leader)))
@@ -260,13 +281,13 @@ def _view(
             ],
             "elsewhere": []
             if complete
-            else [FrontElsewhere(**row.model_dump(exclude={"on_auftrag"})) for row in answers.elsewhere],
+            else [FrontElsewhere(**row.model_dump(exclude={"on_auftrag", "stay"})) for row in answers.elsewhere],
             "photos": [
                 FrontPhoto(incident_id=p.incident_id, filename=f"{p.file_id}.jpg", at=p.taken_at) for p in photos
             ],
         }
     )
-    _show_shared(view, link, card, state, now)
+    _show_shared(view, link, card, state)
     return view
 
 

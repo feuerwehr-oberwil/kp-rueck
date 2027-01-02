@@ -30,7 +30,7 @@ describe('«Neue Adresse» on a card', () => {
     )
     expect(screen.getByTestId('new-address')).toHaveTextContent('Neue AdresseTeststrasse 82')
     await userEvent.click(screen.getByRole('button', { name }))
-    expect(answerNewAddress).toHaveBeenCalledWith('i1', NEW.address, take)
+    expect(answerNewAddress).toHaveBeenCalledWith('i1', NEW, take)
     expect(refreshOperations).toHaveBeenCalled()
     expect(openCard).not.toHaveBeenCalled()
   })

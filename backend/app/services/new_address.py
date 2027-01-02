@@ -158,7 +158,7 @@ async def answer(
     offer = incident.address_offer
     if offer and offer["address"] == reply.address and offer["answer"] == ("taken" if reply.take else "refused"):
         return
-    if offer is None or incident.new_address != reply.address:
+    if offer is None or (incident.new_address, incident.new_address_rev) != (reply.address, reply.rev):
         raise DomainError(
             ErrorCode.NEW_ADDRESS_CHANGED,
             "Die Adresse wurde inzwischen anders beantwortet oder nochmals geändert – bitte neu prüfen.",
@@ -167,11 +167,11 @@ async def answer(
     if reply.take:
         place = offer["lat"], offer["lng"]
         # The card can be there already, with a point somebody set: that one stays.
-        # Unless the point is the question.
-        there = not offer.get("pin") and same_place(before, offer["address"], await read(db, HOME_CITY))
-        if not there:
+        # Unless KP Front has another one.
+        there = same_place(before, offer["address"], await read(db, HOME_CITY))
+        if not there or offer.get("front"):
             incident.location_address = offer["address"]
-        if not there or incident.location_lat is None:
+        if not there or incident.location_lat is None or (offer.get("front") and place[0] is not None):
             # Without a place of the new address the card has none: the old point would be wrong.
             incident.location_lat, incident.location_lng = (
                 None if axis is None else Decimal(str(axis)) for axis in place

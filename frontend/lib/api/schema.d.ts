@@ -6819,6 +6819,8 @@ export interface components {
         };
         /** Answer */
         Answer: {
+            /** Steps */
+            steps?: string[];
             /**
              * Status
              * @enum {string}
@@ -6838,21 +6840,6 @@ export interface components {
              * @default
              */
             digest?: string;
-            /**
-             * Turn
-             * @default 0
-             */
-            turn?: number;
-            /**
-             * Released
-             * @default false
-             */
-            released?: boolean;
-            /**
-             * Withdrawn
-             * @default false
-             */
-            withdrawn?: boolean;
         };
         /**
          * AssignRekoPersonnelRequest
@@ -8427,33 +8414,17 @@ export interface components {
         };
         /** Envelope */
         Envelope: {
+            /** Steps */
+            steps?: string[];
             /**
              * Sender
              * @enum {string}
              */
             sender: "kp-front" | "kp-rueck";
-            /**
-             * Incident
-             * Format: uuid
-             */
-            incident: string;
+            /** Incident */
+            incident: string | null;
             /** Peer */
             peer?: string | null;
-            /**
-             * Turn
-             * @default 0
-             */
-            turn?: number;
-            /**
-             * Released
-             * @default false
-             */
-            released?: boolean;
-            /**
-             * Withdrawn
-             * @default false
-             */
-            withdrawn?: boolean;
             /**
              * Version
              * @default 0
@@ -9916,7 +9887,7 @@ export interface components {
         };
         /**
          * FrontContact
-         * @description KP Front's contact, while the card asks about it. Empty: it was deleted there.
+         * @description KP Front's contact, while the card has another one. Empty: it was deleted there.
          */
         FrontContact: {
             /**
@@ -9936,6 +9907,11 @@ export interface components {
             none?: boolean;
             /** At */
             at?: string | null;
+            /**
+             * Ask
+             * @default true
+             */
+            ask?: boolean;
             /** Rev */
             rev: string;
         };
@@ -10661,6 +10637,8 @@ export interface components {
              * @default false
              */
             new_address_pin?: boolean;
+            /** New Address Rev */
+            new_address_rev?: string | null;
             /**
              * From Real Alarm
              * @description This incident came from a genuine dispatch alarm, not a simulated drill one.
@@ -10992,6 +10970,8 @@ export interface components {
              * @default false
              */
             new_address_pin?: boolean;
+            /** New Address Rev */
+            new_address_rev?: string | null;
             /**
              * Kept Elsewhere
              * @default []
@@ -11473,6 +11453,11 @@ export interface components {
             elsewhere?: components["schemas"]["FrontElsewhere"][];
             /** Photos */
             photos?: components["schemas"]["FrontPhoto"][];
+            /**
+             * Contact From Front
+             * @default false
+             */
+            contact_from_front?: boolean;
             /** Contact From Front At */
             contact_from_front_at?: string | null;
             /**
@@ -11483,6 +11468,8 @@ export interface components {
             contact_question?: components["schemas"]["FrontContact"] | null;
             /** Address Differs */
             address_differs?: string | null;
+            /** Address Rev */
+            address_rev?: string | null;
             /** Pin Differs M */
             pin_differs_m?: number | null;
         };
@@ -11539,7 +11526,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "connect" | "decline" | "count" | "release" | "reconnect" | "keep_open" | "close" | "own_rapport" | "contact" | "person";
+            action: "connect" | "decline" | "count" | "release" | "reconnect" | "keep_open" | "close" | "own_rapport" | "contact" | "address" | "person";
             /** Closed At */
             closed_at?: string | null;
             /**
@@ -11587,30 +11574,14 @@ export interface components {
         };
         /**
          * Mark
-         * @description How an app came to its value of something both may write. It counts in versions of the two
-         *     states, so the clocks are never compared.
+         * @description Which edits of something both may write a value knows, in either app. Ids and no counters: an app
+         *     that was restored from a backup, and typed in since, does not seem to know what it lost.
          */
         Mark: {
-            /**
-             * At
-             * @default 0
-             */
-            at?: number;
-            /**
-             * After
-             * @default 0
-             */
-            after?: number;
-            /**
-             * Kept
-             * @default false
-             */
-            kept?: boolean;
-            /**
-             * Lost
-             * @default false
-             */
-            lost?: boolean;
+            /** Edits */
+            edits?: string[];
+            /** Kept */
+            kept?: string[] | null;
             /** When */
             when?: string | null;
         };
@@ -11996,11 +11967,13 @@ export interface components {
         /**
          * NewAddressAnswer
          * @description «Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board
-         *     showed: an answer to another one is refused (409 `new_address_changed`).
+         *     showed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`).
          */
         NewAddressAnswer: {
             /** Address */
             address: string;
+            /** Rev */
+            rev?: string | null;
             /** Take */
             take: boolean;
         };
@@ -12296,6 +12269,11 @@ export interface components {
              * @default 1
              */
             stay?: number;
+            /**
+             * Ref
+             * @default
+             */
+            ref?: string;
         };
         /**
          * Personnel

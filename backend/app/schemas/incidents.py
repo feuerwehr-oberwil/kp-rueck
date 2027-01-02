@@ -459,6 +459,8 @@ class IncidentResponse(IncidentBase):
     new_address_display: str | None = None
     # `new_address` is the card's own address, and only the map point is another one.
     new_address_pin: bool = False
+    # Names an address of KP Front with its position, for the answer.
+    new_address_rev: str | None = None
 
     # Only interesting inside a training Ereignis, where it is the one thing
     # about a single incident that deviates from the drill it sits in: its
@@ -522,9 +524,10 @@ class IncidentResponse(IncidentBase):
 
 class NewAddressAnswer(BaseModel):
     """«Ändern» (`take`) or × on the band «Neue Adresse». `address` is the `new_address` the board
-    showed: an answer to another one is refused (409 `new_address_changed`)."""
+    showed, and `rev` its `new_address_rev`: an answer to another one is refused (409 `new_address_changed`)."""
 
     address: str
+    rev: str | None = None
     take: bool
 
 

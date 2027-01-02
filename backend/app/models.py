@@ -690,6 +690,10 @@ class AddressOffer(TypedDict):
     answer: Literal["taken", "refused", "withdrawn"] | None
     # KP Front moved the pin of the card's own address (services/kp_front_link_fields).
     pin: NotRequired[bool]
+    # It is KP Front's, and taken as it stands there.
+    front: NotRequired[bool]
+    # It was refused, and the link knows it.
+    kept: NotRequired[bool]
 
 
 class Incident(Base):
@@ -804,6 +808,14 @@ class Incident(Base):
     def new_address_pin(self) -> bool:
         """Whether `new_address` is the card's own, and only its position is another one."""
         return self.new_address is not None and bool(self.address_offer and self.address_offer.get("pin"))
+
+    @property
+    def new_address_rev(self) -> str | None:
+        """Names KP Front's `new_address` with its position: the answer says which one was seen."""
+        offer = self.address_offer
+        if self.new_address is None or offer is None or not offer.get("front"):
+            return None
+        return hashlib.sha256(f"{offer['address']}|{offer['lat']}|{offer['lng']}".encode()).hexdigest()[:16]
 
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="incoming")
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -1076,10 +1088,12 @@ class KpFrontLink(Base):
     )
     #: Two Einsätze of KP Front on one merged card: the card this one was chosen for.
     chosen_card: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
-    #: The decision about the connection (live_link.Decision).
+    #: The decision about the connection (live_link.Decision): its steps, and what follows from them.
     released: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
     withdrawn: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
-    turn: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
+    steps: Mapped[list[str]] = mapped_column(JSONB, default=list, nullable=False, server_default="[]")
+    #: KP Front holds exactly this decision (live_link.heard).
+    told: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False, server_default="true")
     #: What KP Front said about itself before the two were connected (live_link.Place).
     place: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     #: What people answered here, so no question comes twice (services/kp_front_link.Answers).
@@ -1093,9 +1107,8 @@ class KpFrontLink(Base):
     told_silent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default="false")
 
     out_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
-    #: The state and the decision KP Front confirmed last (live_link.digest).
+    #: The state KP Front confirmed last (live_link.digest).
     sent_digest: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    sent_turn: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

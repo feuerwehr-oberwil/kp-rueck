@@ -45,11 +45,13 @@ from ..models import (
     User,
     Vehicle,
 )
+from ..schemas.incidents import NewAddressAnswer
 from ..utils.error_codes import DomainError, ErrorCode
 from .kp_front_link_view import (
     Answers,
     Elsewhere,
     Joined,
+    Stays,
     answers_of,
     contact_of,
     enabled,
@@ -79,11 +81,11 @@ def stale() -> DomainError:
 # ---------------------------------------------------------------- what this card says
 
 
-def look(link: KpFrontLink, card: Incident, now: datetime) -> dict[Shared, tuple[Track, Verdict]]:
+def look(link: KpFrontLink, card: Incident) -> dict[Shared, tuple[Track, Verdict]]:
     """Judge both values as they are now and keep what this app's own are marked with. Changes nothing on
     the card. `link` is locked."""
     answers = answers_of(link)
-    found = judged(link, answers, card, now)
+    found = judged(link, answers, card)
     tracks = {field: track for field, (track, _verdict) in found.items()}
     if tracks != answers.tracks or answers.tracks_of != card.id:
         if answers.tracks_of != card.id:
@@ -116,7 +118,7 @@ async def out_fields(db: AsyncSession, card: Incident, link: KpFrontLink, now: d
     names = {
         row.id: row.name for row in await db.execute(select(Vehicle.id, Vehicle.name).where(Vehicle.id.in_(vehicles)))
     }
-    found = look(link, card, now)
+    found = look(link, card)
     address, contact = address_of(card), found["contact"][0]
     return {
         "address": address and address.model_copy(update={"mark": found["address"][0].value.mark}),
@@ -127,16 +129,9 @@ async def out_fields(db: AsyncSession, card: Incident, link: KpFrontLink, now: d
     }
 
 
-def lose(link: KpFrontLink) -> None:
-    """KP Front holds something else than this board said: a backup was restored here."""
-    answers = answers_of(link)
-    answers.tracks = {field: live_link.lose(track, link.out_version + 1) for field, track in answers.tracks.items()}
-    answers.contact_before = None
-    keep_answers(link, answers)
-
-
 async def own_photos(db: AsyncSession, card_id: uuid.UUID) -> list[Photo]:
-    """The photos taken for this card in KP Rück: of its sent Rekos and its Rapport."""
+    """The photos taken for this card in KP Rück: of its sent Rekos and its Rapport. Nobody writes down when
+    one was taken, and it can arrive much later, so none has a time."""
     lists = [
         *await db.scalars(
             select(RekoReport.photos_json).where(RekoReport.incident_id == card_id, RekoReport.is_draft.is_(False))
@@ -149,10 +144,7 @@ async def own_photos(db: AsyncSession, card_id: uuid.UUID) -> list[Photo]:
             found.add(uuid.UUID(name.removesuffix(".jpg")))
         except ValueError:
             continue
-    if not found:
-        return []
-    times = await asyncio.to_thread(photo_storage.upload_times, card_id)
-    return [Photo(id=photo, at=times.get(f"{photo}.jpg")) for photo in sorted(found)]
+    return [Photo(id=photo) for photo in sorted(found)]
 
 
 # ---------------------------------------------------------------- people
@@ -170,7 +162,9 @@ async def as_persons(db: AsyncSession, people: Iterable[Personnel]) -> dict[uuid
     for row in rows:
         ids.setdefault(row.personnel_id, []).append(f"{row.provider}:{row.external_id}")
     return {
-        person.id: Person(name=person.name[:200], ids=sorted(ids.get(person.id, []))[: live_link.IDS_MAX])
+        person.id: Person(
+            name=person.name[:200], ids=sorted(ids.get(person.id, []))[: live_link.IDS_MAX], ref=str(person.id)
+        )
         for person in people
     }
 
@@ -263,7 +257,7 @@ async def follow_people(db: AsyncSession, link: KpFrontLink, card: Incident) -> 
             continue
         if holders[person_id]:
             at = holders[person_id][0]
-            if answers.stay.get(person_id) != at.holder_id:
+            if answers.stay.get(person_id) != Stays(holder_id=at.holder_id, stay=person.stay):
                 answers.elsewhere.append(
                     Elsewhere(
                         personnel_id=person_id,
@@ -272,6 +266,7 @@ async def follow_people(db: AsyncSession, link: KpFrontLink, card: Incident) -> 
                         holder_id=at.holder_id,
                         on_auftrag=at.kind == "group",
                         holder=at.label,
+                        stay=person.stay,
                     )
                 )
             continue
@@ -359,7 +354,7 @@ def address_of(card: Incident) -> Address | None:
 def follow_values(link: KpFrontLink, card: Incident, now: datetime) -> bool:
     """What KP Front's contact and address do to the card. `card` and `link` are locked. Returns whether
     the card changed."""
-    state, found = state_of(link), look(link, card, now)
+    state, found = state_of(link), look(link, card)
     if state is None:
         return False
     answers, changed = answers_of(link), False
@@ -369,25 +364,19 @@ def follow_values(link: KpFrontLink, card: Incident, now: datetime) -> bool:
         if track.taken_at is None or answers.contact_before is None:
             answers.contact_before = track
         _write_contact(card, state.contact, now)
-        answers.tracks["contact"] = live_link.take(state.contact, link.in_version, now)
+        answers.tracks["contact"] = live_link.take(track, state.contact, now)
         changed = True
 
     track, verdict = found["address"]
     offer = card.address_offer
     if verdict in ("theirs", "both") and state.address is not None:
         asked = offer is not None and live_link.same_value(_offered(offer), state.address)
-        if asked and offer and offer["answer"] == "refused":
-            answers.tracks["address"] = live_link.keep(track, version=link.out_version + 1, have=link.in_version)
+        if asked and offer and offer["answer"] == "refused" and not offer.get("kept"):
+            answers.tracks["address"] = live_link.keep(track, state.address)
+            # For these two values only: after the next change here or there it is a question again.
+            card.address_offer = {**offer, "kept": True}
         elif asked or offer is None or offer["answer"] is not None or offer["address"] == answers.offered:
-            new: AddressOffer = {
-                "address": state.address.address,
-                "lat": state.address.lat,
-                "lng": state.address.lng,
-                "revision": offer["revision"] if offer else None,
-                "answer": None,
-            }
-            if live_link.same_value(track.value.model_copy(update={"lat": None}), state.address):
-                new["pin"] = True
+            new = _offer(card, track, state.address)
             answers.offered = state.address.address
             if offer != new:
                 card.address_offer, changed = new, True
@@ -400,10 +389,25 @@ def follow_values(link: KpFrontLink, card: Incident, now: datetime) -> bool:
     return changed
 
 
-def behind(link: KpFrontLink, card: Incident, now: datetime) -> bool:
+def _offer(card: Incident, track: Track, theirs: Address) -> AddressOffer:
+    """KP Front's address as the question on the card (`new_address`)."""
+    offer: AddressOffer = {
+        "address": theirs.address,
+        "lat": theirs.lat,
+        "lng": theirs.lng,
+        "revision": card.address_offer["revision"] if card.address_offer else None,
+        "answer": None,
+        "front": True,
+    }
+    if live_link.same_value(track.value.model_copy(update={"lat": None}), theirs):
+        offer["pin"] = True
+    return offer
+
+
+def behind(link: KpFrontLink, card: Incident) -> bool:
     """Whether somebody changed or answered a value on the card since `follow_values` ran."""
     answers = answers_of(link)
-    found = judged(link, answers, card, now)
+    found = judged(link, answers, card)
     if answers.tracks_of != card.id or any(track != answers.tracks.get(field) for field, (track, _v) in found.items()):
         return True
     offer = card.address_offer
@@ -432,17 +436,33 @@ def answer_contact(link: KpFrontLink, card: Incident, *, take: bool, shown: str 
     """One of the two contacts on the card; a 409 when it is another question by now, or none. `shown`:
     the `rev` of the question."""
     now = datetime.now(UTC)
-    state, (track, verdict) = state_of(link), look(link, card, now)["contact"]
-    if state is None or state.contact is None or verdict != "both" or rev(track, state.contact) != shown:
+    state, (track, verdict) = state_of(link), look(link, card)["contact"]
+    open_to = ("both", "apart") if take else ("both",)
+    if state is None or state.contact is None or verdict not in open_to or rev(track, state.contact) != shown:
         raise stale()
     answers = answers_of(link)
     if take:
         _write_contact(card, state.contact, now)
-        track = live_link.take(state.contact, link.in_version, now)
+        track = live_link.take(track, state.contact, now)
     else:
-        track = live_link.keep(track, version=link.out_version + 1, have=link.in_version)
+        track = live_link.keep(track, state.contact)
     answers.tracks["contact"], answers.contact_before = track, None
     keep_answers(link, answers)
+
+
+async def take_address(
+    db: AsyncSession, link: KpFrontLink, card: Incident, *, shown: str | None, user: User, request: Request | None
+) -> None:
+    """«Übernehmen» on the address the two apps were told to keep apart; a 409 when it is another one by now.
+    `shown`: its `rev`."""
+    from . import new_address  # lazy: it imports half the app
+
+    state, (track, verdict) = state_of(link), look(link, card)["address"]
+    if state is None or state.address is None or verdict != "apart" or rev(track, state.address) != shown:
+        raise stale()
+    card.address_offer = _offer(card, track, state.address)
+    reply = NewAddressAnswer(address=state.address.address, rev=card.new_address_rev, take=True)
+    await new_address.answer(db, card, reply, user=user, request=request)
 
 
 def _offered(offer: AddressOffer) -> Address:

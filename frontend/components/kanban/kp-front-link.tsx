@@ -97,6 +97,7 @@ export function KpFrontLinkBlock({
   }
   const linked = link?.status === 'linked'
   const endedAt = link?.closed_at
+  const apart = link?.contact_question?.ask === false ? link.contact_question : null
   // Nothing was heard yet: the connection stands, and there is nothing to show of it.
   const heard = linked && link.as_of
   const bound = [
@@ -130,6 +131,17 @@ export function KpFrontLinkBlock({
           {link.address_differs && (
             <Row label={t('addressDiffers')}>
               {link.pin_differs_m == null ? <AddressText text={link.address_differs} /> : t('pinDiffers', { metres: link.pin_differs_m })}
+              {canEdit && link.address_rev && operation.status !== 'complete' && (
+                <TakeTheirs busy={busy} onTake={() => void answer({ front_id: link.front_id, action: 'address', rev: link.address_rev, take: true })} />
+              )}
+            </Row>
+          )}
+          {apart && (
+            <Row label={t('contactDiffers')}>
+              {contactWords(apart.name, apart.phone) || t(apart.none ? 'contactNone' : 'contactDeleted')}
+              {canEdit && (
+                <TakeTheirs busy={busy} onTake={() => void answer({ front_id: link.front_id, action: 'contact', rev: apart.rev, take: true })} />
+              )}
             </Row>
           )}
           {link.summary && (
@@ -198,7 +210,7 @@ export function KpFrontLinkBlock({
           )
         })}
 
-      {linked && link.contact_question && (
+      {linked && link.contact_question?.ask && (
         <ContactQuestion operation={operation} canEdit={canEdit} busy={busy} answer={answer} link={link} theirs={link.contact_question} />
       )}
 
@@ -320,6 +332,18 @@ export function KpFrontLinkBlock({
 
 type LinkView = NonNullable<Operation['kpFrontLink']>
 
+const contactWords = (name: string, phone: string) => [name, phone].map((part) => part.trim()).filter(Boolean).join(' · ')
+
+/** KP Front's value instead of the card's, after each app was told to keep its own. */
+function TakeTheirs({ busy, onTake }: { busy: boolean; onTake: () => void }) {
+  const t = useTranslations('kanban.kpFrontLink')
+  return (
+    <Button size="xs" variant="outline" className="ml-2" disabled={busy} onClick={onTake}>
+      {t('takeTheirs')}
+    </Button>
+  )
+}
+
 /** The contact was changed in both apps: both values, and one tap for one of them. */
 function ContactQuestion({
   operation,
@@ -338,8 +362,7 @@ function ContactQuestion({
 }) {
   const t = useTranslations('kanban.kpFrontLink')
   const locale = useIntlLocale()
-  const words = (name: string, phone: string) => [name, phone].map((part) => part.trim()).filter(Boolean).join(' · ')
-  const there = words(theirs.name, theirs.phone) || t(theirs.none ? 'contactNone' : 'contactDeleted')
+  const there = contactWords(theirs.name, theirs.phone) || t(theirs.none ? 'contactNone' : 'contactDeleted')
   const reply = { front_id: link.front_id, action: 'contact', rev: theirs.rev } as const
   return (
     <Question
@@ -349,7 +372,7 @@ function ContactQuestion({
         canEdit && (
           <>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: true })}>
-              {t(words(theirs.name, theirs.phone) ? 'contactTake' : 'contactClear')}
+              {t(contactWords(theirs.name, theirs.phone) ? 'contactTake' : 'contactClear')}
             </Button>
             <Button size="sm" variant="outline" disabled={busy} onClick={() => void answer({ ...reply, take: false })}>
               {t('contactKeep')}
@@ -358,7 +381,7 @@ function ContactQuestion({
         )
       }
     >
-      <p>{`${t('contactHere')}: ${words(operation.contact, operation.contactPhone) || t('contactEmpty')}`}</p>
+      <p>{`${t('contactHere')}: ${contactWords(operation.contact, operation.contactPhone) || t('contactEmpty')}`}</p>
       <p>{`${t('inFront')}: ${[there, theirs.at && formatTime(new Date(theirs.at), locale)].filter(Boolean).join(' · ')}`}</p>
     </Question>
   )
@@ -402,14 +425,14 @@ function FrontPhotos({ photos }: { photos: LinkView['photos'] }) {
   )
 }
 
-/** «aus KP Front · 19:20» under the contact while the card holds the one from there, also an emptied one. */
+/** «aus KP Front · 19:20», without the time when it is not known, under the contact while the card holds the one from there, also an emptied one. */
 export function ContactFromFront({ operation }: { operation: Operation }) {
   const t = useTranslations('kanban.kpFrontLink')
   const locale = useIntlLocale()
-  const { contact_from_front_at: at, contact_none, silent } = operation.kpFrontLink ?? {}
-  if (!at) return null
+  const { contact_from_front: from, contact_from_front_at: at, contact_none, silent } = operation.kpFrontLink ?? {}
+  if (!from) return null
   const key = operation.contact || operation.contactPhone ? 'contactFrom' : contact_none ? 'contactNoneFrom' : 'contactDeletedFrom'
-  return <p className={cn('text-xs text-muted-foreground', silent && 'opacity-60')}>{t(key, { time: formatTime(new Date(at), locale) })}</p>
+  return <p className={cn('text-xs text-muted-foreground', silent && 'opacity-60')}>{t(key, { time: at ? formatTime(new Date(at), locale) : 'none' })}</p>
 }
 
 /** How a question names an Einsatz of KP Front: its time, title and address. */

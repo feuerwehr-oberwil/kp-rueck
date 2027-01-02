@@ -388,17 +388,6 @@ class PhotoStorageService:
         partial.replace(target)
         return True
 
-    def upload_times(self, incident_id: uuid.UUID) -> dict[str, datetime]:
-        """When each photo of this Einsatz was uploaded, by its file name."""
-        folder = self._inside_photos_dir(str(incident_id))
-        if not folder.is_dir():
-            return {}
-        return {
-            file.name: datetime.fromtimestamp(file.stat().st_mtime, tz=UTC)
-            for file in folder.iterdir()
-            if file.suffix == ".jpg"
-        }
-
     def get_photo_path(self, incident_id: uuid.UUID, filename: str) -> Path | None:
         """
         Get full path to photo file with path traversal protection.

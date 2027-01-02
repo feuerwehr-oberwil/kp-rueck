@@ -30,7 +30,7 @@ export function KpFrontLinkBand({
     ? t(question.status === 'which' ? 'whichTitle' : 'sameTitle')
     : person
       ? t('elsewhereTitle', { name: person.name })
-      : link?.contact_question
+      : link?.contact_question?.ask
         ? t('contactTitle')
     : link?.ask_end && link.closed_at
       ? t('endTitle', { time: formatTime(new Date(link.closed_at), locale) })
@@ -52,5 +52,5 @@ export function KpFrontLinkBand({
 
 /** What the card draws of the link, as one value for its memo comparison. */
 export function linkMark({ kpFrontLink: link, kpFrontQuestion: question }: Operation): string {
-  return [question?.status, question?.front_id, link?.ask_end, link?.closed_at, link?.rapport_in_front, link?.elsewhere.map((p) => p.personnel_id), !!link?.contact_question].join('|')
+  return [question?.status, question?.front_id, link?.ask_end, link?.closed_at, link?.rapport_in_front, link?.elsewhere.map((p) => p.personnel_id), link?.contact_question?.ask].join('|')
 }

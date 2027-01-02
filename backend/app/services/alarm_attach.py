@@ -99,12 +99,18 @@ async def attach(
             lat=card_data.location_lat,
             lng=card_data.location_lng,
             address=card_data.location_address,
+            limit=None,
         )
         sent_at = alarm_sent_at(emergency)
-        if emergency.source == live_link.FRONT and sent_at is not None:
-            # The double of an Einsatz opened by hand in both apps: same place and same time.
-            candidates = [c for c in candidates if await kp_front_link.same_time(db, c.incident, sent_at)]
-        duplicate_of = candidates[0].incident.id if candidates else None
+        for near in candidates:
+            # One of KP Front is the double of an Einsatz opened by hand in both apps: same place and same time.
+            if (
+                emergency.source != live_link.FRONT
+                or sent_at is None
+                or await kp_front_link.same_time(db, near.incident, sent_at)
+            ):
+                duplicate_of = near.incident.id
+                break
     audit_extra: dict[str, object] = {"auto_attach_divera": True} if actor is None else {}
     if duplicate_of is not None:
         audit_extra["possible_duplicate_of_id"] = str(duplicate_of)

@@ -13,7 +13,18 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.live_link import Envelope, State
-from app.models import Event, EventAttendance, Incident, IncidentAssignment, KpFrontLink, KpFrontPhoto, Personnel, User
+from app.models import (
+    Event,
+    EventAttendance,
+    Incident,
+    IncidentAssignment,
+    KpFrontLink,
+    KpFrontPhoto,
+    Personnel,
+    RekoReport,
+    Setting,
+    User,
+)
 from app.schemas.kp_front_link import LinkAnswer
 from app.services import duplicates, kp_front_link, kp_front_link_fields, kp_front_link_view
 from app.services.photo_storage import photo_storage
@@ -42,9 +53,9 @@ BEAT = {"name": "Beispiel Beat", "phone": "061 222 22 22"}
 JPEG = b"\xff\xd8\xff" + b"0" * 64
 
 
-def mark(at: int = 0, after: int = 0, **more: Any) -> dict[str, Any]:
-    """Set in KP Front's version `at`, which knew this board's version `after`."""
-    return {"mark": {"at": at, "after": after, "when": NOW.isoformat(), **more}}
+def mark(*edits: str, **more: Any) -> dict[str, Any]:
+    """Of a value of KP Front that knows these edits."""
+    return {"mark": {"edits": sorted(edits), "when": NOW.isoformat(), **more}}
 
 
 async def _link(client: AsyncClient, card: Incident) -> dict[str, Any]:
@@ -139,7 +150,7 @@ async def test_a_new_contact_arrives_by_itself_and_says_when_it_was_set(
 ):
     card.contact = card.contact_phone = None
     await db_session.commit()
-    body = envelope(state=state(contact=ANNA | mark(1)))
+    body = envelope(state=state(contact=ANNA | mark("f1")))
     await say(editor_client, body)
     assert await _contact(editor_client, card) == ("Muster Anna", "061 111 11 11")
     assert (await _link(editor_client, card))["contact_from_front_at"].startswith(NOW.isoformat()[:19])
@@ -148,7 +159,7 @@ async def test_a_new_contact_arrives_by_itself_and_says_when_it_was_set(
     await say(editor_client, body)
     assert (await _contact(editor_client, card))[0] == "Muster A.", "an unchanged value takes no correction back"
     said = (await _said(db_session, front)).contact
-    assert said and said.name == "Muster A." and said.mark.after == 1, "KP Front reads that its value was known"
+    assert said and said.name == "Muster A." and "f1" in said.mark.edits, "KP Front reads that its value was known"
 
 
 @pytest.mark.parametrize("gone", [{"name": "", "phone": ""}, {"none": True}], ids=["cleared", "Entfällt"])
@@ -157,17 +168,17 @@ async def test_a_contact_cleared_there_is_cleared_here_and_cleared_against_a_cha
 ):
     card.contact = card.contact_phone = None
     await db_session.commit()
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     await _said(db_session, front)
-    await say(editor_client, envelope(version=2, state=state(contact=gone | mark(2, 1))))
+    await say(editor_client, envelope(version=2, state=state(contact=gone | mark("f1", "f2"))))
     assert await _contact(editor_client, card) == (None, None)
     assert (await _link(editor_client, card))["contact_none"] is bool(gone.get("none"))
     said = (await _said(db_session, front)).contact
-    assert said and said.none is bool(gone.get("none")) and said.mark.at == 0, "taken, not decided here"
+    assert said and said.none is bool(gone.get("none")) and said.mark.edits == ["f1", "f2"], "taken, not decided here"
 
     await _type(editor_client, card, contact="Probe Carla")
-    await say(editor_client, envelope(version=3, state=state(contact=ANNA | mark(3, 1))))
-    await say(editor_client, envelope(version=4, state=state(contact=gone | mark(4, 1))))
+    await say(editor_client, envelope(version=3, state=state(contact=ANNA | mark("f1", "f3"))))
+    await say(editor_client, envelope(version=4, state=state(contact=gone | mark("f1", "f4"))))
     question = (await _link(editor_client, card))["contact_question"]
     assert question["name"] == "" and question["none"] is bool(gone.get("none"))
     assert (await _contact(editor_client, card))[0] == "Probe Carla"
@@ -177,13 +188,13 @@ async def test_a_contact_cleared_here_stays_cleared_and_says_so(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
     await _type(editor_client, card, contact=ANNA["name"], contact_phone=ANNA["phone"])
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     await _said(db_session, front)
     await _type(editor_client, card, contact=None, contact_phone=None)
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     assert await _contact(editor_client, card) == (None, None)
     said = (await _said(db_session, front)).contact
-    assert said and (said.name, said.mark.after) == ("", 1) and said.mark.at > 0
+    assert said and said.name == "" and "f1" in said.mark.edits and len(said.mark.edits) == 3
 
 
 @pytest.mark.parametrize("take", [True, False])
@@ -191,9 +202,9 @@ async def test_a_contact_changed_in_both_is_asked_once_and_the_first_answer_coun
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, take: bool
 ):
     await _type(editor_client, card, contact=ANNA["name"], contact_phone=ANNA["phone"])
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     await _type(editor_client, card, contact="Probe Carla", contact_phone=None)
-    body = envelope(version=2, state=state(contact=BEAT | mark(2)))
+    body = envelope(version=2, state=state(contact=BEAT | mark("f2")))
     await say(editor_client, body)
     question = (await _link(editor_client, card))["contact_question"]
     assert (question["name"], question["phone"]) == (BEAT["name"], BEAT["phone"]) and question["at"]
@@ -204,10 +215,15 @@ async def test_a_contact_changed_in_both_is_asked_once_and_the_first_answer_coun
     second = await tap(editor_client, card, "contact", take=not take, rev=question["rev"])
     assert second.status_code == 409, "the first answer counts"
     await say(editor_client, body)
-    assert (await _link(editor_client, card))["contact_question"] is None
+    shown_still = (await _link(editor_client, card))["contact_question"]
+    assert shown_still is None if take else not shown_still["ask"]
     assert (await _contact(editor_client, card))[0] == ("Beispiel Beat" if take else "Probe Carla")
     said = (await _said(db_session, front)).contact
-    assert said and said.mark.kept is not take
+    assert said and said.mark.kept == (None if take else ["f2"])
+    if not take:  # kept apart, «Übernehmen» still ends the difference
+        again = await tap(editor_client, card, "contact", take=True, rev=shown_still["rev"])
+        assert again.status_code == 200, again.text
+        assert (await _link(editor_client, card))["contact_question"] is None
 
 
 async def test_what_kp_front_had_before_is_no_proof_that_it_saw_the_change_here(
@@ -215,12 +231,12 @@ async def test_what_kp_front_had_before_is_no_proof_that_it_saw_the_change_here(
 ):
     """Both change the value within the seconds of one exchange, and KP Front changes it back."""
     await _type(editor_client, card, contact=ANNA["name"], contact_phone=ANNA["phone"])
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     await _said(db_session, front)
     await _type(editor_client, card, contact="Probe Carla", contact_phone=None)
     await _said(db_session, front)
     # Typed there without this board's change: the same words as before, and a new decision.
-    await say(editor_client, envelope(version=3, state=state(contact=ANNA | mark(3, 1))))
+    await say(editor_client, envelope(version=3, state=state(contact=ANNA | mark("f1", "f3"))))
     assert (await _link(editor_client, card))["contact_question"]["name"] == ANNA["name"]
     assert (await _contact(editor_client, card))[0] == "Probe Carla"
 
@@ -229,17 +245,21 @@ async def test_released_an_accepted_contact_stays_and_an_unconfirmed_one_goes(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
     await _type(editor_client, card, contact=ANNA["name"], contact_phone=ANNA["phone"])
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
-    await say(editor_client, envelope(version=2, state=state(contact=BEAT | mark(2, 1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
+    known = (await _said(db_session, front)).contact.mark.edits
+    beat = BEAT | mark("f2", *known)
+    await say(editor_client, envelope(version=2, state=state(contact=beat)))
     assert (await _contact(editor_client, card))[0] == BEAT["name"]
     await tap(editor_client, card, "release")
     assert (await _contact(editor_client, card))[0] == ANNA["name"]
 
     await tap(editor_client, card, "reconnect")
-    await say(editor_client, envelope(version=3, turn=2, state=state(contact=BEAT | mark(2, 1))))
+    await tick(db_session)
+    steps = front.got[-1].steps
+    await say(editor_client, envelope(version=3, steps=steps, state=state(contact=beat)))
     assert (await _contact(editor_client, card))[0] == BEAT["name"], "connected again, it counts as before"
     await _type(editor_client, card, contact="Probe Carla", contact_phone=None)
-    await say(editor_client, envelope(version=4, turn=2, state=state(contact=ANNA | mark(4))))
+    await say(editor_client, envelope(version=4, steps=steps, state=state(contact=ANNA | mark("f4"))))
     question = (await _link(editor_client, card))["contact_question"]
     assert (await tap(editor_client, card, "contact", take=True, rev=question["rev"])).status_code == 200
     await tap(editor_client, card, "release")
@@ -249,7 +269,7 @@ async def test_released_an_accepted_contact_stays_and_an_unconfirmed_one_goes(
 async def test_released_a_contact_typed_over_the_one_from_kp_front_stays(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     assert (await _contact(editor_client, card))[0] == ANNA["name"]
     await _type(editor_client, card, contact=BEAT["name"], contact_phone=BEAT["phone"])
     said = await _said(db_session, front)
@@ -262,13 +282,13 @@ async def test_after_a_restored_backup_a_value_that_differs_is_a_question(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
     await _type(editor_client, card, contact=ANNA["name"], contact_phone=ANNA["phone"])
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     front.holds = (50, "of a state this board does not remember")
     await _said(db_session, front)
     front.holds = None
     said = await _said(db_session, front)
-    assert front.got[-1].version > 50 and said.contact and said.contact.mark.lost
-    await say(editor_client, envelope(version=2, state=state(contact=BEAT | mark(2, 40))))
+    assert front.got[-1].version > 50 and said.contact
+    await say(editor_client, envelope(version=2, state=state(contact=BEAT | mark("f2", "typed in the lost weeks"))))
     assert (await _link(editor_client, card))["contact_question"]["name"] == BEAT["name"]
 
 
@@ -279,7 +299,7 @@ async def test_merged_into_another_card_the_contacts_of_both_are_a_question(
     target = await _other_card(db_session, test_event.id)
     target.contact = "Probe Carla"
     await db_session.commit()
-    await say(editor_client, envelope(state=state(contact=ANNA | mark(1))))
+    await say(editor_client, envelope(state=state(contact=ANNA | mark("f1"))))
     await duplicates.merge_report(db_session, report=card, target=target, user=None)
     await db_session.commit()
     assert (await _contact(editor_client, target))[0] == "Probe Carla"
@@ -294,7 +314,9 @@ async def test_merged_into_another_card_the_contacts_of_both_are_a_question(
 
 
 async def _answer_address(client: AsyncClient, card: Incident, address: str, *, take: bool) -> None:
-    answer = await client.post(f"/api/incidents/{card.id}/new-address", json={"address": address, "take": take})
+    rev = (await shown(client, card))["new_address_rev"]
+    body = {"address": address, "rev": rev, "take": take}
+    answer = await client.post(f"/api/incidents/{card.id}/new-address", json=body)
     assert answer.status_code == 200, answer.text
 
 
@@ -302,21 +324,21 @@ async def test_an_address_always_asks_and_a_kept_one_is_not_asked_again(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
     mine = (await shown(editor_client, card))["location_address"]
-    await say(editor_client, envelope(state=state(address={"address": mine, **mark(1)})))
+    await say(editor_client, envelope(state=state(address={"address": mine, **mark("f1")})))
     assert (await shown(editor_client, card))["new_address"] is None
-    there = {"address": "Musterweg 30", "lat": 47.5, "lng": 7.5, **mark(2, 1)}
+    there = {"address": "Musterweg 30", "lat": 47.5, "lng": 7.5, **mark("f1", "f2")}
     await say(editor_client, envelope(version=2, state=state(address=there)))
     seen = await shown(editor_client, card)
     assert (seen["new_address"], seen["location_address"]) == ("Musterweg 30", mine)
     await _answer_address(editor_client, card, "Musterweg 30", take=False)
     said = (await _said(db_session, front)).address
-    assert said and said.mark.kept and said.mark.after == 2
+    assert said and said.mark.kept == ["f1", "f2"]
     await say(editor_client, envelope(version=3, state=state(address=there)))
     seen = await shown(editor_client, card)
     assert seen["new_address"] is None and seen["kp_front_link"]["address_differs"] == "Musterweg 30"
-    await say(editor_client, envelope(version=4, state=state(address={"address": "Musterweg 32", **mark(4, 1)})))
+    await say(editor_client, envelope(version=4, state=state(address={"address": "Musterweg 32", **mark("f1", "f4")})))
     assert (await shown(editor_client, card))["new_address"] == "Musterweg 32"
-    await say(editor_client, envelope(version=5, state=state(address={"address": mine, **mark(5, 1)})))
+    await say(editor_client, envelope(version=5, state=state(address={"address": mine, **mark("f1", "f5")})))
     assert (await shown(editor_client, card))["new_address"] is None
 
 
@@ -329,7 +351,7 @@ async def test_a_pin_moved_further_than_a_few_metres_is_a_question_with_the_newe
     mine = (await shown(editor_client, card))["location_address"]
 
     def pin(version: int, lat: float, **more: Any) -> dict[str, Any]:
-        address = {"address": mine, "lat": lat, "lng": 7.5, **mark(version, 1), **more}
+        address = {"address": mine, "lat": lat, "lng": 7.5, **mark("f1", f"f{version}"), **more}
         return envelope(version=version, state=state(address=address))
 
     await say(editor_client, pin(1, 47.5))
@@ -357,12 +379,12 @@ async def test_a_pin_moved_further_than_a_few_metres_is_a_question_with_the_newe
 async def test_an_open_question_goes_when_the_offered_address_is_typed_here(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
 ):
-    there = {"address": "Musterweg 30", **mark(1)}
+    there = {"address": "Musterweg 30", **mark("f1")}
     await say(editor_client, envelope(state=state(address=there)))
     assert (await shown(editor_client, card))["new_address"]
     await _type(editor_client, card, location_address="Musterweg 30")
     said = (await _said(db_session, front)).address
-    assert said and said.mark.at == 0, "the same value is taken, not set against it"
+    assert said and "f1" in said.mark.edits, "the same value knows the other one"
     assert (await shown(editor_client, card))["new_address"] is None
 
 
@@ -371,11 +393,65 @@ async def test_the_alarms_own_open_question_is_not_replaced(
 ):
     card.address_offer = {"address": "Alarmweg 1", "lat": None, "lng": None, "revision": 7, "answer": None}
     await db_session.commit()
-    await say(editor_client, envelope(state=state(address={"address": "Musterweg 30", **mark(1)})))
+    await say(editor_client, envelope(state=state(address={"address": "Musterweg 30", **mark("f1")})))
     assert (await shown(editor_client, card))["new_address"] == "Alarmweg 1"
     await _answer_address(editor_client, card, "Alarmweg 1", take=False)
     await tick(db_session)
     assert (await shown(editor_client, card))["new_address"] == "Musterweg 30"
+
+
+async def test_an_old_tap_on_a_moved_pin_takes_no_newer_place(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    card.location_lat, card.location_lng = 47.5, 7.5
+    await db_session.commit()
+    mine = (await shown(editor_client, card))["location_address"]
+    revs = []
+    for version, lat in ((1, 47.501), (2, 47.502)):
+        there = {"address": mine, "lat": lat, "lng": 7.5, **mark(f"f{version}")}
+        await say(editor_client, envelope(version=version, state=state(address=there)))
+        revs.append((await shown(editor_client, card))["new_address_rev"])
+    url = f"/api/incidents/{card.id}/new-address"
+    for rev, status in ((revs[0], 409), (None, 409), (revs[1], 200), (revs[1], 200)):
+        answer = await editor_client.post(url, json={"address": mine, "rev": rev, "take": True})
+        assert answer.status_code == status, answer.text
+    assert float((await shown(editor_client, card))["location_lat"]) == 47.502
+
+
+async def test_an_address_kept_apart_can_still_be_taken_and_the_next_change_asks_again(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    there = {"address": "Musterweg 30", "lat": 47.5, "lng": 7.5, **mark("f1")}
+    await say(editor_client, envelope(state=state(address=there)))
+    await _answer_address(editor_client, card, "Musterweg 30", take=False)
+    await _said(db_session, front)
+    await _type(editor_client, card, location_address="Musterweg 32")
+    await _said(db_session, front)
+    assert (await shown(editor_client, card))["new_address"] == "Musterweg 30", "it was kept against the other one"
+    await _answer_address(editor_client, card, "Musterweg 30", take=False)
+    await _said(db_session, front)
+    link = await _link(editor_client, card)
+    assert link["address_differs"] == "Musterweg 30"
+    assert (await tap(editor_client, card, "address", take=True, rev="of another one")).status_code == 409
+    taken = await tap(editor_client, card, "address", take=True, rev=link["address_rev"])
+    assert taken.status_code == 200, taken.text
+    seen = await shown(editor_client, card)
+    assert (seen["location_address"], float(seen["location_lat"])) == ("Musterweg 30", 47.5)
+    assert seen["new_address"] is None and seen["kp_front_link"]["address_differs"] is None
+
+
+async def test_an_address_written_in_another_way_is_taken_once(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    """The alarm's rule calls the two the same place, and the link's does not."""
+    db_session.add(Setting(key="home_city", value="Musterdorf"))
+    await db_session.commit()
+    await _type(editor_client, card, location_address="Teststrasse 82")
+    there = {"address": "Musterdorf, Teststrasse 82", **mark("f1")}
+    await say(editor_client, envelope(state=state(address=there)))
+    await _answer_address(editor_client, card, there["address"], take=True)
+    await _said(db_session, front)
+    assert (await shown(editor_client, card))["new_address"] is None
 
 
 # ---------------------------------------------------------------- people
@@ -478,6 +554,24 @@ async def test_somebody_at_two_places_is_asked_and_never_moved_by_itself(
     assert await _crew(db_session, card.id) == ({anna.id} if take else set()), "moved by a person: it stays"
 
 
+async def test_left_where_they_are_holds_for_one_stay(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, test_event: Event
+):
+    (anna,) = await _here(db_session, test_event.id, "Muster Anna")
+    other = await _other_card(db_session, test_event.id, anna)
+
+    async def asked(version: int, *people: dict[str, Any]) -> int:
+        await say(editor_client, envelope(version=version, state=state(people=list(people))))
+        return len((await _link(editor_client, card))["elsewhere"])
+
+    assert await asked(1, someone("Muster Anna")) == 1
+    body = {"take": False, "personnel_id": str(anna.id), "holder_id": str(other.id)}
+    assert (await tap(editor_client, card, "person", **body)).status_code == 200
+    assert await asked(2, someone("Muster Anna", since=NOW.isoformat())) == 0
+    assert await asked(3) == 0
+    assert await asked(4, someone("Muster Anna", stay=2)) == 1
+
+
 async def test_the_crew_from_kp_front_goes_with_a_merge_and_back(
     editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront, test_event: Event
 ):
@@ -537,6 +631,16 @@ async def test_a_photo_that_is_too_large_or_no_picture_holds_up_no_other(
     assert [str(photo) for photo in kept] == [good]
 
 
+async def test_a_photo_taken_here_names_no_time(
+    editor_client: AsyncClient, db_session: AsyncSession, card: Incident, front: StubFront
+):
+    photo = uuid4()
+    db_session.add(RekoReport(incident_id=card.id, token="t", is_draft=False, photos_json=[f"{photo}.jpg"]))
+    await db_session.commit()
+    await say(editor_client, envelope(state=state()))
+    assert [(one.id, one.at) for one in (await _said(db_session, front)).photos or []] == [(photo, None)]
+
+
 async def test_kp_front_reads_only_a_photo_the_card_names(editor_client: AsyncClient, card: Incident, front: StubFront):
     url = f"/api/alarms/link/{card.id}/photos/{uuid4()}"
     assert (await editor_client.get(url, headers={"X-Webhook-Secret": "x"})).status_code == 403
@@ -553,7 +657,7 @@ async def test_two_desks_answer_one_contact_and_two_workers_read_one_photo(desks
     photos[str(photo)] = JPEG
     said = envelope(
         alarms=[{"source": "kp-rueck", "id": str(card.id)}],
-        state=state(contact=BEAT | mark(1), photos=[{"id": str(photo)}]),
+        state=state(contact=BEAT | mark("f1"), photos=[{"id": str(photo)}]),
     )
     async with sessions() as db:
         (await db.get_one(Incident, card.id)).contact = "Probe Carla"

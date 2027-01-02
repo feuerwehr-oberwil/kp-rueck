@@ -3,10 +3,11 @@ import userEvent from "@testing-library/user-event"
 import { NextIntlClientProvider } from "next-intl"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { KpFrontLinkBlock } from "@/components/kanban/kp-front-link"
+import { ContactFromFront, KpFrontLinkBlock } from "@/components/kanban/kp-front-link"
 import { KpFrontLinkBand } from "@/components/kanban/kp-front-link-band"
 import type { Operation } from "@/lib/contexts/operations-context"
 import { crewMember, makeOperation } from "@/test-utils/operation-fixtures"
+import { renderWithIntl } from "@/test-utils/render-with-intl"
 import messages from "@/messages/de.json"
 
 const answerKpFrontLink = vi.hoisted(() => vi.fn(async () => ({})))
@@ -36,10 +37,12 @@ const LINK: Link = {
   present: [],
   elsewhere: [],
   photos: [],
+  contact_from_front: false,
   contact_from_front_at: null,
   contact_none: false,
   contact_question: null,
   address_differs: null,
+  address_rev: null,
   pin_differs_m: null,
 }
 
@@ -130,7 +133,7 @@ describe("KpFrontLinkBlock", () => {
     expect(answerKpFrontLink).toHaveBeenLastCalledWith("c1", { ...reply, take: true })
   })
 
-  const theirs = { name: "Beispiel Beat", phone: "061 222 22 22", none: false, at: "2026-12-01T19:12:00", rev: "r1" }
+  const theirs = { name: "Beispiel Beat", phone: "061 222 22 22", none: false, ask: true, at: "2026-12-01T19:12:00", rev: "r1" }
 
   it("shows both contacts with the time of the other one, and answers for the question on screen", async () => {
     show(card({ contact: "Probe Carla", contactPhone: "", kpFrontLink: { ...LINK, contact_question: theirs } }))
@@ -150,6 +153,27 @@ describe("KpFrontLinkBlock", () => {
     const there = screen.getByText(`In KP Front: ${word} · 19:12`)
     expect(there.parentElement).toHaveClass("opacity-60")
     expect(screen.getByRole("button", { name: "Hier auch löschen" })).toBeEnabled()
+  })
+
+  it("keeps both values in sight after they were kept apart, without a question, and takes the other one", async () => {
+    const link = { ...LINK, contact_question: { ...theirs, ask: false }, address_differs: "Teststrasse 1", address_rev: "r2" }
+    show(card({ contact: "Probe Carla", kpFrontLink: link }))
+    expect(screen.queryByTestId("kp-front-question")).toBeNull()
+    expect(screen.queryByTestId("kp-front-link-band")).toBeNull()
+    expect(screen.getByText(/Beispiel Beat · 061 222 22 22/)).toBeInTheDocument()
+    const [address, contact] = screen.getAllByRole("button", { name: "Übernehmen" })
+    await userEvent.click(address)
+    expect(answerKpFrontLink).toHaveBeenLastCalledWith("c1", { front_id: "f1", action: "address", rev: "r2", take: true })
+    await userEvent.click(contact)
+    expect(answerKpFrontLink).toHaveBeenLastCalledWith("c1", { front_id: "f1", action: "contact", rev: "r1", take: true })
+  })
+
+  it("says where the contact is from, and when only if that is known", () => {
+    const from = card({ contact: "Muster Anna", kpFrontLink: { ...LINK, contact_from_front: true, contact_from_front_at: "2026-12-01T19:20:00" } })
+    const { rerender } = renderWithIntl(<ContactFromFront operation={from} />)
+    expect(screen.getByText("aus KP Front · 19:20")).toBeInTheDocument()
+    rerender(<ContactFromFront operation={{ ...from, kpFrontLink: { ...LINK, contact_from_front: true } }} />)
+    expect(screen.getByText("aus KP Front")).toBeInTheDocument()
   })
 
   it("says when a photo was taken, and how far a pin is away that was kept", () => {

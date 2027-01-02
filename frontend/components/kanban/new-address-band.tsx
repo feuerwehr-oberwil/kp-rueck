@@ -64,7 +64,7 @@ export function NewAddressQuestion({ operationId, newAddress }: { operationId: s
   const answer = async (take: boolean) => {
     setBusy(true)
     try {
-      await apiClient.answerNewAddress(operationId, newAddress.address, take)
+      await apiClient.answerNewAddress(operationId, newAddress, take)
     } catch (error) {
       toast.error(t('failed'), { description: error instanceof Error ? error.message : undefined })
     }
