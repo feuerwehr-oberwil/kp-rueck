@@ -662,7 +662,7 @@ export default function MapView({
       ref={rootRef}
       // The legend keeps clear of the top-right chip row while that row holds anything – on the
       // phone Lagekarte of the zoom buttons and fit-all on its own right edge.
-      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:23.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
+      className={`relative isolate w-full h-full overflow-hidden ${floating ? `${FLOATING_FAMILY} ${tools ? '[--legend-top:23.5rem] short:[--legend-top:4.5rem]' : '[--legend-top:17rem]'}` : 'rounded-lg [&:has([data-map-top-row]>*)]:[--legend-top:6rem]'}`}
       // One transform for the wall instead of a larger size for each mark: MapLibre and every
       // placement pass keep working in the map's own px (`boxInside`).
       style={
@@ -832,7 +832,7 @@ export default function MapView({
       <FitAllButton map={map} incidents={mappableIncidents} padding={fitPadding} floating={!!floating} />
       {tools && <MeasureButton measuring={measuring} floating={!!floating} />}
       {tools && floating && (
-        <div data-map-chrome className="absolute top-[262px] right-2.5 z-map-control">
+        <div data-map-chrome className="absolute top-[262px] right-2.5 z-map-control short:top-[62px] short:right-[62px]">
           {layerPanel}
         </div>
       )}
@@ -852,7 +852,7 @@ export default function MapView({
         ref={topRowRef}
         data-map-top-row
         className={`pointer-events-none absolute z-map-chrome flex flex-wrap items-start gap-2 [&>*]:pointer-events-auto ${
-          floating ? 'top-[62px] left-2.5 right-16 justify-start' : 'top-2.5 right-2.5 left-16 justify-end'
+          floating ? 'top-[62px] left-2.5 right-16 justify-start short:right-[14rem]' : 'top-2.5 right-2.5 left-16 justify-end'
         }`}
       >
         {tools && !floating && <PlaceSearch onPick={tools.onPlaceChange} />}

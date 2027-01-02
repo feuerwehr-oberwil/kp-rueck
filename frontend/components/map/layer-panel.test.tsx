@@ -76,7 +76,7 @@ describe("«Ebenen»", () => {
     await screen.findByRole("switch", { name: /Hochwasser/ })
     const on = screen.getAllByRole("switch").filter((one) => one.getAttribute("aria-checked") === "true")
     expect(on).toEqual([screen.getByRole("switch", { name: "Fahrzeuge" }), screen.getByRole("switch", { name: "Labels" })])
-    expect(screen.getByRole("switch", { name: "Sperrungen" }).parentElement).toHaveTextContent("Sperrungen2")
+    expect(screen.getByRole("switch", { name: "Sperrungen" })).toHaveAccessibleDescription("2")
     expect(screen.getByRole("button", { name: "Alle Ebenen aus" })).toBeDisabled()
   })
 
@@ -101,6 +101,7 @@ describe("«Ebenen»", () => {
     desk.unmount()
     renderWithIntl(<Harness eventId="phone" phone statusGroupCounts={{ open: 3, active: 1, completed: 0 }} />)
     await open()
+    expect(screen.getByRole("switch", { name: "Offen" })).toHaveAccessibleDescription("3")
     await userEvent.click(screen.getByRole("switch", { name: "Offen" }))
     expect(screen.getByRole("switch", { name: "Offen" })).not.toBeChecked()
     expect(screen.queryByText("L")).toBeNull()
@@ -181,6 +182,24 @@ describe("«Ebenen»", () => {
     await userEvent.click(screen.getByText("tile missing"))
     await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent("Schmutzwasser, Hochwasser"), { timeout: 4000 })
     expect(screen.getByTestId("layers-failed")).toHaveTextContent("Eine leere Karte heisst nicht «keine Gefahr».")
+  })
+
+  it.each([
+    ["the list fails", () => vi.spyOn(apiClient, "getMapLayers").mockRejectedValue(new Error("502"))],
+    ["no list is known", () => offer([], false, false, true)],
+  ])("names a layer that is on by its name after a reload when %s", async (_, lose) => {
+    offer([FLOOD])
+    const before = renderWithIntl(<Harness eventId="lost" />)
+    await open()
+    await toggle(/Hochwasser/)
+    before.unmount()
+    lose()
+    renderWithIntl(<Harness eventId="lost" />)
+    await waitFor(() => expect(screen.getByTestId("layers-failed")).toHaveTextContent("Nicht geladen: Hochwasser"), { timeout: 4000 })
+    expect(screen.getByTestId("layers-failed")).toHaveTextContent("Eine leere Karte heisst nicht «keine Gefahr».")
+    await open()
+    await userEvent.click(screen.getByRole("button", { name: "Alle Ebenen aus" }))
+    expect(screen.queryByTestId("layers-failed")).toBeNull()
   })
 
   it("has only the base map and the federal surface water without KP Front", async () => {

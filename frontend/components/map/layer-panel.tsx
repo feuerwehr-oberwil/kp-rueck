@@ -2,8 +2,8 @@
 
 /**
  * «Ebenen»: the one menu of the Lagekarte, on the desk and on the phone. Map or aerial photo, the
- * page's own marks, the Einsätze and their colours (`useMapViewOptions`), then KP Front's layers and
- * the flood maps (`useMapLayers`). This only shows and switches them.
+ * page's own marks and the Einsätze (`useMapViewOptions`), KP Front's layers and the flood maps
+ * (`useMapLayers`), «Färben nach» last. This only shows and switches them.
  */
 
 import { useId, type ReactNode } from "react"
@@ -49,26 +49,27 @@ export function useDataDate(layers: readonly ApiMapLayer[]): string | null {
   return date && new Date(date).toLocaleDateString(locale, { day: "2-digit", month: "2-digit", year: "numeric" })
 }
 
-function useLayerName(layers: readonly ApiMapLayer[]) {
+function useLayerName({ layers, names }: Pick<MapLayers, "layers" | "names">) {
   const tWater = useTranslations("map.surfaceWater")
-  return (id: string) => (id === SURFACE_WATER_ID ? tWater("layer") : (layers.find((layer) => layer.id === id)?.label ?? id))
+  return (id: string) => (id === SURFACE_WATER_ID ? tWater("layer") : (layers.find((layer) => layer.id === id)?.label ?? names[id] ?? id))
 }
 
 /** The names of the layers that are on and still on their way; «Ebenen» while the list of layers is. */
-export function useLoadingLayers(layers: Pick<MapLayers, "layers" | "status" | "pending">): string[] {
+export function useLoadingLayers(layers: Pick<MapLayers, "layers" | "names" | "status" | "pending">): string[] {
   const t = useTranslations("map.layers")
-  const nameOf = useLayerName(layers.layers)
+  const nameOf = useLayerName(layers)
   if (layers.pending) return [t("open")]
   return [...layers.status].flatMap(([id, status]) => (status === "loading" ? [nameOf(id)] : []))
 }
 
-/** The names of the layers that are on and failed. `hazard`: one of them is a hazard map. */
-export function useMissingLayers(layers: Pick<MapLayers, "layers" | "status">): { failed: string[]; hazard: boolean } {
-  const nameOf = useLayerName(layers.layers)
+/** The names of the layers that are on and failed. `hazard`: one of them is a hazard map, or may be
+ *  one (without the list nobody knows). */
+export function useMissingLayers(layers: Pick<MapLayers, "layers" | "names" | "status">): { failed: string[]; hazard: boolean } {
+  const nameOf = useLayerName(layers)
   const failedIds = [...layers.status].flatMap(([id, status]) => (status === "failed" ? [id] : []))
   return {
     failed: failedIds.map(nameOf),
-    hazard: failedIds.some((id) => id === SURFACE_WATER_ID || layers.layers.find((layer) => layer.id === id)?.kind === "raster"),
+    hazard: failedIds.some((id) => (layers.layers.find((layer) => layer.id === id)?.kind ?? "raster") === "raster"),
   }
 }
 
@@ -175,7 +176,7 @@ export function LayerPanel({
                 <LayerRow nested label={tMap("page.trails")} {...mark("showVehicleTrails")} />
               </>
             )}
-            {closureCount > 0 && <LayerRow label={tMap("page.closures")} {...mark("showClosures")} end={<Count>{closureCount}</Count>} />}
+            {closureCount > 0 && <LayerRow label={tMap("page.closures")} {...mark("showClosures")} count={closureCount} />}
             <LayerRow label={tMap("page.groupRoutes")} hint={tMap("page.groupRoutesColorHint")} {...mark("showGroupRoutes")} />
             {weatherAvailable && <LayerRow label={tMap("weather.layer")} hint={tMap("weather.layerHint")} {...mark("showWeather")} />}
           </Section>
@@ -188,34 +189,10 @@ export function LayerPanel({
                   label={tMap(`statusGroups.${group}`)}
                   on={options.statusFilters[group]}
                   onToggle={() => changeView({ type: "statusGroup", group })}
-                  end={<Count>{statusGroupCounts[group]}</Count>}
+                  count={statusGroupCounts[group]}
                 />
               ))}
             <LayerRow label={tMap("page.labels")} {...mark("showLabels")} end={letter("L")} />
-          </Section>
-
-          <Section heading={tMap("common.colorByMenuLabel")}>
-            {options.showGroupRoutes && options.colorBy === "auftrag" && (
-              <p className="pb-1.5 text-xs text-muted-foreground">{tMap("page.colorByRoutesOverride")}</p>
-            )}
-            <div role="group" aria-label={tMap("common.colorByMenuLabel")} className="grid grid-cols-2 gap-1">
-              {COLOR_BY_SHORTCUTS.map(([key, dimension]) => (
-                <Choice key={dimension} chosen={options.colorBy === dimension} onChoose={() => changeView({ type: "colorBy", colorBy: dimension })}>
-                  {tMap(`colorBy.${dimension}`)}
-                  {letter(key.toUpperCase())}
-                </Choice>
-              ))}
-            </div>
-            {colorLegend.length > 0 && (
-              <ul className="space-y-1 pt-2">
-                {colorLegend.map((entry) => (
-                  <li key={entry.key} className="flex items-center gap-2 text-xs">
-                    <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: entry.color }} />
-                    <span className="truncate">{entry.label}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </Section>
 
           {groups.map(({ group, layers: members }) => (
@@ -249,6 +226,30 @@ export function LayerPanel({
               {[date && t("dataDate", { date }), layers.fromCopy && t("fromCopy")].filter(Boolean).join(" ")}
             </p>
           )}
+
+          <Section heading={tMap("common.colorByMenuLabel")}>
+            {options.showGroupRoutes && options.colorBy === "auftrag" && (
+              <p className="pb-1.5 text-xs text-muted-foreground">{tMap("page.colorByRoutesOverride")}</p>
+            )}
+            <div role="group" aria-label={tMap("common.colorByMenuLabel")} className="grid grid-cols-2 gap-1">
+              {COLOR_BY_SHORTCUTS.map(([key, dimension]) => (
+                <Choice key={dimension} chosen={options.colorBy === dimension} onChoose={() => changeView({ type: "colorBy", colorBy: dimension })}>
+                  {tMap(`colorBy.${dimension}`)}
+                  {letter(key.toUpperCase())}
+                </Choice>
+              ))}
+            </div>
+            {colorLegend.length > 0 && (
+              <ul className="space-y-1 pt-2">
+                {colorLegend.map((entry) => (
+                  <li key={entry.key} className="flex items-center gap-2 text-xs">
+                    <span aria-hidden className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: entry.color }} />
+                    <span className="truncate">{entry.label}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
         </div>
         <div className="border-t border-border p-3">
           <Button
@@ -287,10 +288,6 @@ function Choice({ chosen, onChoose, children }: { chosen: boolean; onChoose: () 
   )
 }
 
-function Count({ children }: { children: number }) {
-  return <span className="text-xs tabular-nums text-muted-foreground">{children}</span>
-}
-
 /** The layer's colour: a dash for a line, a dot for a point. */
 function Swatch({ color, dot }: { color: string; dot: boolean }) {
   return <span aria-hidden className={cn("shrink-0 rounded-full", dot ? "size-2.5" : "h-1 w-5")} style={{ backgroundColor: color }} />
@@ -304,6 +301,7 @@ function LayerRow({
   tooFar = false,
   nested = false,
   hint,
+  count,
   end,
 }: {
   label: string
@@ -315,14 +313,16 @@ function LayerRow({
   /** Belongs to the row above it. */
   nested?: boolean
   hint?: string
-  /** At the right edge: the layer's colour, a number, the key. */
+  /** How many there are, also while they are hidden; the description of the switch. */
+  count?: number
+  /** At the right edge: the layer's colour, the key. */
   end?: ReactNode
 }) {
   const t = useTranslations("map.layers")
   const id = useId()
   return (
     <div className={cn("flex min-h-8 items-center gap-2.5 pointer-coarse:min-h-11 max-md:min-h-11", nested && "pl-5")}>
-      <Switch id={id} checked={on} onCheckedChange={onToggle} />
+      <Switch id={id} checked={on} onCheckedChange={onToggle} aria-describedby={count === undefined ? undefined : `${id}-count`} />
       <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer py-1 text-sm">
         {label}
         {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
@@ -333,6 +333,7 @@ function LayerRow({
         )}
         {on && status === "ready" && tooFar && <span className="block text-xs text-muted-foreground">{t("status.tooFar")}</span>}
       </label>
+      {count !== undefined && <span id={`${id}-count`} className="text-xs tabular-nums text-muted-foreground">{count}</span>}
       {end}
     </div>
   )

@@ -191,7 +191,7 @@ export function MapLegend({
 
   // `--legend-top` (set by MapView while its top-right chip row holds something): the panel never
   // reaches that row (10px + a 32px chip + a gap), however tall the key grows – it scrolls instead.
-  // On the phone Lagekarte (`floating`) the panel's top stays under the column of map buttons.
+  // On the phone Lagekarte (`floating`) the panel's top stays under the column of map buttons; on its side (`short`) it stands left of their row.
   // `bottom-11 right-2.5`: the legend stands just ABOVE the map's attribution ⓘ (bottom-right,
   // 10px in), never on it. They used to overlap and the ⓘ only won because map controls leaked
   // above everything; now that the map is isolated (MAP_STACKING in base-map.tsx) the legend
@@ -205,7 +205,7 @@ export function MapLegend({
           if (folded) onUnfold?.()
         }}
         className={`absolute right-2.5 z-map-chrome flex items-center gap-1.5 bg-card/95 font-medium text-foreground backdrop-blur-sm border border-border hover:bg-card ${
-          floating ? 'bottom-[62px] h-11 rounded-md px-3.5 text-sm shadow-md' : 'bottom-11 h-8 rounded-full px-3 text-xs shadow-lg'
+          floating ? 'bottom-[62px] h-11 rounded-md px-3.5 text-sm shadow-md short:right-[10rem] short:bottom-2.5' : 'bottom-11 h-8 rounded-full px-3 text-xs shadow-lg'
         }`}
         aria-label={t('legend.show')}
       >
@@ -218,7 +218,7 @@ export function MapLegend({
   return (
     // `data-map-legend-panel`: MapView measures the open panel so a fit keeps markers out from
     // under it (`chromeFitPadding`). Width: `--map-chrome-w`, the weather pill's ceiling.
-    <div data-map-legend-panel className={`absolute right-2.5 max-h-[calc(100%-var(--legend-top,3.5rem))] w-(--map-chrome-w) overflow-y-auto bg-card/95 backdrop-blur-sm border border-border p-3 shadow-lg z-map-chrome ${floating ? 'bottom-[62px] rounded-md' : 'bottom-11 rounded-lg'}`}>
+    <div data-map-legend-panel className={`absolute right-2.5 max-h-[calc(100%-var(--legend-top,3.5rem))] w-(--map-chrome-w) overflow-y-auto bg-card/95 backdrop-blur-sm border border-border p-3 shadow-lg z-map-chrome ${floating ? 'bottom-[62px] rounded-md short:right-[14.5rem] short:bottom-2.5' : 'bottom-11 rounded-lg'}`}>
       <button
         onClick={() => chooseOpen(false)}
         className="relative hit-area flex items-center justify-between w-full mb-3"

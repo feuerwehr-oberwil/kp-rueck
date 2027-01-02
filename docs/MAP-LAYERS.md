@@ -60,8 +60,8 @@ The demo never reads KP Front.
   every layer off, and with them the other marks that the map starts without: Sperrungen, Linien, Distanz,
   Fahrspuren, Aufträge, Wetter. Vehicles, labels and the aerial photo stay.
 - The choice is kept per browser tab and Ereignis. The A4 print takes the same layers along.
-- A layer that is on and did not load is named on the map and on paper: an empty map does not mean
-  «keine Gefahr».
+- A layer that is on and did not load, or is not in KP Front's list, is named on the map and on paper: an
+  empty map does not mean «keine Gefahr».
 - The date of the pipe data (the oldest file shown) stands beside the map's source. It is the date of
   the data on the map: where an older copy stands in, its own. The newer one is asked for every minute.
 - The A4 print waits up to 20 seconds for its map and the layers. After that it prints with the base

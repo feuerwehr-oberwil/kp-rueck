@@ -71,7 +71,7 @@ export function MeasureButton({ measuring, floating }: { measuring: Measuring; f
       data-map-chrome
       className={cn(
         "absolute z-map-control flex items-center gap-1.5",
-        floating ? "top-[210px] right-2.5 flex-row-reverse" : "top-[132px] left-3 pointer-coarse:top-[158px]",
+        floating ? "top-[210px] right-2.5 flex-row-reverse short:top-[62px] short:right-[166px]" : "top-[132px] left-3 pointer-coarse:top-[158px]",
       )}
     >
       <button

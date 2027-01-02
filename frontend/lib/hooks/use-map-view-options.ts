@@ -18,11 +18,16 @@ export interface MapViewOptions {
   showGroupRoutes: boolean
   /** «Wetter»: the radar layer – offered only when the backend serves weather. */
   showWeather: boolean
+  /** The colouring on the map: the newest automatic one, else the operator's pick. */
   colorBy: ColorByDimension
-  /** Where «Färben nach» goes back to when an automatic colouring ends: «Aufträge anzeigen»
-   *  colours by Auftrag, the Reko-Editor by Reko-Person. */
-  colorByBefore: Record<'routes' | 'reko', ColorByDimension>
+  /** The operator's own pick under the automatic colourings. */
+  pickedColor: ColorByDimension
+  /** What colours the markers by itself now, the newest last. A pick ends all of it. */
+  automaticColors: readonly AutomaticColor[]
 }
+
+/** «Aufträge» colours by Auftrag while it is on, the Reko-Editor by Reko-Person. */
+type AutomaticColor = 'auftrag' | 'reko'
 
 /** The quiet map: the base map, our vehicles and the Einsätze with their labels. */
 export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
@@ -36,7 +41,8 @@ export const DEFAULT_MAP_VIEW_OPTIONS: MapViewOptions = {
   showGroupRoutes: false,
   showWeather: false,
   colorBy: 'priority',
-  colorByBefore: { routes: 'priority', reko: 'priority' },
+  pickedColor: 'priority',
+  automaticColors: [],
 }
 
 export type MapToggle = 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showClosures' | 'showGroupRoutes' | 'showWeather'
@@ -117,7 +123,8 @@ function readSavedSwitches(): StoredSwitches {
  * this change did not touch stay as that window left them. Idempotent.
  */
 function rememberChangedSwitches(before: MapViewOptions, after: MapViewOptions, change: MapViewChange) {
-  const toggles = SAVED_TOGGLES.filter((option) => before[option] !== after[option])
+  // An entered Sperrung is stored also when they were on here: another window may have stored «off».
+  const toggles = SAVED_TOGGLES.filter((option) => before[option] !== after[option] || (option === 'showClosures' && change.type === 'closureEntered'))
   const groups = STATUS_GROUPS.filter((group) => before.statusFilters[group] !== after.statusFilters[group])
   if (toggles.length === 0 && groups.length === 0 && change.type !== 'colorBy') return
   const stored = readSavedSwitches()
@@ -133,60 +140,71 @@ function rememberChangedSwitches(before: MapViewOptions, after: MapViewOptions, 
   writeJson(MAP_SWITCHES_STORAGE_KEY, stored)
 }
 
+/** Switches Linien or Distanz. A distance measures a line: Distanz on brings Linien, Linien off
+ *  takes Distanz along. The Lagekarte and the wall map. */
+export function toggleLines<T extends Pick<MapViewOptions, 'showAssignmentLines' | 'showDistances'>>(
+  options: T,
+  option: 'showAssignmentLines' | 'showDistances',
+): T {
+  const on = !options[option]
+  return option === 'showDistances'
+    ? { ...options, showDistances: on, showAssignmentLines: on || options.showAssignmentLines }
+    : { ...options, showAssignmentLines: on, showDistances: on && options.showDistances }
+}
+
+/** Starts or ends one automatic colouring; the others and the operator's pick stay under it. */
+function colorAutomatically(options: MapViewOptions, color: AutomaticColor, on: boolean): MapViewOptions {
+  const others = options.automaticColors.filter((one) => one !== color)
+  const automaticColors = on ? [...others, color] : others
+  return { ...options, automaticColors, colorBy: automaticColors.at(-1) ?? options.pickedColor }
+}
+
 /**
  * The one way the Lagekarte's view options change (pure – `useMapViewOptions` stores and persists).
- * The couplings live here: Distanz on switches Linien on (a distance measures a line), and
- * «Aufträge anzeigen» and the Reko-Editor each colour the markers for as long as they are on.
+ * The couplings live here: Linien with Distanz (`toggleLines`), and «Aufträge» and the Reko-Editor
+ * each colour the markers for as long as they are on.
  */
 export function changeMapView(options: MapViewOptions, change: MapViewChange): MapViewOptions {
   switch (change.type) {
     case 'toggle': {
+      if (change.option === 'showDistances' || change.option === 'showAssignmentLines') return toggleLines(options, change.option)
       const on = !options[change.option]
-      if (change.option === 'showDistances') {
-        return { ...options, showDistances: on, showAssignmentLines: on || options.showAssignmentLines }
-      }
-      if (change.option === 'showGroupRoutes') {
-        if (on) {
-          return {
-            ...options,
-            showGroupRoutes: true,
-            colorBy: 'auftrag',
-            colorByBefore: { ...options.colorByBefore, routes: options.colorBy },
-          }
-        }
-        const colorBy = options.colorBy === 'auftrag' ? options.colorByBefore.routes : options.colorBy
-        return { ...options, showGroupRoutes: false, colorBy }
-      }
+      if (change.option === 'showGroupRoutes') return colorAutomatically({ ...options, showGroupRoutes: on }, 'auftrag', on)
       return { ...options, [change.option]: on }
     }
     case 'closureEntered':
       return { ...options, showClosures: true }
-    case 'allOff': {
-      const routesOff = options.showGroupRoutes ? changeMapView(options, { type: 'toggle', option: 'showGroupRoutes' }) : options
-      return { ...routesOff, showClosures: false, showAssignmentLines: false, showDistances: false, showVehicleTrails: false, showWeather: false }
-    }
+    case 'allOff':
+      return colorAutomatically(
+        {
+          ...options,
+          showGroupRoutes: false,
+          showClosures: false,
+          showAssignmentLines: false,
+          showDistances: false,
+          showVehicleTrails: false,
+          showWeather: false,
+        },
+        'auftrag',
+        false,
+      )
     case 'statusGroup':
       return {
         ...options,
         statusFilters: { ...options.statusFilters, [change.group]: !options.statusFilters[change.group] },
       }
     case 'colorBy':
-      return { ...options, colorBy: change.colorBy }
+      return { ...options, colorBy: change.colorBy, pickedColor: change.colorBy, automaticColors: [] }
     case 'rekoColors':
-      if (change.on) {
-        return { ...options, colorBy: 'reko', colorByBefore: { ...options.colorByBefore, reko: options.colorBy } }
-      }
-      return { ...options, colorBy: options.colorBy === 'reko' ? options.colorByBefore.reko : options.colorBy }
+      return colorAutomatically(options, 'reko', change.on)
     case 'restore': {
       const { colorPickedOverRoutes, ...switches } = change.switches
-      // The operator's own pick: under the routes' colouring when a restore ran before this one.
-      const picked = change.colorBy ?? (options.colorBy === 'auftrag' && options.showGroupRoutes ? options.colorByBefore.routes : options.colorBy)
-      const restored = { ...options, ...switches, colorBy: picked }
+      const restored = { ...options, ...switches, pickedColor: change.colorBy ?? options.pickedColor }
+      // Two windows store their switches one by one, so Distanz can come back without its lines.
+      restored.showDistances &&= restored.showAssignmentLines
       // Remembered routes come back as a switch-on shows them, coloured by Auftrag – unless the
       // operator picked a colouring while they showed.
-      return restored.showGroupRoutes && !colorPickedOverRoutes
-        ? { ...restored, colorBy: 'auftrag', colorByBefore: { ...restored.colorByBefore, routes: picked } }
-        : restored
+      return colorAutomatically(restored, 'auftrag', restored.showGroupRoutes && !colorPickedOverRoutes)
     }
   }
 }

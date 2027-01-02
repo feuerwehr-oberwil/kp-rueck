@@ -9,17 +9,17 @@ vi.mock("@/components/map/base-map", () => ({
   },
 }))
 vi.mock("@/lib/map-layers/ground", () => ({ isGroundLoaded: () => fixture.groundLoaded }))
-vi.mock("next-intl", () => ({ useTranslations: () => (key: string) => key, useLocale: () => "de" }))
+vi.mock("next-intl", () => ({ useTranslations: () => (key: string, values?: { names?: string }) => [key, values?.names].filter(Boolean).join(" "), useLocale: () => "de" }))
 vi.mock("@/lib/map-view", () => ({ fitTo: vi.fn() }))
 vi.mock("@/components/map/map-layers", () => ({ LayerAnchor: () => null, MapLayers: () => null }))
 vi.mock("@/components/map/surface-water", () => ({ SurfaceWaterLayer: () => null }))
 vi.mock("@/lib/contexts/event-context", () => ({ useEvent: () => ({ selectedEvent: null }) }))
-const layers = vi.hoisted(() => ({ status: new Map<string, string>(), pending: false }))
+const layers = vi.hoisted((): { status: Map<string, string>; names: Record<string, string>; pending: boolean } => ({ status: new Map(), names: {}, pending: false }))
 const SEWER = { id: "sewer", label: "Schmutzwasser", kind: "line", symbol: null, updated_at: null }
 const MANHOLES = { ...SEWER, id: "manholes", label: "Schächte", kind: "point" }
 vi.mock("@/lib/hooks/use-map-layers", () => ({
   useMapLayers: () => ({
-    layers: [SEWER, MANHOLES], on: new Set(layers.status.keys()), data: new Map(), status: layers.status, pending: layers.pending,
+    layers: [SEWER, MANHOLES], on: new Set(layers.status.keys()), data: new Map(), status: layers.status, names: layers.names, pending: layers.pending,
     photo: false, surfaceWater: false, started: true, reportTiles: () => {},
   }),
 }))
@@ -90,10 +90,17 @@ describe("print map readiness", () => {
     expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed")
   })
 
+  it("names a layer that is on and not in the list", () => {
+    layers.status = new Map([["flood", "failed"]])
+    layers.names = { flood: "Hochwasser" }
+    mount()
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed Hochwasser emptyMeansNothing")
+  })
+
   it("says that the sheet is too small for manholes instead of listing them", () => {
     layers.status = new Map([["manholes", "ready"]])
     mount()
-    expect(screen.getByTestId("print-map-layers")).toHaveTextContent(/^tooSmall$/)
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent(/^tooSmall Schächte$/)
   })
 
   it("waits for the list of layers", () => {
@@ -116,7 +123,7 @@ describe("print map readiness", () => {
     act(() => vi.advanceTimersByTime(20_000))
     expect(view.onReady).toHaveBeenCalledOnce()
     expect(view.onError).not.toHaveBeenCalled()
-    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed emptyMeansNothing")
+    expect(screen.getByTestId("print-map-layers")).toHaveTextContent("failed Schmutzwasser emptyMeansNothing")
   })
 
   it("gives all layers one deadline together", () => {

@@ -42,7 +42,7 @@ class MapLayerOut(BaseModel):
     opacity: float | None
     max_zoom: float | None
     attribution: str | None
-    #: Switches itself on while an Elementarereignis is open.
+    #: KP Front opens it by itself in an Elementarereignis. The Lagekarte does not: it only says so.
     storm: bool
     #: The copy's version and its date, for the utility layers.
     version: int | None

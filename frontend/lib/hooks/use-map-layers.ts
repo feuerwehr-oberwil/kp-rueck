@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
 import type { ApiMapLayer, ApiMapLayerData } from '@/lib/api/types'
-import { allLayersOff, pickLayer, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
+import { allLayersOff, dropLayer, pickLayer, pickPhoto, useLayerSelection } from '@/lib/map-layers/selection'
 import { SURFACE_WATER_ID, type LayerStatus } from '@/lib/map-layers/layers'
 import type { TilesState } from '@/lib/hooks/use-tiles-state'
 import { useHosted } from '@/lib/hooks/use-deployment'
@@ -31,7 +31,10 @@ export interface MapLayers {
   start: () => void
   /** KP Front did not answer: the layers are the last copy. */
   fromCopy: boolean
+  /** Also those that the list does not (any more) hold: their status is «failed». */
   on: ReadonlySet<string>
+  /** How the layers that are on were called when they went on. */
+  names: Readonly<Record<string, string>>
   /** The GeoJSON of the line and point layers that are on and loaded. */
   data: ReadonlyMap<string, ApiMapLayerData>
   status: ReadonlyMap<string, LayerStatus>
@@ -73,11 +76,9 @@ export function useMapLayers(eventId: string | null): MapLayers {
     () => answer?.layers.filter((layer) => hosted || layer.kind !== 'raster') ?? NO_LAYERS,
     [answer, hosted],
   )
-  const on = useMemo(
-    () => new Set(listed.filter((layer) => selection.picked[layer.id]).map((layer) => layer.id)),
-    [listed, selection],
-  )
-  const surfaceWater = hosted === true && selection.picked[SURFACE_WATER_ID] === true
+  const listPending = isPending || hosted === undefined
+  const on = useMemo(() => new Set(Object.keys(selection.picked).filter((id) => id !== SURFACE_WATER_ID)), [selection])
+  const surfaceWater = hosted === true && SURFACE_WATER_ID in selection.picked
 
   const [started, setStarted] = useState(false)
   const start = useCallback(() => setStarted(true), [])
@@ -117,10 +118,12 @@ export function useMapLayers(eventId: string | null): MapLayers {
   })
   const allStatus = useMemo(() => {
     const states = new Map<string, LayerStatus>()
+    // On, and not in the list: no answer, no list known, or the layer is gone. It is missing, not off.
+    if (!listPending) for (const id of on) if (!listed.some((layer) => layer.id === id)) states.set(id, 'failed')
     for (const layer of listed) if (on.has(layer.id)) states.set(layer.id, (layer.kind === 'raster' ? tiles : status).get(layer.id) ?? 'loading')
     if (surfaceWater) states.set(SURFACE_WATER_ID, tiles.get(SURFACE_WATER_ID) ?? 'loading')
     return states
-  }, [status, listed, on, surfaceWater, tiles])
+  }, [status, listed, listPending, on, surfaceWater, tiles])
   const layers = useMemo(
     () => listed.map((layer) => ({ ...layer, updated_at: data.get(layer.id)?.updated_at ?? layer.updated_at })),
     [listed, data],
@@ -128,18 +131,20 @@ export function useMapLayers(eventId: string | null): MapLayers {
 
   return {
     layers,
-    pending: (isPending || hosted === undefined) && Object.values(selection.picked).includes(true),
+    pending: listPending && Object.keys(selection.picked).length > 0,
     started,
     start,
     fromCopy: answer?.configured === true && !answer.reachable,
     on,
+    names: selection.picked,
     data,
     status: allStatus,
     photo: selection.photo,
     surfaceWaterOffered: hosted === true,
     surfaceWater,
     setPhoto: (photo) => pickPhoto(eventId, photo),
-    toggle: (id) => pickLayer(eventId, id, !(id === SURFACE_WATER_ID ? surfaceWater : on.has(id))),
+    toggle: (id) =>
+      id in selection.picked ? dropLayer(eventId, id) : pickLayer(eventId, id, listed.find((layer) => layer.id === id)?.label ?? id),
     allOff: () => allLayersOff(eventId),
     reportTiles,
   }

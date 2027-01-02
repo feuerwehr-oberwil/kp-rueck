@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { useViewerSituation } from "@/lib/hooks/use-viewer-situation"
 import { useEffectEvent } from "@/lib/hooks/use-effect-event"
+import { toggleLines } from "@/lib/hooks/use-map-view-options"
 import { useWallScale } from "@/lib/hooks/use-wall-scale"
 import { useTranslations } from "next-intl"
 import { useSearchParams } from "next/navigation"
@@ -114,7 +115,7 @@ export default function DisplayMapPage() {
   }
   const toggleOption = (key: 'showLabels' | 'showAssignmentLines' | 'showDistances' | 'showVehicleTrails' | 'showVehicles' | 'showGroupRoutes' | 'showWeather' | 'showSurfaceWater') => {
     if (key === 'showWeather') writeWeatherLayerPref(!options.showWeather)
-    setOptions((prev) => ({ ...prev, [key]: !prev[key] }))
+    setOptions((prev) => (key === 'showAssignmentLines' || key === 'showDistances' ? toggleLines(prev, key) : { ...prev, [key]: !prev[key] }))
   }
   const toggleStatusFilter = (group: StatusGroup) => {
     setOptions((prev) => ({

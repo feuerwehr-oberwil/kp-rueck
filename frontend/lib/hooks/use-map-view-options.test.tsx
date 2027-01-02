@@ -28,10 +28,22 @@ describe("changeMapView", () => {
     expect(changeMapView(rekoOff, { type: 'toggle', option: 'showGroupRoutes' }).colorBy).toBe('priority')
   })
 
-  it("switches Linien on with Distanz, and leaves them on when Distanz goes off", () => {
+  it("leaves no trace of the routes' colouring when they go off under the Reko-Editor", () => {
+    const allOff = apply(
+      { type: 'colorBy', colorBy: 'vehicle' },
+      { type: 'toggle', option: 'showGroupRoutes' },
+      { type: 'rekoColors', on: true },
+      { type: 'allOff' },
+    )
+    expect(allOff.colorBy).toBe('reko')
+    expect(changeMapView(allOff, { type: 'rekoColors', on: false }).colorBy).toBe('vehicle')
+  })
+
+  it("switches Linien on with Distanz, leaves them on when Distanz goes off, and takes Distanz off with them", () => {
     const distanceOn = apply({ type: 'toggle', option: 'showDistances' })
     expect(distanceOn).toMatchObject({ showDistances: true, showAssignmentLines: true })
     expect(changeMapView(distanceOn, { type: 'toggle', option: 'showDistances' })).toMatchObject({ showDistances: false, showAssignmentLines: true })
+    expect(changeMapView(distanceOn, { type: 'toggle', option: 'showAssignmentLines' })).toMatchObject({ showDistances: false, showAssignmentLines: false })
   })
 
   it("goes back to the quiet map with «Alle Ebenen aus», and keeps vehicles, labels and the colouring picked before", () => {
@@ -45,7 +57,7 @@ describe("changeMapView", () => {
       { type: 'closureEntered' },
     )
     expect(changeMapView(busy, { type: 'allOff' })).toMatchObject({
-      ...DEFAULT_MAP_VIEW_OPTIONS, showLabels: false, colorBy: 'vehicle', colorByBefore: busy.colorByBefore,
+      ...DEFAULT_MAP_VIEW_OPTIONS, showLabels: false, colorBy: 'vehicle', pickedColor: 'vehicle',
     })
   })
 })
@@ -76,6 +88,26 @@ describe("useMapViewOptions", () => {
     act(() => first.result.current[1]({ type: 'closureEntered' }))
     first.unmount()
     expect(renderHook(() => useMapViewOptions()).result.current[0].showClosures).toBe(true)
+  })
+
+  it("stores an entered Sperrung also when another window switched them off meanwhile", () => {
+    const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showClosures' }))
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showClosures: false }))
+    act(() => first.result.current[1]({ type: 'closureEntered' }))
+    first.unmount()
+    expect(renderHook(() => useMapViewOptions()).result.current[0].showClosures).toBe(true)
+  })
+
+  it("keeps Auftrag picked by hand over «Alle Ebenen aus», here and on the next visit", () => {
+    localStorage.setItem(COLOR_BY_STORAGE_KEY, 'vehicle')
+    const first = renderHook(() => useMapViewOptions())
+    act(() => first.result.current[1]({ type: 'toggle', option: 'showGroupRoutes' }))
+    act(() => first.result.current[1]({ type: 'colorBy', colorBy: 'auftrag' }))
+    act(() => first.result.current[1]({ type: 'allOff' }))
+    expect(first.result.current[0]).toMatchObject({ showGroupRoutes: false, colorBy: 'auftrag' })
+    first.unmount()
+    expect(renderHook(() => useMapViewOptions()).result.current[0]).toMatchObject({ showGroupRoutes: false, colorBy: 'auftrag' })
   })
 
   it("does not open a closed legend with the remembered routes, and opens it for a live switch", () => {
@@ -149,8 +181,8 @@ describe("useMapViewOptions", () => {
   })
 
   it("ignores a stored switch that is not a boolean", () => {
-    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: 'no', showDistances: true }))
+    localStorage.setItem(MAP_SWITCHES_STORAGE_KEY, JSON.stringify({ showVehicles: 'no', showLabels: false }))
     const { result } = renderHook(() => useMapViewOptions())
-    expect(result.current[0]).toMatchObject({ showVehicles: true, showDistances: true })
+    expect(result.current[0]).toMatchObject({ showVehicles: true, showLabels: false })
   })
 })

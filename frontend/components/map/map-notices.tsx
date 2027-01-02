@@ -49,7 +49,7 @@ export function OutsideChip({
       data-testid="outside-chip"
       title={t("show")}
       onClick={() => fitTo(map, points, { padding: padding(60), maxZoom: 16, duration: 600 })}
-      className={`${CHIP} absolute z-map-control whitespace-nowrap hover:bg-card ${floating ? "top-[266px] left-2.5" : "top-[176px] left-3 pointer-coarse:top-[210px]"}`}
+      className={`${CHIP} absolute z-map-control whitespace-nowrap hover:bg-card ${floating ? "top-[266px] left-2.5 short:top-[114px]" : "top-[176px] left-3 pointer-coarse:top-[210px]"}`}
     >
       <LocateFixed className="size-3.5 shrink-0" aria-hidden />
       <span className="tabular-nums">{t("count", { count })}</span>

@@ -96,6 +96,9 @@ exception. **Before 1.0, a MINOR can need operator action too;** its section the
 
 - **A login lasts its full 7 days.** After 8 hours with KP Rück closed, or with the laptop asleep, the login form came
   although the login was still good.
+- **A layer that is on and missing is always named**, also after a reload without KP Front's list, on the map and on
+  paper.
+- **A phone on its side reaches «Ebenen»**, «Messen» and «Alle Einsätze einpassen»: they stand in one row.
 
 ## [0.10.0] – 2027-01-01
 

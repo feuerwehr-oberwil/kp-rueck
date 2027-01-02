@@ -5,12 +5,13 @@
  * Lagekarte shows, and a way to the board or to another Ereignis and back keeps it. A new Ereignis
  * starts clean.
  *
- * Every layer is off until somebody switches it on; `picked` holds those choices.
+ * Every layer is off until somebody switches it on. `picked` holds those that are on, each with its
+ * name: a map without KP Front's list can then still say which layer it lacks.
  */
 import { useSyncExternalStore } from 'react'
 
 export interface LayerSelection {
-  picked: Readonly<Record<string, boolean>>
+  picked: Readonly<Record<string, string>>
   photo: boolean
 }
 type Selections = Readonly<Record<string, LayerSelection>>
@@ -24,6 +25,7 @@ const NONE: Selections = {}
 const isSelection = (value: unknown): value is LayerSelection =>
   typeof value === 'object' && value !== null &&
   'picked' in value && typeof value.picked === 'object' && value.picked !== null &&
+  Object.values(value.picked).every((name) => typeof name === 'string') &&
   'photo' in value && typeof value.photo === 'boolean'
 
 function read(): Selections {
@@ -57,8 +59,13 @@ function write(eventId: string | null, change: Partial<LayerSelection>): void {
   listeners.forEach((listener) => listener())
 }
 
-export function pickLayer(eventId: string | null, id: string, on: boolean): void {
-  write(eventId, { picked: { ...of(snapshot(), eventId).picked, [id]: on } })
+export function pickLayer(eventId: string | null, id: string, name: string): void {
+  write(eventId, { picked: { ...of(snapshot(), eventId).picked, [id]: name } })
+}
+
+export function dropLayer(eventId: string | null, id: string): void {
+  const { [id]: _, ...picked } = of(snapshot(), eventId).picked
+  write(eventId, { picked })
 }
 
 /** «Alle Ebenen aus»: the aerial photo is a base map and stays. */
